@@ -770,6 +770,15 @@ func TestServerStack(t *testing.T) {
 			return "", fmt.Errorf("no recovery after the kill: %s", msg)
 		}
 		recovered := time.Since(killedAt).Round(100 * time.Millisecond)
+		// The commander checks its lock connection every few seconds (lockPing), so a database that is back at once has
+		// answered before the loss is noticed: wait for the log, then ask for a write.
+		var logs string
+		if _, ok := poll(60*time.Second, func() (bool, string) {
+			logs, _ = a.compose("logs", "--no-color", "--since", since, "commander")
+			return strings.Contains(logs, "is held again"), ""
+		}); !ok {
+			return "", fmt.Errorf("no log line that the lock is held again:\n%s", tail(logs, 1500))
+		}
 		// a write needs the lock
 		var wmsg string
 		_, wok := poll(60*time.Second, func() (bool, string) {
@@ -783,10 +792,6 @@ func TestServerStack(t *testing.T) {
 		sessionClient.do("DELETE", url("/api/servers/probe"), nil, nil)
 		if after := commanderStart(); after != before {
 			return "", fmt.Errorf("the commander restarted (%s -> %s)", before, after)
-		}
-		logs, _ := a.compose("logs", "--no-color", "--since", since, "commander")
-		if !strings.Contains(logs, "is held again") {
-			return "", fmt.Errorf("no log line that the lock is held again:\n%s", tail(logs, 1500))
 		}
 		return fmt.Sprintf("reads again %s after the kill, writes work, the log says the lock is held again, no restart of the commander", recovered), nil
 	})
