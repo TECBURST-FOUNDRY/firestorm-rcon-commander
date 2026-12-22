@@ -155,7 +155,7 @@ export interface UpdateStatus {
 
 export type PlayerAction =
   | 'kick' | 'forcekick' | 'mute' | 'unmute' | 'kill' | 'team'
-  | 'spectate' | 'unspectate' | 'warn' | 'message' | 'adminmessage'
+  | 'spectate' | 'unspectate' | 'warn' | 'message' | 'adminmessage' | 'makeadmin' | 'revokeadmin'
 export type ServerAction = 'announce' | 'say' | 'changemap' | 'endmap' | 'swapteams'
 export type RuntimeAction =
   | 'start' | 'stop' | 'restart' | 'restart_when_empty' | 'update_when_empty' | 'cancel_pending'

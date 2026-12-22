@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronLeft, Eye, EyeOff, X, KeyRound, LogOut, Menu, Moon, Sun, TriangleAlert, Wifi, WifiOff } from 'lucide-vue-next'
+import { ChevronLeft, Eye, EyeOff, X, KeyRound, LogOut, Menu, Moon, RefreshCw, Sun, TriangleAlert, Wifi, WifiOff } from 'lucide-vue-next'
 import SourceLink from './SourceLink.vue'
 import BrandLogo from './BrandLogo.vue'
 import DisplayPrefs from './DisplayPrefs.vue'
@@ -14,6 +14,7 @@ import LanguageMenu from './LanguageMenu.vue'
 import { usePrefs } from '../stores/prefs'
 import { useAuth } from '../stores/auth'
 import { useFleet } from '../stores/fleet'
+import { useBuild } from '../stores/build'
 import { useWide } from '../lib/useMedia'
 import { useNav } from '../lib/nav'
 import { customTitle, fillScreen } from '../lib/page'
@@ -23,6 +24,7 @@ const { t } = useI18n()
 const prefs = usePrefs()
 const auth = useAuth()
 const fleet = useFleet()
+const build = useBuild()
 const route = useRoute()
 const router = useRouter()
 const wide = useWide()
@@ -50,6 +52,8 @@ function onKey(e: KeyboardEvent) {
 onMounted(() => { window.addEventListener('keydown', onKey); if (!enrol.value) fleet.start() })
 // the streams start once the second factor is enrolled (an enrolment-only login may not open them)
 watch(enrol, (v) => { if (!v) fleet.start() })
+// an update restarts the commander and a phone wakes up: both open the stream anew
+watch(() => fleet.status, (s) => { if (s === 'open') void build.check() })
 // a server somebody added while this page was open
 watch(() => fleet.all, (l) => { void auth.ensureServers(l.map((s) => s.id)) })
 onUnmounted(() => { window.removeEventListener('keydown', onKey); fleet.stop() })
@@ -126,6 +130,10 @@ async function logout() {
         </div>
       </header>
 
+      <div v-if="build.updated" class="flex items-center gap-2 bg-surface-3 px-3 py-1.5 lg:px-4" role="status" data-testid="new-version">
+        <RefreshCw :size="18" class="flex-none text-info" aria-hidden="true" /><span class="flex-1 font-semibold">{{ t('common.newVersion') }}</span>
+        <button type="button" class="btn btn-sm" @click="build.reload()">{{ t('common.loadNew') }}</button>
+      </div>
       <div v-if="showBanner" class="flex items-center gap-1 bg-[color-mix(in_srgb,var(--warn-text)_18%,var(--bg))] pr-2 text-warn" data-testid="initial-password-banner">
         <RouterLink to="/password" class="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 font-semibold no-underline lg:gap-3 lg:px-4 lg:py-2">
           <TriangleAlert :size="18" class="flex-none" aria-hidden="true" /><span class="flex-1 max-lg:text-[13px] max-lg:leading-tight">{{ t('password.banner') }}</span><span class="hidden underline sm:inline">{{ t('password.bannerAction') }}</span>

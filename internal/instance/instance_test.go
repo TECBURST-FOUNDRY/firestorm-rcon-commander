@@ -365,6 +365,8 @@ func TestAdminMessages(t *testing.T) {
 		{"adminmessage", "7", "Stop spawn camping", "PAMsg pid7 Stop spawn camping"},
 		{"say", "", "hi", "HostSay hi"},
 		{"message", "7", "hi", "HostPrivateSay pid7 hi"},
+		{"makeadmin", "7", "x", "MakeAdmin pid7"},
+		{"revokeadmin", "7", "x", "ForceKick pid7 Your admin rights were removed"},
 	} {
 		got, err := BuildCommand(c.a, c.p, c.txt)
 		if err != nil || got != c.want {

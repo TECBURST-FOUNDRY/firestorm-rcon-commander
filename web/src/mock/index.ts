@@ -190,7 +190,7 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
     if (!row || !can(row, 'servers.view')) throw new ApiError(404, 'not_found')
     return row
   }
-  const PERM_OF: Record<string, string> = { kick: 'players.kick', forcekick: 'players.kick', mute: 'players.mute', unmute: 'players.mute', kill: 'players.manage', team: 'players.manage', spectate: 'players.manage', unspectate: 'players.manage', warn: 'players.message', message: 'players.message', adminmessage: 'players.message', say: 'chat.send', announce: 'chat.send', changemap: 'map.manage', endmap: 'map.manage', swapteams: 'map.manage' }
+  const PERM_OF: Record<string, string> = { kick: 'players.kick', forcekick: 'players.kick', revokeadmin: 'players.kick', makeadmin: 'console.run', mute: 'players.mute', unmute: 'players.mute', kill: 'players.manage', team: 'players.manage', spectate: 'players.manage', unspectate: 'players.manage', warn: 'players.message', message: 'players.message', adminmessage: 'players.message', say: 'chat.send', announce: 'chat.send', changemap: 'map.manage', endmap: 'map.manage', swapteams: 'map.manage' }
   // ban reach: which servers a reach covers now, and whether the role holds a permission on all of them
   type Reach = { reach: BanReach; serverId: string | null; tags: string[] }
   const reachRows = (r: Reach) => [...rows.values()].filter((x) => r.reach === 'all' || (r.reach === 'server' ? x.summary.id === r.serverId : x.summary.tags.some((t) => r.tags.includes(t))))
@@ -295,6 +295,8 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
     switch (body.action) {
       case 'kick': case 'forcekick': { const p = player(row, body.playerId, body.playerName); row.players = row.players.filter((x) => x !== p); addLog(id, 'admin', `RCON | Command; | 1 | executed: | ${body.action === 'kick' ? 'Kick' : 'FKick'} pid${p.id} ${body.text ?? ''}`); touch(row); return `Kicked ${p.name}` }
       case 'mute': case 'unmute': { const p = player(row, body.playerId, body.playerName); p.muted = body.action === 'mute'; addLog(id, 'admin', `RCON | Command; | 1 | executed: | ${p.muted ? 'TextMute' : 'TextUnMute'} pid${p.id}`); return 'ok' }
+      case 'makeadmin': { const p = player(row, body.playerId, body.playerName); if (p.bot) return 'Error: Player is not human'; if (p.admin) return 'Error: Player already admin'; p.admin = true; addLog(id, 'admin', `ADMIN | Login; | ${p.team},${p.id},${p.name} | as | administrator`); return 'Set player as admin' }
+      case 'revokeadmin': { const p = player(row, body.playerId, body.playerName); row.players = row.players.filter((x) => x !== p); touch(row); addLog(id, 'player', `PLAYER | Kick; | ${p.team},${p.id},${p.name} | for | Your admin rights were removed`); return 'ok' }
       case 'kill': { const p = player(row, body.playerId, body.playerName); p.deaths++; return `Killed ${p.name}` }
       case 'team': { const p = player(row, body.playerId, body.playerName); p.team = p.team === 'GDI' ? 'Nod' : 'GDI'; return `${p.name} -> ${p.team}` }
       case 'spectate': { const p = player(row, body.playerId, body.playerName); p.team = 'Spectator'; return 'ok' }

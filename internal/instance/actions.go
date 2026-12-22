@@ -45,6 +45,9 @@ var (
 	cmdRe = regexp.MustCompile(`^[A-Za-z0-9_]{1,40}$`)
 )
 
+// revokeReason is what the game shows a player whose admin rights are taken away (English, like the game).
+const revokeReason = "Your admin rights were removed"
+
 // Clean strips control characters (so no text can start a second command)
 // and trims.
 func Clean(s string) string {
@@ -82,9 +85,9 @@ func BuildCommand(action, playerID, text string) (string, error) {
 		return nil
 	}
 	verbs := map[string]string{"kick": "Kick", "forcekick": "ForceKick", "mute": "TextMute", "unmute": "TextUnMute",
-		"kill": "Kill", "team": "Team", "spectate": "SpectateMode", "unspectate": "NormalMode"}
+		"kill": "Kill", "team": "Team", "spectate": "SpectateMode", "unspectate": "NormalMode", "makeadmin": "MakeAdmin"}
 	switch action {
-	case "kick", "forcekick", "mute", "unmute", "kill", "team", "spectate", "unspectate":
+	case "kick", "forcekick", "mute", "unmute", "kill", "team", "spectate", "unspectate", "makeadmin":
 		if err := needPid(); err != nil {
 			return "", err
 		}
@@ -93,6 +96,13 @@ func BuildCommand(action, playerID, text string) (string, error) {
 			cmd += " " + text
 		}
 		return cmd, nil
+	case "revokeadmin":
+		// The game has no command that takes admin rights away, and it keeps those of MakeAdmin only with the player's
+		// presence: out and in again ends them. A plain Kick does nothing to an admin.
+		if err := needPid(); err != nil {
+			return "", err
+		}
+		return "ForceKick pid" + playerID + " " + revokeReason, nil
 	case "warn", "message", "adminmessage":
 		if err := needPid(); err != nil {
 			return "", err

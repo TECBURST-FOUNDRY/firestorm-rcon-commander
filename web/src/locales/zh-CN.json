@@ -2,6 +2,7 @@
   "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
   "boot": { "title": "面板没有响应", "unreachable": "无法连接到服务器。请检查网络连接。", "failed": "服务器暂时无法响应，这通常只是暂时的。", "auto": "正在自动重试。", "connectionLost": "连接已断开。请检查网络后重试。", "loadFailed": "无法加载此页面，请重试。" },
   "common": {
+    "newVersion": "Commander 有新版本。", "loadNew": "立即加载",
     "more": "更多", "showLess": "收起", "showMore": "展开", "yes": "是", "no": "否",
     "back": "返回", "cancel": "取消", "clear": "清除", "close": "关闭", "retry": "重试",
     "done": "完成", "fixErrors": "请先修正以下问题：", "skipToContent": "跳到正文",
@@ -111,6 +112,8 @@
   "tabs": { "players": "玩家", "chat": "聊天", "log": "日志", "console": "控制台", "map": "地图与回合", "service": "启动与停止", "history": "历史", "settings": "设置" },
   "kind": { "chat": "聊天", "player": "玩家", "admin": "管理员", "vote": "投票", "map": "地图", "game": "游戏", "rcon": "RCON", "panel": "面板", "other": "其他" },
   "players": {
+    "makeAdmin": "设为管理员", "makeAdminTitle": "将 {name} 设为管理员？", "makeAdminBody": "之后 {name} 可以在游戏内执行所有服务器命令：踢出玩家、更换地图、将他人设为管理员。Commander 的权限和审计日志在那里不起作用。游戏不会保存此设置：玩家离开后即失效。", "makeAdminSureTitle": "真的确定吗？", "makeAdminSure": "{name} 将完全控制此游戏服务器。", "makeAdminYes": "是，设为管理员",
+    "done_makeadmin": "{name} 现在是管理员。", "revokeAdmin": "收回管理员权限", "revokeAdminTitle": "收回 {name} 的管理员权限？", "revokeAdminBody": "游戏只能通过踢出玩家来收回权限。{name} 可以立即重新加入，但不再有管理员权限。如果此人在游戏自己的管理员名单中，则会重新获得权限。", "revokeAdminYes": "收回并踢出", "done_revokeadmin": "{name} 已被踢出，不再有管理员权限。",
     "targetChanged": "该玩家已离开，或该编号现在属于别人。请关闭此窗口并重新选择玩家。",
     "reasonChoices": "原因建议",
     "highlighted": "下方已高亮 {name}。",
@@ -136,6 +139,7 @@
   "announce": { "tell": "通知你所有服务器上的玩家", "reads": "他们会看到：", "noName": "没有名字就无法公告。" },
   "duration": { "h1": "1 小时", "d1": "1 天", "d7": "7 天", "d30": "30 天", "perm": "永久" },
   "chat": {
+    "idleWarning": "AFK 警告",
     "warned": "收到警告：{text}",
     "sendAs": "发送身份", "sendAsHint": "管理员：玩家看到的是管理员消息。服务器：显示为服务器公告。", "asAdmin": "管理员", "asHost": "服务器", "sayAdmin": "以管理员身份向所有人发言",
     "show": "显示", "chatAndEvents": "聊天和事件", "chatOnly": "仅聊天", "empty": "暂无内容。新消息会实时显示在这里。",

@@ -44,3 +44,22 @@ export function parseWarning(text: string): { message: string; idle: boolean } |
   const m = /^CHAT\s*\|\s*PAdminWarn;.*?\|\s*said:\s*\|\s*(.*)$/.exec(text)
   return m ? { message: m[1]!, idle: /^You will be kicked in -?\d+ for being idle/.test(m[1]!) } : null
 }
+
+/** The kind a line is shown and filtered under: the idle warning comes as chat, but nobody said it, so it is an event of the player. */
+export function viewKind(l: { kind: string; text: string }): string {
+  return l.kind === 'chat' && parseWarning(l.text)?.idle ? 'player' : l.kind
+}
+
+/** The game repeats the idle warning every few seconds until the kick; this keeps the first of each run. */
+export const IDLE_RUN_MS = 60_000
+export function firstIdleWarnings<T extends { l: { ts: string }; p: ParsedLine | null; warn: { idle: boolean } | null }>(items: T[]): T[] {
+  const last = new Map<string, number>()
+  return items.filter((x) => {
+    if (!x.warn?.idle) return true
+    const key = `${x.p?.playerId}/${x.p?.name}`
+    const at = Date.parse(x.l.ts)
+    const before = last.get(key)
+    last.set(key, at)
+    return before === undefined || at - before > IDLE_RUN_MS
+  })
+}

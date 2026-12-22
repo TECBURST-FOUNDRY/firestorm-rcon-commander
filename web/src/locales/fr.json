@@ -2,6 +2,7 @@
   "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
   "boot": { "title": "Le panneau ne répond pas", "unreachable": "Le serveur est injoignable. Vérifiez votre connexion réseau.", "failed": "Le serveur n’a pas pu répondre pour le moment. C’est généralement temporaire.", "auto": "Nouvelle tentative automatique.", "connectionLost": "Connexion perdue. Vérifiez votre réseau et réessayez.", "loadFailed": "Cette page n’a pas pu être chargée. Réessayez." },
   "common": {
+    "newVersion": "Une nouvelle version du Commander est disponible.", "loadNew": "Charger",
     "more": "Plus", "showLess": "Moins", "showMore": "Afficher plus", "yes": "Oui", "no": "Non",
     "back": "Retour", "cancel": "Annuler", "clear": "Effacer", "close": "Fermer", "retry": "Réessayer",
     "done": "Terminé", "fixErrors": "Corrigez d'abord ceci :", "skipToContent": "Aller au contenu",
@@ -111,6 +112,8 @@
   "tabs": { "players": "Joueurs", "chat": "Chat", "log": "Log", "console": "Console", "map": "Map et manche", "service": "Démarrage et arrêt", "history": "Historique", "settings": "Paramètres" },
   "kind": { "chat": "Chat", "player": "Joueurs", "admin": "Admin", "vote": "Votes", "map": "Map", "game": "Jeu", "rcon": "RCON", "panel": "Panneau", "other": "Autre" },
   "players": {
+    "makeAdmin": "Nommer admin", "makeAdminTitle": "Nommer {name} admin ?", "makeAdminBody": "{name} pourra lancer toutes les commandes du serveur en jeu : expulser des joueurs, changer la carte, nommer d'autres admins. Les droits et le journal du Commander ne s'y appliquent pas. Le jeu ne l'enregistre pas : cela prend fin quand le joueur part.", "makeAdminSureTitle": "Vraiment sûr ?", "makeAdminSure": "{name} aura le contrôle total de ce serveur de jeu.", "makeAdminYes": "Oui, nommer admin",
+    "done_makeadmin": "{name} est maintenant admin.", "revokeAdmin": "Retirer les droits d'admin", "revokeAdminTitle": "Retirer les droits d'admin à {name} ?", "revokeAdminBody": "Le jeu ne peut le faire qu'en expulsant le joueur. {name} peut revenir aussitôt, sans droits d'admin. Une personne inscrite dans la liste d'admins du jeu les retrouve.", "revokeAdminYes": "Retirer et expulser", "done_revokeadmin": "{name} a été expulsé et n'a plus de droits d'admin.",
     "targetChanged": "Ce joueur a quitté le serveur, ou le numéro appartient maintenant à quelqu'un d'autre. Fermez cette fenêtre et choisissez de nouveau le joueur.",
     "reasonChoices": "Motifs suggérés",
     "highlighted": "{name} est mis en évidence ci-dessous.",
@@ -136,6 +139,7 @@
   "announce": { "tell": "Prévenir les joueurs sur tous vos serveurs", "reads": "Ils lisent :", "noName": "Sans nom, il n'y a rien à annoncer." },
   "duration": { "h1": "1 heure", "d1": "1 jour", "d7": "7 jours", "d30": "30 jours", "perm": "Définitif" },
   "chat": {
+    "idleWarning": "Alerte AFK",
     "warned": "a reçu un avertissement : {text}",
     "sendAs": "Envoyer en tant que", "sendAsHint": "Admin : les joueurs le voient comme un message d'admin. Serveur : il apparaît comme une annonce du serveur.", "asAdmin": "Admin", "asHost": "Serveur", "sayAdmin": "Message à tous en tant qu'admin",
     "show": "Afficher", "chatAndEvents": "Chat et événements", "chatOnly": "Chat seulement", "empty": "Rien pour l'instant. Les nouveaux messages apparaissent ici en direct.",

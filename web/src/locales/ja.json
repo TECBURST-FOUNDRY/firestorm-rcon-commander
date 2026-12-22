@@ -2,6 +2,7 @@
   "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
   "boot": { "title": "パネルが応答しません", "unreachable": "サーバーに接続できません。ネットワーク接続を確認してください。", "failed": "サーバーが今は応答できませんでした。たいていは一時的なものです。", "auto": "自動的に再試行しています。", "connectionLost": "接続が切れました。ネットワークを確認して、もう一度お試しください。", "loadFailed": "このページを読み込めませんでした。もう一度お試しください。" },
   "common": {
+    "newVersion": "Commander の新しいバージョンがあります。", "loadNew": "今すぐ読み込む",
     "more": "その他", "showLess": "閉じる", "showMore": "もっと見る", "yes": "はい", "no": "いいえ",
     "back": "戻る", "cancel": "キャンセル", "clear": "クリア", "close": "閉じる", "retry": "再試行",
     "done": "完了", "fixErrors": "先に次の点を修正してください。", "skipToContent": "本文へスキップ",
@@ -111,6 +112,8 @@
   "tabs": { "players": "プレイヤー", "chat": "チャット", "log": "ログ", "console": "コンソール", "map": "マップとラウンド", "service": "起動と停止", "history": "履歴", "settings": "設定" },
   "kind": { "chat": "チャット", "player": "プレイヤー", "admin": "管理者", "vote": "投票", "map": "マップ", "game": "ゲーム", "rcon": "RCON", "panel": "パネル", "other": "その他" },
   "players": {
+    "makeAdmin": "管理者にする", "makeAdminTitle": "{name} を管理者にしますか？", "makeAdminBody": "{name} はゲーム内でサーバーのすべてのコマンドを実行できるようになります（プレイヤーのキック、マップの変更、他の人を管理者にするなど）。そこでは Commander の権限と監査ログは適用されません。ゲームには保存されず、プレイヤーが退出すると終わります。", "makeAdminSureTitle": "本当によろしいですか？", "makeAdminSure": "{name} はこのゲームサーバーを完全に操作できるようになります。", "makeAdminYes": "はい、管理者にする",
+    "done_makeadmin": "{name} は管理者になりました。", "revokeAdmin": "管理者権限を取り消す", "revokeAdminTitle": "{name} の管理者権限を取り消しますか？", "revokeAdminBody": "ゲームでは、プレイヤーを退出させることでしか取り消せません。{name} はすぐに再参加でき、その時は管理者権限がありません。ゲーム自体の管理者リストに載っている人は、再び権限を得ます。", "revokeAdminYes": "取り消して退出させる", "done_revokeadmin": "{name} を退出させました。管理者権限はもうありません。",
     "targetChanged": "このプレイヤーは退出したか、その番号が別の人に割り当てられています。閉じて、プレイヤーを選び直してください。",
     "reasonChoices": "理由の候補",
     "highlighted": "{name}を下で強調表示しています。",
@@ -136,6 +139,7 @@
   "announce": { "tell": "自分のすべてのサーバーのプレイヤーに知らせる", "reads": "表示される文:", "noName": "名前がないため、お知らせできません。" },
   "duration": { "h1": "1時間", "d1": "1日", "d7": "7日", "d30": "30日", "perm": "無期限" },
   "chat": {
+    "idleWarning": "AFK 警告",
     "warned": "への警告: {text}",
     "sendAs": "送信者", "sendAsHint": "管理者: プレイヤーには管理者のメッセージとして表示されます。サーバー: サーバーからのお知らせとして表示されます。", "asAdmin": "管理者", "asHost": "サーバー", "sayAdmin": "管理者として全員にメッセージ",
     "show": "表示", "chatAndEvents": "チャットとイベント", "chatOnly": "チャットのみ", "empty": "まだありません。新しいメッセージはここにライブで表示されます。",

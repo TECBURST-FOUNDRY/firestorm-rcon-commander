@@ -8,7 +8,7 @@ import { useI18n } from 'vue-i18n'
 import { usePageFill } from '../../lib/page'
 import { ArrowDown, Maximize2, Minimize2, Pause, Play } from 'lucide-vue-next'
 import { useServer } from '../../lib/serverContext'
-import { LOG_KINDS } from '../../lib/logparse'
+import { LOG_KINDS, viewKind } from '../../lib/logparse'
 import { maskText } from '../../lib/masker'
 import { fmtTime, zoneHint } from '../../lib/format'
 import { useStickyScroll } from '../../lib/useStickyScroll'
@@ -39,7 +39,7 @@ const lines = computed(() => {
   const src = source.value
   for (let i = src.length - 1; i >= 0 && out.length < RENDER_MAX; i--) {
     const l = src[i]!
-    if (kinds.value.size && !kinds.value.has(l.kind)) continue
+    if (kinds.value.size && !kinds.value.has(viewKind(l))) continue
     // match against what is displayed, so privacy mode cannot be probed by searching
     if (needle && !(prefs.privacy ? maskText(l.text) : l.text).toLowerCase().includes(needle)) continue
     out.push(l)
@@ -61,6 +61,7 @@ watch(full, (v) => { document.body.style.overflow = v ? 'hidden' : ''; void toBo
 <template>
   <div :class="full ? 'fixed inset-0 z-50 flex flex-col bg-bg p-3 pt-[calc(.75rem+env(safe-area-inset-top))]' : fill ? 'flex min-h-0 flex-auto flex-col' : ''" :role="full ? 'dialog' : undefined" :aria-label="full ? t('tabs.log') : undefined">
     <p v-if="!full" class="hint !mt-0 mb-2">{{ t('log.intro') }}</p>
+    <i v-if="paused" hidden data-keep />
     <div class="mb-2 flex items-center gap-2">
       <SearchField id="log-q" v-model="q" :label="t('log.filter')" />
       <FilterSheet v-if="!wide" :count="kinds.size" @clear="kinds = new Set()">
@@ -87,7 +88,7 @@ watch(full, (v) => { document.body.style.overflow = v ? 'hidden' : ''; void toBo
         <p v-if="!lines.length" class="m-0 p-6 text-center font-sans text-muted">{{ ctx.lines.value.length ? t('log.noMatch') : t('log.waiting') }}</p>
         <div v-for="l in lines" :key="l.seq" class="logline">
           <time class="t num" :datetime="l.ts">{{ fmtTime(l.ts) }}</time>
-          <span class="min-w-0 break-words" :class="`k-${l.kind}`"><MaskedText :text="l.text" /></span>
+          <span class="min-w-0 break-words" :class="`k-${viewKind(l)}`"><MaskedText :text="l.text" /></span>
         </div>
       </div>
       <button v-if="!atBottom && !paused" type="button" class="btn btn-primary absolute bottom-3 right-3 shadow-[var(--shadow)]" @click="toBottom"><ArrowDown :size="18" aria-hidden="true" />{{ t('log.jump') }}</button>

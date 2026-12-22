@@ -547,8 +547,9 @@ func TestModeratorSeesOnlyItsTag(t *testing.T) {
 		m, p string
 		b    any
 	}{
-		{"POST", "/api/servers/" + w.eu1 + "/actions", map[string]any{"action": "changemap", "text": "CNC-Field"}}, // map.manage
-		{"POST", "/api/servers/" + w.eu1 + "/actions", map[string]any{"action": "kill", "playerId": "5"}},          // players.manage
+		{"POST", "/api/servers/" + w.eu1 + "/actions", map[string]any{"action": "changemap", "text": "CNC-Field"}},                   // map.manage
+		{"POST", "/api/servers/" + w.eu1 + "/actions", map[string]any{"action": "kill", "playerId": "5"}},                            // players.manage
+		{"POST", "/api/servers/" + w.eu1 + "/actions", map[string]any{"action": "makeadmin", "playerId": "5", "playerName": "Anna"}}, // console.run
 		{"POST", "/api/servers/" + w.eu1 + "/console", map[string]any{"command": "ServerInfo"}},
 		{"GET", "/api/servers/" + w.eu1 + "/commands", nil},
 		{"POST", "/api/servers/" + w.eu1 + "/runtime", map[string]any{"action": "restart"}},

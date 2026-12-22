@@ -2,6 +2,7 @@
   "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
   "boot": { "title": "The panel does not answer", "unreachable": "The server cannot be reached. Check your network connection.", "failed": "The server could not answer right now. This is usually temporary.", "auto": "Trying again automatically.", "connectionLost": "Connection lost. Check your network and try again.", "loadFailed": "This page could not be loaded. Try again." },
   "common": {
+    "newVersion": "There is a new version of the Commander.", "loadNew": "Load now",
     "more": "More", "showLess": "Less", "showMore": "Show more", "yes": "Yes", "no": "No",
     "back": "Back", "cancel": "Cancel", "clear": "Clear", "close": "Close", "retry": "Retry",
     "done": "Done", "fixErrors": "Please fix these first:", "skipToContent": "Skip to content",
@@ -111,6 +112,8 @@
   "tabs": { "players": "Players", "chat": "Chat", "log": "Log", "console": "Console", "map": "Map and round", "service": "Start and stop", "history": "History", "settings": "Settings" },
   "kind": { "chat": "Chat", "player": "Players", "admin": "Admin", "vote": "Votes", "map": "Map", "game": "Game", "rcon": "RCON", "panel": "Commander", "other": "Other" },
   "players": {
+    "makeAdmin": "Make admin", "makeAdminTitle": "Make {name} an admin?", "makeAdminBody": "{name} can then run every server command inside the game: kick players, change the map, make others admin. The rights and the audit log of the Commander do not apply there. The game does not save it: it ends when the player leaves.", "makeAdminSureTitle": "Are you really sure?", "makeAdminSure": "{name} gets full control of this game server.", "makeAdminYes": "Yes, make admin",
+    "done_makeadmin": "{name} is an admin now.", "revokeAdmin": "Take admin rights away", "revokeAdminTitle": "Take the admin rights of {name} away?", "revokeAdminBody": "The game can only do that by throwing the player out. {name} can join again at once, then without admin rights. Someone on the game's own list of admins gets them again.", "revokeAdminYes": "Take away and kick", "done_revokeadmin": "{name} was thrown out and has no admin rights any more.",
     "targetChanged": "This player has left, or the number belongs to someone else now. Close this and pick the player again.",
     "reasonChoices": "Reason suggestions",
     "highlighted": "{name} is highlighted below.",
@@ -136,6 +139,7 @@
   "announce": { "tell": "Tell the players on all your servers", "reads": "They read:", "noName": "Without a name there is nothing to announce." },
   "duration": { "h1": "1 hour", "d1": "1 day", "d7": "7 days", "d30": "30 days", "perm": "Permanent" },
   "chat": {
+    "idleWarning": "AFK warning",
     "warned": "got a warning: {text}",
     "sendAs": "Send as", "sendAsHint": "Admin: players see it as an admin message. Server: it shows as an announcement from the server.", "asAdmin": "Admin", "asHost": "Server", "sayAdmin": "Message everyone as admin",
     "show": "Show", "chatAndEvents": "Chat and events", "chatOnly": "Chat only", "empty": "Nothing yet. New messages show up here live.",

@@ -2,6 +2,7 @@
   "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
   "boot": { "title": "Il pannello non risponde", "unreachable": "Il server non è raggiungibile. Controlla la connessione di rete.", "failed": "Il server non ha potuto rispondere in questo momento. Di solito è temporaneo.", "auto": "Nuovo tentativo automatico.", "connectionLost": "Connessione persa. Controlla la rete e riprova.", "loadFailed": "Impossibile caricare questa pagina. Riprova." },
   "common": {
+    "newVersion": "È disponibile una nuova versione del Commander.", "loadNew": "Carica ora",
     "more": "Altro", "showLess": "Meno", "showMore": "Mostra altro", "yes": "Sì", "no": "No",
     "back": "Indietro", "cancel": "Annulla", "clear": "Svuota", "close": "Chiudi", "retry": "Riprova",
     "done": "Fatto", "fixErrors": "Correggi prima questi punti:", "skipToContent": "Vai al contenuto",
@@ -111,6 +112,8 @@
   "tabs": { "players": "Giocatori", "chat": "Chat", "log": "Log", "console": "Console", "map": "Mappa e round", "service": "Avvio e arresto", "history": "Cronologia", "settings": "Impostazioni" },
   "kind": { "chat": "Chat", "player": "Giocatori", "admin": "Admin", "vote": "Voti", "map": "Mappa", "game": "Gioco", "rcon": "RCON", "panel": "Pannello", "other": "Altro" },
   "players": {
+    "makeAdmin": "Rendi admin", "makeAdminTitle": "Rendere {name} admin?", "makeAdminBody": "{name} potrà usare ogni comando del server dentro il gioco: espellere giocatori, cambiare mappa, nominare altri admin. I permessi e il registro del Commander lì non valgono. Il gioco non lo salva: finisce quando il giocatore esce.", "makeAdminSureTitle": "Vuoi davvero farlo?", "makeAdminSure": "{name} avrà il pieno controllo di questo server di gioco.", "makeAdminYes": "Sì, rendi admin",
+    "done_makeadmin": "{name} ora è admin.", "revokeAdmin": "Togli i diritti di admin", "revokeAdminTitle": "Togliere i diritti di admin a {name}?", "revokeAdminBody": "Il gioco può farlo solo espellendo il giocatore. {name} può rientrare subito, senza diritti di admin. Chi è nella lista degli admin del gioco li riottiene.", "revokeAdminYes": "Togli ed espelli", "done_revokeadmin": "{name} è stato espulso e non ha più diritti di admin.",
     "targetChanged": "Questo giocatore ha lasciato il server, oppure il numero ora appartiene a qualcun altro. Chiudi e scegli di nuovo il giocatore.",
     "reasonChoices": "Motivi suggeriti",
     "highlighted": "{name} è evidenziato qui sotto.",
@@ -136,6 +139,7 @@
   "announce": { "tell": "Avvisa i giocatori su tutti i tuoi server", "reads": "Leggono:", "noName": "Senza un nome non c'è nulla da annunciare." },
   "duration": { "h1": "1 ora", "d1": "1 giorno", "d7": "7 giorni", "d30": "30 giorni", "perm": "Permanente" },
   "chat": {
+    "idleWarning": "Avviso AFK",
     "warned": "ha ricevuto un avviso: {text}",
     "sendAs": "Invia come", "sendAsHint": "Admin: i giocatori lo vedono come messaggio di un admin. Server: appare come annuncio del server.", "asAdmin": "Admin", "asHost": "Server", "sayAdmin": "Messaggio a tutti come admin",
     "show": "Mostra", "chatAndEvents": "Chat ed eventi", "chatOnly": "Solo chat", "empty": "Ancora niente. I nuovi messaggi compaiono qui in diretta.",

@@ -84,7 +84,7 @@ const pick = (c: string) => { input.value = commandLine(c); panelOpen.value = fa
     <div class="flex min-w-0 flex-col gap-2 lg:gap-3" :class="fill ? 'min-h-0 flex-auto' : ''">
       <div ref="out" class="logbox card overflow-y-auto overscroll-contain p-3" :class="fill ? 'min-h-0 flex-auto' : 'h-[44dvh] lg:h-[54dvh]'" role="log" :aria-label="t('tabs.console')" tabindex="0">
         <p v-if="!entries.length" class="m-0 font-sans text-muted">{{ t('console.empty') }}</p>
-        <div v-for="(e, i) in entries" :key="i" class="mb-3">
+        <div v-for="(e, i) in entries" :key="i" class="mb-3" data-keep>
           <div class="font-bold text-accent-text">&gt; <MaskedText :text="e.cmd" /></div>
           <pre class="m-0 whitespace-pre-wrap break-words font-[inherit]" :class="e.err ? 'text-danger-text' : ''"><MaskedText :text="e.out || t('console.noOutput')" /></pre>
         </div>
