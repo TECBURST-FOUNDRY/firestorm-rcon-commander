@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 TECBURST and contributors
 
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createMockTransport } from './index'
 import type { Player, ServerDetail, ServerSummary } from '../api/types'
 
+// the made-up world stands still: its ticker would let players come and go between two requests
+vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
 const t = createMockTransport()
+vi.useRealTimers()
 const code = (p: Promise<unknown>) => p.then(() => 'ok', (e) => `${e.code}${e.params?.field ? ':' + e.params.field : ''}`)
 let online: ServerDetail
 let ipOnly: Player

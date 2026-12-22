@@ -68,7 +68,7 @@
   },
   "state": { "online": "En línea", "connecting": "Conectando", "offline": "Sin conexión", "auth_failed": "Contraseña RCON incorrecta" },
   "team": { "spectator": "Espectador" },
-  "badge": { "update": "Actualización" },
+  "badge": { "update": "Desactualizado" },
   "pending": {
     "restart": "Reinicio en cola", "update": "Actualización en cola",
     "restartLong": "Reinicio en cola: se ejecuta en cuanto el servidor esté vacío.", "updateLong": "Actualización en cola: se ejecuta en cuanto el servidor esté vacío."

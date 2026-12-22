@@ -68,7 +68,7 @@
   },
   "state": { "online": "Online", "connecting": "Connessione", "offline": "Offline", "auth_failed": "Password RCON errata" },
   "team": { "spectator": "Spettatore" },
-  "badge": { "update": "Aggiornamento" },
+  "badge": { "update": "Da aggiornare" },
   "pending": {
     "restart": "Riavvio in coda", "update": "Aggiornamento in coda",
     "restartLong": "Riavvio in coda: parte appena il server è vuoto.", "updateLong": "Aggiornamento in coda: parte appena il server è vuoto."

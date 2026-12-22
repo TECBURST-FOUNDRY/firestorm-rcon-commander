@@ -68,7 +68,7 @@
   },
   "state": { "online": "Online", "connecting": "Łączenie", "offline": "Offline", "auth_failed": "Błędne hasło RCON" },
   "team": { "spectator": "Obserwator" },
-  "badge": { "update": "Aktualizacja" },
+  "badge": { "update": "Nieaktualny" },
   "pending": {
     "restart": "Restart w kolejce", "update": "Aktualizacja w kolejce",
     "restartLong": "Restart w kolejce: uruchomi się, gdy tylko serwer będzie pusty.", "updateLong": "Aktualizacja w kolejce: uruchomi się, gdy tylko serwer będzie pusty."

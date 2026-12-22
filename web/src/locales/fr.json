@@ -68,7 +68,7 @@
   },
   "state": { "online": "En ligne", "connecting": "Connexion", "offline": "Hors ligne", "auth_failed": "Mot de passe RCON incorrect" },
   "team": { "spectator": "Spectateur" },
-  "badge": { "update": "Mise à jour" },
+  "badge": { "update": "Obsolète" },
   "pending": {
     "restart": "Redémarrage en attente", "update": "Mise à jour en attente",
     "restartLong": "Redémarrage en attente : il s'exécute dès que le serveur est vide.", "updateLong": "Mise à jour en attente : elle s'exécute dès que le serveur est vide."

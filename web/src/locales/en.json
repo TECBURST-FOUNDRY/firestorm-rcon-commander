@@ -68,7 +68,7 @@
   },
   "state": { "online": "Online", "connecting": "Connecting", "offline": "Offline", "auth_failed": "Wrong RCON password" },
   "team": { "spectator": "Spectator" },
-  "badge": { "update": "Update" },
+  "badge": { "update": "Outdated" },
   "pending": {
     "restart": "Restart queued", "update": "Update queued",
     "restartLong": "Restart queued: runs as soon as the server is empty.", "updateLong": "Update queued: runs as soon as the server is empty."

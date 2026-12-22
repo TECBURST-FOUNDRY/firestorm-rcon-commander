@@ -68,7 +68,7 @@
   },
   "state": { "online": "ऑनलाइन", "connecting": "जुड़ रहा है", "offline": "ऑफ़लाइन", "auth_failed": "गलत RCON पासवर्ड" },
   "team": { "spectator": "दर्शक" },
-  "badge": { "update": "अपडेट" },
+  "badge": { "update": "पुराना" },
   "pending": {
     "restart": "रीस्टार्ट कतार में", "update": "अपडेट कतार में",
     "restartLong": "रीस्टार्ट कतार में: सर्वर खाली होते ही चलेगा।", "updateLong": "अपडेट कतार में: सर्वर खाली होते ही चलेगा।"

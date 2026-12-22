@@ -68,7 +68,7 @@
   },
   "state": { "online": "在线", "connecting": "连接中", "offline": "离线", "auth_failed": "RCON 密码错误" },
   "team": { "spectator": "观战者" },
-  "badge": { "update": "更新" },
+  "badge": { "update": "旧版本" },
   "pending": {
     "restart": "已排队重启", "update": "已排队更新",
     "restartLong": "已排队重启：服务器无人时立即执行。", "updateLong": "已排队更新：服务器无人时立即执行。"

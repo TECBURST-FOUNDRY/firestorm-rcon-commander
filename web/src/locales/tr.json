@@ -68,7 +68,7 @@
   },
   "state": { "online": "Çevrimiçi", "connecting": "Bağlanıyor", "offline": "Çevrimdışı", "auth_failed": "RCON parolası yanlış" },
   "team": { "spectator": "İzleyici" },
-  "badge": { "update": "Güncelleme" },
+  "badge": { "update": "Güncel değil" },
   "pending": {
     "restart": "Yeniden başlatma sırada", "update": "Güncelleme sırada",
     "restartLong": "Yeniden başlatma sırada: sunucu boşalır boşalmaz çalışır.", "updateLong": "Güncelleme sırada: sunucu boşalır boşalmaz çalışır."
