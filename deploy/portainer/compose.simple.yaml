@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# The simple stack for Portainer's web editor: one container, SQLite, no HTTPS. For a home server or a first try;
+# deploy/portainer/compose.server.yaml is the one for a community that stays online.
+# Paste this whole file into Stacks > Add stack > Web editor. It needs nothing on the host.
+# Under "Environment variables" set:
+#   PANEL_SETUP_CODE   16 or more letters and digits; asked once on first visit, dead after the first account
+# Optional:
+#   ALLOWED_HOSTS      the names or addresses you type in the browser, comma-separated; the list replaces the default,
+#                      so keep localhost,127.0.0.1 in it (default: localhost,127.0.0.1). Example: localhost,127.0.0.1,192.168.1.20
+#   BIND_ADDRESS       127.0.0.1 (default: only this machine) or 0.0.0.0 (the network; plain HTTP, home network only)
+#   PORT               the published port (default 8780)
+#   RCON_COMMANDER_VERSION   pin a release
+name: rcon-commander-simple
+
+services:
+  commander:
+    image: ${RCON_COMMANDER_IMAGE:-ghcr.io/tecburst-foundry/rcon-commander}:${RCON_COMMANDER_VERSION:-latest}
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 512m
+    stop_grace_period: 60s
+    environment:
+      # Go collects garbage harder before the memory limit is reached, instead of being killed at it (about 80 %).
+      GOMEMLIMIT: 400MiB
+      PANEL_SETUP_CODE: ${PANEL_SETUP_CODE:?set PANEL_SETUP_CODE}
+      PANEL_ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8780}:8780"
+    volumes:
+      # The database (SQLite) and the key files: back this volume up while the container is stopped.
+      - data:/data
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "5"}
+
+volumes:
+  data:

@@ -1,0 +1,15 @@
+name: Idea or wish
+description: Suggest something the commander should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do, and what is in the way today?
+      description: What the project is and is not, is in CONTRIBUTING.md.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?

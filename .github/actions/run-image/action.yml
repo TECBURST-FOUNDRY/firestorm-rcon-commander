@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+name: Load the image of this run
+description: >
+  Takes the scanned image that the job `image` handed on (by digest, amd64) and loads it into the container engine of a
+  -run class as rcon-commander:ci. The image is built once per run.
+inputs:
+  digest:
+    description: The digest the job `image` reported.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        DIGEST: ${{ inputs.digest }}
+      run: |
+        [[ $DIGEST == sha256:* ]] || { echo "::error::the job image handed on no digest"; exit 1; }
+        user=$(cat ~/.config/ci-handover/username)
+        crane auth login --insecure "$CI_HANDOVER" -u "$user" --password-stdin < ~/.config/ci-handover/password
+        crane pull --insecure --platform linux/amd64 "$CI_HANDOVER/$user/firestorm-rcon-commander@$DIGEST" "$RUNNER_TEMP/image.tar"
+        docker load -i "$RUNNER_TEMP/image.tar" | tee "$RUNNER_TEMP/loaded"
+        rm "$RUNNER_TEMP/image.tar"
+        docker tag "$(sed -n 's/^Loaded image[^:]*: //p' "$RUNNER_TEMP/loaded" | tail -n 1)" rcon-commander:ci

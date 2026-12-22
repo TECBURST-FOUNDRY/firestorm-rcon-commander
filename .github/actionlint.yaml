@@ -1,0 +1,11 @@
+# Labels of our own runners (TECBURST/ci-runners). The workflows build them with format(), which actionlint cannot
+# check; `make check-runners` does.
+self-hosted-runner:
+  labels: [tecburst-ci-xs, tecburst-ci-s, tecburst-ci-m, tecburst-ci-l, tecburst-ci-m-build, tecburst-ci-s-run, tecburst-ci-m-run]
+# actionlint 1.7.12 (latest) does not know GitHub's self-repository syntax
+# (`uses: $/.github/actions/...`, runner 2.336.0+, github.com) and reports it
+# as an invalid action reference. Drop this once actionlint supports it.
+paths:
+  .github/workflows/*.yml:
+    ignore:
+      - 'specifying action "\$/\.github/actions/[a-z-]+" in invalid format because ref is missing'

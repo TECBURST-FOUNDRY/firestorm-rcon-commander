@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# docker compose up -d      (also: podman compose up -d)
+# Panel on http://localhost:8780. First, put the admin password (12 to 72 bytes)
+# in ./secrets/admin-password without a trailing newline and without leaving it
+# in shell history. The file is mounted as it is, so the container user (65532)
+# must be able to read it: the directory keeps everybody else out.
+#   install -d -m 700 secrets
+#   read -rsp 'Admin password: ' pw; printf %s "$pw" > secrets/admin-password; unset pw
+#   chmod 444 secrets/admin-password
+# It is read only on a fresh install; the user is "admin".
+# Pin RCON_COMMANDER_VERSION to a release in production.
+name: rcon-commander
+services:
+  rcon-commander:
+    image: ghcr.io/tecburst-foundry/rcon-commander:${RCON_COMMANDER_VERSION:-latest}
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 256m
+    ports:
+      # Localhost only. Put a TLS reverse proxy in front for remote access, or
+      # publish on a LAN address and list its name in PANEL_ALLOWED_HOSTS.
+      - "127.0.0.1:8780:8780"
+    secrets:
+      - admin_password
+    environment:
+      # Go collects garbage harder before the memory limit is reached, instead of being killed at it (about 80 %).
+      GOMEMLIMIT: 200MiB
+      PANEL_INITIAL_ADMIN_PASSWORD_FILE: /run/secrets/admin_password
+    # Default hosts: localhost, 127.0.0.1, ::1. Behind a public name the list
+    # replaces the default, so keep localhost in it:
+    #   PANEL_ALLOWED_HOSTS: localhost,127.0.0.1,rcon.example.com
+    #   PANEL_TRUSTED_PROXY: 172.18.0.0/16   # the reverse proxy, if there is one
+    volumes:
+      # A named volume is created owned by the image's user. A bind mount must
+      # be owned by 65532 already: chown 65532:65532 ./data
+      - data:/data
+secrets:
+  admin_password:
+    file: ./secrets/admin-password
+volumes:
+  data:

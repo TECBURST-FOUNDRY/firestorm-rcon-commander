@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/security/policy
+    about: Please do not open a public issue. The security policy says how to report it privately.
+  - name: Getting started and setup help
+    url: https://github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/blob/main/docs/getting-started.md
+    about: The guide for running the commander at home, step by step.

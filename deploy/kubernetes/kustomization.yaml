@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# kubectl apply -k deploy/kubernetes             the base: SQLite on a PersistentVolumeClaim
+# kubectl apply -k deploy/kubernetes/overlays/postgres   the same on PostgreSQL (overlays/postgres-cnpg: with CloudNativePG)
+# The files are in base/ so that the overlays can build on them. Version, namespace and labels: base/kustomization.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - base

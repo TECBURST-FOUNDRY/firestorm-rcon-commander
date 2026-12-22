@@ -1,0 +1,93 @@
+name: Release
+
+# A tag vX.Y.Z on a commit of main that a run of ci.yml tested completely: build once, attach
+# the archives (zip for Windows, tar.gz for Linux) + SHA256SUMS to the GitHub release (created as a draft if missing), and
+# give the container image that ci.yml already built, scanned and pushed under this
+# commit's SHA its release tags. Nothing is rebuilt.
+# Build provenance attestations are not used yet. On a private repository they need
+# GitHub Enterprise Cloud, which this plan does not include.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ${{ format('{0}-m', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 20
+    permissions:
+      contents: write   # release assets
+      actions: read     # look up the CI run of the commit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tag is a release tag on main with green CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::$TAG is not a SemVer tag"; exit 1; }
+          [[ $TAG == "v$(cat VERSION)" ]] || { echo "::error::$TAG does not match the file VERSION ($(cat VERSION))"; exit 1; }
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA is not on main"; exit 1; }
+          # dev checks only what changed: a release needs the run that checked everything (main makes it)
+          python3 scripts/ci_plan.py full-run "$SHA"
+      - uses: $/.github/actions/setup-go
+      - uses: $/.github/actions/setup-web
+      # The same target a developer runs: UI once, then every platform, archives and SHA256SUMS in dist/.
+      - name: Build and package
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          make dist VERSION="$TAG"
+          cat dist/SHA256SUMS
+          (cd dist && sha256sum --check SHA256SUMS)
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 \
+            || gh release create "$TAG" -R "$REPO" --draft --verify-tag --title "$TAG" --generate-notes
+          gh release upload "$TAG" -R "$REPO" --clobber dist/*.tar.gz dist/*.zip dist/SHA256SUMS
+
+  # :<version>, :<major.minor> and :latest point at the image of this commit,
+  # which ci.yml built, tested and scanned. A pre-release gets :<version> only.
+  image:
+    needs: release   # tag is on main and CI was green for this commit
+    runs-on: ${{ format('{0}-xs', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write   # add tags to ghcr.io/tecburst-foundry/rcon-commander
+    env:
+      IMAGE: ghcr.io/tecburst-foundry/rcon-commander
+    steps:
+      # crane and Trivy read the same login; no Docker daemon
+      - name: Registry login
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$GH_TOKEN" | crane auth login ghcr.io -u "$ACTOR" --password-stdin
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/promote-image
+        with:
+          image: ${{ env.IMAGE }}
+          tag: ${{ github.ref_name }}
+          sha: ${{ github.sha }}

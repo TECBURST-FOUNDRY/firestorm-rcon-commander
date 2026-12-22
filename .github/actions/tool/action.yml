@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+name: Install a pinned tool
+description: >
+  Downloads the ready-made binary of one tool, checks its SHA-256 and puts it on the PATH of the job. The versions of
+  all tools stand here, once. Needs neither root nor Docker. Dependabot does not read them: a version and its checksum
+  (the `digest` GitHub shows for a release file) are changed together.
+inputs:
+  name:
+    description: actionlint, zizmor, hadolint, kubeconform, kubectl or trivy.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+      run: | # zizmor: ignore[github-env] a fixed folder of this job, no input in it
+        gh=https://github.com
+        case $NAME in
+          actionlint) url=$gh/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+            sha=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 ;;
+          zizmor) url=$gh/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz
+            sha=3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43 ;;
+          hadolint) url=$gh/hadolint/hadolint/releases/download/v2.17.0/hadolint-linux-x86_64
+            sha=f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3 ;;
+          kubeconform) url=$gh/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+            sha=9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883 ;;
+          kubectl) url=https://dl.k8s.io/release/v1.37.0/bin/linux/amd64/kubectl
+            sha=6129359f4e1f3848a5572ccb0b26cf28b8ca08cef38c95a765b2f64a2c961a2f ;;
+          trivy) url=$gh/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+            sha=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 ;;
+          *) echo "::error::no version of $NAME is pinned here"; exit 1 ;;
+        esac
+        bin="$RUNNER_TEMP/tools"; mkdir -p "$bin"
+        file="$RUNNER_TEMP/$NAME.download"
+        curl -fsSL --retry 5 --retry-all-errors -o "$file" "$url"
+        echo "$sha  $file" | sha256sum -c -
+        case $url in
+          *.tar.gz) mkdir "$file.d"; tar -xzf "$file" -C "$file.d"; mv "$(find "$file.d" -type f -name "$NAME" | head -n 1)" "$bin/$NAME" ;;
+          *) mv "$file" "$bin/$NAME" ;;
+        esac
+        chmod +x "$bin/$NAME"
+        echo "$bin" >> "$GITHUB_PATH"

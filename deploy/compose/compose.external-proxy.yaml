@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# Use it with compose.server.yaml when Traefik or nginx already runs on the machine: the stack then starts without
+# Caddy. In .env: COMPOSE_FILE=compose.server.yaml:compose.external-proxy.yaml
+#
+# Traefik: the commander joins the network Traefik watches (PROXY_NETWORK, default "proxy", made by you) and
+# carries the labels below. Traefik streams server-sent events without buffering.
+# nginx on the same machine: the commander is published on 127.0.0.1:8780 (nginx's address: see PROXY_TRUSTED);
+# the server block is deploy/nginx/rcon-commander.conf.
+# Either way the proxy sends the Host name and X-Forwarded-For; PANEL_TRUSTED_PROXY names the proxy and nothing else.
+services:
+  caddy:
+    # Only started when somebody asks for this profile: never.
+    profiles: [never]
+  commander:
+    environment:
+      # Traefik: its address in PROXY_NETWORK. nginx on the host: the address the commander sees it from (the
+      # gateway of the edge network, EDGE_PREFIX.1) .
+      PANEL_TRUSTED_PROXY: ${PROXY_TRUSTED:?set PROXY_TRUSTED in .env to the address of your proxy}
+    ports:
+      # For nginx on the host. Delete the two lines when Traefik is the proxy.
+      - "127.0.0.1:8780:8780"
+    networks:
+      - proxy
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${PROXY_NETWORK:-proxy}
+      traefik.http.routers.rcon-commander.rule: Host(`${DOMAIN}`)
+      traefik.http.routers.rcon-commander.entrypoints: websecure
+      traefik.http.routers.rcon-commander.tls.certresolver: ${TRAEFIK_CERT_RESOLVER:-letsencrypt}
+      traefik.http.services.rcon-commander.loadbalancer.server.port: "8780"
+networks:
+  proxy:
+    name: ${PROXY_NETWORK:-proxy}
+    external: true

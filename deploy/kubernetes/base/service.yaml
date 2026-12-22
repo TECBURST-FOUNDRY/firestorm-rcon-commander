@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+apiVersion: v1
+kind: Service
+metadata:
+  name: rcon-commander
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: rcon-commander
+  ports:
+    - name: http
+      port: 8780
+      targetPort: http

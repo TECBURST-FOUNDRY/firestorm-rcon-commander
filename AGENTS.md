@@ -1,0 +1,39 @@
+# Firestorm RCON Commander — working rules
+
+The Firestorm RCON Commander is a web panel for many Firestorm dedicated servers: one Go binary
+(`cmd/rcon-commander`, `internal/...`) with an embedded Vue 3 + TypeScript UI (`web/`).
+Design: `docs/design.md`. API contract: `docs/api.md` (change it together with
+`internal/api` and `web/src/api`).
+
+## Rules
+
+- `VERSION` holds the number of the newest or next release. The pull request that prepares a release raises it, so the image of that commit already carries the number; `release.yml` refuses a tag that differs from it.
+- Branches: `feature/...` -> PR into `dev` -> squash on green CI. `main` is
+  production; `dev` -> `main` only by fast-forward. Signed commits.
+- CI (`.github/workflows/ci.yml`) runs only what a change can break and nothing twice; `scripts/ci_plan.py` decides, its self-test runs in every CI run. A new job, a new folder, or a test that reads a file outside its package goes into its tables. `main` runs everything once per commit, and a release needs that run. Jobs run on our own runners (`make check-runners`), on the smallest class that fits; an exception says why on its `runs-on` line. Tools and their checksums: `.github/actions/tool`.
+- Go: standard library first. Allowed deps: `modernc.org/sqlite`, `github.com/jackc/pgx/v5` (PostgreSQL as the other database, through `database/sql`; `docs/database.md`),
+  `golang.org/x/crypto`, `golang.org/x/sys` (the lock of the data folder on Windows), `github.com/coreos/go-oidc/v3` and `golang.org/x/oauth2` (login providers; go-jose comes with go-oidc), `github.com/go-webauthn/webauthn` (passkeys; the spec names it), `rsc.io/qr` (the QR code of the enrolment, made locally), `go.yaml.in/yaml/v3` (the configuration file; MIT/Apache-2.0, already part of the module graph through the passkey library; only its node tree is used, so every error has a line and column). TOTP is written with the standard library; `github.com/descope/virtualwebauthn` is for tests only. Anything else needs a reason in the PR.
+- `gofmt`, `go vet ./...`, `go test ./...` must pass. Tests next to the code;
+  real game log lines live in `internal/gamelog/testdata/`.
+- UI: every user-facing string goes through vue-i18n; keys in
+  `web/src/locales/en.json` first, then every other locale file (13, listed
+  in `web/src/i18n/languages.json`; all always complete, with the plural forms
+  of the language; `npm run i18n:check` fails on missing keys). Only `en` is in
+  the initial bundle, the others load on demand.
+- The API returns error codes, never sentences (see `docs/api.md`).
+- Sensitive player data (IP, HWID, UUID, SteamID) is rendered only through
+  the `Sensitive` component or the text masker, so privacy mode covers it.
+- Phone first: check every screen at 375 px and 414 px wide, then at 1440 px. Layout rules, sizes and building blocks (`.list`, `FilterSheet`, `usePicked`): `docs/design.md`, "Layout".
+- CSS classes of our own go into `@layer components`, resets into `@layer base`: unlayered CSS beats every Tailwind utility.
+- Every route is registered through `Server.route` with its permission and scope source (`internal/api/authz.go`); a test fails on any other registration. Identifiers go to a principal only with `players.view_identifiers` on that server, else as opaque keys (`internal/privacy`).
+- Every query runs on both databases (SQLite and PostgreSQL): one SQL text, `?` markers, `RETURNING id` (`store.InsertID`) instead of `LastInsertId`, `store.IsUnique` instead of matching an error text, `st.JSONEach` where SQLite has `json_each`; no `rowid`, no `INSERT OR`, no SQLite-only functions. A database error is never read as "none", "off" or "first start": decide with the `...Err` variant (`Store.SettingErr`, `UserOfErr`, `HasSecondFactorErr`) and let the API answer 503 `internal` (`writeInternal`). Tests open databases through `storetest.Open`; `storetest.Fail`/`FailTable` make exactly one lookup fail, `FailNth`/`FailNthTable` the nth one only (the others pass), `FailRows` a read that breaks halfway, `FailCommit` a commit whose answer is lost, `Hang` a database that does not answer (a statement with a deadline ends at it), `PauseAfter` a read whose answer is held back while the test changes something. Free text of players and requests goes through `store.CleanText` before it is stored (NUL and invalid UTF-8 are refused by PostgreSQL). Nothing waits for the database without a deadline (`internal/store/pgdriver.go`); enforcing a ban never waits for it.
+- Never log or return RCON passwords, the admin password or session tokens.
+
+## Commands
+
+- `make dev` — Go API on :8790 + Vite dev server with proxy
+- `make build` — UI build, then `go build` with the UI embedded -> `bin/rcon-commander`
+- `make go-test-postgres` — the Go tests on PostgreSQL (needs `PANEL_TEST_DATABASE_URL`, a throwaway database)
+- `make deploy-check` — the deployment files (needs hadolint, kubectl and docker compose; no cluster); `make stack-test` and `make k8s-test` run them for real (Docker, kind): CI does both when their inputs change and on `main`
+- `make licenses` — writes `THIRD_PARTY_LICENSES.md` after a dependency changed (`make licenses-check` in CI)
+- `make test` — Go tests, UI type check, unit tests, i18n check

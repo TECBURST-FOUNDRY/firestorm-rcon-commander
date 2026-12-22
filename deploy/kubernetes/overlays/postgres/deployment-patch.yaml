@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rcon-commander
+spec:
+  template:
+    spec:
+      containers:
+        - name: rcon-commander
+          env:
+            # The URL holds the password: a file from a Secret, never a value in the manifest.
+            - name: PANEL_DATABASE_URL_FILE
+              value: /run/secrets/rcon-commander-database/url
+          volumeMounts:
+            - name: database-url
+              mountPath: /run/secrets/rcon-commander-database
+              readOnly: true
+      volumes:
+        - name: database-url
+          secret:
+            secretName: rcon-commander-database
+            defaultMode: 0440 # readable through fsGroup

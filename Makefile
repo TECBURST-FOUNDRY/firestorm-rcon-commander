@@ -1,0 +1,134 @@
+.PHONY: dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners deploy-check stack-test k8s-test ci
+
+# One entrypoint per check: CI calls exactly these targets (.github/workflows/ci.yml).
+
+# Version stamped into the binary: the tag on release builds, else tag-commits-hash.
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+
+# API on :8790 plus the Vite dev server (proxy to the API) when the UI exists.
+dev:
+	mkdir -p data
+	@if [ -f web/package.json ]; then npm --prefix web run dev & fi; \
+	go run ./cmd/rcon-commander -listen 127.0.0.1:8790 -data ./data
+
+# The platforms of a release (os/arch). Built without cgo: the program is pure Go. Windows gets a zip, the others a tar.gz.
+TARGETS ?= linux/amd64 linux/arm64 windows/amd64
+LDFLAGS = -s -w -X main.version=$(VERSION)
+
+# UI build (only when web/package.json exists).
+ui:
+	@if [ -f web/package.json ]; then npm --prefix web ci && npm --prefix web run build; fi
+
+# The binary with the UI embedded, for this computer.
+build: ui
+	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/rcon-commander ./cmd/rcon-commander
+
+# Proof that every release platform still compiles (go build only, nothing is written). CI runs it on every change.
+build-targets:
+	@set -e; for t in $(TARGETS); do \
+		echo "go build $$t"; \
+		CGO_ENABLED=0 GOOS=$${t%/*} GOARCH=$${t#*/} go build -trimpath -ldflags "$(LDFLAGS)" -o /dev/null ./cmd/rcon-commander; \
+	done
+
+# The release downloads: one archive per target in dist/ plus SHA256SUMS. release.yml and developers run this same
+# target, with the flags and the version stamp of `make build`. When web/dist is current, skip the UI build: make -o ui dist
+dist: ui licenses-check
+	@set -e; mkdir -p dist/bin; rm -f dist/*.zip dist/*.tar.gz dist/SHA256SUMS; for t in $(TARGETS); do \
+		os=$${t%/*}; arch=$${t#*/}; exe=rcon-commander; if [ "$$os" = windows ]; then exe=rcon-commander.exe; fi; \
+		echo "build $$t"; \
+		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags "$(LDFLAGS)" -o dist/bin/$$os-$$arch/$$exe ./cmd/rcon-commander; \
+		go run ./scripts/dist pack -version "$(VERSION)" -os $$os -arch $$arch -bin dist/bin/$$os-$$arch/$$exe -out dist; \
+	done
+	rm -r dist/bin
+	go run ./scripts/dist sums -out dist
+
+# THIRD_PARTY_LICENSES.md: the licence texts of the Go modules linked into the program, of the Go standard library and of
+# the npm packages in the UI bundle (scripts/licenses). It reads web/node_modules: run `npm --prefix web ci` first.
+licenses:
+	go run ./scripts/licenses
+
+# Fails when THIRD_PARTY_LICENSES.md is not what `make licenses` writes now (a dependency was added, removed or updated).
+licenses-check:
+	go run ./scripts/licenses -check
+
+test:
+	go vet ./...
+	go test -race ./...
+	@if [ -f web/package.json ]; then npm --prefix web run typecheck && npm --prefix web test && npm --prefix web run i18n:check; fi
+
+fmt:
+	gofmt -w cmd internal web
+
+vet:
+	go vet ./...
+
+fmt-check:
+	@test -z "$$(gofmt -l cmd internal web)" || { gofmt -l cmd internal web; echo "gofmt: files above need formatting"; exit 1; }
+
+# PACKAGES: what to test; CI passes the packages a change can break (scripts/ci_plan.py packages).
+PACKAGES ?= ./...
+RACE ?= -race
+go-test:
+	go test $(RACE) $(PACKAGES)
+
+# The same suite on PostgreSQL 15 or later: every test directory gets its own schema in the database of
+# PANEL_TEST_DATABASE_URL (a throwaway database; the tests drop what they make).
+go-test-postgres:
+	@test -n "$$PANEL_TEST_DATABASE_URL" || { echo "go-test-postgres: set PANEL_TEST_DATABASE_URL, e.g. postgres://user:password@127.0.0.1:5432/rcon_test?sslmode=disable"; exit 1; }
+	go test $(RACE) $(PACKAGES)
+
+# Typecheck, unit tests and the i18n key check of the UI (no build; `make build` builds it).
+web-check:
+	npm --prefix web run typecheck
+	npm --prefix web test
+	npm --prefix web run i18n:check
+
+# Vulnerable dependencies reachable from this code (Go) and shipped UI packages (npm).
+vuln:
+	go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+	npm --prefix web audit --omit=dev --audit-level=high
+
+# Every non-local action is pinned to a full commit SHA.
+check-pins:
+	@bad="$$(grep -rnE 'uses: [^./][^@]*@' .github/workflows .github/actions | grep -vE '@[0-9a-f]{40}( |$$)' || true)"; \
+	if [ -n "$$bad" ]; then echo "unpinned actions:"; echo "$$bad"; exit 1; fi
+
+# Every job runs on our own runners. An exception says why on the same line ("# hosted: ...").
+check-runners:
+	python3 scripts/ci_plan.py runners
+
+# The container image and its deployment files: Dockerfile lint, the Kubernetes
+# base and its overlays rendered and validated against the API schema (the CloudNativePG
+# Cluster is a custom resource: skipped by name), the Compose and Portainer files, the
+# example configuration file. Needs hadolint, kubectl and docker compose; the image itself is
+# built by CI.
+KUBERNETES_VERSION ?= 1.37.0
+# a kubeconform on the PATH is used (CI installs the same version), else it is built
+KUBECONFORM = $(shell command -v kubeconform || echo go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0) -strict -summary -kubernetes-version $(KUBERNETES_VERSION)
+deploy-check:
+	hadolint Dockerfile
+	kubectl kustomize deploy/kubernetes | $(KUBECONFORM) -
+	@set -e; for o in postgres postgres-cnpg; do \
+		echo "overlay $$o"; \
+		kubectl kustomize deploy/kubernetes/overlays/$$o | $(KUBECONFORM) -skip Cluster -; \
+	done
+	$(KUBECONFORM) deploy/kubernetes/examples
+	docker compose -f deploy/compose/compose.yaml config -q
+	DOMAIN=rcon.example.org docker compose --project-directory deploy/compose -f deploy/compose/compose.server.yaml config -q
+	DOMAIN=rcon.example.org PROXY_TRUSTED=172.18.0.5 docker compose --project-directory deploy/compose -f deploy/compose/compose.server.yaml -f deploy/compose/compose.external-proxy.yaml config -q
+	DOMAIN=rcon.example.org POSTGRES_PASSWORD=x PANEL_SETUP_CODE=x docker compose -f deploy/portainer/compose.server.yaml config -q
+	PANEL_SETUP_CODE=x docker compose -f deploy/portainer/compose.simple.yaml config -q
+	go run ./scripts/stacktest/checkconfig deploy/config.example.yaml
+
+# The server stack of deploy/compose, the Portainer stacks and the backup and restore of docs/server-setup.md,
+# run for real: needs Docker. Builds the image from this checkout (or uses STACKTEST_IMAGE). Every check is a line
+# in the log; see scripts/stacktest.
+stack-test:
+	go test -tags stacktest -count=1 -timeout 14m -v -run 'TestServerStack|TestPortainer' ./scripts/stacktest
+
+# The postgres overlay on a kind cluster with Pod Security restricted: needs Docker, kind and kubectl.
+k8s-test:
+	go test -tags stacktest -count=1 -timeout 14m -v -run 'TestKubernetes' ./scripts/stacktest
+
+# What CI runs for a change that touches everything.
+ci: fmt-check vet go-test web-check licenses-check build

@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+# Default deny for the pod, then only what the panel needs. Needs a CNI that
+# enforces NetworkPolicy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rcon-commander
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: rcon-commander
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # The web UI and API. Narrow "from" to your ingress controller's namespace:
+    #   - from:
+    #       - namespaceSelector:
+    #           matchLabels: { kubernetes.io/metadata.name: ingress-nginx }
+    - ports:
+        - { protocol: TCP, port: 8780 }
+  egress:
+    # DNS
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    # RCON to the game servers. Add the port of every server and, where you can,
+    # an ipBlock for the hosts they run on.
+    - ports:
+        - { protocol: TCP, port: 7777 }
+    # HTTPS for the game version manifest
+    - ports:
+        - { protocol: TCP, port: 443 }

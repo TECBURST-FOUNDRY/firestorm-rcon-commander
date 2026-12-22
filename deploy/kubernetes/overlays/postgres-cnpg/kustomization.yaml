@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# The postgres overlay with the database made by CloudNativePG (the operator must be installed):
+#   kubectl apply -k deploy/kubernetes/overlays/postgres-cnpg
+# The operator makes the Secret `rcon-pg-app` for the owner of the database; its key `uri` is the connection
+# URL, so no password passes through you. Nothing to create by hand, but the namespace first
+# (kubectl apply -f deploy/kubernetes/namespace.yaml) and the admin password secret of the base.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../postgres
+  - cluster.yaml
+patches:
+  # The URL comes from the operator's Secret instead of `rcon-commander-database`.
+  - target: {kind: Deployment, name: rcon-commander}
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: rcon-commander
+      spec:
+        template:
+          spec:
+            volumes:
+              - name: database-url
+                secret:
+                  secretName: rcon-pg-app
+                  items:
+                    - {key: uri, path: url}
+# The egress rule of ../postgres lets the pod reach TCP 5432 anywhere; to narrow it to the database pods, replace
+# it with a rule to `podSelector: {matchLabels: {cnpg.io/cluster: rcon-pg}}`.

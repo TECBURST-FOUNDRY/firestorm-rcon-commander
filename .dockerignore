@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# The build context holds only what the Dockerfile copies: go.mod, go.sum, cmd,
+# internal, web and the licence files. The rest stays out of the context and out of the cache key.
+*
+!go.mod
+!go.sum
+!cmd
+!internal
+!web
+!LICENSE
+!THIRD_PARTY_LICENSES.md
+web/node_modules
+web/dist
+**/*_test.go
+**/testdata

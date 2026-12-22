@@ -1,0 +1,16 @@
+/bin/
+/data/
+.codegraph/
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+*.db
+*.db-wal
+*.db-shm
+.env
+
+# Local git worktrees
+.worktrees/
+/dist/
+/cmd/rcon-commander/rcon-commander
+/cmd/rcon-commander/rcon-commander.exe

@@ -1,0 +1,44 @@
+name: Something does not work
+description: Report a bug in the commander
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public.** Remove IP addresses, hardware IDs (HWID), UUIDs, Steam IDs, passwords and tokens from everything you paste. Private mode (the eye) hides player identifiers in screenshots.
+        For a security problem use the [security policy](https://github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/security/policy) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the steps that lead to it.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The window shows it at the start, or run `rcon-commander -version`.
+      placeholder: v0.3.0
+    validations:
+      required: true
+  - type: dropdown
+    id: runs
+    attributes:
+      label: How does the commander run?
+      options: [Windows download, Linux download, Docker or Podman, Portainer, Kubernetes, Built from source]
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: From the window or the container log, without player identifiers.
+      render: text
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Before you send it
+      options:
+        - label: I removed player identifiers, passwords and tokens.
+          required: true

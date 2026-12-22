@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+# Example, not part of the base. Adjust host, class and issuer, then:
+#   kubectl apply -n rcon-commander -f deploy/kubernetes/examples/ingress.yaml
+# and set on the Deployment (env), for example with a patch in your own overlay:
+#   PANEL_PUBLIC_URL=https://rcon.example.com        (login with Authentik or Discord needs it)
+#   PANEL_ALLOWED_HOSTS=localhost,127.0.0.1,::1,rcon-commander,rcon-commander.rcon-commander.svc,rcon.example.com
+#   PANEL_TRUSTED_PROXY=<CIDR of the ingress controller pods>
+# Without -trusted-proxy every client looks like the ingress controller, so the
+# login rate limit locks everyone out together.
+# Live log and chat stream over /api/events (SSE): keep response buffering off, and the read timeout long
+# (the commander sends a comment line every 20 s, so a timeout of one minute would also do).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rcon-commander
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [rcon.example.com]
+      secretName: rcon-commander-tls
+  rules:
+    - host: rcon.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rcon-commander
+                port:
+                  name: http

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# The base on PostgreSQL: kubectl apply -k deploy/kubernetes/overlays/postgres
+# Before it, a Secret `rcon-commander-database` with the key `url` (postgres://user:password@host:5432/database)
+# in the namespace: made from the terminal, sealed (Sealed Secrets, SOPS) or synced (External Secrets), see
+# examples/database-secret.yaml and docs/server-setup.md. The pod does not start without it.
+#
+# What does not change: replicas stay 1 (logins, bans and open streams are held in memory, and one commander
+# takes the lock on the database), and the PersistentVolumeClaim stays: the key files for second-factor and
+# provider secrets live on it, also with PostgreSQL. Back them up with the database.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+patches:
+  - path: deployment-patch.yaml
+    target: {kind: Deployment, name: rcon-commander}
+  # Egress to PostgreSQL. Narrow it to the pods or the address of your database (a podSelector or ipBlock).
+  - target: {kind: NetworkPolicy, name: rcon-commander}
+    patch: |-
+      - op: add
+        path: /spec/egress/-
+        value:
+          ports:
+            - {protocol: TCP, port: 5432}

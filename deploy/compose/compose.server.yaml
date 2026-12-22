@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# The server stack: the commander, PostgreSQL and Caddy with HTTPS from Let's Encrypt.
+# Steps and background: docs/server-setup.md. In a folder with this file and .env.example:
+#
+# 1. cp .env.example .env, then set DOMAIN in .env (read the rest of the file: every value is explained).
+# 2. Make the secrets, each one a file that only you can enter the folder of:
+#
+# begin: setup
+#   mkdir -m 700 secrets
+#   db=$(openssl rand -hex 24)
+#   printf %s "$db" > secrets/postgres-password
+#   printf 'postgres://rcon:%s@postgres:5432/rcon?sslmode=disable' "$db" > secrets/database-url
+#   printf %s "$(openssl rand -hex 12)" > secrets/setup-code
+#   unset db
+#   chmod 444 secrets/*   # the containers run as other users and must read them; the folder (700) keeps everybody else out
+# end: setup
+#
+# 3. docker compose up -d
+# 4. Open https://<DOMAIN>, enter the setup code (cat secrets/setup-code) and make the first account.
+#    The code is dead after that. Nothing secret is in .env or in the environment.
+# The same Caddyfile text is in deploy/portainer/compose.server.yaml: change both together.
+name: rcon-commander
+
+services:
+  postgres:
+    image: public.ecr.aws/docker/library/postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    restart: unless-stopped
+    user: "70:70"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 200
+    mem_limit: 1g
+    environment:
+      POSTGRES_USER: rcon
+      POSTGRES_DB: rcon
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    tmpfs:
+      - /tmp
+      - /run/postgresql:mode=1777   # no uid= here: Podman does not know it
+    volumes:
+      # PostgreSQL 18 keeps its version folder below this path.
+      - postgres:/var/lib/postgresql
+    networks: [db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rcon -d rcon"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 15s
+    logging: &logging
+      driver: json-file
+      options: {max-size: 10m, max-file: "5"}
+
+  commander:
+    image: ${RCON_COMMANDER_IMAGE:-ghcr.io/tecburst-foundry/rcon-commander}:${RCON_COMMANDER_VERSION:-latest}
+    restart: unless-stopped
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 512m
+    # A commander on a hanging database needs up to 45 s to stop.
+    stop_grace_period: 60s
+    # PostgreSQL has to be healthy first; the commander also waits up to 60 s by itself.
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      # Go collects garbage harder before the memory limit is reached, instead of being killed at it (about 80 %).
+      GOMEMLIMIT: 400MiB
+      PANEL_DATABASE_URL_FILE: /run/secrets/database_url
+      PANEL_SETUP_CODE_FILE: /run/secrets/setup_code
+      # What the browser sees: the login with Discord or Authentik builds its redirect address from it.
+      PANEL_PUBLIC_URL: https://${DOMAIN:?set DOMAIN in .env}
+      # The list replaces the default: localhost is for the proxy's health check.
+      PANEL_ALLOWED_HOSTS: localhost,127.0.0.1,${DOMAIN}
+      # Only the proxy (its fixed address on the edge network) is believed about the client address.
+      PANEL_TRUSTED_PROXY: ${EDGE_PREFIX:-10.190.77}.2
+    secrets: [database_url, setup_code]
+    volumes:
+      # The key files (second-factor and provider secrets) live here, also with PostgreSQL: back them up with the database.
+      - data:/data
+    networks: [edge, db]
+    logging: *logging
+
+  caddy:
+    image: public.ecr.aws/docker/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    read_only: true
+    # Root inside, but nothing besides binding ports 80 and 443.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 200
+    mem_limit: 256m
+    depends_on:
+      commander: {condition: service_started}
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:80:80"
+      - "${BIND_ADDRESS:-0.0.0.0}:443:443"
+      - "${BIND_ADDRESS:-0.0.0.0}:443:443/udp"
+    tmpfs: [/tmp]
+    volumes:
+      - caddy_data:/data   # the certificates: keep, or Let's Encrypt limits are hit
+      - caddy_config:/config
+    # The Caddyfile is a variable, written to /tmp at the start: a file from `configs` cannot be put into a
+    # read-only container, and a mounted file would not work in Portainer's web editor.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - printf '%s\n' "$$CADDYFILE" > /tmp/Caddyfile && exec caddy run --config /tmp/Caddyfile --adapter caddyfile
+    environment:
+      CADDYFILE: |
+        {
+        	admin off
+        }
+        ${DOMAIN} {
+        	# No buffering and no timeout: the live log is a stream that stays open.
+        	reverse_proxy commander:8780 {
+        		flush_interval -1
+        	}
+        }
+        # Health check of the container itself; nothing reaches this port from outside.
+        :8081 {
+        	bind 127.0.0.1
+        	rewrite * /api/health
+        	reverse_proxy commander:8780 {
+        		header_up Host localhost
+        	}
+        }
+    networks:
+      edge:
+        ipv4_address: ${EDGE_PREFIX:-10.190.77}.2
+    # The commander through the proxy, from inside: unhealthy when either is down.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    logging: *logging
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres-password
+  database_url:
+    file: ./secrets/database-url
+  setup_code:
+    file: ./secrets/setup-code
+
+networks:
+  # The proxy and the commander; the only network with a way out (game servers, login providers, updates).
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_PREFIX:-10.190.77}.0/24
+          # containers without a fixed address get one from the upper half: .2 is the proxy's
+          ip_range: ${EDGE_PREFIX:-10.190.77}.128/25
+  # The commander and the database; no way in, no way out.
+  db:
+    internal: true
+
+volumes:
+  data:
+  postgres:
+  caddy_data:
+  caddy_config:

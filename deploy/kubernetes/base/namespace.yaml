@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: rcon-commander
+  labels:
+    # The pod meets the "restricted" Pod Security Standard.
+    pod-security.kubernetes.io/enforce: restricted

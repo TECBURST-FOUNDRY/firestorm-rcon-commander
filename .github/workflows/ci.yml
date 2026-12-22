@@ -1,0 +1,465 @@
+name: CI
+
+# One pipeline that checks only what a change can break, and nothing twice. scripts/ci_plan.py decides (rules, reasons
+# and self-test there):
+#   pull request  the jobs whose inputs changed, and of the Go tests only the packages the change reaches
+#   dev           nothing that the pull request already tested with exactly this content; else the changed paths.
+#                 The image is published.
+#   main          everything, once per commit, before a release can be made from it
+# ci-ok is the single check to require.
+#
+# Runners: our own (TECBURST/ci-runners), each job on the smallest class that fits. They have no Docker daemon and no
+# root. The repository variable CI_RUNNER switches the label prefix, deliberately. One exception: k8s-test (kind needs
+# a privileged Docker) runs on GitHub's machines, only when the Kubernetes files change and before a release.
+# Pull requests from forks run on GitHub's machines, without the jobs that need our image builder (ci_plan.py); what
+# they leave out runs on dev. This is no protection against a fork that edits this file: that is the approval every
+# outside contributor needs before a run starts (Settings > Actions). Read the change to .github before approving.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [dev, main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/tecburst-foundry/rcon-commander   # lowercase: the registry name
+
+# A new push to a pull request replaces its run. Every push to dev and main gets its own: GitHub keeps one waiting run
+# per group, and a run pushed out of the queue would leave its change untested and unpublished.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-xs', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      workflows: ${{ steps.plan.outputs.workflows }}
+      lint: ${{ steps.plan.outputs.lint }}
+      go-test: ${{ steps.plan.outputs.go-test }}
+      go-test-postgres: ${{ steps.plan.outputs.go-test-postgres }}
+      web-test: ${{ steps.plan.outputs.web-test }}
+      build: ${{ steps.plan.outputs.build }}
+      deploy-check: ${{ steps.plan.outputs.deploy-check }}
+      image: ${{ steps.plan.outputs.image }}
+      stack-test: ${{ steps.plan.outputs.stack-test }}
+      k8s-test: ${{ steps.plan.outputs.k8s-test }}
+      publish: ${{ steps.plan.outputs.publish }}
+      warm: ${{ steps.plan.outputs.warm }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2   # the change is the difference to the first parent
+          persist-credentials: false
+      - name: The rules hold
+        run: python3 scripts/ci_plan.py --self-test
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          BEFORE: ${{ github.event.before }}
+          PR: ${{ github.event.pull_request.number }}
+          FORK: ${{ github.event.pull_request.head.repo.fork }}
+        run: python3 scripts/ci_plan.py plan
+
+  lint:
+    name: lint
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-m', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-go
+      - name: gofmt
+        run: make fmt-check
+      - name: go vet
+        run: make vet
+      - if: needs.changes.outputs.workflows == 'true'
+        uses: $/.github/actions/tool
+        with:
+          name: actionlint
+      - if: needs.changes.outputs.workflows == 'true'
+        uses: $/.github/actions/tool
+        with:
+          name: zizmor
+      - name: actionlint
+        if: needs.changes.outputs.workflows == 'true'
+        run: actionlint
+      - name: pinned actions, own runners
+        if: needs.changes.outputs.workflows == 'true'
+        run: make check-pins check-runners
+      - name: zizmor
+        if: needs.changes.outputs.workflows == 'true'
+        run: zizmor --offline --format=github --min-severity medium .github
+
+  go-test:
+    name: go-test
+    needs: changes
+    if: needs.changes.outputs.go-test == 'true'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-l', vars.CI_RUNNER || 'tecburst-ci') }} # race detector: peak 1832 MiB on m, too close to its 2 GiB
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: $/.github/actions/setup-go
+      - name: Packages the change can break
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          MODE: ${{ needs.changes.outputs.mode }}
+        run: python3 scripts/ci_plan.py packages > "$RUNNER_TEMP/packages" && cat "$RUNNER_TEMP/packages"
+      - name: go test
+        run: |
+          mapfile -t p < "$RUNNER_TEMP/packages"
+          [[ ${p[0]:-} ]] || { echo "::notice::no package with tests is reached"; exit 0; }
+          make go-test PACKAGES="${p[*]}"
+
+  # The packages with a database once more on PostgreSQL (the test helper makes one schema per test directory, see
+  # internal/store/storetest). On a pull request without the race detector: go-test has it for the same code.
+  go-test-postgres:
+    name: go-test-postgres
+    needs: changes
+    if: needs.changes.outputs.go-test-postgres == 'true'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-m-run', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 25
+    env:
+      POSTGRES: public.ecr.aws/docker/library/postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+      # the password belongs to a container that lives for this job only
+      PANEL_TEST_DATABASE_URL: postgres://rcon:ci-throwaway@127.0.0.1:5432/rcon_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: $/.github/actions/setup-go
+      - name: Packages the change can break, with a database
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          MODE: ${{ needs.changes.outputs.mode }}
+        run: python3 scripts/ci_plan.py packages --database > "$RUNNER_TEMP/packages" && cat "$RUNNER_TEMP/packages"
+      - name: go test
+        env:
+          RACE: ${{ needs.changes.outputs.mode == 'full' && '-race' || '' }}
+          # with the race detector one package at a time: two at once peaked at 2029 MiB of the 2 GiB
+          GOFLAGS: ${{ needs.changes.outputs.mode == 'full' && '-p=1' || '' }}
+        run: |
+          mapfile -t p < "$RUNNER_TEMP/packages"
+          [[ ${p[0]:-} ]] || { echo "::notice::no package with a database is reached"; exit 0; }
+          docker run -d --name pg -p 127.0.0.1:5432:5432 -e POSTGRES_USER=rcon -e POSTGRES_PASSWORD=ci-throwaway -e POSTGRES_DB=rcon_test \
+            "$POSTGRES" -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+          trap 'docker logs --tail 50 pg; docker rm -f pg > /dev/null' EXIT
+          for _ in $(seq 60); do docker exec pg pg_isready -q -h 127.0.0.1 -U rcon -d rcon_test && break; sleep 1; done
+          make go-test-postgres PACKAGES="${p[*]}" RACE="$RACE"
+
+  web-test:
+    name: web-test
+    needs: changes
+    if: needs.changes.outputs.web-test == 'true'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-m', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-web
+      - run: make web-check
+
+  # UI build plus the binary with the UI embedded: the integration the unit jobs cannot see.
+  # Skipped on drafts (fast lane).
+  build:
+    name: build
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-m', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-go
+      - uses: $/.github/actions/setup-web
+      - run: make build
+      - name: binary reports its version
+        run: ./bin/rcon-commander -version
+      # every platform of a release still compiles (go build only; the archives are made by release.yml)
+      - name: release platforms compile
+        run: make build-targets
+      # a dependency changed: `make licenses` writes the notices that travel with the program
+      - name: licence notices are complete
+        run: make licenses-check
+
+  # Dockerfile, Kubernetes base and Compose file: lint, render, validate against the API schema.
+  deploy-check:
+    name: deploy-check
+    needs: changes
+    if: needs.changes.outputs.deploy-check == 'true'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-m', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-go
+      - uses: $/.github/actions/tool
+        with:
+          name: hadolint
+      - uses: $/.github/actions/tool
+        with:
+          name: kubectl
+      - uses: $/.github/actions/tool
+        with:
+          name: kubeconform
+      - run: make deploy-check
+
+  # Built once per run: smoke, stack-test and image-publish take this image by digest. A pull request builds amd64
+  # only (`build` compiles the other platforms); what is published has both, an SBOM and provenance.
+  image:
+    name: image
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-m-build', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read   # an image this commit already has
+    outputs:
+      digest: ${{ steps.published.outputs.digest || steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}   # git describe for the version
+          persist-credentials: false
+      # What dev published for this commit is what a release gets, so main tests that image, not a second build of it.
+      - name: The image this commit already has
+        id: published
+        if: needs.changes.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          echo "$GH_TOKEN" | crane auth login ghcr.io -u "$ACTOR" --password-stdin
+          trap 'crane auth logout ghcr.io' EXIT
+          if digest=$(crane digest "$IMAGE:$GITHUB_SHA" 2>"$RUNNER_TEMP/err"); then
+            user=$(cat ~/.config/ci-handover/username)
+            crane auth login --insecure "$CI_HANDOVER" -u "$user" --password-stdin < ~/.config/ci-handover/password
+            crane copy --insecure "$IMAGE@$digest" "$CI_HANDOVER/$user/firestorm-rcon-commander:$GITHUB_SHA"
+            echo "digest=$digest" | tee -a "$GITHUB_OUTPUT"
+          elif ! grep -qiE 'manifest unknown|not found|name unknown' "$RUNNER_TEMP/err"; then
+            echo "::error::cannot tell whether $IMAGE:$GITHUB_SHA exists: $(cat "$RUNNER_TEMP/err")"; exit 1
+          fi
+      # The image is built once, before its tag exists. A commit whose VERSION has no tag yet is the
+      # release candidate and carries that number; every other one says how far it is past the last tag.
+      - name: Version
+        id: version
+        env:
+          PUBLISH: ${{ needs.changes.outputs.publish }}
+        run: |
+          next="ci-$GITHUB_SHA"
+          if [[ $PUBLISH == true ]]; then
+            next="v$(cat VERSION)"
+            if git rev-parse -q --verify "refs/tags/$next" >/dev/null; then next=$(git describe --tags --always); fi
+          fi
+          echo "version=$next" | tee -a "$GITHUB_OUTPUT"
+      - id: build
+        if: steps.published.outputs.digest == ''
+        uses: $/.github/actions/build-image
+        with:
+          platforms: ${{ needs.changes.outputs.publish == 'true' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
+          published: ${{ needs.changes.outputs.publish }}
+          version: ${{ steps.version.outputs.version }}
+          revision: ${{ github.sha }}
+
+  # The image as a user would run it: read-only root, no capabilities, a fresh volume owned by the image.
+  smoke:
+    name: smoke
+    needs: [changes, image]
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-s-run', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/run-image
+        with:
+          digest: ${{ needs.image.outputs.digest }}
+      - run: bash scripts/smoke-test.sh rcon-commander:ci
+
+  # The server stack for real: Compose with PostgreSQL and Caddy (local CA), the Portainer stacks, outages of the
+  # database, backup and restore as docs/server-setup.md says. scripts/stacktest, `make stack-test`.
+  stack-test:
+    name: stack-test
+    needs: [changes, image]
+    if: needs.changes.outputs.stack-test == 'true'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-s-run', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-go
+      - uses: $/.github/actions/run-image
+        with:
+          digest: ${{ needs.image.outputs.digest }}
+      - name: Engine and Compose versions
+        run: docker version --format '{{.Server.Version}}' && docker compose version
+      - run: make stack-test
+        env:
+          STACKTEST_IMAGE: rcon-commander:ci
+          TMPDIR: ${{ runner.temp }}   # the containers see the job's folder, not its /tmp
+
+  # The postgres overlay on a kind cluster with Pod Security restricted. On GitHub's machine: see the top of the file.
+  k8s-test:
+    name: k8s-test
+    needs: changes
+    if: needs.changes.outputs.k8s-test == 'true'
+    runs-on: ubuntu-24.04 # hosted: kind needs a privileged Docker daemon
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-go
+      - name: The image of this checkout
+        run: docker build -q -t rcon-commander:ci .
+      - name: Tools on the runner
+        run: kind version && kubectl version --client
+      - run: make k8s-test
+        env:
+          STACKTEST_IMAGE: rcon-commander:ci
+
+  # The image of a push goes to the registry under the full commit SHA (and :dev), once it ran and every check of this
+  # run is green. The only job that may write packages; it runs no code of the repository.
+  image-publish:
+    name: image-publish
+    needs: [changes, lint, go-test, go-test-postgres, web-test, build, deploy-check, image, smoke, stack-test, k8s-test]
+    if: >-
+      !cancelled() && needs.changes.outputs.publish == 'true' && needs.smoke.result == 'success'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-xs', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write   # push ghcr.io/tecburst-foundry/rcon-commander:<sha>
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          WANT: ${{ needs.image.outputs.digest }}
+          REF: ${{ github.ref }}
+        run: |
+          echo "$GH_TOKEN" | crane auth login ghcr.io -u "$ACTOR" --password-stdin
+          trap 'crane auth logout ghcr.io' EXIT
+          # Tags are immutable: a commit that has its image keeps it. Only "not found" means free.
+          if out=$(crane manifest "$IMAGE:$GITHUB_SHA" 2>&1); then
+            echo "::notice::$IMAGE:$GITHUB_SHA exists, nothing to publish"; exit 0
+          elif ! grep -qiE 'manifest unknown|not found|name unknown' <<<"$out"; then
+            echo "::error::cannot tell whether $IMAGE:$GITHUB_SHA exists: $out"; exit 1
+          fi
+          user=$(cat ~/.config/ci-handover/username)
+          crane auth login --insecure "$CI_HANDOVER" -u "$user" --password-stdin < ~/.config/ci-handover/password
+          crane copy --insecure "$CI_HANDOVER/$user/firestorm-rcon-commander@$WANT" "$IMAGE:$GITHUB_SHA"
+          got=$(crane digest "$IMAGE:$GITHUB_SHA")
+          [[ $got == "$WANT" ]] || { echo "::error::published $got, scanned was $WANT"; exit 1; }
+          # an older run that ends late does not move :dev back
+          if [[ $REF == refs/heads/dev && $(gh api "repos/$GITHUB_REPOSITORY/commits/dev" --jq .sha) == "$GITHUB_SHA" ]]; then
+            crane tag "$IMAGE:$GITHUB_SHA" dev
+          fi
+          echo "Published \`$IMAGE:$GITHUB_SHA@$got\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # The hand-over image is worth nothing once the run is green. After a failure it stays, so that the failed jobs alone
+  # can be run again; the registry removes it after six hours.
+  handover-cleanup:
+    name: handover-cleanup
+    needs: [image, smoke, stack-test, image-publish]
+    if: >-
+      !cancelled() && needs.image.outputs.digest != ''
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-xs', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 5
+    steps:
+      - env:
+          DIGEST: ${{ needs.image.outputs.digest }}
+        run: |
+          user=$(cat ~/.config/ci-handover/username)
+          crane auth login --insecure "$CI_HANDOVER" -u "$user" --password-stdin < ~/.config/ci-handover/password
+          ref="$CI_HANDOVER/$user/firestorm-rcon-commander@$DIGEST"
+          if crane manifest --insecure "$ref" >/dev/null 2>&1; then crane delete --insecure "$ref"; fi
+
+  # The tests of a pull request start from compiled packages that only dev may save. A push to dev that tests nothing
+  # again still compiles what changed. Older entries go: only the newest is ever read.
+  warm-cache:
+    name: warm-cache
+    needs: changes
+    if: needs.changes.outputs.warm == 'true'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-m', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: write   # delete the caches this one replaces
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-go
+        with:
+          save: 'true'
+      - uses: $/.github/actions/setup-web
+        with:
+          save: 'true'
+      - name: Compile
+        run: go vet ./... && go build -trimpath ./... && go test -race -run '^$' ./... > /dev/null && go test -run '^$' ./... > /dev/null
+      - name: Remove older caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          for prefix in go-Linux- npm-Linux-; do
+            gh cache list -R "$REPO" --ref refs/heads/dev --key "$prefix" --sort created_at --order desc --limit 100 --json id --jq '.[1:][].id' |
+              while read -r id; do gh cache delete -R "$REPO" "$id"; done
+          done
+
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [changes, lint, go-test, go-test-postgres, web-test, build, deploy-check, image, smoke, stack-test, k8s-test, image-publish]
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-xs', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 2
+    steps:
+      - env:
+          PLAN: ${{ toJSON(needs.changes.outputs) }}
+          NEEDS: ${{ toJSON(needs) }}
+        # A job is green when it succeeded, or when the plan left it out. Everything else is red: also a job that was
+        # skipped although it was planned.
+        run: |
+          jq -nr '
+            (env.PLAN | fromjson) as $plan | (env.NEEDS | fromjson) as $needs
+            | ($plan + {changes: "true", smoke: $plan.image, "image-publish": $plan.publish}) as $want
+            | $needs | to_entries[]
+            | (if $want[.key] == "true" then "success" else "skipped" end) as $expected
+            | "\(if .value.result == $expected then "ok   " else "WRONG" end) \(.key): \(.value.result)"' | tee result
+          echo "mode: $(jq -r .mode <<<"$PLAN")"
+          if grep -q '^WRONG' result || ! grep -q '^ok    changes' result; then echo "::error::see the jobs marked WRONG"; exit 1; fi

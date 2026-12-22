@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+# The data directory: the SQLite database (without PostgreSQL), the key files for second-factor and provider
+# secrets (always), config.yaml. ReadWriteOnce plus one replica.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rcon-commander-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi

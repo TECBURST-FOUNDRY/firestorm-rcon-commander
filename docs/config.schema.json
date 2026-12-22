@@ -1,0 +1,279 @@
+{
+  "$id": "https://github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/blob/main/docs/config.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "bindings": {
+      "description": "Who holds which role, over which servers.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "adopt": {
+            "description": "Take over an identical binding that was made in the UI.",
+            "type": "boolean"
+          },
+          "discordRole": {
+            "description": "A Discord role id of the guild of the Discord provider (the guild id itself means every member).",
+            "type": "string"
+          },
+          "group": {
+            "description": "A group of an OIDC provider as provider-id:group-name.",
+            "type": "string"
+          },
+          "role": {
+            "description": "Name of the role: a built-in one, one from this file, or one made in the UI.",
+            "type": "string"
+          },
+          "scope": {
+            "additionalProperties": false,
+            "description": "Which servers the binding covers.",
+            "properties": {
+              "kind": {
+                "description": "all, servers or tags.",
+                "enum": [
+                  "all",
+                  "servers",
+                  "tags"
+                ],
+                "type": "string"
+              },
+              "servers": {
+                "description": "Server names (kind servers).",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "tags": {
+                "description": "Tags (kind tags): tags of this file or of servers that exist.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          "user": {
+            "description": "User name. Users are not created by the file: a binding for an unknown user waits and is reported.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "providers": {
+      "description": "Login providers (generic OIDC and Discord). Client secrets are only referenced.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "adopt": {
+            "description": "Take over a provider of the same id that was made in the UI.",
+            "type": "boolean"
+          },
+          "allowedEmailDomains": {
+            "description": "Only these e-mail domains may log in (oidc).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "clientId": {
+            "description": "Client id at the provider.",
+            "type": "string"
+          },
+          "clientSecret": {
+            "description": "Only a reference of the form ${ENV_NAME}; a secret written here is refused.",
+            "type": "string"
+          },
+          "clientSecretFile": {
+            "description": "Path of a file that holds the client secret (relative paths are relative to this file).",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether people can log in with it (needs a public URL).",
+            "type": "boolean"
+          },
+          "groupClaim": {
+            "description": "Claim that holds the groups (default groups).",
+            "type": "string"
+          },
+          "guildId": {
+            "description": "Discord guild (server) id (discord).",
+            "pattern": "^[0-9]{5,25}$",
+            "type": "string"
+          },
+          "id": {
+            "description": "Provider id (lower case, digits, dashes); never reused after it was removed. Discord is always discord.",
+            "pattern": "^[a-z][a-z0-9-]{1,23}$",
+            "type": "string"
+          },
+          "issuer": {
+            "description": "OIDC issuer URL (oidc).",
+            "format": "uri",
+            "type": "string"
+          },
+          "kind": {
+            "description": "oidc or discord.",
+            "enum": [
+              "oidc",
+              "discord"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "Name shown on the login page.",
+            "type": "string"
+          },
+          "scopes": {
+            "description": "OIDC scopes (default openid profile email).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "clientId"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "roles": {
+      "description": "Custom roles. The built-in roles (Viewer, Moderator, Admin, Super admin) are named in bindings, not defined here.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "adopt": {
+            "description": "Take over a role of the same name that was made in the UI (the file becomes its owner).",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Role name, unique, case-insensitive.",
+            "type": "string"
+          },
+          "permissions": {
+            "description": "Permissions of the role (see docs/config.md for the list).",
+            "items": {
+              "enum": [
+                "players.view_identifiers",
+                "players.kick",
+                "players.ban",
+                "players.mute",
+                "players.message",
+                "players.manage",
+                "log.view",
+                "chat.send",
+                "console.run",
+                "servers.view",
+                "map.manage",
+                "server.runtime",
+                "server.update",
+                "server.settings",
+                "servers.create",
+                "servers.delete",
+                "servers.connection",
+                "servers.update_command",
+                "servers.tags",
+                "bans.view",
+                "bans.lift",
+                "history.view",
+                "audit.view",
+                "users.manage",
+                "rbac.manage",
+                "auth.manage",
+                "settings.manage"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "requireTwoFactor": {
+            "description": "Holders must log in with a second factor.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "permissions"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "serverTags": {
+      "description": "Tags of servers that already exist (servers are created in the UI). Tags grant access and ban reach.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "adopt": {
+            "description": "Take over tags that were set in the UI.",
+            "type": "boolean"
+          },
+          "server": {
+            "description": "Server name. A server that does not exist yet waits and is reported.",
+            "type": "string"
+          },
+          "tags": {
+            "description": "The tags of the server.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "server",
+          "tags"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "settings": {
+      "additionalProperties": false,
+      "description": "Settings of the commander that the file owns while they are present.",
+      "properties": {
+        "identifierRetentionDays": {
+          "description": "Days IP, HWID, UUID and SteamID are kept in player history; 0 keeps them forever.",
+          "maximum": 3650,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "localLogin": {
+          "description": "Password login on or off for everyone but the break-glass admin.",
+          "type": "boolean"
+        },
+        "publicUrl": {
+          "description": "https://host[:port] users reach the commander at; used only when -public-url is not set, read at start (a change needs a restart).",
+          "format": "uri",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "version": {
+      "description": "Format version of this file. Must be 1.",
+      "maximum": 1,
+      "minimum": 1,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "title": "Firestorm RCON Commander configuration file",
+  "type": "object"
+}

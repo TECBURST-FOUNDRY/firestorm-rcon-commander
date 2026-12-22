@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# Podman Quadlet, rootless or rootful. Install and start:
+#   mkdir -p ~/.config/containers/systemd
+#   cp deploy/podman/rcon-commander.container ~/.config/containers/systemd/
+#   systemctl --user daemon-reload && systemctl --user start rcon-commander
+# (rootful: /etc/containers/systemd/ and plain systemctl). Keep it running after
+# logout with: loginctl enable-linger
+# Before the first start, create the admin password (12 to 72 bytes) as a Podman
+# secret, without leaving it in shell history:
+#   read -rsp 'Admin password: ' pw; printf %s "$pw" | podman secret create rcon-commander-admin -; unset pw
+# It is read only on a fresh install; the user is "admin".
+# Pin the tag to a release in production.
+[Unit]
+Description=Firestorm RCON Commander
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=ghcr.io/tecburst-foundry/rcon-commander:latest
+ContainerName=systemd-rcon-commander
+# Localhost only; see deploy/README.md for a reverse proxy.
+PublishPort=127.0.0.1:8780:8780
+Secret=rcon-commander-admin,type=mount,target=initial-admin-password,uid=65532,gid=65532,mode=0400
+Environment=PANEL_INITIAL_ADMIN_PASSWORD_FILE=/run/secrets/initial-admin-password
+# Default hosts: localhost, 127.0.0.1, ::1. Behind a public name the list
+# replaces the default, so keep localhost in it:
+# Environment=PANEL_ALLOWED_HOSTS=localhost,127.0.0.1,rcon.example.com
+# A named volume is created owned by the image's user.
+Volume=rcon-commander-data:/data
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+PidsLimit=256
+# Go collects garbage harder before the limit is reached, instead of being killed at it.
+Environment=GOMEMLIMIT=200MiB
+Memory=256m
+# The user is the image's (65532); nothing to set.
+
+[Service]
+Restart=always
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,15 @@
+{
+  "en": { "name": "English", "flag": "gb", "forms": 2 },
+  "de": { "name": "Deutsch", "flag": "de", "forms": 2 },
+  "fr": { "name": "Français", "flag": "fr", "forms": 2 },
+  "it": { "name": "Italiano", "flag": "it", "forms": 2 },
+  "es": { "name": "Español", "flag": "es", "forms": 2 },
+  "pt-BR": { "name": "Português (Brasil)", "flag": "br", "forms": 2 },
+  "ru": { "name": "Русский", "flag": "ru", "forms": 3 },
+  "pl": { "name": "Polski", "flag": "pl", "forms": 3 },
+  "tr": { "name": "Türkçe", "flag": "tr", "forms": 2 },
+  "ja": { "name": "日本語", "flag": "jp", "forms": 1 },
+  "ko": { "name": "한국어", "flag": "kr", "forms": 1 },
+  "zh-CN": { "name": "中文（简体）", "flag": "cn", "forms": 1 },
+  "hi": { "name": "हिन्दी", "flag": "in", "forms": 2 }
+}

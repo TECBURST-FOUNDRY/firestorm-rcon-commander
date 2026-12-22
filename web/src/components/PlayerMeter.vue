@@ -1,0 +1,20 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-only
+Copyright (C) 2026 TECBURST and contributors
+-->
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+const props = defineProps<{ players: number; max: number; dim?: boolean }>()
+const { t } = useI18n()
+const pct = computed(() => (props.max ? Math.min(100, Math.round((props.players / props.max) * 100)) : 0))
+</script>
+
+<template>
+  <span class="inline-flex items-center gap-2" :class="dim ? 'text-muted' : ''" :aria-label="t('fleet.playersOf', { n: players, max })">
+    <span class="num min-w-[4.2ch] text-right font-bold">{{ players }}<span class="font-normal text-muted">/{{ max }}</span></span>
+    <span class="relative h-1.5 w-14 overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
+      <span class="absolute inset-y-0 left-0 rounded-full" :class="pct >= 90 ? 'bg-warn' : 'bg-accent'" :style="{ width: pct + '%' }" />
+    </span>
+  </span>
+</template>

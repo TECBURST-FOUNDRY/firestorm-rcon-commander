@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+name: Image rescan
+
+# A published image ages: a CVE found next month is in last month's tag. Weekly,
+# scan what people run (:latest, :dev and the newest three releases) and keep
+# one issue up to date. The fix is a new build: a base-image bump from
+# Dependabot, or a rebuild commit; old tags are not touched.
+# Scheduled workflows run only from the default branch (main).
+on:
+  schedule:
+    - cron: '11 5 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-rescan
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/tecburst-foundry/rcon-commander
+
+jobs:
+  rescan:
+    runs-on: ${{ format('{0}-s', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read   # the package is private
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # crane and Trivy read the same login; no Docker daemon
+      - name: Registry login
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: echo "$GH_TOKEN" | crane auth login ghcr.io -u "$ACTOR" --password-stdin
+      - uses: $/.github/actions/tool
+        with:
+          name: trivy
+      - name: Scan the published tags
+        id: scan
+        env:
+          TRIVY_DISABLE_VEX_NOTICE: 'true'
+        run: |
+          tags=$(crane ls "$IMAGE" \
+            | { grep -E '^([0-9]+\.[0-9]+\.[0-9]+|latest|dev)$' || true; } | sort -V | uniq)
+          # latest, dev and the newest three release versions
+          pick=$( { grep -E '^(latest|dev)$' <<<"$tags" || true; { grep -E '^[0-9]' <<<"$tags" || true; } | tail -n 3; } )
+          [[ -n $pick ]] || { echo "::notice::no published tags yet"; exit 0; }
+          : > report.txt
+          found=false
+          for tag in $pick; do
+            for platform in linux/amd64 linux/arm64; do
+              if ! trivy image --platform "$platform" --severity HIGH,CRITICAL --ignore-unfixed \
+                    --exit-code 1 --no-progress --quiet "$IMAGE:$tag" > out.txt 2>&1; then
+                found=true
+                { echo "### $tag ($platform)"; echo '```'; cat out.txt; echo '```'; } >> report.txt
+              fi
+            done
+          done
+          echo "found=$found" >> "$GITHUB_OUTPUT"
+      # One issue, updated while it stays open and closed once a scan is clean.
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FOUND: ${{ steps.scan.outputs.found }}
+        run: |
+          title="Published image has fixable vulnerabilities"
+          n=$(gh issue list -R "$REPO" --state open --label security --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [[ $FOUND == true ]]; then
+            body=$(printf 'The weekly rescan of the published images found fixable HIGH or CRITICAL vulnerabilities.\nThe fix is a new build: merge the base-image update or push a rebuild commit.\n\n%s\n\nRun: %s\n' "$(head -c 50000 report.txt)" "$RUN_URL")
+            gh label create security -R "$REPO" --color d93f0b --description "Security finding" 2>/dev/null || true
+            if [[ -n $n ]]; then gh issue comment "$n" -R "$REPO" --body "$body"
+            else gh issue create -R "$REPO" --title "$title" --label security --body "$body"; fi
+          elif [[ -n $n && $FOUND == false ]]; then
+            gh issue close "$n" -R "$REPO" --comment "The weekly rescan is clean now ($RUN_URL)."
+          fi

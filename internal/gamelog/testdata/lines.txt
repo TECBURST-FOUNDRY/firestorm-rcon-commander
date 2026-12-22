@@ -1,0 +1,15 @@
+# Real line shapes from the Firestorm server's RCON log. " | " stands for STX.
+# kind | line
+enter | PLAYER | Enter; | GDI,257,PlayerOne | from | 203.0.113.24 | hwid |  | nosteam | UUID | 
+enter-steam | PLAYER | Enter; | Nod,301,SteamGuy | from | 203.0.113.25 | hwid | steamid 0x0110000100ABCDEF | UUID | 
+hwid | PLAYER | HWID; | player | GDI,257,PlayerOne | hwid | c6d3cd1e1-3eb9-9471-fa82-69aa7638e1cc | UUID | cfa71afe6-4379-b16ca-51ff-16c7c05dc5e
+exit | PLAYER | Exit; | GDI,257,PlayerOne
+exit-from | PLAYER | Exit; | GDI,256,TECBURST | from | 192.168.1.1
+changename | PLAYER | ChangeName; | GDI,257,PlayerOne | to: | PlayerOne2
+other | PLAYER | TeamJoin; | GDI,257,PlayerOne | joined | GDI | score | 0 | last round score | 0.0000 | time | 13344.5527
+mapstart | MAP | Start; | CQ-Wasteland
+other | MAP | Changing; | CQ-Wasteland | nonseamless
+other | MAP | Loaded; | cq-wasteland
+chat | CHAT | Say; | GDI,256,TECBURST | said: | hallo
+rconcommand | RCON | Command; | Conn3 | executed: | TextMute pid256
+rconcommand | RCON | Command; | Conn3 | executed: | ServerInfo

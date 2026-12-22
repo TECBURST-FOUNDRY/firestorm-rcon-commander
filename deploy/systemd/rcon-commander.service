@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# Firestorm RCON Commander as a user service on Linux (docs/getting-started.md, "Start it with Linux").
+# The Linux download carries this file next to the program. From that folder (docs/getting-started.md, section 8):
+#   mkdir -p ~/.config/systemd/user
+#   sed "s|%h/rcon-commander|$PWD|g" rcon-commander.service > ~/.config/systemd/user/rcon-commander.service
+# (or, with the program in ~/rcon-commander/, copy this file to ~/.config/systemd/user/ as it is), then:
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now rcon-commander
+#   loginctl enable-linger "$USER"      # keeps it running when you are logged out
+# The setup code of a first start is in data/setup-code next to the program (a service has no window to show it in).
+
+[Unit]
+Description=Firestorm RCON Commander
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=%h/rcon-commander/rcon-commander -data %h/rcon-commander/data
+# add -lan to the line above for phone access in your home network
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

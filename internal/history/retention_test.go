@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 TECBURST and contributors
+
+package history
+
+import (
+	"context"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
+)
+
+func TestPurgeIdentifiersKeepsTheRowAndEverythingElse(t *testing.T) {
+	t.Parallel()
+	st, err := storetest.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	r, _ := New(st)
+	defer r.Close()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	ins := func(pid, joined string, left any) {
+		if _, err := st.DB.Exec(`INSERT INTO player_sessions(server_id,player_id,name,team,ip,hwid,uuid,steam_id,joined_at,left_at) VALUES('s1',?,?,'GDI','1.2.3.4','HW','UU','ST',?,?)`,
+			pid, "n"+pid, joined, left); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ins("old", store.Time(now.AddDate(0, 0, -100)), store.Time(now.AddDate(0, 0, -100).Add(time.Hour)))
+	ins("recent", store.Time(now.AddDate(0, 0, -5)), store.Time(now.AddDate(0, 0, -5).Add(time.Hour)))
+	ins("open-old", store.Time(now.AddDate(0, 0, -100)), nil) // still on the server (stale row): not purged
+	if _, err := st.DB.Exec(`INSERT INTO bans(name,ip,hwid,reason,created_at) VALUES('b','9.9.9.9','HWB','r',?)`, store.Time(now.AddDate(0, 0, -400))); err != nil {
+		t.Fatal(err)
+	}
+	n, err := r.PurgeIdentifiers(now.AddDate(0, 0, -30))
+	if err != nil || n != 1 {
+		t.Fatalf("purged %d rows, err %v; want 1", n, err)
+	}
+	var ip, hw, uu, ss, name, team, joined string
+	st.DB.QueryRow(`SELECT ip,hwid,uuid,steam_id,name,team,joined_at FROM player_sessions WHERE player_id='old'`).Scan(&ip, &hw, &uu, &ss, &name, &team, &joined)
+	if ip != "" || hw != "" || uu != "" || ss != "" {
+		t.Fatalf("identifiers kept: %q %q %q %q", ip, hw, uu, ss)
+	}
+	if name != "nold" || team != "GDI" || joined == "" {
+		t.Fatalf("the rest of the row changed: %q %q %q", name, team, joined)
+	}
+	for _, pid := range []string{"recent", "open-old"} {
+		st.DB.QueryRow(`SELECT ip FROM player_sessions WHERE player_id=?`, pid).Scan(&ip)
+		if ip != "1.2.3.4" {
+			t.Fatalf("%s lost its ip", pid)
+		}
+	}
+	var banIP string
+	st.DB.QueryRow(`SELECT ip FROM bans`).Scan(&banIP)
+	if banIP != "9.9.9.9" {
+		t.Fatal("a ban lost its identifier")
+	}
+	if n, _ := r.PurgeIdentifiers(now.AddDate(0, 0, -30)); n != 0 {
+		t.Fatalf("second run purged %d", n)
+	}
+}
+
+func TestRunRetentionPurgesAtStartAndReportsTheCount(t *testing.T) {
+	t.Parallel()
+	st, err := storetest.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	r, _ := New(st)
+	defer r.Close()
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	old := store.Time(now.AddDate(0, 0, -50))
+	for _, id := range []string{"a", "b"} {
+		st.DB.Exec(`INSERT INTO player_sessions(server_id,player_id,name,ip,hwid,joined_at,left_at) VALUES('s',?,?,'1.1.1.1','HW',?,?)`, id, id, old, old)
+	}
+	type got struct{ rows, days int }
+	ch := make(chan got, 4)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var days atomic.Int32
+	go r.RunRetention(ctx, 10*time.Millisecond, func() time.Time { return now }, func() int { return int(days.Load()) }, func(rows, d int) { ch <- got{rows, d} })
+	select {
+	case g := <-ch:
+		t.Fatalf("a retention of 0 days (keep forever) purged: %+v", g)
+	case <-time.After(60 * time.Millisecond):
+	}
+	days.Store(30) // read on every run
+	select {
+	case g := <-ch:
+		if g.rows != 2 || g.days != 30 {
+			t.Fatalf("%+v", g)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("no purge after the retention was set")
+	}
+}

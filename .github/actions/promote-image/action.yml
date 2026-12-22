@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+name: Promote the image of a commit to release tags
+description: >
+  Gives the image published for a commit (<image>:<sha>) its release tags,
+  without rebuilding: <version> and, for a final release, <major.minor> and
+  latest. The version tag is immutable: the action refuses one that exists,
+  and an image that reports another version.
+  Needs a Docker login with write access to the package first.
+inputs:
+  image:
+    description: Image name without tag (ghcr.io/owner/name, lowercase).
+    required: true
+  tag:
+    description: Git tag of the release, vX.Y.Z or vX.Y.Z-suffix.
+    required: true
+  sha:
+    description: Full commit SHA the image was published under.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        TAG: ${{ inputs.tag }}
+        SHA: ${{ inputs.sha }}
+      run: |
+        crane manifest "$IMAGE:$SHA" >/dev/null || { echo "::error::no image $IMAGE:$SHA: CI did not publish it"; exit 1; }
+        got=$(crane config --platform linux/amd64 "$IMAGE:$SHA" | jq -r '.config.Labels["org.opencontainers.image.version"]')
+        [[ $got == "$TAG" ]] || { echo "::error::the image of $SHA says it is $got, not $TAG: raise VERSION before the release commit"; exit 1; }
+        version=${TAG#v}
+        # only "not found" means free
+        if out=$(crane manifest "$IMAGE:$version" 2>&1); then
+          echo "::error::$IMAGE:$version already exists"; exit 1
+        elif ! grep -qiE 'manifest unknown|not found|name unknown' <<<"$out"; then
+          echo "::error::cannot tell whether $IMAGE:$version exists: $out"; exit 1
+        fi
+        tags=("$version")
+        if [[ $TAG =~ ^v([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
+          tags+=("${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" latest)
+        fi
+        for t in "${tags[@]}"; do
+          crane tag "$IMAGE:$SHA" "$t"
+          echo "Tagged \`$IMAGE:$t\`" >> "$GITHUB_STEP_SUMMARY"
+        done

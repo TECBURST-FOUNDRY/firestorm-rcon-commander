@@ -1,0 +1,86 @@
+name: Security
+
+# Weekly full scan plus a scan of every pull request that changes a manifest.
+# Scheduled workflows run only from the default branch (main).
+# Dependency review (actions/dependency-review-action) is not used yet: on a private
+# repository it needs GitHub Advanced Security, which this plan does not include.
+on:
+  pull_request:
+    paths: [go.mod, go.sum, web/package.json, web/package-lock.json]
+  schedule:
+    - cron: '23 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  govulncheck:
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-l', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-go
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+
+  npm-audit:
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-xs', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          package-manager-cache: false
+      - run: npm --prefix web audit --omit=dev --audit-level=high
+
+  zizmor:
+    if: github.event_name != 'pull_request'   # pull requests get it in ci.yml
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-s', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/tool
+        with:
+          name: zizmor
+      - run: zizmor --offline --format=github --min-severity low .github
+
+  # A scheduled finding becomes one issue, updated while it stays open.
+  report:
+    if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
+    needs: [govulncheck, npm-audit, zizmor]
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-xs', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULTS: govulncheck=${{ needs.govulncheck.result }} npm-audit=${{ needs.npm-audit.result }} zizmor=${{ needs.zizmor.result }}
+        run: |
+          title="Weekly security scan found problems"
+          body=$(printf 'The scheduled security scan failed.\n\n%s\n\nRun: %s\n' "$RESULTS" "$RUN_URL")
+          gh label create security -R "$REPO" --color d93f0b --description "Security finding" 2>/dev/null || true
+          n=$(gh issue list -R "$REPO" --state open --label security --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [[ -n $n ]]; then
+            gh issue comment "$n" -R "$REPO" --body "$body"
+          else
+            gh issue create -R "$REPO" --title "$title" --label security --body "$body"
+          fi

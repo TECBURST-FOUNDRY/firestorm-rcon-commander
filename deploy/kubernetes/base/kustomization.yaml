@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# kubectl apply -k deploy/kubernetes   (or an overlay)
+# Everything lands in the namespace below; drop namespace.yaml from resources
+# to use an existing one.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: rcon-commander
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml
+images:
+  - name: ghcr.io/tecburst-foundry/rcon-commander
+    # Pin a release tag or a digest (newDigest: sha256:...) in production.
+    newTag: latest
+labels:
+  - pairs:
+      app.kubernetes.io/name: rcon-commander
+      app.kubernetes.io/part-of: firestorm-rcon-commander
+    includeSelectors: false

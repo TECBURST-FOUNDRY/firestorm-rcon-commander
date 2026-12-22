@@ -1,0 +1,875 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 TECBURST and contributors
+
+// Package history stores player sessions (who was on which server, from where,
+// when) and the per-server daily moderation log, both in SQLite.
+package history
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"log"
+	"net/netip"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+	"unicode/utf8"
+
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/gamelog"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/privacy"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/textsafe"
+)
+
+// Session is one visit of a player, as the API shows it.
+type Session struct {
+	ID       int64      `json:"id"` // the row id: what a ban from history names (sessionId)
+	ServerID string     `json:"serverId"`
+	PlayerID string     `json:"playerId"`
+	Name     string     `json:"name"`
+	Team     string     `json:"team"`
+	IP       string     `json:"ip"`
+	HWID     string     `json:"hwid"`
+	UUID     string     `json:"uuid"`
+	SteamID  string     `json:"steamId"`
+	JoinedAt time.Time  `json:"joinedAt"`
+	LeftAt   *time.Time `json:"leftAt"`
+	// Keys are the opaque keys of the identifiers, sent instead of the
+	// values to principals without players.view_identifiers.
+	Keys *privacy.Keys `json:"keys,omitempty"`
+}
+
+// Redacted replaces the identifier values with their opaque keys.
+func (s Session) Redacted(k *privacy.Keyer) Session {
+	s.Keys = k.KeysOf(s.IP, s.HWID, s.UUID, s.SteamID)
+	s.IP, s.HWID, s.UUID, s.SteamID = "", "", "", ""
+	return s
+}
+
+// LogEntry is one moderation log line; Actor is the user whose action it
+// records ("" for lines from the game).
+type LogEntry struct {
+	ServerID string
+	TS       time.Time
+	Kind     string
+	Text     string
+	Actor    string
+}
+
+// Recorder tracks sessions and batches the moderation log.
+type Recorder struct {
+	db *store.Store
+
+	mu   sync.Mutex
+	open map[string]int64 // serverID/playerID -> open session row
+	// openedAt is when a session of open began, for those that began while this program runs (CloseAbsent)
+	openedAt map[string]time.Time
+	// fence is, per server, the moment its log was connected again: until the next CloseAbsent has looked at the
+	// player list, what the log says about a number (identifiers, a new name) is not written into a session opened
+	// before that moment, as the number may belong to somebody else by now. It has a lock of its own: mu is held
+	// during statements, and Fence is called by the goroutine that reads the game's log and enforces the bans, which
+	// never waits for the database.
+	fenceMu sync.Mutex
+	fence   map[string]time.Time
+
+	logCh chan LogEntry
+	done  chan struct{}
+	wg    sync.WaitGroup
+
+	// trackCh holds the player events TrackAsync queued; one goroutine writes them in order
+	trackCh chan trackItem
+	// droppedTrack counts the events dropped because the queue was full or given up at shutdown; logged once, when the
+	// database works again (or at shutdown), with the count
+	droppedTrack atomic.Int64
+	// droppedLog counts the moderation log lines dropped because the queue was full
+	droppedLog atomic.Int64
+}
+
+type trackItem struct {
+	serverID string
+	ev       gamelog.Event
+	now      time.Time
+	// absent, when set, ends the open sessions of serverID whose player id is not in it (CloseAbsent): it runs in
+	// order with the joins and leaves
+	absent map[string]Who
+	// leftAt is when the sessions closed by absent ended (zero: now)
+	leftAt time.Time
+	// sync is closed by the worker when it reaches the item (Wait)
+	sync chan struct{}
+}
+
+const trackQueue = 4096
+
+// searchTimeout is the limit of one search of the sessions (both of its statements): a big history is slow to scan,
+// and the 10 seconds every other statement gets on PostgreSQL are too short for it. A variable for tests.
+var searchTimeout = 30 * time.Second
+
+// The timings of the writer of player events (variables: tests make them short).
+var (
+	// trackRetryFirst is the wait before the first new try of an event the database did not take because it did not
+	// answer; it doubles up to trackRetryMax.
+	trackRetryFirst = 500 * time.Millisecond
+	trackRetryMax   = 10 * time.Second
+	// closeLimit is the total time Close spends writing what is still queued; the rest is dropped and counted.
+	closeLimit = 10 * time.Second
+)
+
+// New loads open sessions and starts the log writer.
+func New(db *store.Store) (*Recorder, error) {
+	r := &Recorder{db: db, open: map[string]int64{}, openedAt: map[string]time.Time{}, fence: map[string]time.Time{}, logCh: make(chan LogEntry, 4096), done: make(chan struct{}),
+		trackCh: make(chan trackItem, trackQueue)}
+	rows, err := db.DB.Query(`SELECT id, server_id, player_id FROM player_sessions WHERE left_at IS NULL ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var sid, pid string
+		if err := rows.Scan(&id, &sid, &pid); err != nil {
+			return nil, err
+		}
+		r.open[sid+"/"+pid] = id
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	r.wg.Add(2)
+	go r.writer()
+	go r.tracker()
+	return r, nil
+}
+
+// Close flushes the log and stops the writers. What is still queued is written for closeLimit at most (the rest is
+// dropped, counted and logged); a database that makes even one statement take longer does not hold the program for
+// more than a short time beyond that.
+func (r *Recorder) Close() {
+	close(r.done)
+	ended := make(chan struct{})
+	go func() { r.wg.Wait(); close(ended) }()
+	select {
+	case <-ended:
+	case <-time.After(closeLimit + closeGrace):
+		log.Printf("history: the database does not answer; what is queued is dropped and the program stops without it")
+	}
+}
+
+// closeGrace is how long past closeLimit Close waits for a statement that is under way.
+const closeGrace = 2 * time.Second
+
+// tracker writes the queued player events in order. A database that hangs or is away holds up only this goroutine
+// (the log reader of every server has long since checked the player against the bans, instance.trackPlayer): it
+// keeps the event it is at and tries again until the database answers, while the queue behind it stays bounded
+// (TrackAsync drops, counts, and the count is logged once when the database is back).
+func (r *Recorder) tracker() {
+	defer r.wg.Done()
+	report := func() {
+		if n := r.droppedTrack.Swap(0); n > 0 {
+			log.Printf("history: %d player event(s) dropped while the database was away or too slow (the queue holds %d)", n, trackQueue)
+		}
+	}
+	// do writes one item; waiting is true while the database is away and the first try failed. It gives up on
+	// shutdown (the drain below has its own limit) and counts what it gives up.
+	do := func(it trackItem, drain bool) {
+		if it.sync != nil {
+			close(it.sync)
+			return
+		}
+		wait := trackRetryFirst
+		for {
+			err := r.apply(it)
+			if err == nil || !store.Unavailable(err) {
+				return
+			}
+			if drain { // shutdown: one try, then the event is given up
+				r.droppedTrack.Add(1)
+				return
+			}
+			select {
+			case <-r.done:
+				r.droppedTrack.Add(1)
+				return
+			case <-time.After(wait):
+			}
+			if wait *= 2; wait > trackRetryMax {
+				wait = trackRetryMax
+			}
+		}
+	}
+	t := time.NewTicker(10 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case it := <-r.trackCh:
+			do(it, false)
+			report() // after a wait: the loss of the time the database was away, once
+		case <-t.C:
+			report()
+		case <-r.done:
+			deadline := time.Now().Add(closeLimit)
+			for {
+				select {
+				case it := <-r.trackCh:
+					if time.Now().After(deadline) {
+						if it.sync != nil {
+							close(it.sync)
+						} else {
+							r.droppedTrack.Add(1)
+						}
+						continue
+					}
+					do(it, true)
+				default:
+					report()
+					return
+				}
+			}
+		}
+	}
+}
+
+// apply writes one queued item. A database that does not answer is returned (the item is tried again); any other
+// failure is logged where it happens and the item is done.
+func (r *Recorder) apply(it trackItem) error {
+	if it.absent != nil {
+		return r.closeAbsent(it.serverID, it.absent, it.now, it.leftAt)
+	}
+	return r.track(it.serverID, it.ev, it.now)
+}
+
+// TrackAsync queues Track and never waits: the caller is the log reader of a server, which must go on checking
+// players against the bans whatever the database does. The queue is bounded; an event that does not fit is dropped
+// and counted (logged once per interval).
+func (r *Recorder) TrackAsync(serverID string, ev gamelog.Event, now time.Time) {
+	select {
+	case r.trackCh <- trackItem{serverID: serverID, ev: ev, now: now}:
+	default:
+		r.droppedTrack.Add(1)
+	}
+}
+
+// Wait returns once every event queued before the call is written (tests; a database that hangs makes it wait).
+func (r *Recorder) Wait() {
+	it := trackItem{sync: make(chan struct{})}
+	select {
+	case r.trackCh <- it:
+		<-it.sync
+	case <-r.done:
+	}
+}
+
+func (r *Recorder) writer() {
+	defer r.wg.Done()
+	t := time.NewTicker(500 * time.Millisecond)
+	defer t.Stop()
+	var batch []LogEntry
+	flush := func() {
+		if len(batch) == 0 {
+			return
+		}
+		r.writeBatch(batch)
+		batch = batch[:0]
+	}
+	for {
+		select {
+		case e := <-r.logCh:
+			batch = append(batch, e)
+			if len(batch) >= 200 {
+				flush()
+			}
+		case <-t.C:
+			flush()
+			r.reportDroppedLog()
+		case <-r.done:
+			for {
+				select {
+				case e := <-r.logCh:
+					batch = append(batch, e)
+				default:
+					flush()
+					r.reportDroppedLog()
+					return
+				}
+			}
+		}
+	}
+}
+
+// writeBatch stores log lines in one transaction. The log is a record, not a gate: when the database does not
+// answer the batch is dropped and the loss is logged once per batch. When the database refuses the batch for
+// another reason, the lines are written one by one and only the refused ones are lost: one bad line must not take
+// the others of all servers with it.
+func (r *Recorder) writeBatch(b []LogEntry) {
+	err := r.storeBatch(b)
+	if err == nil {
+		return
+	}
+	if store.Unavailable(err) {
+		log.Printf("history: %d moderation log line(s) lost: %v", len(b), err)
+		return
+	}
+	lost := 0
+	var first error
+	for i, e := range b {
+		if err := r.storeBatch([]LogEntry{e}); err != nil {
+			if first == nil {
+				first = err
+			}
+			if store.Unavailable(err) { // the database went away meanwhile: the rest cannot be written either
+				lost += len(b) - i
+				break
+			}
+			lost++
+		}
+	}
+	if lost > 0 {
+		log.Printf("history: %d of %d moderation log line(s) lost (first error: %v)", lost, len(b), first)
+	}
+}
+
+func (r *Recorder) storeBatch(b []LogEntry) error {
+	tx, err := r.db.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	st, err := tx.Prepare(`INSERT INTO modlog(server_id,day,ts,kind,text,actor) VALUES(?,?,?,?,?,?)`)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	for _, e := range b {
+		if _, err := st.Exec(store.CleanText(e.ServerID), e.TS.UTC().Format("2006-01-02"), store.Time(e.TS), store.CleanText(e.Kind), store.CleanText(e.Text), store.CleanText(textsafe.Cut(e.Actor, 200))); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// Log queues a line for the daily moderation log; lines of kinds that do not
+// belong in it are dropped. It never blocks. The text is cut to MaxLogText and loses addresses, hardware ids,
+// UUIDs and SteamIDs before it is queued: the table is not a place for identifiers (the history of sessions is).
+// With at most 4096 queued lines of MaxLogText bytes the queue holds a few MB at most.
+func (r *Recorder) Log(serverID string, ts time.Time, kind, text, actor string) {
+	if !gamelog.Persisted(kind) {
+		return
+	}
+	text = privacy.RedactText(textsafe.Cut(text, MaxLogText))
+	select {
+	case r.logCh <- LogEntry{serverID, ts, kind, text, actor}:
+	default:
+		r.droppedLog.Add(1) // reported by the writer with the count
+	}
+}
+
+// reportDroppedLog logs how many moderation log lines were dropped because the queue was full since the last report.
+func (r *Recorder) reportDroppedLog() {
+	if n := r.droppedLog.Swap(0); n > 0 {
+		log.Printf("history: %d moderation log line(s) dropped: the queue was full (%d lines)", n, cap(r.logCh))
+	}
+}
+
+// DayLog returns the moderation log of one day (UTC), oldest first. It is
+// consistent only after Close or a flush interval.
+func (r *Recorder) DayLog(serverID string, day time.Time) ([]LogEntry, error) {
+	rows, err := r.db.DB.Query(`SELECT ts, kind, text, actor FROM modlog WHERE server_id=? AND day=? ORDER BY id`, serverID, day.UTC().Format("2006-01-02"))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []LogEntry
+	for rows.Next() {
+		var ts string
+		e := LogEntry{ServerID: serverID}
+		if err := rows.Scan(&ts, &e.Kind, &e.Text, &e.Actor); err != nil {
+			return nil, err
+		}
+		e.TS = store.ParseTime(ts)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// Track follows Enter/HWID/Exit/ChangeName events of one server and writes them now (the live path is TrackAsync).
+func (r *Recorder) Track(serverID string, ev gamelog.Event, now time.Time) {
+	if err := r.track(serverID, ev, now); err != nil {
+		log.Printf("history: a player event was not recorded: %v", err)
+	}
+}
+
+// track writes one event. It returns only an error that says the database did not answer: what it was doing is not
+// marked as done then (the open session stays open in memory), so that writing the same event again does the rest.
+// Any other failure is logged and the event is done.
+func (r *Recorder) track(serverID string, ev gamelog.Event, now time.Time) error {
+	key := serverID + "/" + ev.PlayerID
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	switch ev.Kind {
+	case gamelog.KindEnter:
+		if old, ok := r.open[key]; ok { // ID reused without an Exit line
+			if err := r.exec("close the session of a reused player id", `UPDATE player_sessions SET left_at=? WHERE id=?`, store.Time(now), old); err != nil && store.Unavailable(err) {
+				return err
+			}
+			delete(r.open, key)
+			delete(r.openedAt, key)
+		}
+		id, err := store.InsertID(r.db.DB, `INSERT INTO player_sessions(server_id,player_id,name,team,ip,hwid,uuid,steam_id,joined_at) VALUES(?,?,?,?,?,?,?,?,?)`,
+			serverID, ct(ev.PlayerID), ct(ev.Name), ct(ev.Team), ct(ev.IP), ct(ev.HWID), ct(ev.UUID), ct(ev.SteamID), store.Time(now))
+		switch {
+		case err == nil:
+			r.open[key], r.openedAt[key] = id, now
+		case store.Unavailable(err):
+			return err
+		default:
+			log.Printf("history: a player join was not recorded: %v", err)
+		}
+	case gamelog.KindHWID:
+		if id, ok := r.open[key]; ok && !r.fenced(serverID, key) {
+			if err := r.exec("store the identifiers of a player", `UPDATE player_sessions SET hwid=CASE WHEN ?<>'' THEN ? ELSE hwid END, uuid=CASE WHEN ?<>'' THEN ? ELSE uuid END, steam_id=CASE WHEN ?<>'' THEN ? ELSE steam_id END WHERE id=?`,
+				ct(ev.HWID), ct(ev.HWID), ct(ev.UUID), ct(ev.UUID), ct(ev.SteamID), ct(ev.SteamID), id); err != nil && store.Unavailable(err) {
+				return err
+			}
+		}
+	case gamelog.KindExit:
+		if id, ok := r.open[key]; ok {
+			if err := r.exec("close a player session", `UPDATE player_sessions SET left_at=? WHERE id=?`, store.Time(now), id); err != nil && store.Unavailable(err) {
+				return err
+			}
+			delete(r.open, key)
+			delete(r.openedAt, key)
+		}
+	case gamelog.KindChangeName:
+		if id, ok := r.open[key]; ok && !r.fenced(serverID, key) {
+			if err := r.exec("store a name change", `UPDATE player_sessions SET name=? WHERE id=?`, ct(ev.Name), id); err != nil && store.Unavailable(err) {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// Fence says that the log of a server was connected again at at: until CloseAbsent has seen the player list, the
+// identifiers and the names the log gives for a number are not written into a session opened before at. The live
+// identity and the ban check do not depend on it.
+func (r *Recorder) Fence(serverID string, at time.Time) {
+	r.fenceMu.Lock()
+	r.fence[serverID] = at
+	r.fenceMu.Unlock()
+}
+
+// fenced says whether the open session of key began before the fence of its server; r.mu is held.
+func (r *Recorder) fenced(serverID, key string) bool {
+	r.fenceMu.Lock()
+	f, ok := r.fence[serverID]
+	r.fenceMu.Unlock()
+	return ok && r.openedAt[key].Before(f) // a session loaded at start has no time: before
+}
+
+// ct is store.CleanText: a player's name or identifier may hold what PostgreSQL cannot store.
+func ct(s string) string { return store.CleanText(s) }
+
+// exec writes player history. History is a record of who played, not a gate: a write the database refused is logged
+// and the next event carries on (the open sessions are kept in memory). A database that does not answer is not
+// logged here (it would be one line for every try): the error goes to the caller, which waits and writes again.
+func (r *Recorder) exec(what, q string, args ...any) error {
+	_, err := r.db.DB.Exec(q, args...)
+	if err != nil && !store.Unavailable(err) {
+		log.Printf("history: could not %s: %v", what, err)
+	}
+	return err
+}
+
+const cols = `id,server_id,player_id,name,team,ip,hwid,uuid,steam_id,joined_at,left_at`
+
+func scan(rows *sql.Rows) (Session, error) {
+	var s Session
+	var joined string
+	var left sql.NullString
+	if err := rows.Scan(&s.ID, &s.ServerID, &s.PlayerID, &s.Name, &s.Team, &s.IP, &s.HWID, &s.UUID, &s.SteamID, &joined, &left); err != nil {
+		return s, err
+	}
+	s.JoinedAt = store.ParseTime(joined)
+	if left.Valid {
+		t := store.ParseTime(left.String)
+		s.LeftAt = &t
+	}
+	return s, nil
+}
+
+// Page limits of the list endpoints.
+const (
+	DefaultLimit = 50
+	MaxLimit     = 200
+)
+
+// Query selects one page of sessions.
+type Query struct {
+	// Server limits to one server ("" = all).
+	Server string
+	// Q is a case-insensitive substring of the name and, on servers listed in
+	// Identifiers, of ip, hwid, uuid or steam id.
+	Q             string
+	Limit, Offset int
+	// Allowed are the servers the caller may see; Identifiers the subset
+	// where the caller may match q against identifier values. Unrestricted
+	// lifts both (internal use, tests).
+	Allowed, Identifiers []string
+	Unrestricted         bool
+}
+
+// Search returns one page of the sessions of a server, newest first (ties by
+// id), filtered by a substring of name, ip, hwid, uuid or steam id, and the
+// number of all matches. It is unrestricted: callers with accounts use Find.
+func (r *Recorder) Search(serverID, q string, limit, offset int) ([]Session, int, error) {
+	return r.Find(Query{Server: serverID, Q: q, Limit: limit, Offset: offset, Unrestricted: true})
+}
+
+// SearchAll is Search across every server.
+func (r *Recorder) SearchAll(q string, limit, offset int) ([]Session, int, error) {
+	return r.Find(Query{Q: q, Limit: limit, Offset: offset, Unrestricted: true})
+}
+
+func jsonList(v []string) string {
+	if v == nil {
+		v = []string{}
+	}
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+// Find runs a Query.
+func (r *Recorder) Find(qy Query) ([]Session, int, error) {
+	limit, offset := qy.Limit, qy.Offset
+	if limit <= 0 {
+		limit = DefaultLimit
+	}
+	if limit > MaxLimit {
+		limit = MaxLimit
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	q := strings.ToLower(strings.TrimSpace(qy.Q))
+	if !store.Storable(qy.Q) || !store.Storable(qy.Server) { // the raw text: ToLower would turn invalid bytes into valid ones
+		return []Session{}, 0, nil // stored text is cleaned: nothing holds such a value, and the database is not asked
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), searchTimeout)
+	defer cancel()
+	inList := `server_id IN (SELECT value FROM ` + r.db.JSONEach(`?`) + `)`
+	if !isASCII(q) {
+		return r.findFolded(ctx, qy, q, limit, offset, inList)
+	}
+	like := "%" + likeEscaper.Replace(q) + "%"
+	where := ` FROM player_sessions WHERE (?=0 OR server_id=?) AND (?=1 OR ` + inList + `) AND (?='' OR
+		CASE WHEN ?=1 OR ` + inList + ` THEN lower(name||' '||ip||' '||hwid||' '||uuid||' '||steam_id) LIKE ? ESCAPE '\'
+		ELSE lower(name) LIKE ? ESCAPE '\' END)`
+	args := []any{qy.Server != "", qy.Server, qy.Unrestricted, jsonList(qy.Allowed), q, qy.Unrestricted, jsonList(qy.Identifiers), like, like}
+	out := []Session{}
+	total := 0
+	if err := r.db.DB.QueryRowContext(ctx, `SELECT COUNT(*)`+where, args...).Scan(&total); err != nil {
+		return out, 0, err
+	}
+	rows, err := r.db.DB.QueryContext(ctx, `SELECT `+cols+where+` ORDER BY joined_at DESC, id DESC LIMIT ? OFFSET ?`, append(args, limit, offset)...)
+	if err != nil {
+		return out, total, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		s, err := scan(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		out = append(out, s)
+	}
+	return out, total, rows.Err()
+}
+
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= utf8.RuneSelf {
+			return false
+		}
+	}
+	return true
+}
+
+// findFolded is Find for a query with a letter outside ASCII. The databases fold only ASCII in lower() (SQLite on
+// its own, PostgreSQL with the C collation the tables use), so a name like "Иван" or "Ärger" cannot be found with
+// lower(name) LIKE, whatever is stored. A row that holds only ASCII cannot match, and the database leaves those out
+// itself (more bytes than characters: the same on both databases). The others are read in the order of the list and
+// compared in Go with the same folding for query and text (strings.ToLower); the page is cut there. No schema change,
+// and rows stored before this change are found too (TestFoldedSearchSpeed).
+func (r *Recorder) findFolded(ctx context.Context, qy Query, q string, limit, offset int, inList string) ([]Session, int, error) {
+	idents := map[string]bool{}
+	for _, s := range qy.Identifiers {
+		idents[s] = true
+	}
+	rows, err := r.db.DB.QueryContext(ctx, `SELECT `+cols+` FROM player_sessions WHERE (?=0 OR server_id=?) AND (?=1 OR `+inList+`)
+		AND octet_length(name||ip||hwid||uuid||steam_id) <> length(name||ip||hwid||uuid||steam_id) ORDER BY joined_at DESC, id DESC`,
+		qy.Server != "", qy.Server, qy.Unrestricted, jsonList(qy.Allowed))
+	if err != nil {
+		return []Session{}, 0, err
+	}
+	defer rows.Close()
+	out := []Session{}
+	total := 0
+	for rows.Next() {
+		s, err := scan(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		hay := s.Name
+		if qy.Unrestricted || idents[s.ServerID] {
+			hay += " " + s.IP + " " + s.HWID + " " + s.UUID + " " + s.SteamID
+		}
+		if !strings.Contains(strings.ToLower(hay), q) {
+			continue
+		}
+		if total >= offset && len(out) < limit {
+			out = append(out, s)
+		}
+		total++
+	}
+	return out, total, rows.Err()
+}
+
+// ByID returns one session by its row id (found false: there is none; err: the database did not answer).
+func (r *Recorder) ByID(id int64) (Session, bool, error) {
+	return r.one(`SELECT `+cols+` FROM player_sessions WHERE id=?`, id)
+}
+
+// one reads at most one session.
+func (r *Recorder) one(q string, args ...any) (Session, bool, error) {
+	rows, err := r.db.DB.Query(q, args...)
+	if err != nil {
+		return Session{}, false, err
+	}
+	defer rows.Close()
+	if rows.Next() {
+		s, err := scan(rows)
+		return s, err == nil, err
+	}
+	return Session{}, false, rows.Err()
+}
+
+var kindColumn = map[string]string{privacy.KindHWID: "hwid", privacy.KindUUID: "uuid", privacy.KindSteam: "steam_id", privacy.KindIP: "ip"}
+
+// KeyHit is the value behind an opaque key and the servers whose sessions hold it.
+type KeyHit struct {
+	Value   string
+	Servers []string
+}
+
+// ValuesOfKeys resolves opaque keys of one kind to values among the sessions
+// of the given servers: one query, one HMAC per distinct value. Keys that
+// match nothing are missing from the result.
+func (r *Recorder) ValuesOfKeys(k *privacy.Keyer, kind string, keys []string, servers []string) (map[string]KeyHit, error) {
+	out := map[string]KeyHit{}
+	col, okc := kindColumn[kind]
+	want := map[string]bool{}
+	for _, key := range keys {
+		if key != "" {
+			want[key] = true
+		}
+	}
+	if !okc || len(want) == 0 { // nothing to resolve: no scan of the kind's values
+		return out, nil
+	}
+	rows, err := r.db.DB.Query(`SELECT `+col+`, server_id FROM player_sessions WHERE `+col+`<>'' AND server_id IN (SELECT value FROM `+r.db.JSONEach(`?`)+`) GROUP BY `+col+`, server_id`, jsonList(servers))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	computed := map[string]string{} // value -> key
+	for rows.Next() {
+		var v, sid string
+		if err := rows.Scan(&v, &sid); err != nil {
+			return nil, err
+		}
+		key, ok := computed[v]
+		if !ok {
+			key = k.Key(kind, v)
+			computed[v] = key
+		}
+		if !want[key] {
+			continue
+		}
+		hit := out[key]
+		if hit.Value == "" {
+			hit.Value = v
+		}
+		hit.Servers = append(hit.Servers, sid)
+		out[key] = hit
+	}
+	return out, rows.Err()
+}
+
+// Latest returns the newest session of a player ID on a server. A database that does not answer reads as "none":
+// for display and for rules where "none" is the careful answer; LatestErr tells the two apart.
+func (r *Recorder) Latest(serverID, playerID string) (Session, bool) {
+	s, ok, _ := r.LatestErr(serverID, playerID)
+	return s, ok
+}
+
+// LatestErr is Latest with the database error.
+func (r *Recorder) LatestErr(serverID, playerID string) (Session, bool, error) {
+	return r.one(`SELECT `+cols+` FROM player_sessions WHERE server_id=? AND player_id=? ORDER BY id DESC LIMIT 1`, serverID, playerID)
+}
+
+// Who is what the player list says of one player: the name and the address.
+type Who struct{ Name, IP string }
+
+// SameIP says whether two addresses are the same one (both given; a port after the address does not count).
+func SameIP(a, b string) bool {
+	host := func(s string) string {
+		s = strings.TrimSpace(s)
+		if ap, err := netip.ParseAddrPort(s); err == nil {
+			return ap.Addr().String()
+		}
+		if ip, err := netip.ParseAddr(s); err == nil {
+			return ip.String()
+		}
+		return s
+	}
+	a, b = host(a), host(b)
+	return a != "" && a == b
+}
+
+// SamePerson says whether a stored session and what the player list shows now are the same person. The game hands a
+// player number to somebody else after a restart, so the number alone proves nothing, and neither does the address
+// alone: several people share one (a household, a carrier NAT). It is the same person only when the name and the
+// address both match (as restoreIdentities decides); with an address missing on one side the name decides. The
+// caller treats "no" as unsure and never lets the one person's row take the other's data.
+func SamePerson(rowName, rowIP, name, ip string) bool {
+	if !strings.EqualFold(strings.TrimSpace(textsafe.Clean(rowName)), strings.TrimSpace(textsafe.Clean(name))) {
+		return false
+	}
+	if strings.TrimSpace(rowIP) != "" && strings.TrimSpace(ip) != "" {
+		return SameIP(rowIP, ip)
+	}
+	return true
+}
+
+// CloseAbsent ends the open sessions of a server whose player ID is not in present (players that left while the
+// panel could not see the log). A player who is in present but is not the person the open session belongs to
+// (SamePerson: the game restarted and gave her number to somebody else) gets the session closed and a new one opened
+// with her own name and address, so the history never lends one person's identifiers to another. A player without
+// any data in present (name and address empty) is left alone. It goes through the queue of player events, in order
+// with the joins and leaves, and never waits for the database. now is when the list was asked for: a player who
+// joined after that cannot be in it and keeps the session. leftAt is the end a closed session gets (zero: now): the
+// moment the panel last saw the server, not the moment it looked again, so that a visit is not made longer by the
+// outage; it is never earlier than the session's own start.
+func (r *Recorder) CloseAbsent(serverID string, present map[string]Who, now, leftAt time.Time) {
+	keep := make(map[string]Who, len(present))
+	for k, v := range present {
+		keep[k] = v
+	}
+	select {
+	case r.trackCh <- trackItem{serverID: serverID, absent: keep, now: now, leftAt: leftAt}:
+	default:
+		r.droppedTrack.Add(1)
+		r.fenceMu.Lock()
+		delete(r.fence, serverID) // the list will not be looked at: do not hold back the log for ever
+		r.fenceMu.Unlock()
+	}
+}
+
+func (r *Recorder) closeAbsent(serverID string, present map[string]Who, now, leftAt time.Time) error {
+	if leftAt.IsZero() || leftAt.After(now) {
+		leftAt = now
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.fenceMu.Lock()
+	if f, ok := r.fence[serverID]; ok && now.After(f) { // the list was asked for after the connection: it decides now
+		delete(r.fence, serverID)
+	}
+	r.fenceMu.Unlock()
+	prefix := serverID + "/"
+	for key, id := range r.open {
+		if !strings.HasPrefix(key, prefix) || r.openedAt[key].After(now) {
+			continue
+		}
+		pid := strings.TrimPrefix(key, prefix)
+		who, here := present[pid]
+		if here && who.Name == "" && who.IP == "" {
+			continue // nothing known about her: keep
+		}
+		if here {
+			var rowName, rowIP string
+			err := r.db.DB.QueryRow(`SELECT name, ip FROM player_sessions WHERE id=?`, id).Scan(&rowName, &rowIP)
+			switch {
+			case err == nil && SamePerson(rowName, rowIP, who.Name, who.IP):
+				if who.Name != "" && !strings.EqualFold(rowName, ct(who.Name)) { // renamed while away
+					if err := r.exec("store a name change", `UPDATE player_sessions SET name=? WHERE id=?`, ct(who.Name), id); err != nil && store.Unavailable(err) {
+						return err
+					}
+				}
+				continue
+			case err != nil && store.Unavailable(err):
+				return err
+			}
+			// another person (or not to be told: then closing is the careful way)
+			if err := r.replaceSession(serverID, pid, id, who, now, leftAt); err != nil {
+				if store.Unavailable(err) {
+					return err
+				}
+				log.Printf("history: could not replace the session of a reused player id: %v", err)
+				delete(r.open, key) // later events must not write into the other person's row
+				delete(r.openedAt, key)
+			}
+			continue
+		}
+		if err := r.exec("close the session of an absent player", `UPDATE player_sessions SET left_at=CASE WHEN joined_at>? THEN joined_at ELSE ? END WHERE id=?`, store.Time(leftAt), store.Time(leftAt), id); err != nil && store.Unavailable(err) {
+			return err // the session stays open in memory too: the next try ends it
+		}
+		delete(r.open, key)
+		delete(r.openedAt, key)
+	}
+	return nil
+}
+
+// replaceSession closes a session and opens the one of the person who holds the number now, in one transaction; r.mu
+// is held.
+func (r *Recorder) replaceSession(serverID, pid string, old int64, who Who, now, leftAt time.Time) error {
+	tx, err := r.db.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`UPDATE player_sessions SET left_at=CASE WHEN joined_at>? THEN joined_at ELSE ? END WHERE id=? AND left_at IS NULL`, store.Time(leftAt), store.Time(leftAt), old)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		// The old row was closed already: an earlier try may have committed and lost its answer. Then this person's
+		// row exists; opening another one would make two.
+		var id int64
+		var name, ip string
+		err := tx.QueryRow(`SELECT id, name, ip FROM player_sessions WHERE server_id=? AND player_id=? AND left_at IS NULL ORDER BY id DESC LIMIT 1`, serverID, ct(pid)).Scan(&id, &name, &ip)
+		if err == nil && SamePerson(name, ip, who.Name, who.IP) {
+			key := serverID + "/" + pid
+			r.open[key], r.openedAt[key] = id, now
+			return nil
+		}
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
+	id, err := store.InsertID(tx, `INSERT INTO player_sessions(server_id,player_id,name,team,ip,hwid,uuid,steam_id,joined_at) VALUES(?,?,?,?,?,?,?,?,?)`,
+		serverID, ct(pid), ct(who.Name), "", ct(who.IP), "", "", "", store.Time(now))
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	key := serverID + "/" + pid
+	r.open[key], r.openedAt[key] = id, now
+	return nil
+}

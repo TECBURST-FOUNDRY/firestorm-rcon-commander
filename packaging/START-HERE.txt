@@ -1,0 +1,12 @@
+Firestorm RCON Commander - start here
+1. Keep this folder together, and unzip it first (do not run the program from inside the zip file).
+2. Windows: double-click rcon-commander.exe. Linux: run ./rcon-commander in a terminal.
+3. A window opens and your web browser shows the setup page. Choose a name and a password. Done.
+4. Leave that window open. Closing it stops the commander.
+5. For your phone on the same home network: double-click "Start for phone access.bat" (Linux: ./rcon-commander -lan).
+   The window shows the address to type into the phone.
+6. Your accounts and settings live in the folder "data" next to the program. Update: replace the program, keep "data".
+   Backup: close the commander, then copy "data".
+7. Linux, to start it at login: rcon-commander.service in this folder, with the steps in docs/getting-started.md, section 8.
+8. Windows may warn that the program is unknown, because it is not signed. Check the download against SHA256SUMS.
+The whole guide is docs/getting-started.md in the project on GitHub.

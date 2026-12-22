@@ -1,0 +1,61 @@
+# Weekly dependency updates, opened against dev (main only moves by fast-forward from dev).
+# A release must be 7 days old before it is proposed.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    target-branch: dev
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    labels: [dependencies]
+    groups:
+      go-minor-patch: { update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /web
+    target-branch: dev
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    labels: [dependencies]
+    groups:
+      web-minor-patch: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/*]
+    target-branch: dev
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    labels: [dependencies]
+    groups:
+      actions: { patterns: ['*'] }
+  # Base images of the Dockerfile: tag and digest move together.
+  - package-ecosystem: docker
+    directory: /
+    target-branch: dev
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    labels: [dependencies]
+    groups:
+      base-images: { patterns: ['*'] }
+  # Image references in the Kubernetes manifests (the docker ecosystem reads the
+  # image: fields of YAML files in the directory; not recursive).
+  - package-ecosystem: docker
+    directories: [/deploy/kubernetes/base, /deploy/kubernetes/examples, /scripts/stacktest/k8s]
+    target-branch: dev
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    labels: [dependencies]
+    groups:
+      deploy-images: { patterns: ['*'] }
+  - package-ecosystem: docker-compose
+    directories: [/deploy/compose, /deploy/portainer]
+    target-branch: dev
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    labels: [dependencies]
+    groups:
+      deploy-images: { patterns: ['*'] }
+# Not covered: the Podman Quadlet file (deploy/podman/*.container) and the image
+# references inside workflow files (docker/buildkit-syft-scanner in
+# .github/actions/build-image): bump them with a release. Base-image CVEs are
+# caught by the Trivy scan of every build and the weekly rescan of the published
+# tags (image-rescan.yml). Dependabot security updates always target main,
+# whatever target-branch says.

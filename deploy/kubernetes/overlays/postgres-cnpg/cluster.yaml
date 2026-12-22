@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# A CloudNativePG cluster for the commander. One instance is enough (the commander is one process); raise
+# `instances` for a replica with automatic failover: the commander then reconnects to the new primary by
+# itself (`rcon-pg-rw` always points at it). Storage size, class and backups (barmanObjectStore or the
+# Barman Cloud plugin) are yours to set: see the operator's documentation.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: rcon-pg
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18
+  bootstrap:
+    initdb:
+      database: rcon
+      owner: rcon
+  storage:
+    size: 5Gi
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1Gi}

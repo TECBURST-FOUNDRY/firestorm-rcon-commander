@@ -1,0 +1,22 @@
+[
+  { "kind": "ban", "name": "PlayerX", "reason": "Cheating", "minutes": 10080, "line": "PlayerX received a 7 day ban for Cheating" },
+  { "kind": "ban", "name": "PlayerX", "reason": "Team killing", "minutes": 60, "line": "PlayerX received a 1 hour ban for Team killing" },
+  { "kind": "ban", "name": "PlayerX", "reason": "Abusive chat", "minutes": 0, "line": "PlayerX received a permanent ban for Abusive chat" },
+  { "kind": "ban", "name": "PlayerX", "reason": "Spam", "minutes": 11520, "line": "PlayerX received an 8 day ban for Spam" },
+  { "kind": "ban", "name": "PlayerX", "reason": "Spam", "minutes": 660, "line": "PlayerX received an 11 hour ban for Spam" },
+  { "kind": "ban", "name": "PlayerX", "reason": "Spam", "minutes": 90, "line": "PlayerX received a 90 minute ban for Spam" },
+  { "kind": "ban", "name": "PlayerX", "reason": "|||", "minutes": 1440, "line": "PlayerX received a 1 day ban by an admin" },
+  { "kind": "kick", "name": "PlayerX", "reason": "AFK", "minutes": 0, "line": "PlayerX was kicked for AFK" },
+  { "kind": "kick", "name": "PlayerX", "reason": "", "minutes": 0, "line": "PlayerX was kicked by an admin" },
+  { "kind": "mute", "name": "PlayerX", "reason": "Spam", "minutes": 0, "line": "PlayerX was muted for Spam" },
+  { "kind": "mute", "name": "PlayerX", "reason": "  ", "minutes": 0, "line": "PlayerX was muted by an admin" },
+  { "kind": "kick", "name": "[ABC] Jörg_管理者", "reason": "Don't do that!", "minutes": 0, "line": "[ABC] Jörg_管理者 was kicked for Don't do that!" },
+  { "kind": "kick", "name": "x | KickBan pid5", "reason": "a;b\\u007cc \"d\" `e`", "minutes": 0, "line": "x KickBan pid5 was kicked for a b u007cc d e" },
+  { "kind": "kick", "name": "<font size='99'>Big</font>", "reason": "R&B $x %s {y}", "minutes": 0, "line": "font size='99' Big /font was kicked for R B x s y" },
+  { "kind": "kick", "name": "a\r\nb\tc\u0000d\u200be\u202ef\u2028g\u00a0h", "reason": "", "minutes": 0, "line": "a b c d e f g h was kicked by an admin" },
+  { "kind": "kick", "name": "|;<>", "reason": "Spam", "minutes": 0, "line": "" },
+  { "kind": "kick", "name": "\u3164\u115f\u034f\ufe0f", "reason": "Spam", "minutes": 0, "line": "" },
+  { "kind": "kick", "name": "", "reason": "Spam", "minutes": 0, "line": "" },
+  { "kind": "kick", "name": "1234567890123456789012345678901234567890XYZ", "reason": "", "minutes": 0, "line": "1234567890123456789012345678901234567890 was kicked by an admin" },
+  { "kind": "warn", "name": "PlayerX", "reason": "Spam", "minutes": 0, "line": "" }
+]

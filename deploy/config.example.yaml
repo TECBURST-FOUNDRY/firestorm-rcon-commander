@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# Roles, login providers and who gets which role, as code (docs/config.md). Copy it, change the names, then:
+#   rcon-commander -check-config deploy/config.example.yaml        (also: make deploy-check)
+# Start the commander with -config FILE (PANEL_CONFIG); it applies the file at start and when the file changes.
+# yaml-language-server: $schema=../docs/config.schema.json
+version: 1
+
+settings:
+  # Password login stays on: the local account "admin" is the way back in when a provider is down. Switch it off
+  # for everybody else only when every person logs in through a provider.
+  localLogin: true
+  # Forget IP, HWID, UUID and SteamID of finished sessions after 90 days (0 keeps them for ever).
+  identifierRetentionDays: 90
+
+roles:
+  # A role of your own. Built-in roles (Viewer, Moderator, Admin, Super admin) are named in bindings, not defined here.
+  - name: Event moderator
+    permissions: [servers.view, log.view, players.kick, players.mute]
+    requireTwoFactor: true
+
+providers:
+  # Authentik (docs/login-providers/authentik.md). The redirect address to register there is
+  # <PANEL_PUBLIC_URL>/api/auth/callback/authentik. The secret is a file or an environment variable, never in this file.
+  - id: authentik
+    kind: oidc
+    name: Authentik
+    enabled: true
+    issuer: https://authentik.example.org/application/o/rcon-commander/
+    clientId: rcon-commander
+    clientSecretFile: secrets/authentik.secret
+    groupClaim: groups
+  # Discord (docs/login-providers/discord.md). Redirect address: <PANEL_PUBLIC_URL>/api/auth/callback/discord.
+  - id: discord
+    kind: discord
+    name: Discord
+    enabled: true
+    guildId: "123456789012345678"
+    clientId: "987654321098765432"
+    clientSecretFile: secrets/discord.secret
+
+bindings:
+  # An Authentik group (provider-id:group name) becomes a role, on every server.
+  - role: Admin
+    group: authentik:rcon-admins
+    scope: {kind: all}
+  # A group becomes a role on the servers with a tag only.
+  - role: Event moderator
+    group: authentik:rcon-event-mods
+    scope: {kind: tags, tags: [eu]}
+  # A Discord role (its numeric id: Discord > Server settings > Roles > Copy role ID) becomes a role on named servers.
+  - role: Moderator
+    discordRole: "111222333444555666"
+    scope: {kind: servers, servers: [EU One]}
+  # Everybody in the Discord server (the id of the server stands for every member) may look.
+  - role: Viewer
+    discordRole: "123456789012345678"
+    scope: {kind: all}
+
+# Tags of servers that exist (the file does not create servers).
+serverTags:
+  - server: EU One
+    tags: [eu, ranked]

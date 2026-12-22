@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rcon-commander
+spec:
+  # One replica, always. The database has one writer (SQLite), and on PostgreSQL one commander holds the instance lock:
+  # logins, bans and open streams are held in memory, so a second pod would not see what the first one knows.
+  replicas: 1
+  strategy:
+    type: Recreate # a rolling update would run two pods on one database (and on SQLite, one ReadWriteOnce volume)
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rcon-commander
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rcon-commander
+    spec:
+      automountServiceAccountToken: false
+      # A commander on a hanging PostgreSQL needs up to 45 s to stop.
+      terminationGracePeriodSeconds: 60
+      enableServiceLinks: false
+      # The package is private until the owner makes it public: create the
+      # secret (deploy/README.md) or delete these two lines.
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rcon-commander
+          image: ghcr.io/tecburst-foundry/rcon-commander # tag: kustomization.yaml
+          args: [] # flags such as -seed-server go here; every flag has a PANEL_* variable
+          env:
+            # Go collects garbage harder before the memory limit is reached, instead of being killed at it (about 80 %).
+            - { name: GOMEMLIMIT, value: 200MiB }
+            # The names the panel answers to: kubectl port-forward, the probes and
+            # the Service. This list replaces the default; add the Ingress host
+            # (examples/ingress.yaml) and set PANEL_TRUSTED_PROXY to the CIDR of
+            # your ingress controller.
+            # First admin password, read only on a fresh install. The Secret must
+            # exist before the pod starts (deploy/README.md); a missing file stops it.
+            - name: PANEL_INITIAL_ADMIN_PASSWORD_FILE
+              value: /run/secrets/rcon-commander/initial-admin-password
+            - name: PANEL_ALLOWED_HOSTS
+              value: localhost,127.0.0.1,::1,rcon-commander,rcon-commander.rcon-commander.svc
+          ports:
+            - name: http
+              containerPort: 8780
+          # The panel checks the Host header on every request, probes included.
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+              httpHeaders:
+                - { name: Host, value: localhost }
+            initialDelaySeconds: 5
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+              httpHeaders:
+                - { name: Host, value: localhost }
+            initialDelaySeconds: 2
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: "1", memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: admin-password
+              mountPath: /run/secrets/rcon-commander
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: rcon-commander-data
+        - name: admin-password
+          secret:
+            secretName: rcon-commander-admin
+            defaultMode: 0440 # readable through fsGroup
