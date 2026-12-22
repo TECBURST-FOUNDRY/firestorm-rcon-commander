@@ -2,6 +2,7 @@
   "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
   "boot": { "title": "El panel no responde", "unreachable": "No se puede alcanzar el servidor. Comprueba tu conexión de red.", "failed": "El servidor no pudo responder ahora. Suele ser algo temporal.", "auto": "Se vuelve a intentar automáticamente.", "connectionLost": "Se perdió la conexión. Comprueba tu red e inténtalo de nuevo.", "loadFailed": "No se pudo cargar esta página. Inténtalo de nuevo." },
   "common": {
+    "newVersion": "Hay una nueva versión del Commander.", "loadNew": "Cargar ahora",
     "more": "Más", "showLess": "Menos", "showMore": "Mostrar más", "yes": "Sí", "no": "No",
     "back": "Atrás", "cancel": "Cancelar", "clear": "Borrar", "close": "Cerrar", "retry": "Reintentar",
     "done": "Hecho", "fixErrors": "Corrige primero esto:", "skipToContent": "Saltar al contenido",
@@ -111,6 +112,8 @@
   "tabs": { "players": "Jugadores", "chat": "Chat", "log": "Registro", "console": "Consola", "map": "Mapa y ronda", "service": "Inicio y parada", "history": "Historial", "settings": "Ajustes" },
   "kind": { "chat": "Chat", "player": "Jugadores", "admin": "Admin", "vote": "Votaciones", "map": "Mapa", "game": "Juego", "rcon": "RCON", "panel": "Panel", "other": "Otros" },
   "players": {
+    "makeAdmin": "Hacer administrador", "makeAdminTitle": "¿Hacer administrador a {name}?", "makeAdminBody": "{name} podrá usar todos los comandos del servidor dentro del juego: expulsar jugadores, cambiar el mapa, nombrar a otros administradores. Los permisos y el registro del Commander no se aplican allí. El juego no lo guarda: termina cuando el jugador se va.", "makeAdminSureTitle": "¿Seguro de verdad?", "makeAdminSure": "{name} tendrá el control total de este servidor de juego.", "makeAdminYes": "Sí, hacer administrador",
+    "done_makeadmin": "{name} ya es administrador.", "revokeAdmin": "Quitar permisos de administrador", "revokeAdminTitle": "¿Quitar los permisos de administrador a {name}?", "revokeAdminBody": "El juego solo puede hacerlo expulsando al jugador. {name} puede volver a entrar enseguida, ya sin permisos. Quien esté en la lista de administradores del propio juego los recupera.", "revokeAdminYes": "Quitar y expulsar", "done_revokeadmin": "{name} fue expulsado para quitarle los permisos de administrador.",
     "targetChanged": "Este jugador se fue del servidor, o el número ahora pertenece a otra persona. Cierra esto y elige de nuevo al jugador.",
     "reasonChoices": "Motivos sugeridos",
     "highlighted": "{name} está resaltado abajo.",
@@ -136,6 +139,7 @@
   "announce": { "tell": "Avisar a los jugadores en todos tus servidores", "reads": "Leen:", "noName": "Sin nombre no hay nada que anunciar." },
   "duration": { "h1": "1 hora", "d1": "1 día", "d7": "7 días", "d30": "30 días", "perm": "Permanente" },
   "chat": {
+    "idleWarning": "Aviso de AFK",
     "warned": "recibió un aviso: {text}",
     "sendAs": "Enviar como", "sendAsHint": "Admin: los jugadores lo ven como mensaje de admin. Servidor: aparece como un aviso del servidor.", "asAdmin": "Admin", "asHost": "Servidor", "sayAdmin": "Mensaje a todos como admin",
     "show": "Mostrar", "chatAndEvents": "Chat y eventos", "chatOnly": "Solo chat", "empty": "Todavía nada. Los mensajes nuevos aparecen aquí en vivo.",

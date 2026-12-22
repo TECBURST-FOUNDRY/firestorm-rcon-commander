@@ -79,3 +79,21 @@ describe('errorMessage', () => {
     expect(errorMessage(new Error('x'))).toBe(generic)
   })
 })
+
+describe('writing', () => {
+  it('is true while a change runs and until its answer has reached the page, not for reads', async () => {
+    vi.resetModules() // the count is the module's: changes of the tests above may still settle
+    const { createHttpTransport, writing, WRITE_SETTLE_MS } = await import('./http')
+    vi.useFakeTimers()
+    try {
+      let done!: (r: Response) => void
+      const t = createHttpTransport((() => new Promise<Response>((r) => { done = r })) as unknown as typeof fetch)
+      const read = t.request('GET', '/x'); expect(writing()).toBe(false); done(new Response('{}')); await read
+      const write = t.request('POST', '/x', {}); expect(writing()).toBe(true); done(new Response('{}')); await write
+      expect(writing()).toBe(true)
+      vi.advanceTimersByTime(WRITE_SETTLE_MS); expect(writing()).toBe(false)
+      const bad = t.request('POST', '/x', {}).catch(() => 'no'); done(new Response('{}', { status: 500 })); expect(await bad).toBe('no')
+      vi.advanceTimersByTime(WRITE_SETTLE_MS); expect(writing()).toBe(false)
+    } finally { vi.useRealTimers() }
+  })
+})

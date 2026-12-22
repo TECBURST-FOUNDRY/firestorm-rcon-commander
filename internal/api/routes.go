@@ -91,7 +91,7 @@ func (s *Server) routes() {
 	s.route("DELETE /api/servers/{id}", global(rbac.ServersDelete), s.deleteServer)
 	s.route("GET /api/servers/{id}/log", path(rbac.LogView, "lines redacted without players.view_identifiers"), s.withServer(s.logStream))
 	s.route("GET /api/servers/{id}/stream", path(rbac.ServersView, "identifiers redacted"), s.withServer(s.detailStream))
-	s.route("POST /api/servers/{id}/actions", path(rbac.ServersView, "per action: kick/forcekick players.kick; mute/unmute players.mute; kill/team/spectate/unspectate players.manage; warn/message/adminmessage players.message; say/announce chat.send; changemap/endmap/swapteams map.manage; announce reaches only servers with chat.send"), s.withServer(s.actions))
+	s.route("POST /api/servers/{id}/actions", path(rbac.ServersView, "per action: kick/forcekick/revokeadmin players.kick; makeadmin console.run; mute/unmute players.mute; kill/team/spectate/unspectate players.manage; warn/message/adminmessage players.message; say/announce chat.send; changemap/endmap/swapteams map.manage; announce reaches only servers with chat.send"), s.withServer(s.actions))
 	s.route("POST /api/servers/{id}/console", path(rbac.ConsoleRun, "console.run is only effective with players.view_identifiers"), s.withServer(s.console))
 	s.route("GET /api/servers/{id}/commands", path(rbac.ConsoleRun, ""), s.withServer(s.commands))
 	s.route("GET /api/servers/{id}/commands/{cmd}", path(rbac.ConsoleRun, ""), s.withServer(s.commandHelp))
@@ -522,6 +522,11 @@ func (s *Server) actions(w http.ResponseWriter, r *http.Request, in *instance.In
 		writeErr(w, 403, "forbidden", nil)
 		return
 	}
+	// nobody may get these rights because a player number changed hands, so here the name is not optional
+	if b.Action == "makeadmin" && strings.TrimSpace(b.PlayerName) == "" {
+		writeErr(w, 400, "bad_request", map[string]string{"field": "playerName"})
+		return
+	}
 	if chk := (instance.PlayerCheck{Name: b.PlayerName, JoinedAt: b.PlayerJoinedAt}); b.PlayerID != "" && !chk.Empty() && !in.CheckPlayer(strings.TrimSpace(b.PlayerID), chk) {
 		writeErr(w, 409, "player_changed", nil)
 		return
@@ -541,9 +546,16 @@ func (s *Server) actions(w http.ResponseWriter, r *http.Request, in *instance.In
 	// The audit row is written whatever the answer: a command whose caller hung up, timed out or got an error may
 	// still have taken effect (the protocol has no ids and the game may have run it).
 	if instance.Sent(err) {
-		s.audit(r, audit.PlayerAction, id, b.Action, joinDetail(b.PlayerID, rconOutcome(err)))
+		who, outcome := b.PlayerID, rconOutcome(err)
+		if b.Action == "makeadmin" || b.Action == "revokeadmin" {
+			who = strings.TrimSpace(who + " " + instance.Clean(b.PlayerName)) // a number alone does not say later who had these rights
+		}
+		if err == nil && refused(out) {
+			outcome = "refused by the game"
+		}
+		s.audit(r, audit.PlayerAction, id, b.Action, joinDetail(who, outcome))
 	}
-	if err == nil && tell {
+	if err == nil && tell && !refused(out) {
 		s.announce(r, b.announceBody, id, kind, target.Name, b.Text, 0)
 	}
 	if err != nil {
@@ -780,6 +792,12 @@ func rconOutcome(err error) string {
 	return "failed"
 }
 
+// refused: the game answers a command it did not carry out with a line of text ("Error: Player already admin"). The UI
+// (PlayerDialogs.vue) reads it the same way.
+func refused(out string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(out)), "error:")
+}
+
 func joinDetail(a, b string) string {
 	if b == "" {
 		return a
@@ -792,8 +810,10 @@ func joinDetail(a, b string) string {
 
 // actionPerm is the permission of each action of POST /servers/{id}/actions.
 var actionPerm = map[string]rbac.Perm{
-	"kick": rbac.PlayersKick, "forcekick": rbac.PlayersKick,
-	"mute": rbac.PlayersMute, "unmute": rbac.PlayersMute,
+	"kick": rbac.PlayersKick, "forcekick": rbac.PlayersKick, "revokeadmin": rbac.PlayersKick,
+	// an admin in the game may run every RCON command there, so only who has the console may make one
+	"makeadmin": rbac.ConsoleRun,
+	"mute":      rbac.PlayersMute, "unmute": rbac.PlayersMute,
 	"kill": rbac.PlayersManage, "team": rbac.PlayersManage, "spectate": rbac.PlayersManage, "unspectate": rbac.PlayersManage,
 	"warn": rbac.PlayersMessage, "message": rbac.PlayersMessage, "adminmessage": rbac.PlayersMessage,
 	"say": rbac.ChatSend, "announce": rbac.ChatSend,

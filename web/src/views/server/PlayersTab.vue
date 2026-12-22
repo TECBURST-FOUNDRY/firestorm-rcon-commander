@@ -24,7 +24,7 @@ import SearchField from '../../components/SearchField.vue'
 const { t } = useI18n()
 const ctx = useServer()
 const perms = useServerPerms()
-const anyMore = computed(() => ['players.message', 'players.manage'].some(perms.can))
+const anyMore = computed(() => ['players.message', 'players.manage', 'players.kick', 'console.run'].some(perms.can))
 const dlg = ref<InstanceType<typeof PlayerDialogs>>()
 const wide = useTableRoom()
 const q = ref('')
@@ -70,7 +70,7 @@ const counts = computed(() => ({ GDI: all.value.filter((p) => p.team === 'GDI').
 const toggle = (id: string) => { const s = new Set(expanded.value); s.has(id) ? s.delete(id) : s.add(id); expanded.value = s }
 const stats = (p: Player) => [p.team, `${fmtNumber(p.score)} ${t('players.pts')}`, `${fmtKd(p)} K/D (${p.kills}/${p.deaths})`, p.bot ? '' : `${p.ping} ms`].filter(Boolean).join(' · ')
 const byId = (id: string) => all.value.find((p) => p.id === id)
-const tp = (p: Player) => ({ note: stats(p), bot: p.bot, id: p.id, name: p.name, joinedAt: p.joinedAt, team: p.team, muted: p.muted, spectator: p.team === 'Spectator', hwid: p.hwid, steamId: p.steamId, uuid: p.uuid, ip: p.ip, keys: p.keys })
+const tp = (p: Player) => ({ note: stats(p), bot: p.bot, id: p.id, name: p.name, joinedAt: p.joinedAt, team: p.team, muted: p.muted, admin: p.admin, spectator: p.team === 'Spectator', hwid: p.hwid, steamId: p.steamId, uuid: p.uuid, ip: p.ip, keys: p.keys })
 </script>
 
 <template>

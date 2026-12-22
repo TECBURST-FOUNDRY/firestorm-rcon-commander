@@ -2,7 +2,7 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 import { describe, expect, it } from 'vitest'
-import { parseServerSay, parseWarning } from './logparse'
+import { firstIdleWarnings, parseLogLine, parseServerSay, parseWarning, viewKind } from './logparse'
 
 // The shapes a real server writes; names invented.
 describe('lines the game writes into the chat', () => {
@@ -18,5 +18,22 @@ describe('lines the game writes into the chat', () => {
   })
   it('does not take a player for the game', () => {
     expect(parseWarning('CHAT | Say; | Nod,5,Bob | You will be kicked in 5 for being idle')).toBeNull()
+  })
+})
+
+describe('the idle warning is an event, not chat', () => {
+  const line = (sec: number, id: number, name: string, text = 'You will be kicked in -5 for being idle unless you show activity!') => {
+    const l = { kind: 'chat', ts: new Date(Date.UTC(2026, 0, 1, 12, 0, sec)).toISOString(), text: `CHAT | PAdminWarn; | GDI,${id},${name} | to | GDI,${id},${name} | said: | ${text}` }
+    return { l, p: parseLogLine(l.text), warn: parseWarning(l.text) }
+  }
+  it('is not shown under chat; what an admin or a player wrote stays there', () => {
+    expect(viewKind(line(0, 5, 'Bob').l)).toBe('player')
+    expect(viewKind(line(0, 5, 'Bob', 'Stop that').l)).toBe('chat')
+    expect(viewKind({ kind: 'chat', text: 'CHAT | Say; | GDI,5,Bob | You will be kicked in 5 for being idle' })).toBe('chat')
+    expect(viewKind({ kind: 'vote', text: 'VOTE | x' })).toBe('vote')
+  })
+  it('shows once for each run and each player', () => {
+    const all = [line(0, 5, 'Bob'), line(4, 5, 'Bob'), line(5, 6, 'Eve'), line(9, 5, 'Bob'), line(10, 5, 'Bob', 'Stop that'), line(200, 5, 'Bob')]
+    expect(firstIdleWarnings(all)).toEqual([all[0], all[2], all[4], all[5]])
   })
 })

@@ -695,19 +695,24 @@ The two streams below still work; the UI uses only `/api/events?server=`.
   on an automatic reconnect the browser sends `Last-Event-ID`, which the
   server treats as `since` (the larger of the two wins).
 - `POST /api/servers/{id}/actions` `{action, playerId?, text?, playerName?, playerJoinedAt?, announce?}` -> `{output: string}`
-  (needs `servers.view` and per action: `kick`/`forcekick` `players.kick`;
+  (needs `servers.view` and per action: `kick`/`forcekick`/`revokeadmin` `players.kick`;
+  `makeadmin` `console.run` (an admin in the game may run every RCON command there);
   `mute`/`unmute` `players.mute`; `kill`/`team`/`spectate`/`unspectate`
   `players.manage`; `warn`/`message`/`adminmessage` `players.message`;
   `say`/`announce` `chat.send`; `changemap`/`endmap`/`swapteams` `map.manage`;
   the user's name goes to the log line and the moderation log)
   - player actions (need `playerId`): `kick`, `forcekick`, `mute`, `unmute`,
-    `kill`, `team`, `spectate`, `unspectate`, `warn` (needs `text`),
+    `kill`, `team`, `spectate`, `unspectate`, `makeadmin`, `revokeadmin`, `warn` (needs `text`),
     `message` (private message as Host, needs `text`), `adminmessage` (private
     admin message, `PAMsg`, needs `text`)
   - server actions: `announce` (admin message to everyone, `AMsg`, needs
     `text`), `say` (message as Host, needs `text`), `changemap` (`text` = map),
     `endmap`, `swapteams`
   - `kick`/`forcekick` use `text` as reason if given
+  - `makeadmin` makes the player an admin of the game until they leave (`MakeAdmin`; the game does not save it). It needs
+    `playerName`, unlike the other actions (else `400 bad_request` `{field: playerName}`). The game
+    has no command that takes the rights away, so `revokeadmin` force-kicks the player, who may join again without them.
+    Someone on the game's own list of admins (`AdministratorSteamIDs`) gets them again.
   - `text` is at most 500 characters (else `400 bad_request` `{field: text}`).
   - in `text` the characters `|`, `;`, `\`, `"` and the backtick reach the game as `/`, `,`, `/`, `'` and `'`: a
     console may read them as the end of a command.

@@ -4,6 +4,7 @@
 package api
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -127,5 +128,42 @@ func TestBanPlayerNeedsTheNameFromASessionNotFromAToken(t *testing.T) {
 	r = e.do("POST", url, map[string]any{"reason": "x", "matchIp": true}, bearer(tk.Secret), "")
 	if r.Code != 201 {
 		t.Fatalf("a token with the number alone: %d %s", r.Code, r.Body)
+	}
+}
+
+// Admin rights in the game: only for the player the dialog named, and the audit log has both steps.
+func TestMakeAndRevokeAdmin(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	c := e.login()
+	id := e.addServer(c) // player 5 is Anna
+	url := "/api/servers/" + id + "/actions"
+	if r := e.do("POST", url, map[string]any{"action": "makeadmin", "playerId": "5"}, nil, c); r.Code != 400 || errCode(r.Body) != "bad_request" {
+		t.Fatalf("without a name: %d %s", r.Code, r.Body)
+	}
+	if r := e.do("POST", url, map[string]any{"action": "makeadmin", "playerId": "5", "playerName": "Somebody Else"}, nil, c); r.Code != 409 {
+		t.Fatalf("another name: %d %s", r.Code, r.Body)
+	}
+	if n := e.countCommands("MakeAdmin"); n != 0 {
+		t.Fatalf("sent anyway (%d)", n)
+	}
+	for action, want := range map[string]string{"makeadmin": "MakeAdmin pid5", "revokeadmin": "ForceKick pid5 Your admin rights were removed"} {
+		if r := e.do("POST", url, map[string]any{"action": action, "playerId": "5", "playerName": "Anna"}, nil, c); r.Code != 200 {
+			t.Fatalf("%s: %d %s", action, r.Code, r.Body)
+		}
+		if !slices.Contains(e.rcon.Commands(), want) {
+			t.Fatalf("%s: %v", want, e.rcon.Commands())
+		}
+		if r := e.do("GET", "/api/audit?limit=50", nil, nil, c); !strings.Contains(string(r.Body), action) || !strings.Contains(string(r.Body), `"5 Anna`) {
+			t.Fatalf("%s with the player's name is not in the audit log: %s", action, r.Body)
+		}
+	}
+}
+
+func TestRefusedByTheGame(t *testing.T) {
+	for out, want := range map[string]bool{"Error: Player already admin": true, " error: x": true, "Set player as admin": false, "": false, "No Error: here": false} {
+		if refused(out) != want {
+			t.Errorf("refused(%q) = %v", out, !want)
+		}
 	}
 }

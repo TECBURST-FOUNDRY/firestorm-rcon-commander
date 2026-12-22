@@ -6,8 +6,9 @@ import { i18n } from '../i18n'
 
 // A tab that stays open across an update asks for files of the old build (their names carry a hash), and the server
 // answers 404: a page not loaded yet does nothing when clicked. The fix is to load the new index.html, once, onto the
-// page the person asked for. Only a click that navigates may do that: a form that is open must never be thrown away
-// by a reload nobody asked for.
+// page the person asked for. A form that is open must never be thrown away by a reload nobody asked for, so only two
+// things do it: a click that navigates, and a page that notices the update itself while there is nothing on it to lose
+// (stores/build.ts); otherwise that page says so and offers a button.
 
 const CHUNK_ERROR = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS|Loading chunk .* failed|ChunkLoadError/i
 
@@ -67,11 +68,27 @@ export async function recoverFromStaleBuild(target: string, d: RecoverDeps): Pro
   return 'failed'
 }
 
-/** The browser's way: used by the router and the lazy views. */
-export async function recoverInBrowser(target: string): Promise<Outcome> {
+/** Does the server have another build than the page that runs? An update restarts the server, so a stream that opens again is the moment to ask. */
+export async function isNewerBuild(d: Pick<RecoverDeps, 'fetchIndex' | 'currentEntry'>): Promise<boolean> {
+  try {
+    const res = await d.fetchIndex()
+    const fresh = res.status === 200 ? entryOf(res.text) : null
+    const mine = d.currentEntry()
+    return !!fresh && !!mine && fresh !== mine
+  } catch { return false }
+}
+
+/** May a page be loaded anew without asking? Not when it is busy (an open dialog, a change on its way), with typed text or something marked data-keep (output that is only on this page). */
+export function nothingToLose(root: ParentNode, busy: boolean): boolean {
+  if (busy || root.querySelector('[data-keep]')) return false
+  return ![...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type=search]):not([type=checkbox]):not([type=radio]), textarea')].some((x) => x.value !== '')
+}
+
+/** The browser's way: used by the router, the lazy views and the check for a new build. */
+export function browserDeps(): RecoverDeps {
   let storage: Pick<Storage, 'getItem' | 'setItem'>
   try { storage = sessionStorage } catch { const m = new Map<string, string>(); storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) } }
-  return recoverFromStaleBuild(target, {
+  return {
     fetchIndex: async () => {
       const r = await fetch('/', { cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'text/html' } })
       return { status: r.status, text: r.status === 200 ? await r.text() : '' }
@@ -81,5 +98,6 @@ export async function recoverInBrowser(target: string): Promise<Outcome> {
     now: () => Date.now(),
     reload: (t) => location.assign(t),
     say: (kind) => useToasts().error(kind === 'connectionLost' ? i18n.global.t('boot.connectionLost') : i18n.global.t('boot.loadFailed')),
-  })
+  }
 }
+export const recoverInBrowser = (target: string): Promise<Outcome> => recoverFromStaleBuild(target, browserDeps())

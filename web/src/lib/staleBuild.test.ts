@@ -2,7 +2,7 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 import { describe, expect, it, vi } from 'vitest'
-import { entryOf, isChunkError, recoverFromStaleBuild, RELOAD_GAP_MS, type RecoverDeps } from './staleBuild'
+import { entryOf, isChunkError, isNewerBuild, nothingToLose, recoverFromStaleBuild, RELOAD_GAP_MS, type RecoverDeps } from './staleBuild'
 
 const page = (entry: string) => `<!doctype html><html><head><script type="module" crossorigin src="${entry}"></script><link rel="stylesheet" href="/assets/index-x.css"></head><body></body></html>`
 
@@ -64,5 +64,28 @@ describe('recoverFromStaleBuild', () => {
       expect(d.say).toHaveBeenCalledWith('connectionLost')
       expect(d.reload).not.toHaveBeenCalled()
     }
+  })
+})
+
+describe('a page that notices an update itself', () => {
+  it('compares its own entry with the one the server has', async () => {
+    expect(await isNewerBuild(deps().d)).toBe(true)
+    expect(await isNewerBuild(deps({ html: page('/assets/index-OLD.js') }).d)).toBe(false)
+  })
+  it('takes nothing but a clear answer for an update', async () => {
+    expect(await isNewerBuild(deps({ fetchIndex: async () => { throw new Error('down') } }).d)).toBe(false)
+    expect(await isNewerBuild(deps({ fetchIndex: async () => ({ status: 502, text: page('/assets/index-NEW.js') }) }).d)).toBe(false)
+    expect(await isNewerBuild(deps({ html: '<html>login of a proxy</html>' }).d)).toBe(false)
+    expect(await isNewerBuild(deps({ entry: null }).d)).toBe(false)
+  })
+  it('loads anew by itself only when nothing is lost', () => {
+    const root = (o: { values?: string[]; keep?: boolean }) => ({
+      querySelector: (s: string) => (s === '[data-keep]' && o.keep ? {} : null),
+      querySelectorAll: () => (o.values ?? []).map((value) => ({ value })),
+    }) as unknown as ParentNode
+    expect(nothingToLose(root({ values: ['', ''] }), false)).toBe(true)
+    expect(nothingToLose(root({}), true)).toBe(false)
+    expect(nothingToLose(root({ values: ['', 'half a sentence'] }), false)).toBe(false)
+    expect(nothingToLose(root({ keep: true }), false)).toBe(false)
   })
 })

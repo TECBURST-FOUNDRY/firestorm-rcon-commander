@@ -6,9 +6,9 @@ Copyright (C) 2026 TECBURST and contributors
 import { privateAction, sayAs } from '../lib/sayAs'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowLeftRight, Ban as BanIcon, ChevronRight, Eye, EyeOff, LogOut, MessageSquare, Skull, TriangleAlert, Volume2, VolumeX } from 'lucide-vue-next'
+import { ArrowLeftRight, Ban as BanIcon, ChevronRight, Eye, EyeOff, LogOut, MessageSquare, ShieldOff, ShieldPlus, Skull, TriangleAlert, Volume2, VolumeX } from 'lucide-vue-next'
 import Dialog from './Dialog.vue'
-import { confirm } from './confirm'
+import { confirm, confirmTwice } from './confirm'
 import AnnounceField from './AnnounceField.vue'
 import BanFields, { BAN_REASONS as REASONS } from './BanFields.vue'
 import { api, type BanReach, type IdKeys, type PlayerAction } from '../api'
@@ -21,7 +21,7 @@ import { useBanReach } from '../lib/banReach'
 import { useAuth } from '../stores/auth'
 import { useToasts } from '../stores/toast'
 
-export interface TargetPlayer { id: string; name: string; joinedAt?: string | null; team: string; muted?: boolean; bot?: boolean; note?: string; spectator?: boolean; hwid?: string; steamId?: string; uuid?: string; ip?: string; keys?: IdKeys }
+export interface TargetPlayer { id: string; name: string; joinedAt?: string | null; team: string; muted?: boolean; admin?: boolean; bot?: boolean; note?: string; spectator?: boolean; hwid?: string; steamId?: string; uuid?: string; ip?: string; keys?: IdKeys }
 
 const { t } = useI18n()
 const ctx = useServer()
@@ -70,15 +70,18 @@ const title = computed(() => {
 function show(kind: 'kick' | 'mute' | 'ban' | 'more' | 'quick', p: TargetPlayer) {
   quick.value = kind === 'quick'
   if (kind === 'quick') kind = 'more'
-  target.value = p; reason.value = ''; text.value = ''; force.value = false; announce.value = true
+  target.value = p; reason.value = ''; text.value = ''; force.value = !!p.admin; // a plain kick does nothing to an admin of the game
+  announce.value = true
   ban.duration = 10080; ban.reach = br.defaultChoice().reach; ban.tags = br.defaultChoice().tags; ban.ids = defaultChosen(known.value)
   mode.value = kind
 }
 async function run(action: PlayerAction, p: TargetPlayer, txt?: string, okKey?: string, tell?: boolean) {
   busy.value = true
   try {
-    await api.action(ctx.id.value, { action, playerId: p.id, text: txt, playerName: p.name, playerJoinedAt: p.joinedAt ?? undefined, announce: tell || undefined })
-    toasts.ok(t(okKey ?? `players.done_${action}`, { name: p.name }))
+    const { output } = await api.action(ctx.id.value, { action, playerId: p.id, text: txt, playerName: p.name, playerJoinedAt: p.joinedAt ?? undefined, announce: tell || undefined })
+    // the game answers a command it did not carry out with a line of text, not with an error (routes.go `refused`)
+    if (/^\s*Error:/i.test(output)) toasts.error(t('errors.rcon_error', { message: output.replace(/^\s*Error:\s*/i, '') }))
+    else toasts.ok(t(okKey ?? `players.done_${action}`, { name: p.name }))
     mode.value = null
     void ctx.reload()
   } catch (e) { toasts.error(errorMessage(e), (e as { params?: { message?: string } }).params?.message) } finally { busy.value = false }
@@ -107,6 +110,20 @@ function sendText() { if (text.value.trim()) void run(textKind.value === 'messag
 async function kill(p: TargetPlayer) {
   mode.value = null
   if (await confirm({ title: t('players.killTitle', { name: p.name }), body: t('players.killBody'), confirmLabel: t('players.kill'), danger: true })) await run('kill', p)
+}
+/** An admin of the game may do everything there, so it asks twice. */
+async function makeAdmin(p: TargetPlayer) {
+  mode.value = null
+  const name = p.name
+  if (await confirmTwice(
+    { title: t('players.makeAdminTitle', { name }), body: t('players.makeAdminBody', { name }), confirmLabel: t('players.makeAdmin'), danger: true },
+    { title: t('players.makeAdminSureTitle'), body: t('players.makeAdminSure', { name }), confirmLabel: t('players.makeAdminYes'), danger: true },
+  )) await run('makeadmin', p)
+}
+/** The game can only take the rights away by throwing the player out. */
+async function revokeAdmin(p: TargetPlayer) {
+  mode.value = null
+  if (await confirm({ title: t('players.revokeAdminTitle', { name: p.name }), body: t('players.revokeAdminBody', { name: p.name }), confirmLabel: t('players.revokeAdminYes'), danger: true })) await run('revokeadmin', p)
 }
 /** A mute asks for the reason only to announce it; without an announcement there is nothing to ask. */
 function toggleMute(p: TargetPlayer) {
@@ -157,6 +174,10 @@ defineExpose({ show, toggleMute, busy })
         <button type="button" class="row" :disabled="busy" @click="run(target.spectator ? 'unspectate' : 'spectate', target)">
           <EyeOff v-if="!target.spectator" :size="20" class="flex-none text-muted" aria-hidden="true" /><Eye v-else :size="20" class="flex-none text-muted" aria-hidden="true" /><span class="row-title">{{ target.spectator ? t('players.unspectate') : t('players.spectate') }}</span>
         </button>
+      </div>
+      <div v-if="!target.bot && perms.can(target.admin ? 'players.kick' : 'console.run')" class="list">
+        <button v-if="target.admin" type="button" class="row row-danger" :disabled="busy" data-testid="act-revoke-admin" @click="revokeAdmin(target)"><ShieldOff :size="20" class="flex-none" aria-hidden="true" /><span class="row-title">{{ t('players.revokeAdmin') }}</span></button>
+        <button v-else type="button" class="row" :disabled="busy" data-testid="act-make-admin" @click="makeAdmin(target)"><ShieldPlus :size="20" class="flex-none text-muted" aria-hidden="true" /><span class="row-title">{{ t('players.makeAdmin') }}</span></button>
       </div>
       <div v-if="perms.can('players.manage') || (quick && perms.can('players.ban'))" class="list">
         <button v-if="quick && perms.can('players.ban')" type="button" class="row row-danger" :disabled="target.bot" data-testid="act-ban" @click="show('ban', target)"><BanIcon :size="20" class="flex-none" aria-hidden="true" /><span class="row-title">{{ t('players.ban') }}</span><ChevronRight :size="18" class="row-end" aria-hidden="true" /></button>
