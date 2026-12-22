@@ -154,8 +154,16 @@ func TestMakeAndRevokeAdmin(t *testing.T) {
 		if !slices.Contains(e.rcon.Commands(), want) {
 			t.Fatalf("%s: %v", want, e.rcon.Commands())
 		}
-		if r := e.do("GET", "/api/audit?limit=50", nil, nil, c); !strings.Contains(string(r.Body), action) {
-			t.Fatalf("%s is not in the audit log: %s", action, r.Body)
+		if r := e.do("GET", "/api/audit?limit=50", nil, nil, c); !strings.Contains(string(r.Body), action) || !strings.Contains(string(r.Body), `"5 Anna`) {
+			t.Fatalf("%s with the player's name is not in the audit log: %s", action, r.Body)
+		}
+	}
+}
+
+func TestRefusedByTheGame(t *testing.T) {
+	for out, want := range map[string]bool{"Error: Player already admin": true, " error: x": true, "Set player as admin": false, "": false, "No Error: here": false} {
+		if refused(out) != want {
+			t.Errorf("refused(%q) = %v", out, !want)
 		}
 	}
 }

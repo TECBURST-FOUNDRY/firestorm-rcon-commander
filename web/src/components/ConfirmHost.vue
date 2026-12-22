@@ -11,7 +11,7 @@ import { CAREFUL_MS, confirmState } from './confirm'
 const { t } = useI18n()
 const waiting = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
-watch(() => confirmState.open, (open) => {
+watch(() => [confirmState.open, confirmState.opts] as const, ([open]) => {
   clearTimeout(timer)
   waiting.value = open && !!confirmState.opts?.careful
   if (waiting.value) timer = setTimeout(() => { waiting.value = false }, CAREFUL_MS)

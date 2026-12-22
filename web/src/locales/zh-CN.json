@@ -113,7 +113,7 @@
   "kind": { "chat": "聊天", "player": "玩家", "admin": "管理员", "vote": "投票", "map": "地图", "game": "游戏", "rcon": "RCON", "panel": "面板", "other": "其他" },
   "players": {
     "makeAdmin": "设为管理员", "makeAdminTitle": "将 {name} 设为管理员？", "makeAdminBody": "之后 {name} 可以在游戏内执行所有服务器命令：踢出玩家、更换地图、将他人设为管理员。Commander 的权限和审计日志在那里不起作用。游戏不会保存此设置：玩家离开后即失效。", "makeAdminSureTitle": "真的确定吗？", "makeAdminSure": "{name} 将完全控制此游戏服务器。", "makeAdminYes": "是，设为管理员",
-    "done_makeadmin": "{name} 现在是管理员。", "revokeAdmin": "收回管理员权限", "revokeAdminTitle": "收回 {name} 的管理员权限？", "revokeAdminBody": "游戏只能通过踢出玩家来收回权限。{name} 可以立即重新加入，但不再有管理员权限。如果此人在游戏自己的管理员名单中，则会重新获得权限。", "revokeAdminYes": "收回并踢出", "done_revokeadmin": "{name} 已被踢出，不再有管理员权限。",
+    "done_makeadmin": "{name} 现在是管理员。", "revokeAdmin": "收回管理员权限", "revokeAdminTitle": "收回 {name} 的管理员权限？", "revokeAdminBody": "游戏只能通过踢出玩家来收回权限。{name} 可以立即重新加入，但不再有管理员权限。如果此人在游戏自己的管理员名单中，则会重新获得权限。", "revokeAdminYes": "收回并踢出", "done_revokeadmin": "为收回管理员权限，已将 {name} 踢出。",
     "targetChanged": "该玩家已离开，或该编号现在属于别人。请关闭此窗口并重新选择玩家。",
     "reasonChoices": "原因建议",
     "highlighted": "下方已高亮 {name}。",

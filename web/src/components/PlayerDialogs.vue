@@ -79,7 +79,7 @@ async function run(action: PlayerAction, p: TargetPlayer, txt?: string, okKey?: 
   busy.value = true
   try {
     const { output } = await api.action(ctx.id.value, { action, playerId: p.id, text: txt, playerName: p.name, playerJoinedAt: p.joinedAt ?? undefined, announce: tell || undefined })
-    // the game answers a command it did not carry out with a line of text, not with an error
+    // the game answers a command it did not carry out with a line of text, not with an error (routes.go `refused`)
     if (/^\s*Error:/i.test(output)) toasts.error(t('errors.rcon_error', { message: output.replace(/^\s*Error:\s*/i, '') }))
     else toasts.ok(t(okKey ?? `players.done_${action}`, { name: p.name }))
     mode.value = null

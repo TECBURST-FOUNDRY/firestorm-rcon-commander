@@ -113,7 +113,7 @@
   "kind": { "chat": "채팅", "player": "플레이어", "admin": "관리자", "vote": "투표", "map": "맵", "game": "게임", "rcon": "RCON", "panel": "패널", "other": "기타" },
   "players": {
     "makeAdmin": "관리자로 지정", "makeAdminTitle": "{name}님을 관리자로 지정할까요?", "makeAdminBody": "{name}님은 게임 안에서 모든 서버 명령을 실행할 수 있게 됩니다. 플레이어 강퇴, 맵 변경, 다른 사람을 관리자로 지정하는 것도 포함됩니다. 그곳에는 Commander의 권한과 감사 기록이 적용되지 않습니다. 게임에 저장되지 않으며 플레이어가 나가면 끝납니다.", "makeAdminSureTitle": "정말 확실한가요?", "makeAdminSure": "{name}님이 이 게임 서버를 완전히 제어하게 됩니다.", "makeAdminYes": "네, 관리자로 지정",
-    "done_makeadmin": "{name}님은 이제 관리자입니다.", "revokeAdmin": "관리자 권한 회수", "revokeAdminTitle": "{name}님의 관리자 권한을 회수할까요?", "revokeAdminBody": "게임에서는 플레이어를 내보내야만 회수할 수 있습니다. {name}님은 바로 다시 접속할 수 있으며, 그때는 관리자 권한이 없습니다. 게임 자체 관리자 목록에 있는 사람은 권한을 다시 받습니다.", "revokeAdminYes": "회수하고 내보내기", "done_revokeadmin": "{name}님을 내보냈으며 더 이상 관리자 권한이 없습니다.",
+    "done_makeadmin": "{name}님은 이제 관리자입니다.", "revokeAdmin": "관리자 권한 회수", "revokeAdminTitle": "{name}님의 관리자 권한을 회수할까요?", "revokeAdminBody": "게임에서는 플레이어를 내보내야만 회수할 수 있습니다. {name}님은 바로 다시 접속할 수 있으며, 그때는 관리자 권한이 없습니다. 게임 자체 관리자 목록에 있는 사람은 권한을 다시 받습니다.", "revokeAdminYes": "회수하고 내보내기", "done_revokeadmin": "관리자 권한을 회수하기 위해 {name}님을 내보냈습니다.",
     "targetChanged": "이 플레이어는 나갔거나 그 번호가 이제 다른 사람에게 있습니다. 닫고 플레이어를 다시 선택하세요.",
     "reasonChoices": "사유 추천",
     "highlighted": "{name}님이 아래에 강조 표시되어 있습니다.",

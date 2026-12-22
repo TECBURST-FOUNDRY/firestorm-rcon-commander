@@ -78,9 +78,9 @@ export async function isNewerBuild(d: Pick<RecoverDeps, 'fetchIndex' | 'currentE
   } catch { return false }
 }
 
-/** May a page be loaded anew without asking? Not with an open dialog, typed text, or something marked data-keep (output that is only on this page). */
-export function nothingToLose(root: ParentNode, dialogOpen: boolean): boolean {
-  if (dialogOpen || root.querySelector('[data-keep]')) return false
+/** May a page be loaded anew without asking? Not when it is busy (an open dialog, a change on its way), with typed text or something marked data-keep (output that is only on this page). */
+export function nothingToLose(root: ParentNode, busy: boolean): boolean {
+  if (busy || root.querySelector('[data-keep]')) return false
   return ![...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type=search]):not([type=checkbox]):not([type=radio]), textarea')].some((x) => x.value !== '')
 }
 

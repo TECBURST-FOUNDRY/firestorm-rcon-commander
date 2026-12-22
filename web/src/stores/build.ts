@@ -3,6 +3,7 @@
 
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { writing } from '../api/http'
 import { topDialog } from '../lib/openDialogs'
 import { browserDeps, isNewerBuild, nothingToLose, RELOAD_GAP_MS, RELOAD_KEY } from '../lib/staleBuild'
 
@@ -18,7 +19,7 @@ export const useBuild = defineStore('build', () => {
     try {
       if (!(await isNewerBuild(d))) return
       const last = Number(d.storage.getItem(RELOAD_KEY) ?? 0)
-      if (nothingToLose(document, !!topDialog()) && !(last && d.now() - last < RELOAD_GAP_MS)) {
+      if (nothingToLose(document, !!topDialog() || writing()) && !(last && d.now() - last < RELOAD_GAP_MS)) {
         d.storage.setItem(RELOAD_KEY, String(d.now()))
         location.reload()
         return

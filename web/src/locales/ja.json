@@ -113,7 +113,7 @@
   "kind": { "chat": "チャット", "player": "プレイヤー", "admin": "管理者", "vote": "投票", "map": "マップ", "game": "ゲーム", "rcon": "RCON", "panel": "パネル", "other": "その他" },
   "players": {
     "makeAdmin": "管理者にする", "makeAdminTitle": "{name} を管理者にしますか？", "makeAdminBody": "{name} はゲーム内でサーバーのすべてのコマンドを実行できるようになります（プレイヤーのキック、マップの変更、他の人を管理者にするなど）。そこでは Commander の権限と監査ログは適用されません。ゲームには保存されず、プレイヤーが退出すると終わります。", "makeAdminSureTitle": "本当によろしいですか？", "makeAdminSure": "{name} はこのゲームサーバーを完全に操作できるようになります。", "makeAdminYes": "はい、管理者にする",
-    "done_makeadmin": "{name} は管理者になりました。", "revokeAdmin": "管理者権限を取り消す", "revokeAdminTitle": "{name} の管理者権限を取り消しますか？", "revokeAdminBody": "ゲームでは、プレイヤーを退出させることでしか取り消せません。{name} はすぐに再参加でき、その時は管理者権限がありません。ゲーム自体の管理者リストに載っている人は、再び権限を得ます。", "revokeAdminYes": "取り消して退出させる", "done_revokeadmin": "{name} を退出させました。管理者権限はもうありません。",
+    "done_makeadmin": "{name} は管理者になりました。", "revokeAdmin": "管理者権限を取り消す", "revokeAdminTitle": "{name} の管理者権限を取り消しますか？", "revokeAdminBody": "ゲームでは、プレイヤーを退出させることでしか取り消せません。{name} はすぐに再参加でき、その時は管理者権限がありません。ゲーム自体の管理者リストに載っている人は、再び権限を得ます。", "revokeAdminYes": "取り消して退出させる", "done_revokeadmin": "管理者権限を取り消すため、{name} を退出させました。",
     "targetChanged": "このプレイヤーは退出したか、その番号が別の人に割り当てられています。閉じて、プレイヤーを選び直してください。",
     "reasonChoices": "理由の候補",
     "highlighted": "{name}を下で強調表示しています。",

@@ -14,8 +14,19 @@ export function notifyUnauthorized() {
   unauthorizedHandler?.()
 }
 
+let writes = 0
+/** Is a change on its way? Its answer may hold something that is shown only once (a token, recovery codes), so the page must not be loaded anew. */
+export const writing = () => writes > 0
+/** The answer still has to reach the page (a dialog opens): the change counts as running a moment longer. */
+export const WRITE_SETTLE_MS = 200
+
 export function createHttpTransport(fetchImpl: typeof fetch = (...a) => fetch(...a)): Transport {
   async function raw(method: Method, path: string, body?: unknown): Promise<{ res: Response; data: unknown }> {
+    if (method === 'GET') return send(method, path, body)
+    writes++
+    try { return await send(method, path, body) } finally { setTimeout(() => { writes-- }, WRITE_SETTLE_MS) }
+  }
+  async function send(method: Method, path: string, body?: unknown): Promise<{ res: Response; data: unknown }> {
     const headers: Record<string, string> = { Accept: 'application/json' }
     if (method !== 'GET') headers[WRITE_HEADER] = '1'
     let payload: string | undefined
