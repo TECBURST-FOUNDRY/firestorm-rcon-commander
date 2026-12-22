@@ -68,7 +68,7 @@
   },
   "state": { "online": "온라인", "connecting": "연결 중", "offline": "오프라인", "auth_failed": "RCON 비밀번호 오류" },
   "team": { "spectator": "관전자" },
-  "badge": { "update": "업데이트" },
+  "badge": { "update": "구버전" },
   "pending": {
     "restart": "재시작 대기 중", "update": "업데이트 대기 중",
     "restartLong": "재시작 대기 중: 서버가 비면 바로 실행됩니다.", "updateLong": "업데이트 대기 중: 서버가 비면 바로 실행됩니다."

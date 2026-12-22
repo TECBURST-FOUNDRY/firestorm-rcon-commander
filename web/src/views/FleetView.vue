@@ -140,7 +140,7 @@ async function saved(s: ServerSummary) {
         <div class="relative flex-1">
           <Search :size="18" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
           <label class="sr-only" for="fleet-q">{{ t('fleet.search') }}</label>
-          <input id="fleet-q" v-model="q" class="input !pl-10 !pr-10" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" :placeholder="t('fleet.search')" />
+          <input id="fleet-q" v-model="q" class="input !pl-10 !pr-10 [&::-webkit-search-cancel-button]:hidden" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" :placeholder="t('fleet.search')" />
           <button v-if="q" type="button" class="btn btn-ghost btn-icon absolute right-0 top-0" :aria-label="t('common.clear')" @click="q = ''"><X :size="18" aria-hidden="true" /></button>
         </div>
         <label class="sr-only" for="fleet-sort">{{ t('fleet.sort') }}</label>
@@ -151,7 +151,7 @@ async function saved(s: ServerSummary) {
           <option value="state">{{ t('fleet.sortState') }}</option>
         </select>
       </div>
-      <div class="scroll-x -mx-3 flex gap-2 px-3 lg:mx-0 lg:px-0" role="group" :aria-label="t('fleet.filters')">
+      <div class="scroll-x flex items-center gap-2 py-0.5" role="group" :aria-label="t('fleet.filters')">
         <button type="button" class="chip" :aria-pressed="online" @click="online = !online; if (online) offline = false">{{ t('fleet.fOnline') }}</button>
         <button type="button" class="chip" :aria-pressed="offline" @click="offline = !offline; if (offline) online = false">{{ t('fleet.fOffline') }}</button>
         <button type="button" class="chip" :aria-pressed="hasPlayers" @click="hasPlayers = !hasPlayers"><Users :size="16" aria-hidden="true" />{{ t('fleet.fPlayers') }}</button>
@@ -221,7 +221,7 @@ async function saved(s: ServerSummary) {
           <tr v-for="s in list" :key="s.id" class="cursor-pointer border-t border-border hover:bg-surface-2" @click="open(s.id)">
             <td class="px-4 py-2"><StatePill :state="s.state" /></td>
             <th scope="row" class="px-2 py-2 font-bold"><RouterLink :to="`/servers/${s.id}`" class="text-text no-underline hover:underline" @click.stop>{{ s.name }}</RouterLink><span class="block text-muted font-normal mono"><MaskedText :text="s.host" /></span></th>
-            <td class="px-2 py-2">{{ s.map || '–' }}</td>
+            <td class="whitespace-nowrap px-2 py-2">{{ s.map || '–' }}</td>
             <td class="px-2 py-2"><PlayerMeter v-if="s.state === 'online'" :players="s.players" :max="s.maxPlayers" /><span v-else class="text-muted">–</span></td>
             <td class="px-2 py-2"><span class="flex flex-wrap items-center gap-1.5"><ServerBadges :s="s" /></span></td>
             <td class="px-2 py-2"><span class="flex flex-wrap gap-1"><span v-for="x in s.tags" :key="x" class="badge">#{{ x }}</span></span></td>

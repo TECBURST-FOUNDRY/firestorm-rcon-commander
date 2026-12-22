@@ -68,7 +68,7 @@
   },
   "state": { "online": "Online", "connecting": "Verbindet", "offline": "Offline", "auth_failed": "RCON-Passwort falsch" },
   "team": { "spectator": "Zuschauer" },
-  "badge": { "update": "Update" },
+  "badge": { "update": "Veraltet" },
   "pending": {
     "restart": "Neustart geplant", "update": "Update geplant",
     "restartLong": "Neustart geplant: läuft, sobald der Server leer ist.", "updateLong": "Update geplant: läuft, sobald der Server leer ist."

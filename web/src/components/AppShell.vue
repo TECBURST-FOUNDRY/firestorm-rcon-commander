@@ -64,29 +64,29 @@ async function logout() {
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-fg">{{ t('common.skipToContent') }}</a>
 
     <!-- Sidebar (desktop) -->
-    <aside class="sticky top-0 hidden h-dvh flex-col gap-1 overflow-y-auto border-r border-border bg-surface p-3 lg:flex">
-      <RouterLink to="/" class="mb-3 block rounded-xl p-1 no-underline"><BrandLogo class="h-auto w-full" /></RouterLink>
-      <nav :aria-label="t('nav.primary')" class="flex flex-col gap-1">
-        <RouterLink v-for="n in nav" :key="n.to" :to="n.to" class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold no-underline hover:bg-surface-2"
+    <aside class="sticky top-0 hidden h-dvh flex-col gap-1 overflow-y-auto [scrollbar-width:thin] border-r border-border bg-surface p-3 lg:flex">
+      <RouterLink to="/" class="mb-2 block rounded-xl p-1 no-underline"><BrandLogo class="mx-auto h-auto w-[85%]" /></RouterLink>
+      <nav :aria-label="t('nav.primary')" class="flex flex-col gap-0.5">
+        <RouterLink v-for="n in nav" :key="n.to" :to="n.to" class="flex items-center gap-3 rounded-xl px-3 py-1.5 font-semibold no-underline hover:bg-surface-2 pointer-coarse:py-2.5"
           :class="n.match(route.path) ? 'bg-surface-3 text-text' : 'text-muted'" :aria-current="n.match(route.path) ? 'page' : undefined">
           <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" />{{ t(n.key) }}
           <span v-if="n.to === '/updates' && outdatedCount" class="badge badge-warn ml-auto num">{{ outdatedCount }}</span>
         </RouterLink>
       </nav>
-      <nav v-if="admin.length" :aria-label="t('nav.admin')" class="mt-2 flex flex-col gap-1 border-t border-border pt-2">
+      <nav v-if="admin.length" :aria-label="t('nav.admin')" class="mt-1.5 flex flex-col gap-0.5 border-t border-border pt-1.5">
         <p class="m-0 px-3 text-sm font-semibold uppercase tracking-wide text-muted" aria-hidden="true">{{ t('nav.admin') }}</p>
-        <RouterLink v-for="n in admin" :key="n.to" :to="n.to" class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold no-underline hover:bg-surface-2"
+        <RouterLink v-for="n in admin" :key="n.to" :to="n.to" class="flex items-center gap-3 rounded-xl px-3 py-1.5 font-semibold no-underline hover:bg-surface-2 pointer-coarse:py-2.5"
           :class="n.match(route.path) ? 'bg-surface-3 text-text' : 'text-muted'" :aria-current="n.match(route.path) ? 'page' : undefined">
           <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" />{{ t(n.key) }}
         </RouterLink>
       </nav>
-      <nav :aria-label="t('nav.account')" class="mt-2 flex flex-col gap-1 border-t border-border pt-2">
-        <RouterLink v-for="n in account" :key="n.to" :to="n.to" class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-semibold no-underline hover:bg-surface-2"
+      <nav :aria-label="t('nav.account')" class="mt-1.5 flex flex-col gap-0.5 border-t border-border pt-1.5">
+        <RouterLink v-for="n in account" :key="n.to" :to="n.to" class="flex items-center gap-3 rounded-xl px-3 py-1.5 font-semibold no-underline hover:bg-surface-2 pointer-coarse:py-2.5"
           :class="n.match(route.path) ? 'bg-surface-3 text-text' : 'text-muted'" :aria-current="n.match(route.path) ? 'page' : undefined" :data-testid="`nav-${n.to.replace(/\W+/g, '-').slice(1)}`">
           <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" />{{ t(n.key) }}
         </RouterLink>
       </nav>
-      <div class="mt-auto flex flex-col gap-2 border-t border-border pt-3">
+      <div class="mt-auto flex flex-col gap-1.5 border-t border-border pt-2">
         <p class="m-0 truncate text-muted" data-testid="signed-in-d">{{ t('menu.signedInAs', { name: auth.username }) }}</p>
         <LanguageMenu id="lang-d" placement="up" block />
         <details class="rounded-xl border border-border px-3 py-1" data-testid="display-prefs-d">

@@ -17,9 +17,13 @@ It uses RCON, the remote control that every Firestorm server already has. You in
 |---|---|---|---|
 | ![Player list on a phone](docs/screenshots/phone-dark.png) | ![Actions for a player](docs/screenshots/phone-actions.png) | ![Ban dialog](docs/screenshots/phone-ban-dialog.png) | ![Player search](docs/screenshots/phone-find.png) |
 
-| On the desktop, dark | All servers, light |
-|---|---|
-| ![Players on the desktop](docs/screenshots/desktop-dark.png) | ![Server list on the desktop](docs/screenshots/desktop-light.png) |
+On a PC (1920 x 1080), all servers in one list:
+
+![Server list on the desktop, light](docs/screenshots/desktop-light.png)
+
+One server, with everybody who plays on it:
+
+![Players of a server on the desktop, dark](docs/screenshots/desktop-dark.png)
 
 <sub>Made-up servers and players.</sub>
 

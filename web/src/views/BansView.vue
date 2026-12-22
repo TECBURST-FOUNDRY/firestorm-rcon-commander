@@ -163,7 +163,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
       <div class="relative">
         <Search :size="18" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
         <label class="sr-only" for="ban-q">{{ t('bans.search') }}</label>
-        <input id="ban-q" v-model="q" type="search" class="input !pl-10 !pr-10" autocomplete="off" :placeholder="t('bans.search')" />
+        <input id="ban-q" v-model="q" type="search" class="input !pl-10 !pr-10 [&::-webkit-search-cancel-button]:hidden" autocomplete="off" :placeholder="t('bans.search')" />
         <button v-if="q" type="button" class="btn btn-ghost btn-icon absolute right-0 top-0" :aria-label="t('common.clear')" @click="q = ''"><X :size="18" aria-hidden="true" /></button>
       </div>
       <div>

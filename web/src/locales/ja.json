@@ -68,7 +68,7 @@
   },
   "state": { "online": "オンライン", "connecting": "接続中", "offline": "オフライン", "auth_failed": "RCONパスワードが違います" },
   "team": { "spectator": "観戦者" },
-  "badge": { "update": "更新" },
+  "badge": { "update": "旧バージョン" },
   "pending": {
     "restart": "再起動待ち", "update": "更新待ち",
     "restartLong": "再起動待ち: サーバーが無人になり次第実行します。", "updateLong": "更新待ち: サーバーが無人になり次第実行します。"

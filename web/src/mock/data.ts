@@ -27,6 +27,13 @@ export const OLD = { build: 18702, name: 'Release 1.0.1241' }
 const NAMES = ['TECBURST', 'Havoc', 'Sakura', 'Nova', 'Reaper', 'ToxicRain', 'Ironclad', 'Viper', 'Mammoth', 'Frostbite', 'Ghost', 'Blitz', 'Kane_fan', 'Skyfall', 'Hotwire', 'Sydney', 'Raveshaw', 'Mendoza', 'Orca', 'Apache', 'Stealth', 'Rhino', 'Sniper_Elf', 'NoobSlayer', 'Grim', 'Echo', 'Vortex', 'Cobra', 'Tanya', 'Boris', 'Zed', 'Pixel', 'Moxie', 'Drift', 'Bolt', 'Nitro', 'Kestrel', 'Onyx', 'Quartz', 'Lynx', 'Falcon', 'Hex', 'Rook', 'Jinx', 'Mako', 'Tundra', 'Sable', 'Cinder']
 const PREFIX = ['Firestorm', 'Obelisk', 'Nod Rush', 'GDI Frontline', 'Community Cup', 'Tiberium Wars', 'Hourglass', 'Red Alert', 'Old School', 'Clan Arena']
 const REGION = ['EU', 'US East', 'US West', 'Asia', 'Oceania', 'DE', 'FR', 'UK', 'PL', 'BR']
+// address, tag and game name of a server fit the region in its name
+const PLACE: Record<string, [host: string, tag: string, prefix: string]> = {
+  'US East': ['us', 'us', 'US'], 'US West': ['us', 'us', 'US'], BR: ['us', 'us', 'US'], Asia: ['as', 'asia', 'INT'], Oceania: ['oc', 'asia', 'INT'],
+}
+const PLACE_EU: [string, string, string] = ['eu', 'eu', 'EU']
+const place = (name: string) => Object.entries(PLACE).find(([k]) => name.includes(` ${k} #`))?.[1] ?? PLACE_EU
+const GEO = ['eu', 'us', 'asia']
 export const TAGS = ['official', 'eu', 'us', 'asia', 'ranked', 'casual', 'clan', 'test', 'night']
 const REASONS = ['Cheating', 'Racism', 'Spam', 'Team killing', 'Ban evasion', 'Abusive chat', 'Griefing']
 
@@ -81,11 +88,11 @@ export function makeServers(count: number, now: number): Row[] {
     const map = r.pick(MAPS)
     const updating = online && !local ? false : false
     const config: ServerConfig = {
-      name, host: local ? '127.0.0.1' : `${r.pick(['eu', 'us', 'as', 'oc'])}${r.int(1, 9)}.${r.pick(['gamehost', 'fs-nodes', 'renx-hosting'])}.example`,
+      name, host: local ? '127.0.0.1' : `${(r.next(), place(name)[0])}${r.int(1, 9)}.${r.pick(['gamehost', 'fs-nodes', 'renx-hosting'])}.example`,
       rconPort: local ? 7777 + i : 7777, gamePort: local ? 7778 + i : 7778, passwordSet: true,
       runtime: local ? 'systemd' : 'none', unit: local ? `firestorm-${id}` : '', userUnit: local,
       updateCommand: local ? '/opt/firestorm/update.sh' : '', autoUpdateWhenEmpty: local && r.chance(0.5),
-      tags: Array.from(new Set([r.pick(TAGS), r.pick(TAGS)])),
+      tags: Array.from(new Set([r.pick(TAGS), r.pick(TAGS)].map((x) => (GEO.includes(x) ? place(name)[1] : x)))),
     }
     const players: Player[] = []
     let nid = 100
@@ -95,7 +102,7 @@ export function makeServers(count: number, now: number): Row[] {
     }
     const rotation = [map, ...Array.from({ length: 6 }, () => r.pick(MAPS))].filter((m, k, a) => a.indexOf(m) === k)
     const summary: ServerSummary = {
-      id, name, serverName: `[${r.pick(['EU', 'US', 'INT'])}] ${name}`, state, host: config.host, rconPort: config.rconPort,
+      id, name, serverName: `[${(r.next(), place(name)[2])}] ${name}`, state, host: config.host, rconPort: config.rconPort,
       gamePort: config.gamePort, map: online ? map : '', players: players.filter((p) => !p.bot).length, maxPlayers,
       bots: players.filter((p) => p.bot).length, build: state === 'offline' || state === 'auth_failed' ? null : version.build,
       versionName: state === 'offline' || state === 'auth_failed' ? '' : version.name, updateAvailable: outdated && state !== 'offline',

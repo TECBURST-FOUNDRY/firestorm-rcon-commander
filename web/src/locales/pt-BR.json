@@ -68,7 +68,7 @@
   },
   "state": { "online": "Online", "connecting": "Conectando", "offline": "Offline", "auth_failed": "Senha RCON incorreta" },
   "team": { "spectator": "Espectador" },
-  "badge": { "update": "Update" },
+  "badge": { "update": "Desatualizado" },
   "pending": {
     "restart": "Reinício na fila", "update": "Update na fila",
     "restartLong": "Reinício na fila: executa assim que o servidor estiver vazio.", "updateLong": "Update na fila: executa assim que o servidor estiver vazio."
