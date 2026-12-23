@@ -6,7 +6,6 @@ package chatmod
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -176,7 +175,7 @@ func (s *Service) step(ctx context.Context) bool {
 	s.mu.Unlock()
 	now := s.now()
 	if !cfg.ready() {
-		return s.housekeeping(now)
+		return false
 	}
 	if stopped != "" {
 		return s.probeIfDue(ctx, cfg, now)
@@ -189,9 +188,6 @@ func (s *Service) step(ctx context.Context) bool {
 	}
 	return s.sendDeletion(ctx, cfg, now) || s.sendVerdict(ctx, cfg, now) || s.on.Load() && s.sendCheck(ctx, cfg, now)
 }
-
-// housekeeping is what the sender does while it cannot send: nothing.
-func (s *Service) housekeeping(time.Time) bool { return false }
 
 // due says whether an item may be tried now, and records a failure with a growing wait.
 func (s *Service) due(key string, now time.Time) bool {
@@ -696,5 +692,3 @@ func cutText(s string, n int) string {
 	}
 	return s
 }
-
-var _ = sql.ErrNoRows

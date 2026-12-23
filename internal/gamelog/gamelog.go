@@ -300,13 +300,13 @@ type Chat struct {
 	Text     string
 }
 
-// ParseChat reads a player's chat message from the fields of a line. The shape is exactly
-// CHAT, Say; | TeamSay;, "<team>,<id>,<name>", said:, <text>: five fields. Anything else is not a player's message: a
-// message of the server (HostSay;), a line with more fields (a text that carried a field separator), an empty text. A text that
-// holds " | " is refused too, because that is how a line is shown in the log: such a text could pass for the
-// fields of another line wherever the line is read again from its shown form.
+// ParseChat reads a player's chat message from the fields of a line. The shape is
+// CHAT, Say; | TeamSay;, "<team>,<id>,<name>", said:, <text>. Anything else is not a player's message: a message of the
+// server (HostSay;), a line with fewer fields, an empty text. A text that carried a field separator arrives as more than
+// five fields; the rest is joined, with a space, into the text. A text is never refused for what it holds: a player could
+// dodge moderation that way. Nothing may read a message again from the form in which a line is shown.
 func ParseChat(f []string) (Chat, bool) {
-	if len(f) != 5 || f[0] != "CHAT" || f[3] != "said:" {
+	if len(f) < 5 || f[0] != "CHAT" || f[3] != "said:" {
 		return Chat{}, false
 	}
 	var channel string
@@ -322,8 +322,8 @@ func ParseChat(f []string) (Chat, bool) {
 	if !ok || name == "" {
 		return Chat{}, false
 	}
-	text := f[4]
-	if strings.TrimSpace(text) == "" || strings.Contains(text, " | ") || strings.Contains(text, STX) {
+	text := strings.Join(f[4:], " ")
+	if strings.TrimSpace(text) == "" {
 		return Chat{}, false
 	}
 	return Chat{Channel: channel, Team: team, PlayerID: id, Name: name, Text: text}, true

@@ -142,8 +142,6 @@ func TestOnlyPlayerMessagesAreHandedOver(t *testing.T) {
 		{"CHAT", "HostSay;", "hello all"},
 		{"CHAT", "HostSay;", "GDI,7,Anna", "said:", "hi"},
 		{"CHAT", "Say;", "GDI,7,Anna", "said:", ""},
-		{"CHAT", "Say;", "GDI,7,Anna", "said:", "a | b"},
-		{"CHAT", "Say;", "GDI,7,Anna", "said:", "a", "b"},
 		{"PLAYER", "Say;", "GDI,7,Anna", "said:", "hi"},
 	} {
 		e.in.onLine(l)
@@ -153,6 +151,18 @@ func TestOnlyPlayerMessagesAreHandedOver(t *testing.T) {
 	}
 	if n := len(f.snapshots()); n != 0 {
 		t.Fatalf("%d lines handed over: %+v", n, f.snapshots())
+	}
+}
+
+// A text that holds the way a line is shown, or a field separator, is still taken: nobody can dodge moderation with it.
+func TestATextWithSeparatorsIsHandedOverToo(t *testing.T) {
+	f := &fakeChat{on: true, id: "x"}
+	e := chatEnv(t, f)
+	e.in.onLine([]string{"CHAT", "Say;", "GDI,7,Anna", "said:", "a | b"})
+	e.in.onLine([]string{"CHAT", "Say;", "GDI,7,Anna", "said:", "c", "d"})
+	got := f.snapshots()
+	if len(got) != 2 || got[0].Text != "a | b" || got[1].Text != "c d" {
+		t.Fatalf("%+v", got)
 	}
 }
 
