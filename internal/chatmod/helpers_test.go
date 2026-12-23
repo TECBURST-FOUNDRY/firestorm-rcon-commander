@@ -180,3 +180,8 @@ func fail(t *testing.T, format string, a ...any) { t.Helper(); t.Fatalf(format, 
 
 var _ = fmt.Sprint
 var _ = strings.Contains
+
+// newBareEnv2 makes a second box with another key.
+func newBareEnv2(t *testing.T) (*secretbox.Box, error) {
+	return secretbox.NewFromKey(bytes.Repeat([]byte{3}, 32))
+}
