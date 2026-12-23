@@ -128,6 +128,31 @@ select.input { padding-right: 2rem; appearance: none; background-image: url("dat
 .tabs > [aria-current=page] { color: var(--accent-text); box-shadow: inset 0 -2px 0 var(--accent-text); }
 }
 
+/* ---- Chat moderation: the four decisions and the messages around a marked one ---- */
+@layer components {
+  .verdicts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  @media (min-width: 640px) { .verdicts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  /* a decision is the main task: a real 44 px box on touch screens, and it may wrap (long words in German, Russian) */
+  .btn-decide { min-height: var(--tap); padding-block: .3rem; white-space: normal; text-align: center; line-height: 1.25; }
+  .btn-decide[aria-pressed=true] { background: var(--surface-3); border-color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-text); }
+  .ctx { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+  .ctx > li + li { border-top: 1px solid var(--border); }
+  .ctx-line { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); gap: .5rem; align-items: baseline; padding: .35rem .7rem; border-left: 4px solid transparent; color: var(--text-muted); font-size: 14px; }
+  /* the marked message: a bar, a label, heavier type and a tint, so that colour is not the only sign */
+  .ctx-target { border-left-color: var(--accent-text); background: var(--surface-3); color: var(--text); font-weight: 600; }
+  .ctx-dist { font-size: 14px; white-space: nowrap; }
+  .review-card { scroll-margin-top: 4.5rem; }
+  /* text of the chat moderation screens: 14 px at every width (the shared .hint, .label and .badge drop to 13 px on phones) */
+  .note { margin-top: .25rem; color: var(--text-muted); font-size: 14px; }
+  .note-error { margin-top: .25rem; color: var(--danger-text); font-size: 14px; }
+  .fld-label { display: block; margin-bottom: .3rem; font-size: 14px; font-weight: 600; color: var(--text); }
+  .tag { display: inline-flex; align-items: center; gap: .3rem; padding: .08rem .55rem; border-radius: 999px; font-size: 14px; font-weight: 600; line-height: 1.5; background: var(--surface-3); color: var(--text-muted); }
+  .tag-ok { background: color-mix(in srgb, var(--ok-text) 16%, transparent); color: var(--ok-text); }
+  .tag-warn { background: color-mix(in srgb, var(--warn-text) 18%, transparent); color: var(--warn-text); }
+  .tag-danger { background: color-mix(in srgb, var(--danger-text) 16%, transparent); color: var(--danger-text); }
+  .tag-accent { background: color-mix(in srgb, var(--accent-text) 18%, transparent); color: var(--accent-text); }
+}
+
 /* ---- Surfaces ---- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
 .chip { display: inline-flex; align-items: center; gap: .4rem; min-height: 32px; padding: 0 .8rem; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); font-weight: 600; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }

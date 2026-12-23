@@ -15,6 +15,7 @@ import { usePrefs } from '../stores/prefs'
 import { useAuth } from '../stores/auth'
 import { useFleet } from '../stores/fleet'
 import { useBuild } from '../stores/build'
+import { useChatReview, useModerationAccess } from '../stores/chatReview'
 import { useWide } from '../lib/useMedia'
 import { useNav } from '../lib/nav'
 import { customTitle, fillScreen } from '../lib/page'
@@ -38,13 +39,20 @@ const showDot = computed(() => pwPending.value && (bannerHidden.value || (!wide.
 function dismissBanner() { dismissReminder(browserStore(), auth.me?.userId ?? ''); dismissedTick.value++ }
 const outdatedCount = computed(() => fleet.totals.outdated)
 
-const { enrol, main: nav, account, admin } = useNav()
+const { enrol, main: nav, tabs, overflow, account, admin } = useNav()
+// the number of messages that wait for a decision: asked about once a minute while the page is visible (stores/chatReview.ts)
+const review = useChatReview()
+const moderation = useModerationAccess()
+const openCount = computed(() => review.open ?? 0)
+const menuHasOpen = computed(() => overflow.value.some((n) => n.to === '/moderation') && openCount.value > 0)
+watch(() => moderation.value && !enrol.value, (on) => { if (on) review.start(); else { review.stop(); review.clear() } }, { immediate: true })
+onUnmounted(() => review.stop())
 // the phone's top bar: title and "back" come from the route, a page whose title is data sets it itself (lib/page.ts)
 const barTitle = computed(() => customTitle.value || (route.path === '/menu/admin' ? t('nav.admin') : route.path === '/menu/display' ? t('menu.displayAndLanguage') : route.meta.title ? t(route.meta.title as string) : ''))
 const back = computed(() => (route.path.startsWith('/menu/') ? '/menu' : enrol.value && route.path !== '/menu' ? '/menu' : (route.meta.back as string | undefined)))
 // a real step back keeps the list's scroll position and the phone's own back gesture in order
 function goBack() { if (String(router.options.history.state.back ?? '').split('?')[0] === back.value) router.back(); else if (back.value) void router.push(back.value) }
-const inMenu = computed(() => !nav.value.some((n) => n.match(route.path)))
+const inMenu = computed(() => !tabs.value.some((n) => n.match(route.path)))
 
 function onKey(e: KeyboardEvent) {
   if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyP') { e.preventDefault(); prefs.togglePrivacy() }
@@ -75,6 +83,7 @@ async function logout() {
           :class="n.match(route.path) ? 'bg-surface-3 text-text' : 'text-muted'" :aria-current="n.match(route.path) ? 'page' : undefined">
           <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" />{{ t(n.key) }}
           <span v-if="n.to === '/updates' && outdatedCount" class="badge badge-warn ml-auto num">{{ outdatedCount }}</span>
+          <span v-if="n.to === '/moderation' && openCount" class="badge badge-accent ml-auto num" data-testid="moderation-count"><span class="sr-only">{{ t('moderation.openCount', openCount) }}</span><span aria-hidden="true">{{ openCount }}</span></span>
         </RouterLink>
       </nav>
       <nav v-if="admin.length" :aria-label="t('nav.admin')" class="mt-1.5 flex flex-col gap-0.5 border-t border-border pt-1.5">
@@ -147,13 +156,13 @@ async function logout() {
     </div>
 
     <!-- Tab bar (phone/tablet) -->
-    <nav :aria-label="t('nav.primary')" class="fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" :style="{ gridTemplateColumns: `repeat(${nav.length + 1}, minmax(0, 1fr))` }">
-      <RouterLink v-for="n in nav" :key="n.to" :to="n.to" class="flex h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold leading-none no-underline max-[360px]:text-[10.5px]"
+    <nav :aria-label="t('nav.primary')" class="fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" :style="{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }">
+      <RouterLink v-for="n in tabs" :key="n.to" :to="n.to" class="flex h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold leading-none no-underline max-[360px]:text-[10.5px]"
         :class="n.match(route.path) ? 'text-accent-text' : 'text-muted'" :aria-current="n.match(route.path) ? 'page' : undefined">
-        <span class="relative"><component :is="n.icon" :size="22" aria-hidden="true" /><span v-if="n.to === '/updates' && outdatedCount" class="absolute -right-3.5 -top-1.5 rounded-full bg-accent px-1.5 text-[12px] font-bold leading-4 text-accent-fg num">{{ outdatedCount }}</span></span>{{ t(n.key) }}
+        <span class="relative"><component :is="n.icon" :size="22" aria-hidden="true" /><span v-if="n.to === '/updates' && outdatedCount" class="absolute -right-3.5 -top-1.5 rounded-full bg-accent px-1.5 text-[12px] font-bold leading-4 text-accent-fg num">{{ outdatedCount }}</span><span v-if="n.to === '/moderation' && openCount" class="absolute -right-4 -top-1.5 rounded-full bg-accent px-1.5 text-[12px] font-bold leading-4 text-accent-fg num" data-testid="moderation-count"><span class="sr-only">{{ t('moderation.openCount', openCount) }}</span><span aria-hidden="true">{{ openCount > 99 ? '99+' : openCount }}</span></span></span>{{ t(n.short ?? n.key) }}
       </RouterLink>
       <RouterLink to="/menu" class="flex h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold leading-none no-underline max-[360px]:text-[10.5px]" :class="inMenu ? 'text-accent-text' : 'text-muted'" :aria-current="inMenu ? 'page' : undefined" data-testid="tab-menu">
-        <span class="relative"><Menu :size="22" aria-hidden="true" /><span v-if="showDot" class="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-accent" aria-hidden="true" /></span>{{ t('nav.menu') }}<span v-if="showDot" class="sr-only"> ({{ t('password.reminder') }})</span>
+        <span class="relative"><Menu :size="22" aria-hidden="true" /><span v-if="showDot || menuHasOpen" class="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-accent" aria-hidden="true" /></span>{{ t('nav.menu') }}<span v-if="showDot" class="sr-only"> ({{ t('password.reminder') }})</span>
       </RouterLink>
     </nav>
   </div>

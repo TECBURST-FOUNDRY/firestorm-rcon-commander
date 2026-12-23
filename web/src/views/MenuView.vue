@@ -15,13 +15,15 @@ import SourceLink from '../components/SourceLink.vue'
 import { useNav } from '../lib/nav'
 import { usePrefs } from '../stores/prefs'
 import { useAuth } from '../stores/auth'
+import { useChatReview } from '../stores/chatReview'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const prefs = usePrefs()
 const auth = useAuth()
-const { account, admin } = useNav()
+const { account, admin, overflow } = useNav()
+const review = useChatReview()
 const section = computed(() => route.params.section as string)
 
 async function logout() {
@@ -49,6 +51,9 @@ async function logout() {
 
     <template v-else>
       <h1 class="sr-only">{{ t('nav.menu') }}</h1>
+      <nav v-if="overflow.length" class="list" :aria-label="t('nav.primary')" data-testid="menu-overflow">
+        <RouterLink v-for="n in overflow" :key="n.to" :to="n.to" class="row" :data-testid="`menu-${n.to.replace(/\W+/g, '-').slice(1)}`"><component :is="n.icon" :size="20" class="flex-none text-muted" aria-hidden="true" /><span class="row-title">{{ t(n.key) }}</span><span v-if="n.to === '/moderation' && review.open" class="badge badge-accent num" :aria-label="t('moderation.openCount', review.open)">{{ review.open }}</span><ChevronRight :size="18" :class="n.to === '/moderation' && review.open ? 'flex-none text-muted' : 'row-end'" aria-hidden="true" /></RouterLink>
+      </nav>
       <div>
         <p class="list-head" data-testid="signed-in-m">{{ t('menu.signedInAs', { name: auth.username }) }}</p>
         <nav class="list" :aria-label="t('nav.account')">

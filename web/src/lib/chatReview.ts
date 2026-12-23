@@ -30,8 +30,9 @@ export function fmtDistance(seconds: number, locale: string): string {
   return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'narrow', signDisplay: 'exceptZero' }).format(value)
 }
 
-/** A score as a whole percentage. */
-export const pct = (s: ChatScore | null) => (s ? Math.round(s.score * 100) : null)
+/** A score or a threshold as a whole percentage. */
+export const pctNum = (n: number) => Math.round(n * 100)
+export const pct = (s: ChatScore | null) => (s ? pctNum(s.score) : null)
 
 /** Does this item belong in the list `view` as the server counts it? A decided item leaves "open" and "other". */
 export const inView = (i: ChatReviewItem, view: ChatReviewView) => (view === 'done' ? i.verdict !== null : i.verdict === null)
@@ -103,3 +104,8 @@ export const needsKey = (url: string, stored: { url: string }) => !!url.trim() &
 
 /** The same words for "at most" polling: only while the page is visible. */
 export const POLL_MS = 60_000
+
+/** A language code as the reader's language writes it ("de" -> "German"); the code itself when the browser does not know it. */
+export function languageName(code: string, locale: string): string {
+  try { return new Intl.DisplayNames([locale], { type: 'language' }).of(code) ?? code } catch { return code }
+}

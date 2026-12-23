@@ -97,7 +97,7 @@ describe('mock access check and audit', () => {
     const g = await t.request<{ checks: AccessCheck[] }>('GET', '/access/check?user=u_mod&permission=users.manage')
     expect(g.checks[0]).toMatchObject({ allowed: false, reason: 'no_grant' })
     const matrix = await t.request<{ checks: AccessCheck[] }>('GET', `/access/check?user=u_mod&server=${inTag.id}`)
-    expect(matrix.checks.length).toBe(28)
+    expect(matrix.checks.length).toBe(29)
   })
   it('audit: filters, pages, redaction, scope', async () => {
     const t = await admin()
