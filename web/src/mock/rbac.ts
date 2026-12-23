@@ -14,7 +14,7 @@ export const NO_MATCH = Symbol('no match')
 
 const c = (permission: string, group: string, global = false, requires = ''): CatalogueEntry => ({ permission, group, global, requires })
 export const CATALOGUE: CatalogueEntry[] = [
-  c('players.view_identifiers', 'players'), c('players.kick', 'players'), c('players.ban', 'players'), c('players.mute', 'players'), c('players.message', 'players'), c('players.manage', 'players'),
+  c('players.view_identifiers', 'players'), c('players.kick', 'players'), c('players.ban', 'players'), c('players.mute', 'players'), c('players.message', 'players'), c('players.manage', 'players'), c('players.erase', 'players', true),
   c('log.view', 'chat_log'), c('chat.review', 'chat_log', false, 'log.view'), c('chat.send', 'chat_log'), c('console.run', 'chat_log', false, 'players.view_identifiers'),
   c('servers.view', 'map_server'), c('map.manage', 'map_server'), c('server.runtime', 'map_server'), c('server.update', 'map_server'), c('server.settings', 'map_server'),
   c('servers.create', 'map_server', true), c('servers.delete', 'map_server', true), c('servers.connection', 'map_server', true), c('servers.update_command', 'map_server', true), c('servers.tags', 'map_server', true),

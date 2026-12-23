@@ -9,7 +9,7 @@ import type { AuthMe, Transport } from '../api'
 import { useToasts } from './toast'
 import { i18n } from '../i18n'
 
-const me = (over: Partial<AuthMe>): AuthMe => ({ user: 'u', userId: 'u', displayName: 'u', initialPassword: false, globalPermissions: [], allPermissions: [], servers: {}, provider: 'local', waiting: false, stage: 'full', twoFactor: false, twoFactorRequired: false, breakGlass: false, token: false, ban: { all: false, tags: [], typed: { all: false, tags: [] } }, ...over })
+const me = (over: Partial<AuthMe>): AuthMe => ({ user: 'u', userId: 'u', displayName: 'u', initialPassword: false, globalPermissions: [], allPermissions: [], servers: {}, provider: 'local', waiting: false, stage: 'full', twoFactor: false, twoFactorRequired: false, breakGlass: false, token: false, chatModeration: false, ban: { all: false, tags: [], typed: { all: false, tags: [] } }, ...over })
 
 describe('auth store permission checks', () => {
   beforeEach(() => setActivePinia(createPinia()))

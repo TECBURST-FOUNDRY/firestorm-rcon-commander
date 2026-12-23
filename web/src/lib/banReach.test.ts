@@ -9,7 +9,7 @@ import { useBanReach } from './banReach'
 import type { AuthMe, ServerSummary } from '../api'
 
 const server = (id: string, tags: string[] = []) => ({ id, name: id, tags }) as ServerSummary
-const me = (ban: AuthMe['ban']) => ({ user: 'u', userId: 'u', displayName: 'u', initialPassword: false, globalPermissions: [], allPermissions: [], servers: {}, provider: 'local', waiting: false, stage: 'full', twoFactor: false, twoFactorRequired: false, breakGlass: false, token: false, ban }) as AuthMe
+const me = (ban: AuthMe['ban']) => ({ user: 'u', userId: 'u', displayName: 'u', initialPassword: false, globalPermissions: [], allPermissions: [], servers: {}, provider: 'local', waiting: false, stage: 'full', twoFactor: false, twoFactorRequired: false, breakGlass: false, token: false, ban, chatModeration: false }) as AuthMe
 
 describe('ban reach picker', () => {
   beforeEach(() => setActivePinia(createPinia()))

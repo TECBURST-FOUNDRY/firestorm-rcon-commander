@@ -10,6 +10,7 @@ import type {
   GroupBinding, GroupBindingsAnswer, InviteInfo, InviteResult, LoginProviders, Provider, ProviderInput, ProvidersAnswer, TestLoginResult, LogLine, NewUserInput, PlayerBanInput, Role, RolesAnswer, RuntimeAction, Scope, SetupInput,
   ServerDetail, ServerInput, ServerSummary, Session, UpdateStatus,
   ConfigAnswer, ConfigApplied, ConfigCheck, ConfigStatus,
+  ChatModerationInput, ChatModerationSettings, ChatReviewItem, ChatReviewList, ChatReviewView, ChatTestResult, ChatVerdict, EraseKind, ErasePreview, EraseResult, EraseStart,
   LoginOutcome, Security, SessionRow, TokenInfo, TokenInput, TokenOptions, TotpSetup,
 } from './types'
 
@@ -168,6 +169,20 @@ export const api = {
   setRetention: (days: number) => transport.request<{ retentionDays: number }>('PUT', '/config/retention', { days }),
   /** mock mode only: the YAML text (a real browser downloads the link `configExportUrl`) */
   mockConfigExport: () => transport.request<{ text: string }>('GET', '/config/export'),
+
+  // chat moderation: the settings (settings.manage), the messages to decide on (chat.review)
+  chatSettings: () => transport.request<ChatModerationSettings>('GET', '/chat-moderation'),
+  /** `key` absent keeps the stored key, "" removes it: send it only when the person typed one */
+  saveChatSettings: (input: ChatModerationInput) => transport.request<ChatModerationSettings>('PUT', '/chat-moderation', input),
+  testChatService: (input: { url?: string; key?: string } = {}) => transport.request<ChatTestResult>('POST', '/chat-moderation/test', input),
+  resendChatDeletions: (since: string) => transport.request<{ count: number }>('POST', '/chat-moderation/resend', { since }),
+  discardChatChecks: () => transport.request<{ count: number }>('POST', '/chat-moderation/discard', {}),
+  /** an object (items, total, open), not a bare array */
+  chatReviews: (p: { view?: ChatReviewView; server?: string } & PageArgs = {}) => transport.request<ChatReviewList>('GET', `/chat-reviews${q({ view: p.view, server: p.server, limit: p.limit, offset: p.offset })}`),
+  chatVerdict: (serverId: string, check: string, verdict: ChatVerdict) => transport.request<ChatReviewItem>('PUT', `/servers/${enc(serverId)}/chat-reviews/${enc(check)}`, { verdict }),
+  // removing a person's data (players.erase)
+  erasePreview: (start: EraseStart, picks?: { kind: EraseKind; value: string }[]) => transport.request<ErasePreview>('POST', '/players/erase/preview', { ...start, ...(picks ? { picks } : {}) }),
+  erase: (start: EraseStart, picks: { kind: EraseKind; value: string }[], bans: boolean, token: string) => transport.request<EraseResult>('POST', '/players/erase', { ...start, picks, bans, token }),
 
   updates: () => transport.request<UpdateStatus>('GET', '/updates'),
   checkUpdates: () => transport.request<UpdateStatus>('POST', '/updates/check'),

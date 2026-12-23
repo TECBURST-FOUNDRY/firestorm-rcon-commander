@@ -15,6 +15,7 @@ export const PERM = {
   kick: 'players.kick', ban: 'players.ban', mute: 'players.mute', message: 'players.message', manage: 'players.manage',
   chat: 'chat.send', map: 'map.manage', console: 'console.run', runtime: 'server.runtime', update: 'server.update',
   settings: 'server.settings', bansView: 'bans.view', bansLift: 'bans.lift',
+  chatReview: 'chat.review', erase: 'players.erase', settingsManage: 'settings.manage',
   audit: 'audit.view', usersManage: 'users.manage', rbacManage: 'rbac.manage', authManage: 'auth.manage',
   create: 'servers.create', delete: 'servers.delete', connection: 'servers.connection', updateCommand: 'servers.update_command', tags: 'servers.tags',
 } as const

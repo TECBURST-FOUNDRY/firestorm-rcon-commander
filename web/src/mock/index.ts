@@ -11,6 +11,7 @@ import type { Paged } from '../api/transport'
 import type { Ban, BanReach, IdKeys, LogLine, Player, ServerConfig, ServerDetail, ServerSummary, Session, UpdateStatus } from '../api/types'
 import { COMMAND_HELP } from './commands'
 import { createSecurity } from './security'
+import { createChatMod } from './chatmod'
 import { configMode, createConfig, type ConfigMode } from './config'
 import { createRbac, NO_MATCH, PagedResult, SCOPABLE as ALL_SCOPABLE, GLOBALS as ALL_GLOBALS } from './rbac'
 import { CHAT, LATEST, TAGS, MAPS, makeBans, makeHistory, makePlayer, makeServers, rng, slug, type Row } from './data'
@@ -108,6 +109,12 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
   const rows = new Map<string, Row>(makeServers(130, now).map((x) => [x.summary.id, x]))
   // players who spoke in the chat are in the history even after they left (like the real recorder)
   const spoke = new Map<string, Map<string, Player>>()
+  // chat moderation and removing a person: its helpers are filled in below, once the accounts exist
+  const chatDeps = {} as import('./chatmod').ChatModDeps
+  const chatmod = createChatMod({
+    servers: () => chatDeps.servers(), can: (s, p) => chatDeps.can(s, p), everywhere: (p) => chatDeps.everywhere(p), fresh: () => chatDeps.fresh(), sessions: () => chatDeps.sessions(),
+    bans: () => chatDeps.bans(), eraseSessions: (ids) => chatDeps.eraseSessions(ids), removeBans: (ids) => chatDeps.removeBans(ids), audit: (a, t, d) => chatDeps.audit(a, t, d),
+  })
   // history times are fixed per run, so a session keeps its id (sessionId) between requests
   const histNow = Date.now()
   const rowHistory = (row: Row) => {
@@ -116,7 +123,7 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
     const live = new Set(row.players.map((p) => `${p.id}/${p.name}`))
     const gone = [...(spoke.get(row.summary.id)?.values() ?? [])].filter((p) => !live.has(`${p.id}/${p.name}`))
       .map((p) => ({ id: 0, serverId: row.summary.id, playerId: p.id, name: p.name, team: p.team, ip: p.ip, hwid: p.hwid, uuid: p.uuid, steamId: p.steamId, joinedAt: new Date(now - 20 * 60000).toISOString(), leftAt: new Date(now - 60000).toISOString() }))
-    return [...base, ...gone].map(idOf).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
+    return [...base, ...gone].map(idOf).filter((x) => !chatmod.isErased(x.id)).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
   }
   // every server's history, newest first; some people also appear on other servers under another name (same HWID), like real alts
   const allHistory = () => {
@@ -128,7 +135,7 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
       id: 0, serverId: ids[(i * 11 + 3) % ids.length]!, playerId: String(700 + i), name: name as string, team: 'Nod', ip: '198.18.12.7', hwid: 'm5A7E91C0D4B2F338', uuid: '', steamId: '0x0110000100DEADBEEF',
       joinedAt: new Date(histNow - (h as number) * 3600000).toISOString(), leftAt: new Date(histNow - ((h as number) - 1) * 3600000).toISOString(),
     }))
-    return [...all, ...alts, ...demo].map(idOf).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
+    return [...all, ...alts, ...demo].map(idOf).filter((x) => !chatmod.isErased(x.id)).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
   }
   // `sources`: the servers a ban's identifier values came from (like the backend); null = unknown (a ban from before RBAC)
   type MockBan = Ban & { sources: string[] | null }
@@ -217,10 +224,10 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
     return p
   }
 
-  function addLog(id: string, kind: string, text: string) {
+  function addLog(id: string, kind: string, text: string, chatId?: string) {
     const ring = logs.get(id) ?? []
     logs.set(id, ring)
-    const line: LogLine = { seq: (ring.at(-1)?.seq ?? 0) + 1, ts: iso(), kind, text }
+    const line: LogLine = { seq: (ring.at(-1)?.seq ?? 0) + 1, ts: iso(), kind, text, ...(chatId ? { chatId } : {}) }
     ring.push(line)
     if (ring.length > 500) ring.shift()
     logSubs.get(id)?.forEach((f) => f(line))
@@ -230,7 +237,7 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
     const id = row.summary.id
     const roll = r.next()
     const ps = row.players.filter((p) => !p.bot)
-    if (roll < 0.45 && ps.length) { const p = r.pick(ps); (spoke.get(id) ?? spoke.set(id, new Map()).get(id)!).set(`${p.id}/${p.name}`, { ...p }); addLog(id, 'chat', `CHAT | Say; | ${ref(p)} | ${r.pick(CHAT)}`) }
+    if (roll < 0.45 && ps.length) { const p = r.pick(ps); (spoke.get(id) ?? spoke.set(id, new Map()).get(id)!).set(`${p.id}/${p.name}`, { ...p }); const said = r.pick(CHAT); addLog(id, 'chat', `CHAT | Say; | ${ref(p)} | ${said}`, chatmod.take(id, p, said)) }
     else if (roll < 0.58 && row.players.length < row.summary.maxPlayers) {
       const p = makePlayer(r, row.nextPlayerId++, r.chance(0.5) ? 'GDI' : 'Nod', Date.now()); p.joinedAt = iso()
       row.players.push(p)
@@ -376,6 +383,18 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
     createdAt: iso(), expiresAt: o.durationMinutes ? iso(Date.now() + o.durationMinutes * 60000) : null, active: true, liftedAt: null, hits: 0, lastHitAt: null, sources,
   })
 
+  Object.assign(chatDeps, {
+    servers: () => [...rows.values()].map((x) => ({ id: x.summary.id, tags: x.summary.tags })),
+    can: (id: string, perm: string) => { const x = rows.get(id); return !!x && can(x, perm) },
+    everywhere,
+    fresh: () => { if (Date.now() - freshAt >= FRESH_MS) throw new ApiError(428, 'reauth_required', { method: security.has(meId) ? 'second' : 'password' }) },
+    sessions: () => allHistory(),
+    bans: () => bans,
+    eraseSessions: () => { /* the history hides them (chatmod.isErased) */ },
+    removeBans: (ids: number[]) => { bans = bans.filter((b) => !ids.includes(b.id)) },
+    audit: (a: string, t: string, d: string) => rbac.log(rbac.userById(meId) ?? null, a, t, d),
+  })
+
   async function handle(method: Method, rawPath: string, body: any): Promise<any> {
     await sleep(50 + Math.random() * 120)
     const url = new URL(rawPath, 'http://x')
@@ -409,7 +428,7 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
       auth()
       if (stage === 'enrol') {
         return { user: ROLE.user, userId: meId, displayName: rbac.userById(meId)?.displayName ?? ROLE.user, initialPassword: false, globalPermissions: [], allPermissions: [], servers: {}, provider: 'local', waiting: false,
-          stage, twoFactor: false, twoFactorRequired: true, breakGlass: false, token: false, ban: { all: false, tags: [], typed: { all: false, tags: [] } } }
+          stage, twoFactor: false, twoFactorRequired: true, breakGlass: false, token: false, ban: { all: false, tags: [], typed: { all: false, tags: [] } }, chatModeration: false }
       }
       const vis = [...rows.values()].filter((x) => can(x, 'servers.view'))
       const byTag = new Map<string, Row[]>()
@@ -418,7 +437,7 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
         user: ROLE.user, userId: meId, displayName: rbac.userById(meId)?.displayName ?? ROLE.user, initialPassword: meId === 'u_admin' && initialPassword, globalPermissions: ALL_GLOBALS.filter(everywhere), allPermissions: ALL_SCOPABLE.filter(everywhere),
         servers: Object.fromEntries(vis.map((x) => [x.summary.id, ALL_SCOPABLE.filter((p) => can(x, p))])),
         provider: rbac.userById(meId)?.provider ?? 'local', waiting: rbac.status(meId) === 'waiting',
-        stage, twoFactor: security.has(meId), twoFactorRequired: rbac.requiresTwoFactor(meId), breakGlass: rbac.isBreakGlass(meId), token: false,
+        stage, twoFactor: security.has(meId), twoFactorRequired: rbac.requiresTwoFactor(meId), breakGlass: rbac.isBreakGlass(meId), token: false, chatModeration: chatmod.pageVisible(),
         ban: {
           all: everywhere('players.ban'),
           tags: [...byTag].filter(([, l]) => l.every((x) => can(x, 'players.ban'))).map(([tag, l]) => ({ tag, servers: l.length })).sort((a, b) => a.tag.localeCompare(b.tag)),
@@ -432,6 +451,8 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
     if (acct !== NO_MATCH) return acct
     const cf = cfgMock.handle(method, path, body)
     if (cf !== cfgMock.NO) return cf
+    const cm = chatmod.handle(method, path, qp, body, ROLE.user)
+    if (cm !== NO_MATCH) return cm
     const adm = rbac.handle(rbac.userById(meId)!, method, path, qp, body)
     if (adm !== NO_MATCH) {
       const gone = path.match(/^\/users\/([^/]+)$/)

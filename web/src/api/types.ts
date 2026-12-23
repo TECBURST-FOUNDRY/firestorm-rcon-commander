@@ -95,6 +95,8 @@ export interface LogLine {
   kind: string
   text: string
   actor?: string
+  /** the id of the chat moderation check of a player's message (only while the feature is on and the message was taken in) */
+  chatId?: string
 }
 
 export interface Ban {
@@ -243,6 +245,8 @@ export interface AuthMe {
     /** where identifier values may be typed into a ban (players.view_identifiers on the whole reach); a server reach follows `servers` */
     typed: { all: boolean; tags: string[] }
   }
+  /** the chat moderation has a page for this account (switched on, or flagged messages wait) */
+  chatModeration: boolean
 }
 
 export const ERROR_CODES = [
@@ -254,6 +258,7 @@ export const ERROR_CODES = [
   'invalid_code', 'two_factor_expired', 'two_factor_required', 'reauth_required', 'totp_active', 'no_public_url', 'no_passkey', 'too_many_passkeys', 'invalid_passkey', 'passkey_exists', 'no_second_factor', 'reauth_method', 'second_factor_locked', 'token_role', 'too_many_tokens', 'conflict',
   'managed_by_config', 'config_invalid', 'config_readonly', 'config_none',
   'user_taken', 'user_disabled', 'provider_user', 'provider_id_taken', 'provider_name_taken', 'issuer_locked', 'public_url_required', 'role_name_taken', 'role_in_use', 'lockout', 'role_builtin', 'invite_invalid', 'invalid_setup_code',
+  'key_needed', 'deletions_pending', 'incomplete', 'check_not_found', 'changed', 'player_online', 'too_many', 'outcome_unknown',
 ] as const
 export type ErrorCode = (typeof ERROR_CODES)[number]
 
@@ -477,3 +482,61 @@ export interface ConfigAnswer {
 }
 export interface ConfigCheck { ok: boolean; problems: ConfigProblem[]; changes: ConfigChange[]; pending: ConfigPending[]; warnings: ConfigProblem[] }
 export interface ConfigApplied { changes: ConfigChange[]; pending: ConfigPending[]; warnings: ConfigProblem[]; status: ConfigStatus }
+
+// ---- chat moderation and removing a person's data (docs/api.md "Chat moderation", "Removing a person's data") ----
+
+export type ChatVerdict = 'abuse' | 'spam' | 'neither' | 'unsure'
+export type ChatReviewView = 'open' | 'other' | 'done'
+export interface ChatMessage { name: string; team: string; text: string; seconds: number; target: boolean }
+export interface ChatScore { score: number; threshold: number; flagged: boolean }
+/** Only with a verdict AND an answer of the service; never before a person decided. */
+export interface ChatResult { review: '' | 'flagged' | 'borderline' | 'sample'; language: string; abuse: ChatScore | null; spam: ChatScore | null; model: string }
+export interface ChatReviewItem {
+  id: string
+  serverId: string
+  ts: string
+  channel: 'all' | 'team'
+  messages: ChatMessage[]
+  state: 'waiting' | 'ready' | 'scored' | 'failed'
+  verdict: ChatVerdict | null
+  verdictBy: string | null
+  verdictAt: string | null
+  verdictState: 'queued' | 'sent' | 'gone' | null
+  result: ChatResult | null
+}
+export interface ChatReviewList { items: ChatReviewItem[]; total: number; open: number }
+
+export type ChatServiceState = 'off' | 'not_ready' | 'connecting' | 'ok' | 'unavailable' | 'unauthorized' | 'wrong_address' | 'other_client' | 'key_unreadable'
+export interface ChatModerationSettings {
+  enabled: boolean
+  url: string
+  keySet: boolean
+  state: ChatServiceState
+  stateSince: string
+  dropped: number
+  waiting: number
+  open: number
+  deletions: { pending: number; refused: { at: string; status: number; code: string }[] }
+}
+export interface ChatModerationInput { enabled: boolean; url: string; key?: string }
+export type ChatTestError = 'unauthorized' | 'wrong_address' | 'no_connection' | 'timeout' | 'rate_limited' | 'service_error' | 'unexpected_answer' | 'context_not_ready' | 'other_client'
+export interface ChatTestResult { ok: boolean; contextReady: boolean; error?: ChatTestError }
+
+export type EraseKind = 'uuid' | 'hwid' | 'steamId'
+export type EraseStart = { sessionId: number } | { kind: EraseKind; value: string }
+export interface EraseIdentity {
+  kind: EraseKind
+  value: string
+  names: string[]
+  visits: number
+  servers: string[]
+  firstSeen: string | null
+  lastSeen: string | null
+  links: { via: 'start' | EraseKind; value?: string }[]
+  selected: boolean
+  shared: boolean
+  online: boolean
+}
+export interface EraseCounts { sessions: number; logLines: number; checks: number; bans: number; audit: number }
+export interface ErasePreview { identities: EraseIdentity[]; online: boolean; counts: EraseCounts; token: string }
+export interface EraseResult extends EraseCounts { deletions: number; ringLines: number }
