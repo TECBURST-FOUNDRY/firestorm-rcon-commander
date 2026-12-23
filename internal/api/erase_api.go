@@ -72,6 +72,8 @@ func failErase(w http.ResponseWriter, err error) {
 		writeErr(w, 409, "changed", nil)
 	case errors.Is(err, erase.ErrTooMany):
 		writeErr(w, 409, "too_many", nil)
+	case errors.Is(err, erase.ErrNotSettled):
+		writeUnavailable(w) // nothing was looked at, nothing was changed
 	case errors.Is(err, erase.ErrOutcomeUnknown):
 		writeErr(w, 503, "outcome_unknown", nil)
 	default:

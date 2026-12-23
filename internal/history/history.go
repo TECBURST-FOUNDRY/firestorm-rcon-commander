@@ -263,6 +263,27 @@ func (r *Recorder) Wait() {
 	}
 }
 
+// Settle is Wait with a deadline: it returns once every event queued before the call is written, and an error when ctx
+// ends first (a database that does not answer). Erasing a person needs the joins and leaves in the table before it looks.
+func (r *Recorder) Settle(ctx context.Context) error {
+	it := trackItem{sync: make(chan struct{})}
+	select {
+	case r.trackCh <- it:
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-r.done:
+		return nil // Close writes what is queued
+	}
+	select {
+	case <-it.sync:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-r.done:
+		return nil
+	}
+}
+
 func (r *Recorder) writer() {
 	defer r.wg.Done()
 	t := time.NewTicker(500 * time.Millisecond)

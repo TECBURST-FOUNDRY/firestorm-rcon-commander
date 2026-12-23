@@ -387,7 +387,7 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 	go al.Run(ctx) // writes what the database did not take earlier
 	cfg := &config.Manager{DataDir: dataDir, FlagPath: opts.configPath,
 		Engine: &config.Engine{DB: st, RBAC: rb, IDP: ip, Auth: au, Fleet: fl, Audit: al, PublicURLFlag: opts.publicURLFlag}}
-	er := erase.New(erase.Options{DB: st, Keyer: keys, Chat: chat, FlushLog: hist.FlushLog, ForgetLines: fl.ForgetLines, BansDeleted: bs.Forget})
+	er := erase.New(erase.Options{DB: st, Keyer: keys, Chat: chat, FlushLog: hist.FlushLog, Settle: hist.Settle, Online: fl.AnyIdent, ForgetLines: fl.ForgetLines, BansDeleted: bs.Forget})
 	deps := api.Deps{Auth: au, Fleet: fl, Bans: bs, History: hist, Erase: er, Chat: chat, Updates: upd, RBAC: rb, Audit: al, Keys: keys, IDP: ip, Config: cfg, Version: version, UI: ui, SourceURL: opts.sourceURL,
 		TrustedProxies: opts.trustedProxies, AllowedHosts: opts.allowedHosts}
 	go hist.RunRetention(ctx, 24*time.Hour, time.Now, func() int { return config.RetentionDays(st) }, func(rows, days int) {

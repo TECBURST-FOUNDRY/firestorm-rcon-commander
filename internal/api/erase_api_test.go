@@ -4,6 +4,7 @@
 package api
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -164,5 +165,20 @@ func TestEraseNeedsAFreshLoginAndAnOfflinePlayer(t *testing.T) {
 	e.expect(e.do("POST", "/api/players/erase", body, nil, c), 428, "reauth_required")
 	if e.count(`SELECT COUNT(*) FROM audit WHERE action='player.erase'`) != 0 {
 		t.Fatal("an audit row of an erase that did not happen")
+	}
+}
+
+// Events that are not written in time: nothing was looked at, nothing changed, and the answer says to try again.
+func TestEraseAnswers503WhenTheQueuedEventsAreNotWritten(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	e.srv.d.Erase = erase.New(erase.Options{DB: e.st, Keyer: e.keys,
+		Settle: func(ctx context.Context) error { return context.DeadlineExceeded }})
+	c := e.login()
+	id := e.eraseSession("s1", "3", "Quinn", "uuid-e3", "", nil)
+	r := e.do("POST", "/api/players/erase/preview", map[string]any{"sessionId": id}, nil, c)
+	e.expect(r, 503, "internal")
+	if r.H.Get("Retry-After") == "" {
+		t.Fatal("no Retry-After")
 	}
 }

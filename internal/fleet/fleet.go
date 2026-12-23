@@ -666,6 +666,22 @@ func (f *Fleet) Get(id string) (*instance.Instance, bool) {
 	return in, ok
 }
 
+// AnyIdent says whether a player on any server holds identifiers that satisfy match (see instance.AnyIdent).
+func (f *Fleet) AnyIdent(match func(hwid, uuid, steam string) bool) bool {
+	f.mu.RLock()
+	ins := make([]*instance.Instance, 0, len(f.inst))
+	for _, in := range f.inst {
+		ins = append(ins, in)
+	}
+	f.mu.RUnlock()
+	for _, in := range ins {
+		if in.AnyIdent(match) {
+			return true
+		}
+	}
+	return false
+}
+
 // ForgetLines removes lines from the log rings of the instances: match gets the server id and the line. It says how many went.
 func (f *Fleet) ForgetLines(match func(serverID string, ts time.Time, kind, text string) bool) int {
 	f.mu.RLock()
