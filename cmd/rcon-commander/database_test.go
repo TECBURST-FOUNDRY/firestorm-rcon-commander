@@ -282,6 +282,14 @@ func TestCopyCarriesTheChatModerationTables(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
+	// the author keys were made with the identifier key: without its file nothing is copied
+	if err := copySQLiteToPostgres(dir, storetest.DatabaseURL(target), &out); err == nil || !strings.Contains(err.Error(), privacy.KeyFile) {
+		t.Fatalf("a missing key file with checks in the database: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, privacy.KeyFile), bytes.Repeat([]byte{9}, 32), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
 	if err := copySQLiteToPostgres(dir, storetest.DatabaseURL(target), &out); err != nil {
 		t.Fatalf("%v\n%s", err, out.String())
 	}
