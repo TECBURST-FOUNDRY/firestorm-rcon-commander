@@ -229,3 +229,62 @@ func ChecksOfAuthors(q interface {
 	}
 	return out, nil
 }
+
+// KeysBeside returns the author keys that stand next to one of keys for the same author in a check (the key of a UUID and
+// the key of the SteamID of one person), not the keys themselves. A person who was sent under one key at one time and
+// under two at another is found whole.
+func KeysBeside(q interface {
+	Query(string, ...any) (*sql.Rows, error)
+}, keys []string) ([]string, error) {
+	have := map[string]bool{}
+	for _, k := range keys {
+		have[k] = true
+	}
+	var out []string
+	for len(keys) > 0 {
+		n := min(len(keys), 100)
+		args := make([]any, 0, 2*n)
+		for _, k := range keys[:n] {
+			args = append(args, k)
+		}
+		rows, err := q.Query(`SELECT DISTINCT b.author_key FROM chat_check_authors a JOIN chat_check_authors b ON b.check_id=a.check_id AND b.author=a.author WHERE a.author_key IN (`+placeholders(n)+`) ORDER BY b.author_key`, args...)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var k string
+			if err := rows.Scan(&k); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			if !have[k] {
+				have[k] = true
+				out = append(out, k)
+			}
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return nil, err
+		}
+		keys = keys[n:]
+	}
+	return out, nil
+}
+
+// RemoveChecks deletes the checks with these ids, whatever their state or verdict, and their author rows, in the
+// transaction of the caller (erasing a person). When queue is set, a deletion at the service is queued for each of them
+// that the service may hold and nobody decided. It says how many rows went.
+func (s *Service) RemoveChecks(tx *sql.Tx, at time.Time, ids []string, queue bool) (int, error) {
+	total := 0
+	for len(ids) > 0 {
+		n := min(len(ids), 200)
+		k, err := s.removeRowsQuiet(tx, at, !queue, `id IN (`+placeholders(n)+`)`, anys(ids[:n])...)
+		if err != nil {
+			return 0, err
+		}
+		total += k
+		ids = ids[n:]
+	}
+	return total, nil
+}

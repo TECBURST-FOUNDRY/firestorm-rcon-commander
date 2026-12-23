@@ -76,8 +76,10 @@ type Recorder struct {
 	fence   map[string]time.Time
 
 	logCh chan LogEntry
-	done  chan struct{}
-	wg    sync.WaitGroup
+	// flushLog asks the writer to write what it holds and answers on the channel (FlushLog)
+	flushLog chan chan struct{}
+	done     chan struct{}
+	wg       sync.WaitGroup
 
 	// trackCh holds the player events TrackAsync queued; one goroutine writes them in order
 	trackCh chan trackItem
@@ -119,7 +121,7 @@ var (
 
 // New loads open sessions and starts the log writer.
 func New(db *store.Store) (*Recorder, error) {
-	r := &Recorder{db: db, open: map[string]int64{}, openedAt: map[string]time.Time{}, fence: map[string]time.Time{}, logCh: make(chan LogEntry, 4096), done: make(chan struct{}),
+	r := &Recorder{db: db, open: map[string]int64{}, openedAt: map[string]time.Time{}, fence: map[string]time.Time{}, logCh: make(chan LogEntry, 4096), flushLog: make(chan chan struct{}), done: make(chan struct{}),
 		trackCh: make(chan trackItem, trackQueue)}
 	rows, err := db.DB.Query(`SELECT id, server_id, player_id FROM player_sessions WHERE left_at IS NULL ORDER BY id`)
 	if err != nil {
@@ -283,6 +285,18 @@ func (r *Recorder) writer() {
 		case <-t.C:
 			flush()
 			r.reportDroppedLog()
+		case ack := <-r.flushLog:
+			// lines queued before the request are written first
+			for drained := false; !drained; {
+				select {
+				case e := <-r.logCh:
+					batch = append(batch, e)
+				default:
+					drained = true
+				}
+			}
+			flush()
+			close(ack)
 		case <-r.done:
 			for {
 				select {
@@ -295,6 +309,30 @@ func (r *Recorder) writer() {
 				}
 			}
 		}
+	}
+}
+
+// FlushLog returns once the moderation log lines queued before the call are written (erasing a person needs them in
+// the table before it selects). It gives up at the end of ctx or when the recorder is closed.
+func (r *Recorder) FlushLog(ctx context.Context) error {
+	select {
+	case <-r.done:
+		return nil // Close wrote what is queued
+	default:
+	}
+	ack := make(chan struct{})
+	select {
+	case r.flushLog <- ack:
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-r.done:
+		return nil // Close writes what is queued
+	}
+	select {
+	case <-ack:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 

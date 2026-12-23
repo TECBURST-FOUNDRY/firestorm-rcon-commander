@@ -178,3 +178,25 @@ func TestALineOverTheFloodLimitIsNotHandedOver(t *testing.T) {
 }
 
 func timeoutAfter(t *testing.T) <-chan time.Time { return time.After(3 * time.Second) }
+
+func TestForgetLinesRemovesLinesFromTheRing(t *testing.T) {
+	e := chatEnv(t, nil)
+	e.in.onLine([]string{"CHAT", "Say;", "GDI,7,Anna", "said:", "gone"})
+	e.in.onLine([]string{"CHAT", "Say;", "GDI,8,Ben", "said:", "stays"})
+	n := e.in.ForgetLines(func(ts time.Time, kind, text string) bool {
+		return kind == "chat" && strings.Contains(text, "GDI,7,Anna")
+	})
+	if n != 1 {
+		t.Fatalf("%d lines", n)
+	}
+	if l := lastLine(t, e.in); !strings.Contains(l.Text, "stays") {
+		t.Fatalf("%+v", l)
+	}
+	e.in.mu.Lock()
+	defer e.in.mu.Unlock()
+	for _, l := range e.in.ring {
+		if strings.Contains(l.Text, "Anna") {
+			t.Fatal("the line stays")
+		}
+	}
+}

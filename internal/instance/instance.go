@@ -593,6 +593,22 @@ func (i *Instance) chatSnapshot(c gamelog.Chat, now time.Time) chatmod.Snapshot 
 	return snap
 }
 
+// ForgetLines removes the lines of the log ring for which match says so (erasing a person) and says how many went.
+// Clients that read the ring later do not see them; a line already sent to an open stream cannot be called back.
+func (i *Instance) ForgetLines(match func(ts time.Time, kind, text string) bool) int {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	kept := make([]LogLine, 0, len(i.ring))
+	for _, l := range i.ring {
+		if !match(l.TS, l.Kind, l.Text) {
+			kept = append(kept, l)
+		}
+	}
+	n := len(i.ring) - len(kept)
+	i.ring = kept
+	return n
+}
+
 func (i *Instance) logPanel(text string) { i.addLine("panel", text, "") }
 
 // logPanelBy logs a panel line written on behalf of a user.

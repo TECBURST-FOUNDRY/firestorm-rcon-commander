@@ -224,3 +224,24 @@ func TestParseChatTakesPlayerMessagesOnly(t *testing.T) {
 		t.Error("no fields")
 	}
 }
+
+func TestNormalizeSteamID(t *testing.T) {
+	const want = "0x0110000100ABCDEF"
+	for _, in := range []string{"0x0110000100ABCDEF", "0x0110000100abcdef", " 0X0110000100abcdef ", "[U:1:11259375]", "STEAM_0:1:5629687", "steam_1:1:5629687", "76561197971525103"} {
+		got, ok := NormalizeSteamID(in)
+		if !ok || got != want {
+			t.Errorf("%q: %q %v", in, got, ok)
+		}
+	}
+	// the account number 1 is the same in every spelling
+	for _, in := range []string{"[U:1:1]", "STEAM_0:1:0", "76561197960265729", "0x0110000100000001"} {
+		if got, ok := NormalizeSteamID(in); !ok || got != "0x0110000100000001" {
+			t.Errorf("%q: %q %v", in, got, ok)
+		}
+	}
+	for _, in := range []string{"", "abc", "0x", "0x12", "[U:2:5]", "STEAM_0:2:5", "76561197960265727", "1", "0x0110000200000000", "-1", "STEAM_0:1:", "76561197971525103x"} {
+		if got, ok := NormalizeSteamID(in); ok {
+			t.Errorf("%q was accepted: %q", in, got)
+		}
+	}
+}

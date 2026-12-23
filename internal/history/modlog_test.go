@@ -4,6 +4,7 @@
 package history
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -87,5 +88,31 @@ func TestPurgeIdentifiersClearsOldModlogRows(t *testing.T) {
 	got := modlogText(t, r)
 	if len(got) != 1 || !strings.Contains(got[0], "New") {
 		t.Fatalf("modlog after the purge: %q", got)
+	}
+}
+
+// FlushLog writes the queued lines now, so that a selection by the table sees every line that was logged before it.
+func TestFlushLogWritesTheQueuedLines(t *testing.T) {
+	t.Parallel()
+	st, err := storetest.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	r, _ := New(st)
+	for i := 0; i < 50; i++ {
+		r.Log("s1", time.Now(), "chat", "CHAT | Say; | GDI,1,A | said: | x", "")
+	}
+	if err := r.FlushLog(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := modlogText(t, r); len(got) != 50 {
+		t.Fatalf("%d lines written", len(got))
+	}
+	r.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := r.FlushLog(ctx); err != nil { // closed: Close wrote everything
+		t.Fatal(err)
 	}
 }

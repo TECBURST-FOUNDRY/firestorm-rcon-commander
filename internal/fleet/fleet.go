@@ -666,6 +666,21 @@ func (f *Fleet) Get(id string) (*instance.Instance, bool) {
 	return in, ok
 }
 
+// ForgetLines removes lines from the log rings of the instances: match gets the server id and the line. It says how many went.
+func (f *Fleet) ForgetLines(match func(serverID string, ts time.Time, kind, text string) bool) int {
+	f.mu.RLock()
+	ins := make(map[string]*instance.Instance, len(f.inst))
+	for id, in := range f.inst {
+		ins[id] = in
+	}
+	f.mu.RUnlock()
+	n := 0
+	for id, in := range ins {
+		n += in.ForgetLines(func(ts time.Time, kind, text string) bool { return match(id, ts, kind, text) })
+	}
+	return n
+}
+
 // List returns all cached summaries sorted by name; it never calls RCON.
 func (f *Fleet) List() []instance.Summary {
 	f.mu.RLock()
