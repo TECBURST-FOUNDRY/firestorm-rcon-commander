@@ -222,9 +222,10 @@ func CodeOf(status int) string {
 type problem struct {
 	status int
 	text   string
+	code   string // "" = the usual code of the status, "-" = none
 }
 
-func bad(text string) *problem { return &problem{http.StatusUnprocessableEntity, text} }
+func bad(text string) *problem { return &problem{http.StatusUnprocessableEntity, text, ""} }
 
 var (
 	uuidRe   = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
@@ -284,7 +285,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		if p.status == http.StatusServiceUnavailable {
 			w.Header().Set("Retry-After", "5")
 		}
-		Problem(w, p.status, p.text, "")
+		Problem(w, p.status, p.text, p.code)
 	}
 }
 
@@ -317,7 +318,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request, client string, bo
 	case path == "/v1/authors/delete" && r.Method == http.MethodPost:
 		return s.deleteAuthors(w, r, client, body)
 	}
-	return &problem{http.StatusNotFound, "no such route"} // no code "not_found" would be a proxy; the real one has none either
+	return &problem{http.StatusNotFound, "no such route", "-"} // the answer of an unknown route has no code: it must not look like a check that is gone
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
@@ -330,15 +331,15 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 // one of the wrong shape (a field it does not know, a missing field, the wrong type) 422, one that is too large 413.
 func decode(r *http.Request, body []byte, required, optional []string, into any) *problem {
 	if ct := r.Header.Get("Content-Type"); !strings.HasPrefix(strings.ToLower(ct), "application/json") {
-		return &problem{http.StatusUnsupportedMediaType, "the content type must be application/json"}
+		return &problem{http.StatusUnsupportedMediaType, "the content type must be application/json", ""}
 	}
 	if len(body) > MaxBody {
-		return &problem{http.StatusRequestEntityTooLarge, "the body is too large or could not be read"}
+		return &problem{http.StatusRequestEntityTooLarge, "the body is too large or could not be read", ""}
 	}
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(body, &raw); err != nil {
 		if _, syntax := err.(*json.SyntaxError); syntax {
-			return &problem{http.StatusBadRequest, "the body is not valid JSON"}
+			return &problem{http.StatusBadRequest, "the body is not valid JSON", ""}
 		}
 		return bad("wrong fields")
 	}
@@ -414,11 +415,11 @@ func (s *Server) postCheck(w http.ResponseWriter, r *http.Request, client string
 		return bad("mark exactly one message with `target`: true")
 	}
 	if target > MaxBefore || len(c.Messages)-target-1 > MaxAfter {
-		return &problem{http.StatusRequestEntityTooLarge, "at most 3 messages before the marked one and 2 after it"}
+		return &problem{http.StatusRequestEntityTooLarge, "at most 3 messages before the marked one and 2 after it", ""}
 	}
 	for _, m := range c.Messages {
 		if utf8.RuneCountInString(m.Text) > MaxTextChars {
-			return &problem{http.StatusRequestEntityTooLarge, "a text may have at most 4000 characters"}
+			return &problem{http.StatusRequestEntityTooLarge, "a text may have at most 4000 characters", ""}
 		}
 	}
 	abs := func(x int) int {
@@ -467,13 +468,13 @@ func (s *Server) postCheck(w http.ResponseWriter, r *http.Request, client string
 	defer s.mu.Unlock()
 	if st, ok := s.checks[key]; ok {
 		if st.digest != string(canon) {
-			return &problem{http.StatusConflict, "this id was here before with other content"}
+			return &problem{http.StatusConflict, "this id was here before with other content", ""}
 		}
 		writeJSON(w, http.StatusOK, answer(st, s.Now()))
 		return nil
 	}
 	if s.gone[key] {
-		return &problem{http.StatusGone, "deleted while it was scored"}
+		return &problem{http.StatusGone, "deleted while it was scored", ""}
 	}
 	v := Verdict{Abuse: 0.05, Spam: 0.01, AbuseThreshold: 0.5, SpamThresh: 0.5, Language: "en", Model: "fake-1"}
 	if s.Scorer != nil {
@@ -535,7 +536,7 @@ func (s *Server) putReview(w http.ResponseWriter, r *http.Request, client, id st
 	defer s.mu.Unlock()
 	st, ok := s.checks[client+"/"+id]
 	if !ok {
-		return &problem{http.StatusNotFound, "no such check, or it has expired"}
+		return &problem{http.StatusNotFound, "no such check, or it has expired", ""}
 	}
 	st.verdict = d.Verdict
 	w.WriteHeader(http.StatusNoContent)
