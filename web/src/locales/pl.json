@@ -9,7 +9,7 @@
     "remove": "Usuń",
     "loading": "Ładowanie…"
   },
-  "nav": { "primary": "Nawigacja główna", "config": "Plik konfiguracyjny", "retention": "Prywatność: przechowywanie", "providers": "Dostawcy logowania", "groups": "Grupy dostawcy logowania","fleet": "Serwery", "bans": "Bany", "updates": "Aktualizacje", "menu": "Menu", "admin": "Administracja", "users": "Użytkownicy", "roles": "Role", "access": "Sprawdź uprawnienia", "audit": "Dziennik audytu", "account": "Konto", "security": "Bezpieczeństwo", "tokens": "Tokeny API", "moderation": "Moderacja czatu", "moderationShort": "Moderacja", "chatModeration": "Moderacja czatu" },
+  "nav": { "primary": "Nawigacja główna", "config": "Plik konfiguracyjny", "retention": "Prywatność: przechowywanie", "providers": "Dostawcy logowania", "groups": "Grupy dostawcy logowania","fleet": "Serwery", "bans": "Bany", "updates": "Aktualizacje", "menu": "Menu", "admin": "Administracja", "users": "Użytkownicy", "roles": "Role", "access": "Sprawdź uprawnienia", "audit": "Dziennik audytu", "account": "Konto", "security": "Bezpieczeństwo", "tokens": "Tokeny API", "moderation": "Moderacja czatu", "moderationShort": "Moderacja", "chatModeration": "Moderacja czatu: ustawienia" },
   "menu": {
     "displayAndLanguage": "Wygląd i język", "phoneHelp": "Na telefonie: wpisz w przeglądarce adres swojego komputera w sieci domowej, np. http://192.168.1.20:8790. Commander musi być uruchomiony tak, by obsługiwał sieć domową.", "phoneHelpLabel": "Otwórz na telefonie", "language": "Język", "theme": "Motyw", "themeAuto": "Automatycznie (jak urządzenie)", "themeNameLight": "Jasny", "themeNameDark": "Ciemny", "themeLight": "Przełącz na jasny motyw", "themeDark": "Przełącz na ciemny motyw",
     "password": "Zmień hasło", "logout": "Wyloguj", "logoutFailed": "Nadal jesteś zalogowany. Spróbuj ponownie.",
@@ -965,7 +965,7 @@
     "punishesNobodyShort": "Ta decyzja nikogo nie karze."
   },
   "chatmod": {
-    "title": "Moderacja czatu",
+    "title": "Moderacja czatu: ustawienia",
     "intro": "Moderacja czatu wysyła to, co gracze piszą na czacie, do usługi oceniającej, którą prowadzisz sam, i pokazuje moderatorom wiadomości, które usługa chce, by ktoś obejrzał. Ocena nikogo nie karze: decydują ludzie.",
     "notBuilt": "Ta wersja Commandera nie ma moderacji czatu.",
     "leavesTitle": "Co opuszcza ten panel",

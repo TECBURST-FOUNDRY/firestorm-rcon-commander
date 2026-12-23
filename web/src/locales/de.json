@@ -9,7 +9,7 @@
     "remove": "Entfernen",
     "loading": "Lädt…"
   },
-  "nav": { "primary": "Hauptnavigation", "config": "Konfigurationsdatei", "retention": "Datenschutz: Aufbewahrung", "providers": "Login-Anbieter", "groups": "Gruppen vom Login-Anbieter","fleet": "Server", "bans": "Bans", "updates": "Updates", "menu": "Menü", "admin": "Verwaltung", "users": "Benutzer", "roles": "Rollen", "access": "Rechte prüfen", "audit": "Audit-Log", "account": "Konto", "security": "Sicherheit", "tokens": "API-Token", "moderation": "Chat-Moderation", "moderationShort": "Moderation", "chatModeration": "Chat-Moderation" },
+  "nav": { "primary": "Hauptnavigation", "config": "Konfigurationsdatei", "retention": "Datenschutz: Aufbewahrung", "providers": "Login-Anbieter", "groups": "Gruppen vom Login-Anbieter","fleet": "Server", "bans": "Bans", "updates": "Updates", "menu": "Menü", "admin": "Verwaltung", "users": "Benutzer", "roles": "Rollen", "access": "Rechte prüfen", "audit": "Audit-Log", "account": "Konto", "security": "Sicherheit", "tokens": "API-Token", "moderation": "Chat-Moderation", "moderationShort": "Moderation", "chatModeration": "Chat-Moderation: Einstellungen" },
   "menu": {
     "displayAndLanguage": "Anzeige und Sprache", "phoneHelp": "Auf dem Handy: gib im Browser die Adresse deines PCs im Heimnetz ein, zum Beispiel http://192.168.1.20:8790. Der Commander muss dafür so gestartet sein, dass er das Heimnetz bedient.", "phoneHelpLabel": "Am Handy öffnen", "language": "Sprache", "theme": "Design", "themeAuto": "Automatisch (wie das Gerät)", "themeNameLight": "Hell", "themeNameDark": "Dunkel", "themeLight": "Zum hellen Design wechseln", "themeDark": "Zum dunklen Design wechseln",
     "password": "Passwort ändern", "logout": "Abmelden", "logoutFailed": "Du bist noch angemeldet. Bitte versuche es erneut.",
@@ -965,7 +965,7 @@
     "punishesNobodyShort": "Diese Entscheidung bestraft niemanden."
   },
   "chatmod": {
-    "title": "Chat-Moderation",
+    "title": "Chat-Moderation: Einstellungen",
     "intro": "Die Chat-Moderation schickt, was Spieler im Chat schreiben, an einen Bewertungsdienst, den du selbst betreibst, und zeigt deinen Moderatoren die Nachrichten, die der Dienst angesehen haben will. Ein Wert bestraft niemanden: Menschen entscheiden.",
     "notBuilt": "Diese Version des Commanders hat keine Chat-Moderation.",
     "leavesTitle": "Was dieses Panel verlässt",

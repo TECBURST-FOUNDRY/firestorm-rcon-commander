@@ -9,7 +9,7 @@
     "remove": "Remove",
     "loading": "Loading…"
   },
-  "nav": { "primary": "Main navigation", "config": "Configuration file", "retention": "Privacy: retention", "providers": "Login providers", "groups": "Provider groups","fleet": "Servers", "bans": "Bans", "updates": "Updates", "menu": "Menu", "admin": "Administration", "users": "Users", "roles": "Roles", "access": "Check rights", "audit": "Audit log", "account": "Account", "security": "Security", "tokens": "API tokens", "moderation": "Chat moderation", "moderationShort": "Moderation", "chatModeration": "Chat moderation" },
+  "nav": { "primary": "Main navigation", "config": "Configuration file", "retention": "Privacy: retention", "providers": "Login providers", "groups": "Provider groups","fleet": "Servers", "bans": "Bans", "updates": "Updates", "menu": "Menu", "admin": "Administration", "users": "Users", "roles": "Roles", "access": "Check rights", "audit": "Audit log", "account": "Account", "security": "Security", "tokens": "API tokens", "moderation": "Chat moderation", "moderationShort": "Moderation", "chatModeration": "Chat moderation: settings" },
   "menu": {
     "displayAndLanguage": "Display and language", "phoneHelp": "On your phone: type the address of your PC on the home network in the browser, for example http://192.168.1.20:8790. The Commander must be started so that it serves your home network.", "phoneHelpLabel": "Open on your phone", "language": "Language", "theme": "Theme", "themeAuto": "Automatic (like the device)", "themeNameLight": "Light", "themeNameDark": "Dark", "themeLight": "Switch to light theme", "themeDark": "Switch to dark theme",
     "password": "Change password", "logout": "Log out", "logoutFailed": "You are still signed in. Please try again.",
@@ -965,7 +965,7 @@
     "punishesNobodyShort": "This decision punishes nobody."
   },
   "chatmod": {
-    "title": "Chat moderation",
+    "title": "Chat moderation: settings",
     "intro": "Chat moderation sends what players write in the chat to a scoring service that you run yourself, and shows your moderators the messages the service wants looked at. A score never punishes anybody: people decide.",
     "notBuilt": "This version of the commander has no chat moderation.",
     "leavesTitle": "What leaves this panel",

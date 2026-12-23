@@ -9,7 +9,7 @@
     "remove": "Rimuovi",
     "loading": "Caricamento…"
   },
-  "nav": { "primary": "Navigazione principale", "config": "File di configurazione", "retention": "Privacy: conservazione", "providers": "Provider di accesso", "groups": "Gruppi del provider","fleet": "Server", "bans": "Ban", "updates": "Aggiornamenti", "menu": "Menu", "admin": "Amministrazione", "users": "Utenti", "roles": "Ruoli", "access": "Verifica diritti", "audit": "Registro di audit", "account": "Account", "security": "Sicurezza", "tokens": "Token API", "moderation": "Moderazione chat", "moderationShort": "Moderazione", "chatModeration": "Moderazione chat" },
+  "nav": { "primary": "Navigazione principale", "config": "File di configurazione", "retention": "Privacy: conservazione", "providers": "Provider di accesso", "groups": "Gruppi del provider","fleet": "Server", "bans": "Ban", "updates": "Aggiornamenti", "menu": "Menu", "admin": "Amministrazione", "users": "Utenti", "roles": "Ruoli", "access": "Verifica diritti", "audit": "Registro di audit", "account": "Account", "security": "Sicurezza", "tokens": "Token API", "moderation": "Moderazione chat", "moderationShort": "Moderazione", "chatModeration": "Moderazione chat: impostazioni" },
   "menu": {
     "displayAndLanguage": "Schermo e lingua", "phoneHelp": "Sul telefono: scrivi nel browser l'indirizzo del tuo PC nella rete di casa, ad esempio http://192.168.1.20:8790. Il Commander deve essere avviato in modo da servire la rete di casa.", "phoneHelpLabel": "Aprire sul telefono", "language": "Lingua", "theme": "Tema", "themeAuto": "Automatico (come il dispositivo)", "themeNameLight": "Chiaro", "themeNameDark": "Scuro", "themeLight": "Passa al tema chiaro", "themeDark": "Passa al tema scuro",
     "password": "Cambia password", "logout": "Esci", "logoutFailed": "Sei ancora connesso. Riprova.",
@@ -965,7 +965,7 @@
     "punishesNobodyShort": "Questa decisione non punisce nessuno."
   },
   "chatmod": {
-    "title": "Moderazione chat",
+    "title": "Moderazione chat: impostazioni",
     "intro": "La moderazione chat invia ciò che i giocatori scrivono in chat a un servizio di valutazione che gestisci tu e mostra ai tuoi moderatori i messaggi che il servizio vuole far guardare. Un punteggio non punisce mai nessuno: decidono le persone.",
     "notBuilt": "Questa versione del commander non ha la moderazione chat.",
     "leavesTitle": "Cosa esce da questo pannello",

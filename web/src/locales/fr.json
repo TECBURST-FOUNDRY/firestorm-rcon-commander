@@ -9,7 +9,7 @@
     "remove": "Retirer",
     "loading": "Chargement…"
   },
-  "nav": { "primary": "Navigation principale", "config": "Fichier de configuration", "retention": "Confidentialité : conservation", "providers": "Fournisseurs de connexion", "groups": "Groupes du fournisseur","fleet": "Serveurs", "bans": "Bannissements", "updates": "Mises à jour", "menu": "Menu", "admin": "Administration", "users": "Utilisateurs", "roles": "Rôles", "access": "Vérifier les droits", "audit": "Journal d'audit", "account": "Compte", "security": "Sécurité", "tokens": "Jetons d'API", "moderation": "Modération du chat", "moderationShort": "Modération", "chatModeration": "Modération du chat" },
+  "nav": { "primary": "Navigation principale", "config": "Fichier de configuration", "retention": "Confidentialité : conservation", "providers": "Fournisseurs de connexion", "groups": "Groupes du fournisseur","fleet": "Serveurs", "bans": "Bannissements", "updates": "Mises à jour", "menu": "Menu", "admin": "Administration", "users": "Utilisateurs", "roles": "Rôles", "access": "Vérifier les droits", "audit": "Journal d'audit", "account": "Compte", "security": "Sécurité", "tokens": "Jetons d'API", "moderation": "Modération du chat", "moderationShort": "Modération", "chatModeration": "Modération du chat : paramètres" },
   "menu": {
     "displayAndLanguage": "Affichage et langue", "phoneHelp": "Sur le téléphone : saisissez dans le navigateur l'adresse de votre PC sur le réseau local, par exemple http://192.168.1.20:8790. Le Commander doit avoir été démarré pour servir le réseau local.", "phoneHelpLabel": "Ouvrir sur le téléphone", "language": "Langue", "theme": "Thème", "themeAuto": "Automatique (comme l’appareil)", "themeNameLight": "Clair", "themeNameDark": "Sombre", "themeLight": "Passer au thème clair", "themeDark": "Passer au thème sombre",
     "password": "Changer le mot de passe", "logout": "Se déconnecter", "logoutFailed": "Vous êtes toujours connecté. Réessayez.",
@@ -965,7 +965,7 @@
     "punishesNobodyShort": "Cette décision ne punit personne."
   },
   "chatmod": {
-    "title": "Modération du chat",
+    "title": "Modération du chat : paramètres",
     "intro": "La modération du chat envoie ce que les joueurs écrivent dans le chat à un service d'analyse que vous hébergez vous-même, et montre à vos modérateurs les messages que le service veut faire examiner. Un score ne punit jamais personne : ce sont les gens qui décident.",
     "notBuilt": "Cette version du commander n'a pas de modération du chat.",
     "leavesTitle": "Ce qui quitte ce panneau",

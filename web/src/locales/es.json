@@ -9,7 +9,7 @@
     "remove": "Quitar",
     "loading": "Cargando…"
   },
-  "nav": { "primary": "Navegación principal", "config": "Archivo de configuración", "retention": "Privacidad: conservación", "providers": "Proveedores de inicio de sesión", "groups": "Grupos del proveedor","fleet": "Servidores", "bans": "Baneos", "updates": "Actualizaciones", "menu": "Menú", "admin": "Administración", "users": "Usuarios", "roles": "Roles", "access": "Comprobar derechos", "audit": "Registro de auditoría", "account": "Cuenta", "security": "Seguridad", "tokens": "Tokens de API", "moderation": "Moderación del chat", "moderationShort": "Moderación", "chatModeration": "Moderación del chat" },
+  "nav": { "primary": "Navegación principal", "config": "Archivo de configuración", "retention": "Privacidad: conservación", "providers": "Proveedores de inicio de sesión", "groups": "Grupos del proveedor","fleet": "Servidores", "bans": "Baneos", "updates": "Actualizaciones", "menu": "Menú", "admin": "Administración", "users": "Usuarios", "roles": "Roles", "access": "Comprobar derechos", "audit": "Registro de auditoría", "account": "Cuenta", "security": "Seguridad", "tokens": "Tokens de API", "moderation": "Moderación del chat", "moderationShort": "Moderación", "chatModeration": "Moderación del chat: ajustes" },
   "menu": {
     "displayAndLanguage": "Pantalla e idioma", "phoneHelp": "En el móvil: escribe en el navegador la dirección de tu PC en la red doméstica, por ejemplo http://192.168.1.20:8790. El Commander debe haberse iniciado de forma que sirva a la red doméstica.", "phoneHelpLabel": "Abrir en el móvil", "language": "Idioma", "theme": "Tema", "themeAuto": "Automático (como el dispositivo)", "themeNameLight": "Claro", "themeNameDark": "Oscuro", "themeLight": "Cambiar al tema claro", "themeDark": "Cambiar al tema oscuro",
     "password": "Cambiar contraseña", "logout": "Cerrar sesión", "logoutFailed": "Sigues con la sesión iniciada. Inténtalo de nuevo.",
@@ -965,7 +965,7 @@
     "punishesNobodyShort": "Esta decisión no castiga a nadie."
   },
   "chatmod": {
-    "title": "Moderación del chat",
+    "title": "Moderación del chat: ajustes",
     "intro": "La moderación del chat envía lo que escriben los jugadores en el chat a un servicio de puntuación que alojas tú mismo, y muestra a tus moderadores los mensajes que el servicio quiere que se revisen. Una puntuación nunca castiga a nadie: deciden las personas.",
     "notBuilt": "Esta versión del commander no tiene moderación del chat.",
     "leavesTitle": "Qué sale de este panel",

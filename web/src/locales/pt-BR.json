@@ -9,7 +9,7 @@
     "remove": "Remover",
     "loading": "Carregando…"
   },
-  "nav": { "primary": "Navegação principal", "config": "Arquivo de configuração", "retention": "Privacidade: retenção", "providers": "Provedores de login", "groups": "Grupos do provedor","fleet": "Servidores", "bans": "Banimentos", "updates": "Updates", "menu": "Menu", "admin": "Administração", "users": "Usuários", "roles": "Funções", "access": "Verificar direitos", "audit": "Auditoria", "account": "Conta", "security": "Segurança", "tokens": "Tokens de API", "moderation": "Moderação do chat", "moderationShort": "Moderação", "chatModeration": "Moderação do chat" },
+  "nav": { "primary": "Navegação principal", "config": "Arquivo de configuração", "retention": "Privacidade: retenção", "providers": "Provedores de login", "groups": "Grupos do provedor","fleet": "Servidores", "bans": "Banimentos", "updates": "Updates", "menu": "Menu", "admin": "Administração", "users": "Usuários", "roles": "Funções", "access": "Verificar direitos", "audit": "Auditoria", "account": "Conta", "security": "Segurança", "tokens": "Tokens de API", "moderation": "Moderação do chat", "moderationShort": "Moderação", "chatModeration": "Moderação do chat: configurações" },
   "menu": {
     "displayAndLanguage": "Exibição e idioma", "phoneHelp": "No celular: digite no navegador o endereço do seu PC na rede doméstica, por exemplo http://192.168.1.20:8790. O Commander precisa ter sido iniciado de modo a atender a rede doméstica.", "phoneHelpLabel": "Abrir no celular", "language": "Idioma", "theme": "Tema", "themeAuto": "Automático (como o dispositivo)", "themeNameLight": "Claro", "themeNameDark": "Escuro", "themeLight": "Mudar para o tema claro", "themeDark": "Mudar para o tema escuro",
     "password": "Alterar senha", "logout": "Sair", "logoutFailed": "Você ainda está conectado. Tente novamente.",
@@ -965,7 +965,7 @@
     "punishesNobodyShort": "Esta decisão não pune ninguém."
   },
   "chatmod": {
-    "title": "Moderação do chat",
+    "title": "Moderação do chat: configurações",
     "intro": "A moderação do chat envia o que os jogadores escrevem no chat a um serviço de pontuação que você mesmo mantém, e mostra aos seus moderadores as mensagens que o serviço quer que sejam vistas. Uma nota nunca pune ninguém: as pessoas decidem.",
     "notBuilt": "Esta versão do Commander não tem moderação do chat.",
     "leavesTitle": "O que sai deste painel",

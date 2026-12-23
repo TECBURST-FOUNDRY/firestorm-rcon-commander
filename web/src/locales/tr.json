@@ -9,7 +9,7 @@
     "remove": "Kaldır",
     "loading": "Yükleniyor…"
   },
-  "nav": { "primary": "Ana gezinme", "config": "Yapılandırma dosyası", "retention": "Gizlilik: saklama", "providers": "Giriş sağlayıcıları", "groups": "Giriş sağlayıcısının grupları","fleet": "Sunucular", "bans": "Banlar", "updates": "Güncellemeler", "menu": "Menü", "admin": "Yönetim", "users": "Kullanıcılar", "roles": "Roller", "access": "Hakları denetle", "audit": "Denetim günlüğü", "account": "Hesap", "security": "Güvenlik", "tokens": "API belirteçleri", "moderation": "Sohbet moderasyonu", "moderationShort": "Moderasyon", "chatModeration": "Sohbet moderasyonu" },
+  "nav": { "primary": "Ana gezinme", "config": "Yapılandırma dosyası", "retention": "Gizlilik: saklama", "providers": "Giriş sağlayıcıları", "groups": "Giriş sağlayıcısının grupları","fleet": "Sunucular", "bans": "Banlar", "updates": "Güncellemeler", "menu": "Menü", "admin": "Yönetim", "users": "Kullanıcılar", "roles": "Roller", "access": "Hakları denetle", "audit": "Denetim günlüğü", "account": "Hesap", "security": "Güvenlik", "tokens": "API belirteçleri", "moderation": "Sohbet moderasyonu", "moderationShort": "Moderasyon", "chatModeration": "Sohbet moderasyonu: ayarlar" },
   "menu": {
     "displayAndLanguage": "Görünüm ve dil", "phoneHelp": "Telefonda: tarayıcıya ev ağındaki bilgisayarınızın adresini yazın, örneğin http://192.168.1.20:8790. Commander’ın ev ağına hizmet verecek şekilde başlatılmış olması gerekir.", "phoneHelpLabel": "Telefonda aç", "language": "Dil", "theme": "Tema", "themeAuto": "Otomatik (cihazla aynı)", "themeNameLight": "Açık", "themeNameDark": "Koyu", "themeLight": "Açık temaya geç", "themeDark": "Koyu temaya geç",
     "password": "Parolayı değiştir", "logout": "Çıkış yap", "logoutFailed": "Hâlâ oturumunuz açık. Lütfen yeniden deneyin.",
@@ -965,7 +965,7 @@
     "punishesNobodyShort": "Bu karar kimseyi cezalandırmaz."
   },
   "chatmod": {
-    "title": "Sohbet moderasyonu",
+    "title": "Sohbet moderasyonu: ayarlar",
     "intro": "Sohbet moderasyonu, oyuncuların sohbette yazdıklarını kendi işlettiğiniz bir puanlama hizmetine gönderir ve hizmetin bakılmasını istediği mesajları moderatörlerinize gösterir. Bir puan asla kimseyi cezalandırmaz: kararı insanlar verir.",
     "notBuilt": "Commander'ın bu sürümünde sohbet moderasyonu yok.",
     "leavesTitle": "Bu panelden ne çıkar",

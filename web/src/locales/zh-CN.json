@@ -9,7 +9,7 @@
     "remove": "移除",
     "loading": "加载中…"
   },
-  "nav": { "primary": "主导航", "config": "配置文件", "retention": "隐私：保留期限", "providers": "登录提供方", "groups": "登录提供方的群组","fleet": "服务器", "bans": "封禁", "updates": "更新", "menu": "菜单", "admin": "管理", "users": "用户", "roles": "角色", "access": "检查权限", "audit": "审计日志", "account": "账户", "security": "安全", "tokens": "API 令牌", "moderation": "聊天审核", "moderationShort": "审核", "chatModeration": "聊天审核" },
+  "nav": { "primary": "主导航", "config": "配置文件", "retention": "隐私：保留期限", "providers": "登录提供方", "groups": "登录提供方的群组","fleet": "服务器", "bans": "封禁", "updates": "更新", "menu": "菜单", "admin": "管理", "users": "用户", "roles": "角色", "access": "检查权限", "audit": "审计日志", "account": "账户", "security": "安全", "tokens": "API 令牌", "moderation": "聊天审核", "moderationShort": "审核", "chatModeration": "聊天审核：设置" },
   "menu": {
     "displayAndLanguage": "显示和语言", "phoneHelp": "在手机上：在浏览器里输入你电脑在家庭网络中的地址，例如 http://192.168.1.20:8790。为此，Commander 必须以服务家庭网络的方式启动。", "phoneHelpLabel": "在手机上打开", "language": "语言", "theme": "主题", "themeAuto": "自动（跟随设备）", "themeNameLight": "浅色", "themeNameDark": "深色", "themeLight": "切换到浅色主题", "themeDark": "切换到深色主题",
     "password": "修改密码", "logout": "退出登录", "logoutFailed": "你仍处于登录状态，请重试。",
@@ -965,7 +965,7 @@
     "punishesNobodyShort": "这个决定不会惩罚任何人。"
   },
   "chatmod": {
-    "title": "聊天审核",
+    "title": "聊天审核：设置",
     "intro": "聊天审核会把玩家在聊天中写的内容发送到你自己运行的评分服务，并向审核员显示服务希望查看的消息。分数不会惩罚任何人，由人来决定。",
     "notBuilt": "此版本的 Commander 没有聊天审核。",
     "leavesTitle": "哪些内容会离开此面板",

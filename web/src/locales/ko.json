@@ -9,7 +9,7 @@
     "remove": "삭제",
     "loading": "불러오는 중…"
   },
-  "nav": { "primary": "주 메뉴", "config": "설정 파일", "retention": "개인정보: 보관 기간", "providers": "로그인 제공자", "groups": "로그인 제공자 그룹","fleet": "서버", "bans": "차단", "updates": "업데이트", "menu": "메뉴", "admin": "관리", "users": "사용자", "roles": "역할", "access": "권한 확인", "audit": "감사 로그", "account": "계정", "security": "보안", "tokens": "API 토큰", "moderation": "채팅 모더레이션", "moderationShort": "모더레이션", "chatModeration": "채팅 모더레이션" },
+  "nav": { "primary": "주 메뉴", "config": "설정 파일", "retention": "개인정보: 보관 기간", "providers": "로그인 제공자", "groups": "로그인 제공자 그룹","fleet": "서버", "bans": "차단", "updates": "업데이트", "menu": "메뉴", "admin": "관리", "users": "사용자", "roles": "역할", "access": "권한 확인", "audit": "감사 로그", "account": "계정", "security": "보안", "tokens": "API 토큰", "moderation": "채팅 모더레이션", "moderationShort": "모더레이션", "chatModeration": "채팅 모더레이션: 설정" },
   "menu": {
     "displayAndLanguage": "화면 및 언어", "phoneHelp": "휴대폰에서는 브라우저에 집 네트워크의 내 컴퓨터 주소(예: http://192.168.1.20:8790)를 입력하세요. 이를 위해 Commander를 집 네트워크용으로 시작해 두어야 합니다.", "phoneHelpLabel": "휴대폰에서 열기", "language": "언어", "theme": "테마", "themeAuto": "자동(기기 설정)", "themeNameLight": "라이트", "themeNameDark": "다크", "themeLight": "라이트 테마로 전환", "themeDark": "다크 테마로 전환",
     "password": "비밀번호 변경", "logout": "로그아웃", "logoutFailed": "아직 로그인된 상태입니다. 다시 시도하세요.",
@@ -965,7 +965,7 @@
     "punishesNobodyShort": "이 판단으로 누구도 처벌받지 않습니다."
   },
   "chatmod": {
-    "title": "채팅 모더레이션",
+    "title": "채팅 모더레이션: 설정",
     "intro": "채팅 모더레이션은 플레이어가 채팅에 쓴 내용을 직접 운영하는 점수 서비스로 보내고, 서비스가 확인을 원하는 메시지를 모더레이터에게 보여 줍니다. 점수로 누구도 처벌받지 않습니다. 판단은 사람이 합니다.",
     "notBuilt": "이 버전의 커맨더에는 채팅 모더레이션이 없습니다.",
     "leavesTitle": "이 패널에서 나가는 것",

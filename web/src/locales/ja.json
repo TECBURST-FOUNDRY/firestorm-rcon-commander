@@ -9,7 +9,7 @@
     "remove": "削除",
     "loading": "読み込み中…"
   },
-  "nav": { "primary": "メインナビゲーション", "config": "設定ファイル", "retention": "プライバシー: 保存期間", "providers": "ログインプロバイダー", "groups": "ログインプロバイダーのグループ","fleet": "サーバー", "bans": "BAN", "updates": "更新", "menu": "メニュー", "admin": "管理", "users": "ユーザー", "roles": "ロール", "access": "権限を確認", "audit": "監査ログ", "account": "アカウント", "security": "セキュリティ", "tokens": "APIトークン", "moderation": "チャットモデレーション", "moderationShort": "モデレーション", "chatModeration": "チャットモデレーション" },
+  "nav": { "primary": "メインナビゲーション", "config": "設定ファイル", "retention": "プライバシー: 保存期間", "providers": "ログインプロバイダー", "groups": "ログインプロバイダーのグループ","fleet": "サーバー", "bans": "BAN", "updates": "更新", "menu": "メニュー", "admin": "管理", "users": "ユーザー", "roles": "ロール", "access": "権限を確認", "audit": "監査ログ", "account": "アカウント", "security": "セキュリティ", "tokens": "APIトークン", "moderation": "チャットモデレーション", "moderationShort": "モデレーション", "chatModeration": "チャットモデレーション: 設定" },
   "menu": {
     "displayAndLanguage": "表示と言語", "phoneHelp": "スマホでは、ブラウザに家庭内ネットワーク上のPCのアドレス（例: http://192.168.1.20:8790）を入力します。そのためには、Commanderを家庭内ネットワーク向けに起動しておく必要があります。", "phoneHelpLabel": "スマホで開く", "language": "言語", "theme": "テーマ", "themeAuto": "自動（端末に合わせる）", "themeNameLight": "ライト", "themeNameDark": "ダーク", "themeLight": "ライトテーマに切り替え", "themeDark": "ダークテーマに切り替え",
     "password": "パスワード変更", "logout": "ログアウト", "logoutFailed": "まだサインインしたままです。もう一度お試しください。",
@@ -965,7 +965,7 @@
     "punishesNobodyShort": "この判断で誰かが罰せられることはありません。"
   },
   "chatmod": {
-    "title": "チャットモデレーション",
+    "title": "チャットモデレーション: 設定",
     "intro": "チャットモデレーションは、プレイヤーのチャットを、ご自身で運用するスコアリングサービスに送り、サービスが確認してほしいメッセージをモデレーターに表示します。スコアで誰かが罰せられることはありません。判断するのは人です。",
     "notBuilt": "このバージョンのコマンダーにはチャットモデレーションがありません。",
     "leavesTitle": "このパネルから外に出るもの",
