@@ -20,7 +20,7 @@ func TestURLRules(t *testing.T) {
 		"https://mod.example.org":           "https://mod.example.org",
 		"https://mod.example.org/":          "https://mod.example.org",
 		"https://Mod.Example.org:8443/api/": "https://mod.example.org:8443/api",
-		"http://127.0.0.1:8790":             "http://127.0.0.1:8790",
+		"http://127.0.0.1:9100":             "http://127.0.0.1:9100",
 		"http://localhost:1":                "http://localhost:1",
 		"http://[::1]:9000/x":               "http://[::1]:9000/x",
 		"http://127.1.2.3":                  "http://127.1.2.3",
