@@ -101,7 +101,7 @@ const scoreRows = computed(() => {
           <dt class="text-muted">{{ t('moderation.model') }}</dt><dd class="m-0 mono break-all">{{ item.result.model }}</dd>
         </dl>
         <p v-else-if="notScoredYet(item)" class="m-0 text-[14px] text-muted" data-testid="review-not-scored">{{ t('moderation.notScoredYet') }}</p>
-        <p class="m-0 text-[14px] text-muted">{{ t('moderation.punishesNobody') }}</p>
+        <p class="m-0 text-[14px] text-muted">{{ t(compact ? 'moderation.punishesNobodyShort' : 'moderation.punishesNobody') }}</p>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="btn" data-change data-testid="review-change" @click="change">{{ t('moderation.change') }}</button>
           <button v-if="!compact && marked" type="button" class="btn" data-testid="review-player" @click="emit('player')"><UserRound :size="18" aria-hidden="true" />{{ t('moderation.showPlayer') }}</button>

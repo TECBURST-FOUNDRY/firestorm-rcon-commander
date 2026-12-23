@@ -958,7 +958,8 @@
     "reportLabel": "Report this message to the chat moderation",
     "reportTitle": "Report a message",
     "reportIntro": "Tell the chat moderation what this message is. This punishes nobody.",
-    "reportClose": "Close"
+    "reportClose": "Close",
+    "punishesNobodyShort": "This decision punishes nobody."
   },
   "chatmod": {
     "title": "Chat moderation",

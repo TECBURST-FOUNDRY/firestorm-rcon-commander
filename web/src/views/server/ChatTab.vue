@@ -8,7 +8,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { usePageFill } from '../../lib/page'
-import { ArrowDown, Send } from 'lucide-vue-next'
+import { ArrowDown, Flag, Send } from 'lucide-vue-next'
 import { api } from '../../api'
 import { errorMessage } from '../../i18n'
 import { useServer } from '../../lib/serverContext'
@@ -20,6 +20,7 @@ import { useToasts } from '../../stores/toast'
 import MaskedText from '../../components/MaskedText.vue'
 import HelpTip from '../../components/HelpTip.vue'
 import OfflinePlayerSheet from '../../components/OfflinePlayerSheet.vue'
+import ChatReportDialog from '../../components/ChatReportDialog.vue'
 import { playerLink, resolveChatPlayer } from '../../lib/chatPlayers'
 
 const { t } = useI18n()
@@ -29,6 +30,8 @@ const perms = useServerPerms()
 const toasts = useToasts()
 const router = useRouter()
 const sheet = ref<InstanceType<typeof OfflinePlayerSheet>>()
+const report = ref<InstanceType<typeof ChatReportDialog>>()
+const canReport = computed(() => perms.can('chat.review'))
 const box = ref<HTMLElement>()
 const say = ref('')
 const KINDS = ['chat', 'player', 'vote', 'map', 'admin']
@@ -70,7 +73,7 @@ async function send() {
     <div class="relative" :class="fill ? 'flex min-h-0 flex-auto flex-col' : ''">
       <div ref="box" class="card overflow-y-auto overscroll-contain py-2" :class="fill ? 'min-h-0 flex-auto' : 'h-[52dvh] min-h-56'" role="log" :aria-label="t('tabs.chat')" tabindex="0" @scroll.passive="onScroll">
         <p v-if="!items.length" class="m-0 p-6 text-center text-muted">{{ t('chat.empty') }}</p>
-        <div v-for="x in items" :key="x.l.seq" class="flex gap-2.5 px-3 py-1 [content-visibility:auto] [contain-intrinsic-size:auto_28px]">
+        <div v-for="x in items" :key="x.l.seq" class="flex gap-2.5 px-3 py-1 [content-visibility:auto] [contain-intrinsic-size:auto_28px]" :class="canReport && x.l.chatId ? 'row-quiet items-start pointer-coarse:min-h-11' : ''">
           <time class="num flex-none pt-0.5 text-muted" :datetime="x.l.ts">{{ fmtTime(x.l.ts) }}</time>
           <div class="min-w-0 flex-1 break-words">
             <template v-if="x.server"><span class="badge badge-accent mr-1.5">{{ x.server.admin ? t('chat.asAdmin') : t('chat.asHost') }}</span><MaskedText :text="x.server.message" /></template>
@@ -92,6 +95,7 @@ async function send() {
             </template>
             <template v-else><span class="badge mr-1.5">{{ t(`kind.${x.l.kind}`) }}</span><span class="text-muted"><template v-if="x.l.kind === 'vote' && parseVoteStart(x.l.text)"><MaskedText :text="t('chat.voteStarted', { what: parseVoteStart(x.l.text)!.what, name: parseVoteStart(x.l.text)!.by })" /></template><MaskedText v-else :text="x.l.text" /></span></template>
           </div>
+          <button v-if="canReport && x.l.chatId && x.p" type="button" class="btn btn-ghost btn-sm quiet flex-none !min-h-8 text-muted pointer-coarse:!min-h-11" :aria-label="t('moderation.reportLabel')" data-testid="chat-report" @click="report?.show(ctx.id.value, x.l.chatId, { name: x.p.name, team: x.p.team, text: x.p.message }, x.l.ts)"><Flag :size="15" aria-hidden="true" />{{ t('moderation.report') }}</button>
         </div>
       </div>
       <button v-if="!atBottom" type="button" class="btn btn-primary absolute bottom-3 right-3 shadow-[var(--shadow)]" @click="toBottom"><ArrowDown :size="18" aria-hidden="true" />{{ t('log.jump') }}</button>
@@ -107,5 +111,6 @@ async function send() {
     <div class="mt-1 flex flex-wrap items-center gap-x-1 text-muted"><span>{{ t('chat.sendAs') }}</span><HelpTip :label="t('chat.sendAs')" :text="t('chat.sendAsHint')" /></div>
     </template>
     <OfflinePlayerSheet ref="sheet" />
+    <ChatReportDialog ref="report" />
   </div>
 </template>
