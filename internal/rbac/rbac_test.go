@@ -152,7 +152,7 @@ func TestCatalogueMatchesSpec(t *testing.T) {
 		MapManage: false, ConsoleRun: false, ServerRuntime: false, ServerUpdate: false, ServerSettings: false,
 		BansView: false, BansLift: false, AuditView: false,
 		ServersCreate: true, ServersDelete: true, ServersConnection: true, ServersUpdateCommand: true, ServersTags: true,
-		UsersManage: true, RBACManage: true, AuthManage: true, SettingsManage: true,
+		UsersManage: true, RBACManage: true, AuthManage: true, SettingsManage: true, PlayersErase: true,
 	}
 	if len(Catalogue) != len(want) {
 		t.Fatalf("catalogue has %d entries, spec %d", len(Catalogue), len(want))

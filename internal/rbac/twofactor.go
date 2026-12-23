@@ -16,8 +16,8 @@ const keyBuiltin2FA = "builtin_require_2fa"
 const TokenPrefix = "token:"
 
 // tokenForbidden are the permissions no API token ever holds, whatever its bindings say: they manage accounts, roles
-// and login, which only a person at a session may do (Super admin is refused as a role for tokens as well).
-var tokenForbidden = map[Perm]bool{UsersManage: true, RBACManage: true, AuthManage: true}
+// and login, or remove a person's data for good, which only a person at a session may do (Super admin is refused as a role for tokens as well).
+var tokenForbidden = map[Perm]bool{UsersManage: true, RBACManage: true, AuthManage: true, PlayersErase: true}
 
 // TokenForbidden says whether a role holds a permission that no token may have (or is Super admin): such a role
 // cannot be bound to a token.

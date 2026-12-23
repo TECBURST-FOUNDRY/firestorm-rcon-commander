@@ -43,6 +43,8 @@ const (
 	RBACManage           Perm = "rbac.manage"
 	AuthManage           Perm = "auth.manage"
 	SettingsManage       Perm = "settings.manage"
+	// PlayersErase removes a person's data for good (internal/erase); only Super admin holds it, from a scope-all binding.
+	PlayersErase Perm = "players.erase"
 )
 
 // Info describes a permission for the role editor.
@@ -65,7 +67,7 @@ const (
 // Catalogue lists every permission in display order, grouped for the role editor.
 var Catalogue = []Info{
 	{PlayersViewIdentifiers, false, GroupPlayers}, {PlayersKick, false, GroupPlayers}, {PlayersBan, false, GroupPlayers},
-	{PlayersMute, false, GroupPlayers}, {PlayersMessage, false, GroupPlayers}, {PlayersManage, false, GroupPlayers},
+	{PlayersMute, false, GroupPlayers}, {PlayersMessage, false, GroupPlayers}, {PlayersManage, false, GroupPlayers}, {PlayersErase, true, GroupPlayers},
 	{LogView, false, GroupChatLog}, {ChatSend, false, GroupChatLog}, {ConsoleRun, false, GroupChatLog},
 	{ServersView, false, GroupMapServer}, {MapManage, false, GroupMapServer}, {ServerRuntime, false, GroupMapServer},
 	{ServerUpdate, false, GroupMapServer}, {ServerSettings, false, GroupMapServer},

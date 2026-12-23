@@ -82,7 +82,7 @@ export const AUDIT_ACTIONS = [
   'access.denied', 'ban.create', 'ban.lift', 'binding.add', 'binding.remove', 'config.apply', 'config.export', 'config.host_mode', 'config.rejected',
   'config.reload', 'config.retention', 'config.store', 'console.run', 'identifiers.open', 'identifiers.purge', 'invite.accept', 'invite.create',
   'invite.revoke', 'login', 'login.2fa_failed', 'login.failed', 'login.local_switch', 'login.locked', 'logout', 'passkey.add',
-  'passkey.login_switch', 'passkey.remove', 'passkey.rename', 'password.change', 'player.action', 'provider.create', 'provider.delete',
+  'passkey.login_switch', 'passkey.remove', 'passkey.rename', 'password.change', 'player.action', 'player.erase', 'provider.create', 'provider.delete',
   'provider.login', 'provider.revoked', 'provider.test', 'provider.update', 'rbac.change', 'role.create', 'role.delete', 'role.require_two_factor',
   'role.update', 'server.create', 'server.delete', 'server.runtime', 'server.update', 'session.revoke', 'sessions.revoked', 'setup.complete',
   'token.create', 'token.revoke', 'twofactor.disable', 'twofactor.enable', 'twofactor.recovery_regenerate', 'twofactor.recovery_used',

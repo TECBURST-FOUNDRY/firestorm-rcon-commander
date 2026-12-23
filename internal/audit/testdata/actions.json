@@ -29,6 +29,7 @@
  "passkey.rename",
  "password.change",
  "player.action",
+ "player.erase",
  "provider.create",
  "provider.delete",
  "provider.login",

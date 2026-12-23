@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 TECBURST and contributors
 
-// Package audit is the append-only log of who did what: every write action,
+// Package audit is the log of who did what: every write action,
 // login and failed login, RBAC change and opening of identifiers.
 package audit
 
@@ -28,6 +28,7 @@ const (
 	ServerUpdate    = "server.update"
 	ServerDelete    = "server.delete"
 	PlayerAction    = "player.action"
+	PlayerErase     = "player.erase"
 	Console         = "console.run"
 	Runtime         = "server.runtime"
 	BanCreate       = "ban.create"
@@ -104,7 +105,8 @@ const maxPending = 1000
 // New returns the audit log of a database.
 func New(db *store.Store) *Log { return &Log{db: db, Now: time.Now} }
 
-// Add appends an entry. Rows are append-only: nothing edits or deletes one. A
+// Add appends an entry. Rows stay: nothing deletes one, and the only edit is erasing a person (internal/erase), which
+// replaces the player's name in the rows about them with "[removed]". A
 // failing write is never returned (an audit problem must not turn a change that is done into an error): the entry
 // is written to the program log in full and kept to be written when the database answers again (Flush, and the next
 // Add, write what waits first, in order).
@@ -334,7 +336,7 @@ func (l *Log) Search(q Query) ([]Entry, int, error) {
 
 // Actions is every action name the commander writes, for the filter list.
 var Actions = []string{Login, LoginFailed, LoginLocked, Logout, PasswordChange, IdentifiersOpen, ServerCreate, ServerUpdate, ServerDelete,
-	PlayerAction, Console, Runtime, BanCreate, BanLift, UpdatesCheck, RBACChange, UserCreate, UserUpdate, UserDisable, UserEnable, UserDelete,
+	PlayerAction, PlayerErase, Console, Runtime, BanCreate, BanLift, UpdatesCheck, RBACChange, UserCreate, UserUpdate, UserDisable, UserEnable, UserDelete,
 	InviteCreate, InviteRevoke, InviteAccept, RoleCreate, RoleUpdate, RoleDelete, BindingAdd, BindingRemove, SetupComplete, SessionsRevoked, AccessDenied,
 	TwoFactorFailed, TwoFactorEnable, TwoFactorDisable, TwoFactorReset, RecoveryUsed, RecoveryRegenerate, PasskeyAdd, PasskeyRename, PasskeyRemove,
 	PasskeyLoginSet, SessionRevoke, TokenCreate, TokenRevoke, RoleTwoFactor, SecondFactorLocked}
