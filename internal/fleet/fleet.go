@@ -169,6 +169,9 @@ type Fleet struct {
 	// OnTagsChange is called after a server's tags changed (they grant
 	// access and ban reach: sessions that depend on tags must end).
 	OnTagsChange func()
+	// OnRemove is called with the id of a server after it was removed and its instance stopped (chat moderation drops
+	// what it holds of it).
+	OnRemove func(id string)
 
 	mu   sync.RWMutex
 	inst map[string]*instance.Instance
@@ -647,6 +650,9 @@ func (f *Fleet) Remove(id string) error {
 		// the players of a removed server never leave: close their sessions, or their addresses and hardware ids
 		// would stay open for ever and escape the retention
 		h.CloseAbsent(id, map[string]history.Who{}, time.Now(), time.Time{})
+	}
+	if f.OnRemove != nil {
+		f.OnRemove(id)
 	}
 	f.publish(Event{Name: "removed", Data: map[string]string{"id": id}})
 	return nil

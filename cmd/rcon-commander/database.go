@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/auth"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/chatmod"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/idp"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/keyfile"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/privacy"
@@ -73,11 +74,12 @@ var keyFiles = map[string]store.KeyInfo{
 		Sealed: `SELECT CASE WHEN EXISTS (SELECT 1 FROM totp) THEN 1 ELSE 0 END`,
 	},
 	idp.KeyFile: {
-		Lost:   "the client secrets of the login providers become unreadable (enter them again) and so do the stored refresh tokens (people log in again)",
-		Sealed: `SELECT CASE WHEN EXISTS (SELECT 1 FROM providers WHERE secret_enc <> '') OR EXISTS (SELECT 1 FROM identities WHERE refresh_enc <> '') THEN 1 ELSE 0 END`,
+		Lost:   "the client secrets of the login providers become unreadable (enter them again), and so do the stored refresh tokens (people log in again) and the key of the chat moderation service (enter it again)",
+		Sealed: `SELECT CASE WHEN EXISTS (SELECT 1 FROM providers WHERE secret_enc <> '') OR EXISTS (SELECT 1 FROM identities WHERE refresh_enc <> '') OR EXISTS (SELECT 1 FROM settings WHERE key = '` + chatmod.KeySetting + `' AND value <> '') THEN 1 ELSE 0 END`,
 	},
 	privacy.KeyFile: {
-		Lost: "the opaque keys of players change: bans made through such a key and links people hold stop matching",
+		Lost:   "the opaque keys of players change: bans made through such a key and links people hold stop matching, and players can no longer be found at the chat moderation service (their messages there cannot be deleted by person any more)",
+		Sealed: `SELECT CASE WHEN EXISTS (SELECT 1 FROM chat_checks) OR EXISTS (SELECT 1 FROM chat_deletions WHERE done_at = '') THEN 1 ELSE 0 END`,
 	},
 }
 

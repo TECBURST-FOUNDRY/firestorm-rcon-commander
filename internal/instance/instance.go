@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/bans"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/chatmod"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/gamelog"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/history"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/rcon"
@@ -51,10 +52,19 @@ const (
 
 const playerCmd = "ClientVarList ID Name Team Ping Score Kills Deaths KDR Credits IP Admin"
 
+// Chat is what an instance needs of the chat moderation (internal/chatmod): whether it is on, and a way to hand a
+// player's message over. Observe never waits and the instance holds no lock of its own while it runs.
+type Chat interface {
+	Enabled() bool
+	Observe(chatmod.Snapshot) string
+}
+
 // Deps are the services an instance uses.
 type Deps struct {
-	Bans        *bans.Service
-	History     *history.Recorder
+	Bans    *bans.Service
+	History *history.Recorder
+	// Chat is the chat moderation; nil (or switched off) changes nothing.
+	Chat        Chat
 	LatestBuild func() int
 	// OnChange is called with the new summary whenever it changed.
 	OnChange func(Summary)
@@ -533,7 +543,12 @@ func (i *Instance) allowGameLine(now time.Time, size int) bool {
 	return false
 }
 
-func (i *Instance) addLine(kind, text, actor string) {
+func (i *Instance) addLine(kind, text, actor string) { i.addLineChat(kind, text, actor, nil) }
+
+// addLineChat is addLine for a line that may be a player's message: when chat moderation is on, the message is handed
+// over (a snapshot made under i.mu, then i.mu is let go while Observe runs) and the id of its check goes into the
+// line before anybody can read it.
+func (i *Instance) addLineChat(kind, text, actor string, chat *gamelog.Chat) {
 	now := time.Now().UTC()
 	text = textsafe.Cut(text, MaxLogText)
 	i.mu.Lock()
@@ -541,8 +556,15 @@ func (i *Instance) addLine(kind, text, actor string) {
 		i.mu.Unlock()
 		return
 	}
+	chatID := ""
+	if chat != nil && i.deps.Chat != nil && i.deps.Chat.Enabled() {
+		snap := i.chatSnapshot(*chat, now)
+		i.mu.Unlock()
+		chatID = i.deps.Chat.Observe(snap)
+		i.mu.Lock()
+	}
 	i.seq++
-	l := LogLine{Seq: i.seq, TS: now, Kind: kind, Text: text, Actor: actor}
+	l := LogLine{Seq: i.seq, TS: now, Kind: kind, Text: text, Actor: actor, ChatID: chatID}
 	i.ring = append(i.ring, l)
 	if len(i.ring) > ringSize {
 		i.ring = append([]LogLine(nil), i.ring[len(i.ring)-ringSize:]...)
@@ -558,6 +580,17 @@ func (i *Instance) addLine(kind, text, actor string) {
 	if i.deps.History != nil {
 		i.deps.History.Log(id, now, kind, text, actor)
 	}
+}
+
+// chatSnapshot is the state chat moderation needs of one message: who is on the server, with the identifiers the
+// panel knows. i.mu is held.
+func (i *Instance) chatSnapshot(c gamelog.Chat, now time.Time) chatmod.Snapshot {
+	snap := chatmod.Snapshot{ServerID: i.cfg.ID, At: now, Channel: c.Channel, Team: c.Team, PlayerID: c.PlayerID, Name: c.Name, Text: c.Text,
+		Players: make([]chatmod.Player, 0, len(i.idents))}
+	for id, d := range i.idents {
+		snap.Players = append(snap.Players, chatmod.Player{ID: id, Name: d.name, Team: d.team, HWID: d.hwid, UUID: d.uuid, SteamID: d.steam, Restoring: d.restore})
+	}
+	return snap
 }
 
 func (i *Instance) logPanel(text string) { i.addLine("panel", text, "") }
@@ -622,7 +655,13 @@ func (i *Instance) onLine(fields []string) {
 		i.mapStarted()
 	}
 	if !ev.IsPoll() {
-		i.addLine(gamelog.Category(fields), gamelog.Text(fields), "")
+		var chat *gamelog.Chat
+		if ev.Kind == gamelog.KindChat {
+			if c, ok := gamelog.ParseChat(fields); ok {
+				chat = &c
+			}
+		}
+		i.addLineChat(gamelog.Category(fields), gamelog.Text(fields), "", chat)
 	}
 }
 

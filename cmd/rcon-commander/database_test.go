@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/auth"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/idp"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/privacy"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
 )
@@ -294,6 +296,55 @@ func TestCopyCarriesTheChatModerationTables(t *testing.T) {
 	}
 	if id, err := store.InsertID(dst.DB, `INSERT INTO chat_deletions(kind,payload,created_at) VALUES('check','n','t')`); err != nil || id != 4 {
 		t.Fatalf("an id SQLite gave away was reused: %d %v", id, err)
+	}
+}
+
+// The key files know what chat moderation keeps with them: a new provider key would make the stored key of the service
+// unreadable, a new identifier key would lose the players the service holds checks of.
+func TestKeyFileInfosKnowAboutChatModeration(t *testing.T) {
+	st, err := storetest.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	sealed := func(file string) bool {
+		var n int
+		if err := st.DB.QueryRow(keyFiles[file].Sealed).Scan(&n); err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		return n != 0
+	}
+	if sealed(idp.KeyFile) || sealed(privacy.KeyFile) {
+		t.Fatal("sealed in an empty database")
+	}
+	st.SetSetting("chat_moderation_key_enc", "sealed")
+	if !sealed(idp.KeyFile) {
+		t.Error("the sealed key of the chat moderation service is not noticed")
+	}
+	st.SetSetting("chat_moderation_key_enc", "")
+	if sealed(idp.KeyFile) {
+		t.Error("an empty key counts as sealed")
+	}
+	if _, err := st.DB.Exec(`INSERT INTO chat_deletions(kind,payload,created_at) VALUES('check','x','2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if !sealed(privacy.KeyFile) {
+		t.Error("an open deletion is not noticed")
+	}
+	st.DB.Exec(`UPDATE chat_deletions SET done_at='2026-01-02T00:00:00Z'`)
+	if sealed(privacy.KeyFile) {
+		t.Error("a deletion that is done counts")
+	}
+	if _, err := st.DB.Exec(`INSERT INTO chat_checks(id,server_id,ts,channel,state) VALUES('c','s','2026-01-01T00:00:00Z','all','scored')`); err != nil {
+		t.Fatal(err)
+	}
+	if !sealed(privacy.KeyFile) {
+		t.Error("a stored check is not noticed")
+	}
+	for _, f := range []string{idp.KeyFile, privacy.KeyFile} {
+		if !strings.Contains(keyFiles[f].Lost, "chat moderation") {
+			t.Errorf("%s: %s", f, keyFiles[f].Lost)
+		}
 	}
 }
 

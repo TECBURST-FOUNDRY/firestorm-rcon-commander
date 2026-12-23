@@ -30,6 +30,7 @@ import (
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/audit"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/auth"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/bans"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/chatmod"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/config"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/fleet"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/history"
@@ -343,9 +344,18 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 	}
 	defer hist.Close()
 
+	// chat moderation: closed after the instances (they hand messages to it) and before the database
+	chat, err := chatmod.New(chatmod.Options{DB: st, Box: box, Keyer: keys, RetentionDays: func() int { return config.RetentionDays(st) }})
+	if err != nil {
+		return err
+	}
+	defer chat.Close()
+	chat.Start(ctx)
+
 	upd := updates.New(manifestURL, nil)
-	fl := fleet.New(st, instance.Deps{Bans: bs, History: hist, LatestBuild: upd.LatestBuild})
+	fl := fleet.New(st, instance.Deps{Bans: bs, History: hist, LatestBuild: upd.LatestBuild, Chat: chat})
 	fl.Policy = opts.policy
+	fl.OnRemove = chat.ServerRemoved
 	upd.Src = fl
 	upd.OnChange = fl.RecheckAll
 	if err := fl.Load(ctx); err != nil {

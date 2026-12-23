@@ -144,6 +144,8 @@ type LogLine struct {
 	Kind  string    `json:"kind"`
 	Text  string    `json:"text"`
 	Actor string    `json:"actor,omitempty"` // user behind a panel line
+	// ChatID is the id of the chat moderation check of a player's message ("" when it was not taken in).
+	ChatID string `json:"chatId,omitempty"`
 }
 
 // Redacted returns the line with identifiers replaced.
