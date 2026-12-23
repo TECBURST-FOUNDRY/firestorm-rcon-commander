@@ -79,7 +79,7 @@ export function tokenFromHash(hash: string): string {
 /** Every audit action the commander writes: the codes of internal/audit/testdata/actions.json (a test keeps them equal), for the filter
  *  and for the plain names (locale keys audit.act_<code with . as _>). */
 export const AUDIT_ACTIONS = [
-  'access.denied', 'ban.create', 'ban.lift', 'binding.add', 'binding.remove', 'config.apply', 'config.export', 'config.host_mode', 'config.rejected',
+  'access.denied', 'ban.create', 'ban.lift', 'binding.add', 'binding.remove', 'chat.review', 'chat_moderation.discard', 'chat_moderation.resend', 'chat_moderation.update', 'config.apply', 'config.export', 'config.host_mode', 'config.rejected',
   'config.reload', 'config.retention', 'config.store', 'console.run', 'identifiers.open', 'identifiers.purge', 'invite.accept', 'invite.create',
   'invite.revoke', 'login', 'login.2fa_failed', 'login.failed', 'login.local_switch', 'login.locked', 'logout', 'passkey.add',
   'passkey.login_switch', 'passkey.remove', 'passkey.rename', 'password.change', 'player.action', 'player.erase', 'provider.create', 'provider.delete',

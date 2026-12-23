@@ -790,6 +790,7 @@ const (
 	ReasonOutsideScope     = "outside_scope"
 	ReasonGlobalNeedsAll   = "global_needs_all"
 	ReasonNeedsIdentifiers = "needs_identifiers"
+	ReasonNeedsLogView     = "needs_log_view"
 	ReasonUnknownServer    = "unknown_server"
 	ReasonUnknownPerm      = "unknown_permission"
 )
@@ -851,6 +852,9 @@ func (p *Principal) explain(perm Perm, serverID string, tags []string) Decision 
 	}
 	if req := Requires(perm); holds && req != "" && !p.Can(req, serverID, tags) {
 		d.Via, d.Reason = []Via{}, ReasonNeedsIdentifiers
+		if req == LogView {
+			d.Reason = ReasonNeedsLogView
+		}
 		return d
 	}
 	switch {

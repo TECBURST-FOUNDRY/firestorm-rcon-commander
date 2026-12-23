@@ -176,6 +176,7 @@
                 "players.manage",
                 "players.erase",
                 "log.view",
+                "chat.review",
                 "chat.send",
                 "console.run",
                 "servers.view",

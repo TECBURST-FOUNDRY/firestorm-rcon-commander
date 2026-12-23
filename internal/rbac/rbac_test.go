@@ -148,7 +148,7 @@ func TestChangeCallbackAndTagScopedUsers(t *testing.T) {
 func TestCatalogueMatchesSpec(t *testing.T) {
 	want := map[Perm]bool{ // true = global-only
 		ServersView: false, LogView: false, HistoryView: false, PlayersViewIdentifiers: false, PlayersKick: false,
-		PlayersBan: false, PlayersMute: false, PlayersMessage: false, PlayersManage: false, ChatSend: false,
+		PlayersBan: false, PlayersMute: false, PlayersMessage: false, PlayersManage: false, ChatSend: false, ChatReview: false,
 		MapManage: false, ConsoleRun: false, ServerRuntime: false, ServerUpdate: false, ServerSettings: false,
 		BansView: false, BansLift: false, AuditView: false,
 		ServersCreate: true, ServersDelete: true, ServersConnection: true, ServersUpdateCommand: true, ServersTags: true,
@@ -166,7 +166,7 @@ func TestCatalogueMatchesSpec(t *testing.T) {
 	for _, r := range Templates() {
 		tpl[r.ID] = r
 	}
-	if len(tpl[RoleViewer].Perms) != 4 || len(tpl[RoleModerator].Perms) != 9 {
+	if len(tpl[RoleViewer].Perms) != 4 || len(tpl[RoleModerator].Perms) != 10 {
 		t.Fatalf("viewer %d moderator %d", len(tpl[RoleViewer].Perms), len(tpl[RoleModerator].Perms))
 	}
 	for _, p := range tpl[RoleAdmin].Perms {

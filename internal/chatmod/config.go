@@ -4,6 +4,7 @@
 package chatmod
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"strings"
@@ -226,10 +227,32 @@ func (s *Service) PageVisible() (bool, error) {
 	return n > 0, err
 }
 
-// Probe asks the service now, without sending anything: for the "test" button. It never stores a key: it uses
-// the key and address it is given, or the stored ones. A key without an address, or an address of another origin than
-// the stored one without a key, is refused: the stored key does not go to a new host.
-func (s *Service) Probe(rawURL, key string) (ok, contextReady bool, err error) {
+// The codes of a connection test (TestResult.Code): what is wrong, in a word. They never carry text of the service.
+const (
+	TestUnauthorized    = "unauthorized"      // the service refused the key
+	TestWrongAddress    = "wrong_address"     // something answers, but it is not the service (or there is a redirect)
+	TestNoConnection    = "no_connection"     // nobody answered (refused, no route, a certificate that does not fit)
+	TestTimeout         = "timeout"           // it took too long
+	TestRateLimited     = "rate_limited"      // the service asks to wait
+	TestServiceError    = "service_error"     // the service itself is in trouble (a 5xx)
+	TestUnexpected      = "unexpected_answer" // any other answer
+	TestOtherClient     = "other_client"      // the key belongs to another name than the one the checks were sent under
+	TestContextNotReady = "context_not_ready" // it works, but cannot score the context of a conversation yet
+)
+
+// TestResult is the answer of a connection test. OK says the service answered as the service and took the key; Code is
+// "" or what is wrong (context_not_ready comes with OK: the connection works, scoring is not ready yet).
+type TestResult struct {
+	OK           bool
+	ContextReady bool
+	Code         string
+}
+
+// Test asks the service now, without sending anything: for the "test" button. It never stores a key: it uses the key and
+// address it is given, or the stored ones. A key without an address, or an address of another origin than the stored one
+// without a key, is refused (ErrKeyNeeded): the stored key does not go to a new host. Its answer is a code, never the
+// text of the service.
+func (s *Service) Test(ctx context.Context, rawURL, key string) (TestResult, error) {
 	s.mu.Lock()
 	cfg := s.cfg
 	s.mu.Unlock()
@@ -237,29 +260,61 @@ func (s *Service) Probe(rawURL, key string) (ok, contextReady bool, err error) {
 	if strings.TrimSpace(rawURL) != "" {
 		u, perr := ParseURL(rawURL)
 		if perr != nil {
-			return false, false, perr
+			return TestResult{}, perr
 		}
 		use.base, use.origin = u, Origin(u)
 		if use.origin != cfg.origin && strings.TrimSpace(key) == "" {
-			return false, false, ErrKeyNeeded
+			return TestResult{}, ErrKeyNeeded
 		}
 	}
 	if k := strings.TrimSpace(key); k != "" {
 		use.key, use.keyLost = k, false
 	}
 	if !use.ready() {
-		return false, false, ErrIncomplete
+		return TestResult{}, ErrIncomplete
 	}
 	s.sendMu.Lock()
 	defer s.sendMu.Unlock()
-	a, r, valid := s.getStatus(contextBackground(), use)
-	if r.err != nil {
-		return false, false, errors.New("no connection")
+	a, r, valid := s.getStatus(ctx, use)
+	switch {
+	case r.err != nil:
+		switch r.err.Error() {
+		case "timeout":
+			return TestResult{Code: TestTimeout}, nil
+		default:
+			return TestResult{Code: TestNoConnection}, nil
+		}
+	case valid:
+		res := TestResult{OK: true, ContextReady: a.ContextReady}
+		switch {
+		case use.origin == cfg.origin && cfg.client != "" && a.Client != cfg.client:
+			res.Code = TestOtherClient
+		case !a.ContextReady:
+			res.Code = TestContextNotReady
+		}
+		return res, nil
+	case r.status == 401 || r.status == 403:
+		return TestResult{Code: TestUnauthorized}, nil
+	case r.status == 404 || r.status >= 200 && r.status < 400:
+		return TestResult{Code: TestWrongAddress}, nil
+	case r.status == 429:
+		return TestResult{Code: TestRateLimited}, nil
+	case r.status >= 500:
+		return TestResult{Code: TestServiceError}, nil
 	}
-	if !valid {
-		return false, false, errors.New("status " + itoa(r.status))
+	return TestResult{Code: TestUnexpected}, nil
+}
+
+// Probe is Test for callers that want an error: it says whether the service works and whether it can score context.
+func (s *Service) Probe(rawURL, key string) (ok, contextReady bool, err error) {
+	res, err := s.Test(contextBackground(), rawURL, key)
+	if err != nil {
+		return false, false, err
 	}
-	return true, a.ContextReady, nil
+	if res.Code != "" && res.Code != TestContextNotReady && res.Code != TestOtherClient {
+		return false, false, errors.New(res.Code)
+	}
+	return res.OK, res.ContextReady, nil
 }
 
 // ---- checks as a person sees them ----

@@ -15,7 +15,7 @@ export const NO_MATCH = Symbol('no match')
 const c = (permission: string, group: string, global = false, requires = ''): CatalogueEntry => ({ permission, group, global, requires })
 export const CATALOGUE: CatalogueEntry[] = [
   c('players.view_identifiers', 'players'), c('players.kick', 'players'), c('players.ban', 'players'), c('players.mute', 'players'), c('players.message', 'players'), c('players.manage', 'players'),
-  c('log.view', 'chat_log'), c('chat.send', 'chat_log'), c('console.run', 'chat_log', false, 'players.view_identifiers'),
+  c('log.view', 'chat_log'), c('chat.review', 'chat_log', false, 'log.view'), c('chat.send', 'chat_log'), c('console.run', 'chat_log', false, 'players.view_identifiers'),
   c('servers.view', 'map_server'), c('map.manage', 'map_server'), c('server.runtime', 'map_server'), c('server.update', 'map_server'), c('server.settings', 'map_server'),
   c('servers.create', 'map_server', true), c('servers.delete', 'map_server', true), c('servers.connection', 'map_server', true), c('servers.update_command', 'map_server', true), c('servers.tags', 'map_server', true),
   c('bans.view', 'bans'), c('bans.lift', 'bans'), c('history.view', 'history_audit'), c('audit.view', 'history_audit'),
@@ -28,7 +28,7 @@ export const GLOBALS = CATALOGUE.filter((e) => e.global).map((e) => e.permission
 const VIEWER = ['servers.view', 'log.view', 'history.view', 'bans.view']
 const TEMPLATES: { id: string; name: string; permissions: string[] }[] = [
   { id: 'viewer', name: 'Viewer', permissions: VIEWER },
-  { id: 'moderator', name: 'Moderator', permissions: [...VIEWER, 'players.kick', 'players.ban', 'players.mute', 'players.message', 'chat.send'] },
+  { id: 'moderator', name: 'Moderator', permissions: [...VIEWER, 'players.kick', 'players.ban', 'players.mute', 'players.message', 'chat.send', 'chat.review'] },
   { id: 'admin', name: 'Admin', permissions: SCOPABLE },
   { id: 'super_admin', name: 'Super admin', permissions: CATALOGUE.map((e) => e.permission) },
 ]
@@ -261,7 +261,7 @@ export function createRbac(deps: RbacDeps) {
     const gs = grantsOf(userId)
     const holding = gs.filter((g) => g.perms.includes(perm))
     const deciding = holding.filter((g) => (isGlobal(perm) ? g.scope.kind === 'all' : !!s && covers(g.scope, s)))
-    if (deciding.length && requires(perm) && !can(userId, requires(perm), s)) return { ...out, reason: 'needs_identifiers' }
+    if (deciding.length && requires(perm) && !can(userId, requires(perm), s)) return { ...out, reason: requires(perm) === 'log.view' ? 'needs_log_view' : 'needs_identifiers' }
     if (deciding.length) return { ...out, allowed: true, via: deciding.map((g) => ({ bindingId: g.bindingId, roleId: g.roleId, roleName: roleName(g.roleId), scope: g.scope })) }
     return { ...out, reason: holding.length ? (isGlobal(perm) ? 'global_needs_all' : 'outside_scope') : 'no_grant' }
   }

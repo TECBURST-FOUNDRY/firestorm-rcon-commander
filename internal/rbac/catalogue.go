@@ -22,14 +22,16 @@ const (
 	PlayersMessage         Perm = "players.message"
 	PlayersManage          Perm = "players.manage"
 	ChatSend               Perm = "chat.send"
-	MapManage              Perm = "map.manage"
-	ConsoleRun             Perm = "console.run"
-	ServerRuntime          Perm = "server.runtime"
-	ServerUpdate           Perm = "server.update"
-	ServerSettings         Perm = "server.settings"
-	BansView               Perm = "bans.view"
-	BansLift               Perm = "bans.lift"
-	AuditView              Perm = "audit.view"
+	// ChatReview decides on the chat messages the moderation service flagged (internal/chatmod); it needs log.view.
+	ChatReview     Perm = "chat.review"
+	MapManage      Perm = "map.manage"
+	ConsoleRun     Perm = "console.run"
+	ServerRuntime  Perm = "server.runtime"
+	ServerUpdate   Perm = "server.update"
+	ServerSettings Perm = "server.settings"
+	BansView       Perm = "bans.view"
+	BansLift       Perm = "bans.lift"
+	AuditView      Perm = "audit.view"
 )
 
 // Global-only permissions: effective only from a binding scoped to all servers.
@@ -68,7 +70,7 @@ const (
 var Catalogue = []Info{
 	{PlayersViewIdentifiers, false, GroupPlayers}, {PlayersKick, false, GroupPlayers}, {PlayersBan, false, GroupPlayers},
 	{PlayersMute, false, GroupPlayers}, {PlayersMessage, false, GroupPlayers}, {PlayersManage, false, GroupPlayers}, {PlayersErase, true, GroupPlayers},
-	{LogView, false, GroupChatLog}, {ChatSend, false, GroupChatLog}, {ConsoleRun, false, GroupChatLog},
+	{LogView, false, GroupChatLog}, {ChatReview, false, GroupChatLog}, {ChatSend, false, GroupChatLog}, {ConsoleRun, false, GroupChatLog},
 	{ServersView, false, GroupMapServer}, {MapManage, false, GroupMapServer}, {ServerRuntime, false, GroupMapServer},
 	{ServerUpdate, false, GroupMapServer}, {ServerSettings, false, GroupMapServer},
 	{ServersCreate, true, GroupMapServer}, {ServersDelete, true, GroupMapServer}, {ServersConnection, true, GroupMapServer},
@@ -134,7 +136,7 @@ func all() []Perm {
 // Templates returns the built-in roles.
 func Templates() []Role {
 	viewer := []Perm{ServersView, LogView, HistoryView, BansView}
-	mod := append(append([]Perm{}, viewer...), PlayersKick, PlayersBan, PlayersMute, PlayersMessage, ChatSend)
+	mod := append(append([]Perm{}, viewer...), PlayersKick, PlayersBan, PlayersMute, PlayersMessage, ChatSend, ChatReview)
 	return []Role{
 		{RoleViewer, "Viewer", true, viewer, false, false},
 		{RoleModerator, "Moderator", true, mod, false, false},
@@ -143,14 +145,13 @@ func Templates() []Role {
 	}
 }
 
-// Requires is the permission p cannot work without ("" = none): console output
-// carries identifiers verbatim.
-func Requires(p Perm) Perm {
-	if p == ConsoleRun {
-		return PlayersViewIdentifiers
-	}
-	return ""
-}
+// requires names, for each permission that cannot work without another, that other one. Console output carries
+// identifiers verbatim; the chat the moderation shows is the chat of the log.
+var requires = map[Perm]Perm{ConsoleRun: PlayersViewIdentifiers, ChatReview: LogView}
+
+// Requires is the permission p cannot work without ("" = none). It holds in the evaluation (Principal.Can, Explain), in
+// the roles (a role that has p must have it too) and in the catalogue the role editor reads.
+func Requires(p Perm) Perm { return requires[p] }
 
 // SortedPerms returns the permissions as sorted strings.
 func SortedPerms(m map[Perm]bool) []string {
