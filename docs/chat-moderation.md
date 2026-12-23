@@ -48,9 +48,8 @@ for the name first and remembers it.
 ### `GET /v1/status`
 
 `200` with `{"client": "<name>", "context_ready": true|false}`. `client` is the name of the key's owner and must not be empty;
-`context_ready` says whether the service can already score with the messages around the marked one (a model that still loads
-says `false`). Other fields are ignored. The commander asks this before anything else, every five minutes while it is stopped,
-and after every save.
+`context_ready` says whether the service can already score with the messages around the marked one (`false`: not yet). Other fields are ignored. The commander asks this before anything else (to learn the name), and then every five minutes while it
+is stopped and straight after a save that follows a stop. It stores nothing of it but the name.
 
 ### `POST /v1/checks`: take a message in and score it
 
@@ -72,9 +71,11 @@ and after every save.
   }
 }
 ```
-- `id`: a UUID of version 4, written in lower case. The **commander** makes it; it is the id of the check for ever.
-  The same id with exactly the same content again is the same check (the commander repeats a request that got no answer, byte for
-  byte): answer it with the stored result. The same id with other content is `409`. An id the service has deleted is `410`.
+- `id`: a UUID of version 4, written in lower case. The **commander** makes it, one per message. Sending the same id with exactly the
+  same content again is safe (the commander repeats a request that got no answer, byte for byte): the service answers it with the
+  stored result (`200`). The same id with other content is `409`. A check that is deleted while it is being scored is not stored,
+  and an id the service has deleted is refused (`410`) for some time afterwards (hours), so that a deletion cannot be undone by a
+  repeated request.
 - `source`: a random name the commander makes up for each of its servers (1 to 64 of `A-Z a-z 0-9 . _ -`). It is not the
   server's name; it only tells apart where messages came from.
 - `channel`: `all` or `team`.
@@ -82,12 +83,12 @@ and after every save.
   written. `seconds` is the distance to the marked message (negative before, 0 for the marked one, positive after; the
   marked one must have 0 and none may be further than an hour). `text` is at most 4000 characters; the marked one is not empty.
   `author` is a number as text, **meaningful in this request only**: the same number is the same person in this request, never in
-  another. There is no name, no clock time and no language in a request (`language` is an optional field the commander does
-  not use).
+  another. There is no name and no clock time in a request. `language` is optional (`de`, `en`, `fr`, `es`, `ru`); the commander
+  does not send it.
 - `author_keys`: for every author number used, one or two keys, and no entry for a number that is not used. A key is `k_`
   and 32 to 64 digits `0-9a-f`. It is a pseudonym of one person that stays the same for ever (see below); the service uses it
-  to find a person's messages again, and for nothing else. The second key of an author is the key of the Steam id of the same
-  person.
+  to find a person's messages again, and for nothing else; they are stored apart from the messages and never exported or used
+  for training. The second key of an author is the key of the SteamID of the same person.
 - **Unknown fields are refused** (`422`), as are missing ones and wrong types: the commander sends exactly these.
 
 Answer `201` (new) or `200` (the same check again), with a JSON body:
@@ -102,31 +103,39 @@ Answer `201` (new) or `200` (the same check again), with a JSON body:
   "model": "name-of-the-model"
 }
 ```
-- `id`: the id sent. `abuse` is required; `spam` may be `null` (a small model that does not rate spam). `score` and `threshold`
+- `id`: the id sent. `abuse` is required; `spam` may be `null` (a service that does not rate spam). `score` and `threshold`
   are numbers, `flagged` says whether the score reached the threshold.
 - `review`: why a person should look at it: `"flagged"` (the service asks for a decision), `"borderline"`, `"sample"` (a random
   sample to measure the model), or `null`. **Only `"flagged"` puts a message into the list "To decide" in the commander**;
   the others show up under "More" and need nothing.
-- `expires_at`: when the service lets go of the message by itself (RFC 3339), or `null` while it waits for a decision (flagged)
-  or keeps it for good. The commander deletes its own copy at the same time.
+- `expires_at`: when the service lets go of the message if nobody decides (RFC 3339), or `null` while a flagged message waits for
+  a decision. The commander deletes its own copy at the same time. **The service never sends text back**: the commander keeps the
+  messages its page shows.
 - `language.code`, `model`: shown to the person after they decided, never before. Other fields are ignored.
 
 ### `PUT /v1/checks/{id}/review`: a person decided
 
-Body `{"verdict": "abuse" | "spam" | "neither" | "unsure"}`, answer `204`. It may be repeated with another verdict (the last one
-counts). `404` with the error code `not_found` means: no such check (it has expired or was deleted). The commander sends a verdict
-only after the check was answered, so the service always has the check when it arrives, unless it was deleted meanwhile.
+Body `{"verdict": "abuse" | "spam" | "neither" | "unsure"}`, answer `204`. `abuse`: an attack on a person or a group; `spam`;
+`neither`: neither of the two, even if it breaks some other rule; `unsure`: cannot tell. The verdict is about the message, not about
+a punishment. Any check can be decided on, also one with `review` `null` (a moderator who sees a missed attack in the chat). A
+verdict may be repeated with another one (the last counts; a flagged check can be corrected for at least a day). `404` with the error
+code `not_found` means: no such check (it has expired or was deleted). The commander sends a verdict only after the check was
+answered, so the service has the check when it arrives, unless it was deleted meanwhile.
 
 ### `DELETE /v1/checks/{id}`: forget one message
 
-Answer `204`. It is also `204` when the service no longer has it. After a deletion the id is refused for ever (`410` for a check
-with that id).
+Answer `204`, also when the service had nothing under that id. Deleting a check that is being scored makes the scoring end
+without storing it (`410` to that request).
 
 ### `POST /v1/authors/delete`: forget a person
 
-Body `{"keys": ["k_...", ...]}`, 1 to 64 keys, same form as above. The service deletes **every** check in which one of these keys
-stands as an author, wherever in a request (also as context of somebody else's message) and **whatever its state**, including
-what it keeps for training. Answer `200` `{"deleted": <number of checks removed>}` (0 is a valid answer: nothing was there).
+Body `{"keys": ["k_...", ...]}`, 1 to 64 keys, same form as above (they are in the body, because addresses end up in access logs).
+The service deletes **every** check in which one of these keys stands as an author, also as the context of somebody else's message,
+**whatever its state**: undecided ones and what it keeps for training. Answer `200` `{"deleted": <number of checks removed>}`
+(0 is a valid answer). A request that is repeated must work. A deletion never answers "not found": a `404` to it means the request
+did not arrive at the service (wrong address). A check that is being scored during the deletion is not stored, and a player's
+ids are remembered for a while so that sending them again does not bring them back. Only checks of the client the key belongs to
+are touched. A model that was already trained keeps what it learned until it is trained again.
 
 ### Errors
 
@@ -137,10 +146,10 @@ and never logs. How the commander reads the status of an answer:
 |---|---|
 | `2xx` with the body described above | It worked |
 | `3xx` | Wrong address. Sending stops and the settings page says so (`wrong_address`) |
-| `401` | The key is refused. Sending stops (`unauthorized`) |
+| `401` (code `unauthorized`) | The key is refused. Sending stops (`unauthorized`) |
 | `404` | Wrong address: stops everything. The one exception: `404` with the code `not_found` on a verdict means that check is gone |
-| `429`, `503` | The service is busy. Everything waits for `Retry-After` (seconds or a date; between a second and an hour, 30 seconds if missing) |
-| `400`, `409`, `410`, `413`, `415`, `422` | The service will not take this item, ever. A check is dropped, a verdict is marked gone, and **a deletion that is refused is kept and shown** to the administrator, never dropped |
+| `429`, `503` (`busy`) | The service is busy. Everything waits for `Retry-After` (seconds or a date; between a second and an hour, 30 seconds if missing), and the same request is sent again |
+| `400`, `415`, `422` (`bad_request`), `409` (`id_conflict`), `413` (`too_large`), `410` (`deleted`) | The service will not take this item. A check is dropped, a verdict is marked gone, and **a deletion that is refused is kept and shown** to the administrator, never dropped: the person is still stored |
 | anything else (`5xx`, no answer, timeout) | Try again later, with longer waits each time (5 seconds up to 5 minutes). A check that has not worked ten minutes after its first try is given up (`failed`) |
 | a `2xx` that is not the answer described (a proxy's page) | Wrong address |
 
@@ -209,9 +218,10 @@ removed** from the commander, all its checks go with it, and the undecided ones 
 are on their way are kept in `chat_deletions` until the service confirmed them, then 30 days (so that you can
 [send them again](#restoring-a-backup)).
 
-The **service** keeps what nobody looked at for the time it states in `expires_at` (30 days is typical). What a person **decided on**
-is kept by the service for training, **without a time limit, together with the lasting pseudonym of its writer**. This is the
-reason a removal has to reach the service. What a model has already learned from a message cannot be taken back by a deletion.
+The **service** keeps what nobody decided on until `expires_at`; a message that was **flagged** is kept until somebody decides. What a
+person decided as `abuse`, `spam` or `neither` is kept by the service for training, **without a time limit, together with the lasting
+pseudonym of its writer** (`unsure` is not kept for training and goes at `expires_at`). This is the reason a removal has to reach the
+service. What a model has already learned from a message is not taken back by a deletion.
 
 ## Switching off
 
@@ -247,7 +257,9 @@ When the **service** is restored from a backup, deletions that were made after i
 A Super admin removes a person with a preview and a confirmation ([player-data.md](player-data.md), *Removing one person*). The
 chat part: the commander holds sending and intake, drops the person from the conversations in memory, queues the deletion of their
 author keys (and of the keys that stood next to them for the same author, and of every check that was on its way) in the same
-transaction in which the local rows go, and repeats it until the service confirms with `{"deleted": n}`. A deletion the service
+transaction in which the local rows go, and repeats it until the service confirms with `{"deleted": n}`. Checks of that person that
+wait to be sent are dropped. If only a SteamID is given, checks from the time before the SteamID was known are not found at the
+service by it. A deletion the service
 refuses is shown on the settings page. Nothing is queued when no service was ever set up.
 
 ## Your duties

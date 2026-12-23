@@ -33,7 +33,8 @@ type keepRow struct {
 }
 
 // ends says whether a row has to go, by the rules:
-//   - waiting or ready: they go when the sender is stopped for a day, and at the latest when the retention says;
+//   - waiting or ready: they go when the sender is stopped or the feature is off for a day, and at the latest when the
+//     retention says (a verdict on a failed check queues it again; while off it is never sent);
 //   - failed: 30 days after the message;
 //   - scored, flagged and undecided: never by time, whatever the retention says (a person has to decide);
 //   - scored, not flagged: until the service lets go of it (expires_at), at least a day after a verdict;
@@ -42,7 +43,7 @@ type keepRow struct {
 //
 // A retention of identifiers in days that is shorter ends everything but the open flagged ones earlier. A row
 // that was decided is kept at least a day after the verdict.
-func (r keepRow) ends(now time.Time, retentionDays int, senderDown bool) bool {
+func (r keepRow) ends(now time.Time, retentionDays int, checksDown, verdictsDown bool) bool {
 	limit := time.Time{} // the latest end the retention allows
 	if retentionDays > 0 {
 		limit = r.ts.Add(time.Duration(retentionDays) * day)
@@ -50,7 +51,7 @@ func (r keepRow) ends(now time.Time, retentionDays int, senderDown bool) bool {
 	var end time.Time
 	switch r.state {
 	case CheckWaiting, CheckReady:
-		if senderDown && !now.Before(r.ts.Add(UnsentKept)) {
+		if checksDown && !now.Before(r.ts.Add(UnsentKept)) {
 			return true
 		}
 		return !limit.IsZero() && !now.Before(limit)
@@ -60,7 +61,7 @@ func (r keepRow) ends(now time.Time, retentionDays int, senderDown bool) bool {
 		if r.verdict == "" && r.review == "flagged" {
 			return false
 		}
-		if r.vstate == VerdictQueued && senderDown && !now.Before(r.verdictAt.Add(UnsentKept)) {
+		if r.vstate == VerdictQueued && verdictsDown && !now.Before(r.verdictAt.Add(UnsentKept)) {
 			return true
 		}
 		switch {
@@ -102,6 +103,8 @@ func (s *Service) retentionDays() int {
 	return s.ret()
 }
 
+// senderDown says whether nothing can be sent now (stopped, or address or key missing): a queued verdict then holds its row
+// for a day at most. Checks are down also while it is switched off: only verdicts and deletions still go out then.
 func (s *Service) senderDown() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -131,6 +134,7 @@ func (s *Service) Keep() (int, error) {
 	s.drainLocked()
 	now := s.now()
 	ret, down := s.retentionDays(), s.senderDown()
+	checksDown := down || !s.on.Load()
 	rows, err := s.db.DB.Query(`SELECT id, ts, state, review, scored_at, expires_at, verdict, verdict_at, verdict_state FROM chat_checks`)
 	if err != nil {
 		return 0, err
@@ -144,7 +148,7 @@ func (s *Service) Keep() (int, error) {
 			return 0, err
 		}
 		r.ts, r.scoredAt, r.expiresAt, r.verdictAt = store.ParseTime(ts), store.ParseTime(scoredAt), store.ParseTime(expires), store.ParseTime(verdictAt)
-		if r.ends(now, ret, down) {
+		if r.ends(now, ret, checksDown, down) {
 			if r.byTheServiceItself(now) {
 				quiet = append(quiet, id)
 			} else {

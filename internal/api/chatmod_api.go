@@ -4,10 +4,10 @@
 package api
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -163,6 +163,10 @@ func (s *Server) chatSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	old, oldKey := s.d.Chat.Settings()
+	confirming := false // saving while another service answers under another name confirms it
+	if st, err := s.d.Chat.Status(); err == nil && st.State == chatmod.StateOtherClient {
+		confirming = true
+	}
 	// the key and the address decide where the key goes: a stolen cookie must not be enough to change them
 	if key != nil || addr != old.Address() {
 		if !s.needFresh(w, r) {
@@ -173,13 +177,13 @@ func (s *Server) chatSave(w http.ResponseWriter, r *http.Request) {
 		failChat(w, err)
 		return
 	}
-	s.audit(r, audit.ChatModerationUpdate, "", "", chatChanges(old, oldKey, *in.Enabled, addr, key))
+	s.audit(r, audit.ChatModerationUpdate, "", "", chatChanges(old, oldKey, *in.Enabled, addr, key, confirming))
 	s.chatSettings(w, r)
 }
 
 // chatChanges says what a save changed, for the audit log: the switch, the host of the address (never the path), and
 // only whether the key was set, replaced or removed, never the key.
-func chatChanges(old chatmod.Settings, oldKey, enabled bool, addr string, key *string) string {
+func chatChanges(old chatmod.Settings, oldKey, enabled bool, addr string, key *string, confirmed bool) string {
 	var out []string
 	if enabled != old.Enabled {
 		out = append(out, fmt.Sprintf("enabled=%t", enabled))
@@ -200,6 +204,9 @@ func chatChanges(old chatmod.Settings, oldKey, enabled bool, addr string, key *s
 		default:
 			out = append(out, "key=set")
 		}
+	}
+	if confirmed {
+		out = append(out, "confirmed=other_client")
 	}
 	if len(out) == 0 {
 		return "no change"
@@ -252,9 +259,7 @@ func (s *Server) chatTest(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
-	defer cancel()
-	res, err := s.d.Chat.Test(ctx, addr, k)
+	res, err := s.d.Chat.Test(r.Context(), addr, k)
 	if err != nil {
 		failChat(w, err)
 		return
@@ -449,6 +454,8 @@ func (s *Server) chatReviews(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"items": items, "total": total, "open": open})
 }
 
+var checkID = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
 func (s *Server) chatVerdict(w http.ResponseWriter, r *http.Request) {
 	if s.d.Chat == nil {
 		writeErr(w, 404, "not_found", nil)
@@ -461,6 +468,10 @@ func (s *Server) chatVerdict(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, check := r.PathValue("id"), r.PathValue("check")
+	if !checkID.MatchString(check) { // the ids are made here; anything else is no check (and never goes to the database)
+		writeErr(w, 404, "check_not_found", nil)
+		return
+	}
 	c, err := s.d.Chat.SetVerdict(id, check, in.Verdict, s.actor(r))
 	switch {
 	case errors.Is(err, chatmod.ErrBadVerdict):

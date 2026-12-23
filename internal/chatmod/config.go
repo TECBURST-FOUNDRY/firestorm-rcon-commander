@@ -255,6 +255,9 @@ const (
 	TestContextNotReady = "context_not_ready" // it works, but cannot score the context of a conversation yet
 )
 
+// ConnectionTestWait is how long a connection test waits for the service.
+const ConnectionTestWait = 20 * time.Second
+
 // TestResult is the answer of a connection test. OK says the service answered as the service and took the key; Code is
 // "" or what is wrong (context_not_ready comes with OK: the connection works, scoring is not ready yet).
 type TestResult struct {
@@ -288,8 +291,13 @@ func (s *Service) Test(ctx context.Context, rawURL, key string) (TestResult, err
 	if !use.ready() {
 		return TestResult{}, ErrIncomplete
 	}
+	// a request of the sender that hangs must not eat the time of the test: it is cancelled (it is tried again later), and the
+	// time of the test starts when it has the turn
+	s.cancelInflight()
 	s.sendMu.Lock()
 	defer s.sendMu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, ConnectionTestWait)
+	defer cancel()
 	a, r, valid := s.getStatus(ctx, use)
 	switch {
 	case r.err != nil:
@@ -416,12 +424,17 @@ func (s *Service) SetVerdict(serverID, id, verdict, who string) (Check, error) {
 			return Check{}, err
 		}
 	}
+	// read the row before the commit: a read that fails afterwards would answer "nothing was changed" for a verdict that is stored
+	c, err := scanCheck(tx.QueryRow(`SELECT `+checkCols+` FROM chat_checks WHERE id=? AND server_id=?`, id, serverID))
+	if err != nil {
+		return Check{}, err
+	}
 	if err = tx.Commit(); err != nil {
 		return Check{}, err
 	}
 	s.forget("v:" + id)
 	s.kick()
-	return s.Get(serverID, id)
+	return c, nil
 }
 
 // Filter selects checks for the review page.

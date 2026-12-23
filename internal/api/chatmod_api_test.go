@@ -22,6 +22,7 @@ import (
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/gamelog"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/rbac"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/secretbox"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
 )
 
 // The values the tests look for in answers they must never be in: they are odd on purpose.
@@ -378,8 +379,9 @@ func TestTheKeyIsNeverReturnedLoggedOrAudited(t *testing.T) {
 	e := setup(t)
 	c := e.withChat()
 	var logged bytes.Buffer
+	before := log.Writer()
 	log.SetOutput(&logged)
-	t.Cleanup(func() { log.SetOutput(testWriter{}) })
+	t.Cleanup(func() { log.SetOutput(before) })
 	admin := e.login()
 	srv := e.addNamed(admin, "Alpha", nil)
 
@@ -453,10 +455,6 @@ func TestTheKeyIsNeverReturnedLoggedOrAudited(t *testing.T) {
 		t.Fatalf("rows: %+v", got)
 	}
 }
-
-type testWriter struct{}
-
-func (testWriter) Write(p []byte) (int, error) { return len(p), nil }
 
 func TestAnotherOriginNeedsTheKeyAndTheStoredKeyNeverGoesThere(t *testing.T) {
 	t.Parallel()
@@ -917,5 +915,114 @@ func TestMeSaysWhetherTheChatModerationHasAPage(t *testing.T) {
 	}
 	if me(admin) || me(modA) {
 		t.Fatal("nothing open, off: no page")
+	}
+}
+
+// ---- what must not reach the database, and what must not be lost ----
+
+func TestACheckIdThatIsNoIdIsNotFoundWithoutAQuery(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	c := e.withChat()
+	c.on()
+	admin := e.login()
+	srv := e.addNamed(admin, "Alpha", nil)
+	real := c.check(srv, "hello", true)
+	// every lookup of the table fails: an id that is no id must not even be looked up (PostgreSQL refuses a NUL byte or invalid
+	// UTF-8 in a text, which would be a 500 there)
+	storetest.FailTable(t, e.st, "chat_checks")
+	for _, bad := range []string{"%00", "a%00b", "%ff%fe", "nope", strings.ToUpper(real), real + "x", strings.Repeat("a", 5000), "..%2f..", real[:35]} {
+		r := e.expect(e.do("PUT", "/api/servers/"+srv+"/chat-reviews/"+bad, m{"verdict": "abuse"}, nil, admin), 404, "check_not_found")
+		if strings.Contains(string(r.Body), "internal") {
+			t.Fatalf("%q: %s", bad, r.Body)
+		}
+	}
+	// a well-formed id does reach the database, which then answers that it cannot say
+	e.expect(e.do("PUT", "/api/servers/"+srv+"/chat-reviews/"+real, m{"verdict": "abuse"}, nil, admin), 503, "internal")
+	storetest.Heal(e.st)
+	if len(e.auditRows(audit.ChatReview)) != 0 {
+		t.Fatal("audited a verdict that was not stored")
+	}
+}
+
+func TestAVerdictIsAnswered503OnlyWhenNothingWasStored(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	c := e.withChat()
+	c.on()
+	admin := e.login()
+	srv := e.addNamed(admin, "Alpha", nil)
+	id := c.check(srv, "hello", true)
+	e.audit.Flush()
+	storetest.Fail(t, e.st, func(q string) bool { return strings.HasPrefix(q, "SELECT id,server_id,ts,channel,state,messages") })
+	e.expect(e.do("PUT", "/api/servers/"+srv+"/chat-reviews/"+id, m{"verdict": "spam"}, nil, admin), 503, "internal")
+	storetest.Heal(e.st)
+	o := e.getJSON("/api/chat-reviews?view=other", admin, 200)
+	it := o["items"].([]any)[0].(m)
+	if it["verdict"] != nil || len(e.auditRows(audit.ChatReview)) != 0 {
+		t.Fatalf("the verdict was stored although the answer was 503: %v", it)
+	}
+	e.expect(e.do("PUT", "/api/servers/"+srv+"/chat-reviews/"+id, m{"verdict": "spam"}, nil, admin), 200, "")
+}
+
+// A request of the sender that hangs must not make the connection test of another address time out.
+func TestTheConnectionTestDoesNotWaitForAHangingSender(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	c := e.withChat()
+	c.on()
+	c.pump()
+	admin := e.login()
+	srv := e.addNamed(admin, "Alpha", nil)
+	c.check(srv, "hello", false)
+	c.clock.add(6 * time.Minute)
+	c.svc.Sync() // ready
+	elsewhere := chatmodtest.New(map[string]string{chatKeyB: "panel-b"})
+	t.Cleanup(elsewhere.Close)
+
+	hang := make(chan struct{})
+	t.Cleanup(func() { close(hang) })
+	c.fake.Enqueue(chatmodtest.Reply{Status: 201, Block: hang})
+	stepped := make(chan struct{})
+	go func() { defer close(stepped); c.svc.Step(context.Background()) }()
+	e.waitFor("the sender is in a request", func() bool { return len(c.fake.CallsTo("POST", "/v1/checks")) > 0 })
+
+	r := jm(t, e.expect(e.do("POST", "/api/chat-moderation/test", m{"url": elsewhere.URL, "key": chatKeyB}, nil, admin), 200, ""))
+	if r["ok"] != true || r["error"] != nil {
+		t.Fatalf("test while the sender hangs: %v", r)
+	}
+	<-stepped // the request of the sender was cancelled for it
+	if st := e.getJSON("/api/chat-moderation", admin, 200); st["waiting"].(float64) != 1 {
+		t.Fatalf("the check must still wait to be sent: %v", st)
+	}
+}
+
+func TestSavingAfterAnotherNameConfirmsItAndSaysSo(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	c := e.withChat()
+	c.on()
+	c.pump()
+	admin := e.login()
+	srv := e.addNamed(admin, "Alpha", nil)
+	c.fake.Enqueue(chatmodtest.Reply{Status: 401}) // the service is away for a while ...
+	c.check(srv, "hello", true)
+	if st := e.getJSON("/api/chat-moderation", admin, 200); st["state"] != "unauthorized" {
+		t.Fatalf("%v", st)
+	}
+	c.fake.ClientName = "somebody-else" // ... and answers under another name when it is back
+	c.clock.add(chatmod.ProbeEvery)
+	c.pump()
+	if st := e.getJSON("/api/chat-moderation", admin, 200); st["state"] != "other_client" {
+		t.Fatalf("%v", st)
+	}
+	e.expect(e.do("PUT", "/api/chat-moderation", m{"enabled": true, "url": c.fake.URL}, nil, admin), 200, "")
+	rows := e.auditRows(audit.ChatModerationUpdate)
+	if len(rows) != 1 || rows[0].Detail != "confirmed=other_client" {
+		t.Fatalf("%+v", rows)
+	}
+	c.pump()
+	if st := e.getJSON("/api/chat-moderation", admin, 200); st["state"] != "ok" {
+		t.Fatalf("%v", st)
 	}
 }

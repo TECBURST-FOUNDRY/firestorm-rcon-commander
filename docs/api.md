@@ -941,7 +941,8 @@ stays while such messages exist. `false` for everybody else.
   "deletions": { "pending": 0, "refused": [ { "at": "2026-12-23T21:41:00Z", "status": 422, "code": "bad_request" } ] }
 }
 ```
-- `state`: `off`, `not_ready` (switched on, address or key missing), `connecting`, `ok`, `unavailable` (the service does not answer
+- `state`: `off`, `not_ready` (switched on, address or key missing), `connecting` (nothing has worked since the start or the last
+  save; it stays so while there is nothing to send, use the test route), `ok`, `unavailable` (the service does not answer
   or is busy; sending goes on by itself), `unauthorized` (the key was refused), `wrong_address` (what answers is not the
   service), `other_client` (the service answers under another name than before, see below), `key_unreadable` (the sealed
   key no longer opens: the key file of the data folder was replaced; save a new key). `stateSince` is when it began.
@@ -953,18 +954,22 @@ stays while such messages exist. `false` for everybody else.
 `PUT /api/chat-moderation` `{enabled: boolean, url: string, key?: string}`. `enabled` and `url` are required (`url` `""`: none).
 `key` absent: the stored key stays; `""`: remove it; else the new key (printable ASCII, no space, at most 512 bytes). The address is
 `https`, or `http` to this computer only (`localhost`, `127.0.0.1`, `::1`); no user name, query or fragment, at most 2048 bytes;
-a trailing slash goes. The stored key is only ever sent to the stored address, and no redirect is followed. Rules, in this order:
-- `400 bad_request` `{field: enabled | url | key}`.
-- `428 reauth_required` when `key` is present (also `""`) or the address differs from the stored one; changing the switch only
-  does not need it.
-- `409 key_needed`: the origin (scheme, host, port) changes and no key comes with it, or an address is given for the first time.
-- `409 deletions_pending`: the address or the key would be cleared, the origin would change, or a service of another name would be
-  confirmed, while deletions at the service are outstanding (they would "succeed" at a service that never knew the person).
-- `409 incomplete`: switched on without an address or without a key.
-- Saving again while `state` is `other_client` confirms the other service as the new one (subject to the same rules).
+a trailing slash goes. The stored key is only ever sent to the stored address, and no redirect is followed. The checks run in this
+order and the first that fails answers:
+1. `400 bad_request` `{field: enabled | url | key}`.
+2. `428 reauth_required` when `key` is present (also `""`) or the address differs from the stored one; changing the switch only
+   does not need it.
+3. `409 incomplete`: switched on without an address or without a key (the key counts when one is stored or comes with the request).
+4. `409 key_needed`: an address is given and its origin (scheme, host, port) is not the stored one (or none was stored), and no
+   key comes with the request: a stored key never goes to another host.
+5. `409 deletions_pending`: the address or the key would be cleared, the origin would change, or a service of another name would be
+   confirmed, while deletions at the service are outstanding (they would "succeed" at a service that never knew the person).
+
+Saving while `state` is `other_client` confirms the other service as the new one (same rules; the audit row says
+`confirmed=other_client`).
 - Switching off drops every check that was not sent yet; verdicts and deletions already queued still go out.
 Audit: `chat_moderation.update`, `detail` lists what changed: `enabled=true host=moderation.example.org:8443 key=set|replaced|removed`
-(`no change` when nothing did); never the key, the path or the rest of the address.
+(`no change` when nothing did; `confirmed=other_client` when it confirmed another service); never the key, the path or the rest of the address.
 
 `POST /api/chat-moderation/test` `{url?: string, key?: string}` (send `{}` to test the stored settings) -> `200`
 `{"ok": boolean, "contextReady": boolean, "error"?: string}`. It asks the service for its status and stores nothing. The stored key
@@ -1015,7 +1020,7 @@ interface ChatResult {      // only with a verdict AND an answer of the service;
   review: '' | 'flagged' | 'borderline' | 'sample'   // why the service wanted a person to look
   language: string
   abuse: { score: number; threshold: number; flagged: boolean } | null
-  spam:  { score: number; threshold: number; flagged: boolean } | null   // null when the small model answered
+  spam:  { score: number; threshold: number; flagged: boolean } | null   // null when the service did not rate spam
   model: string
 }
 ```
@@ -1027,8 +1032,8 @@ with its `verdict` and, when the service has answered, its `result` (`result` is
 verdict on a check that is still waiting or being sent is accepted and goes out once the service has answered; changing a
 verdict works (the last one goes out); a verdict on a check that was given up (`failed`) puts it in the queue again. Errors:
 `400 bad_request` `{field: verdict}`; `404 not_found` (no such server, or not visible); `403 forbidden` (no `chat.review` there);
-`404 check_not_found` (no such check on that server, or it is gone: the UI says the message was not taken in or has been
-removed). Audit `chat.review`: `serverId` the server, `target` the id of the check, `detail` the verdict; never the text or a name.
+`404 check_not_found` (no such check on that server, an id that is not the form of a check id, or it is gone: the UI says the
+message was not taken in or has been removed). Audit `chat.review`: `serverId` the server, `target` the id of the check, `detail` the verdict; never the text or a name.
 
 Codes added by these routes: `key_needed`, `deletions_pending`, `incomplete` (all `409`), `check_not_found` (`404`).
 The audit actions are `chat_moderation.update`, `chat_moderation.resend`, `chat_moderation.discard` and `chat.review`.

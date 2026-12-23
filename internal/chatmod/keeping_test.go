@@ -4,10 +4,12 @@
 package chatmod
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
 )
 
 func TestKeepingRules(t *testing.T) {
@@ -46,7 +48,7 @@ func TestKeepingRules(t *testing.T) {
 		{"queued verdict, sender down for a day", keepRow{state: CheckScored, review: "flagged", ts: base, scoredAt: base, verdict: "abuse", verdictAt: d(5), vstate: VerdictQueued}, d(6), 0, true, true},
 		{"queued verdict, sender up", keepRow{state: CheckScored, review: "flagged", ts: base, scoredAt: base, verdict: "abuse", verdictAt: d(5), vstate: VerdictQueued}, d(6), 0, false, false},
 	} {
-		if got := c.row.ends(c.now, c.retention, c.down); got != c.goes {
+		if got := c.row.ends(c.now, c.retention, c.down, c.down); got != c.goes {
 			t.Errorf("%s: ends=%v, want %v", c.name, got, c.goes)
 		}
 	}
@@ -97,11 +99,50 @@ func TestNoPlayerTextWithoutARuleForItsEnd(t *testing.T) {
 		{state: CheckScored, ts: base, scoredAt: base, review: "sample", verdict: "spam", verdictAt: base},
 		{state: CheckScored, ts: base, scoredAt: base, review: "flagged", verdict: "spam", verdictAt: base},
 	} {
-		if !r.ends(far, 0, true) {
+		if !r.ends(far, 0, true, true) {
 			t.Errorf("%+v is kept for ever", r)
 		}
 	}
-	if (keepRow{state: CheckScored, review: "flagged", ts: base, scoredAt: base}).ends(far, 1, true) {
+	if (keepRow{state: CheckScored, review: "flagged", ts: base, scoredAt: base}).ends(far, 1, true, true) {
 		t.Error("an open flagged check ended by time")
+	}
+}
+
+// A verdict on a check that was given up queues it again; while the feature is off nothing sends checks, so the row must not
+// wait for ever (the one text without an end is an open flagged one).
+func TestAFailedCheckDecidedWhileOffDoesNotStayForEver(t *testing.T) {
+	e := newEnv(t)
+	id := e.rawRow("", "srv1", CheckFailed, map[string]string{"messages": `[{"name":"Alpha","team":"GDI","text":"hi","seconds":0,"target":true,"author":1}]`})
+	if err := e.s.Save(SaveInput{Enabled: false, URL: e.fake.URL}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.SetVerdict("srv1", id, "neither", "someone"); err != nil {
+		t.Fatal(err)
+	}
+	if e.state(id) != CheckReady {
+		t.Fatalf("state %s", e.state(id))
+	}
+	e.clock.Add(UnsentKept - time.Minute)
+	if n, err := e.s.Keep(); err != nil || n != 0 {
+		t.Fatalf("too early: %d %v", n, err)
+	}
+	e.clock.Add(2 * time.Minute)
+	if n, err := e.s.Keep(); err != nil || n != 1 || e.count(`SELECT COUNT(*) FROM chat_checks`) != 0 {
+		t.Fatalf("kept for ever: %d %v", n, err)
+	}
+}
+
+// The verdict that SetVerdict returns is read in its own transaction: a read that fails answers an error and stores nothing.
+func TestAVerdictThatCannotBeReadBackIsNotStored(t *testing.T) {
+	e := newEnv(t)
+	id := e.rawRow("", "srv1", CheckScored, map[string]string{"messages": `[]`, "review": "flagged"})
+	storetest.Fail(t, e.st, func(q string) bool { return strings.HasPrefix(q, "SELECT "+checkCols) })
+	if _, err := e.s.SetVerdict("srv1", id, "abuse", "someone"); err == nil {
+		t.Fatal("no error")
+	}
+	storetest.Heal(e.st)
+	c, err := e.s.Get("srv1", id)
+	if err != nil || c.Verdict != "" || c.VerdictState != "" {
+		t.Fatalf("stored although the answer failed: %+v %v", c, err)
 	}
 }
