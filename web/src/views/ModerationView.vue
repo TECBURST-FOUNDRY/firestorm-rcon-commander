@@ -13,6 +13,7 @@ import { Loader2, RefreshCw, TriangleAlert } from 'lucide-vue-next'
 import PageHeader from '../components/PageHeader.vue'
 import FilterSheet from '../components/FilterSheet.vue'
 import ChatReviewCard from '../components/ChatReviewCard.vue'
+import VerdictHelp from '../components/VerdictHelp.vue'
 import { api, ApiError, type ChatReviewItem, type ChatReviewView, type ChatServiceState, type ChatVerdict } from '../api'
 import { errorMessage } from '../i18n'
 import { useAuth } from '../stores/auth'
@@ -156,6 +157,7 @@ const viewLabel = (v: ChatReviewView) => ({ open: t('moderation.viewOpen'), othe
         </div>
       </template>
     </div>
+    <VerdictHelp v-if="view !== 'done'" />
     <p v-if="view === 'other'" class="m-0 text-[14px] text-muted" data-testid="other-hint">{{ t('moderation.otherHint') }}</p>
     <p v-else-if="view === 'done'" class="m-0 text-[14px] text-muted">{{ t('moderation.doneHint') }}</p>
 

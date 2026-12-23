@@ -9,6 +9,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Dialog from './Dialog.vue'
 import ChatReviewCard from './ChatReviewCard.vue'
+import VerdictHelp from './VerdictHelp.vue'
 import { api, ApiError, type ChatReviewItem, type ChatVerdict } from '../api'
 import { errorMessage } from '../i18n'
 import { useChatReview } from '../stores/chatReview'
@@ -41,6 +42,7 @@ defineExpose({ show })
 
 <template>
   <Dialog v-model="open" :title="t('moderation.reportTitle')" :description="t('moderation.reportIntro')" wide>
+    <VerdictHelp v-if="item && item.verdict === null" />
     <ChatReviewCard v-if="item" :item="item" server-name="" compact :sending="sending" :error="error" @decide="decide" />
     <template #footer><button type="button" class="btn" data-testid="report-close" @click="open = false">{{ t('moderation.reportClose') }}</button></template>
   </Dialog>

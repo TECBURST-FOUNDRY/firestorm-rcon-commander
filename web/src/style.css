@@ -130,11 +130,14 @@ select.input { padding-right: 2rem; appearance: none; background-image: url("dat
 
 /* ---- Chat moderation: the four decisions and the messages around a marked one ---- */
 @layer components {
-  .verdicts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  /* the four buttons are one height, also when one label takes two lines on a phone: the rows share the tallest */
+  .verdicts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: .5rem; }
   @media (min-width: 640px) { .verdicts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   /* a decision is the main task: a real 44 px box on touch screens, and it may wrap (long words in German, Russian) */
   .btn-decide { padding-block: .3rem; white-space: normal; text-align: center; line-height: 1.25; }
   .btn-decide[aria-pressed=true] { background: var(--surface-3); border-color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-text); }
+  .verdict-help > summary { display: flex; align-items: center; min-height: var(--tap); cursor: pointer; font-weight: 600; color: var(--accent-text); }
+  .verdict-help > p { font-size: 14px; max-width: 65ch; padding-bottom: .5rem; }
   .ctx { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
   .ctx > li + li { border-top: 1px solid var(--border); }
   .ctx-line { display: grid; grid-template-columns: 5.9rem minmax(0, 1fr); gap: .5rem; align-items: baseline; padding: .35rem .7rem; border-left: 4px solid transparent; color: var(--text-muted); font-size: 14px; }
