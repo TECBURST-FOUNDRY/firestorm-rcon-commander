@@ -21,15 +21,15 @@ func TestNamesAreReplacedByTheNumberOfTheAuthorOrTheNextFreeOne(t *testing.T) {
 }
 
 func TestNamesWithExpressionCharactersAreData(t *testing.T) {
-	names := []string{"a.b", "x*", "(?i)bob", "[TAG]Cy", `\d+`, "w+w", "^root$", "a|b", ".*"}
-	text := "a.b and axb, x* and xxxx, (?i)bob, [TAG]Cy, \\d+ and 123, w+w and wwww, ^root$ and root, a|b, .*"
+	names := []string{"a.b", "x*", "(?i)bob", "[TAG]Cy", `\d+`, "w+w", "^root$", "a|b", "q.*"}
+	text := "a.b and axb, x* and xxxx, (?i)bob, [TAG]Cy, \\d+ and 123, w+w and wwww, ^root$ and root, a|b, q.*"
 	got := replaceWith(text, nil, names...)
 	want := "@1 and axb, @2 and xxxx, @3, @4, @5 and 123, @6 and wwww, @7 and root, @8, @9"
 	if got != want {
 		t.Fatalf("\n got %q\nwant %q", got, want)
 	}
-	// a name that is nothing but expression characters does not match anything else
-	if got := replaceWith("hello world", nil, ".*", ".", "(", "["); got != "hello world" {
+	// a name without a letter or a digit says nothing and is left alone (it would eat every dot of the text)
+	if got := replaceWith("hello world. (ok) [x] a.*b", nil, ".*", ".", "(", "["); got != "hello world. (ok) [x] a.*b" {
 		t.Fatalf("%q", got)
 	}
 }

@@ -29,6 +29,15 @@ func fold(r rune) rune {
 	return m
 }
 
+func hasLetterOrDigit(rs []rune) bool {
+	for _, r := range rs {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return true
+		}
+	}
+	return false
+}
+
 func isWord(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
 
 type nameKey struct {
@@ -59,6 +68,9 @@ func newReplacer(authors []nameNumber, others []string) *replacer {
 			return
 		}
 		rs := []rune(name)
+		if !hasLetterOrDigit(rs) { // "." or "[": a name that says nothing, and would eat every dot of the text
+			return
+		}
 		k := nameKey{exact: len(rs) < shortName, number: number}
 		if k.exact {
 			k.runes = rs
