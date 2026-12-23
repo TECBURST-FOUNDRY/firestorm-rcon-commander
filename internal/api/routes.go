@@ -148,6 +148,15 @@ func (s *Server) routes() {
 	s.route("POST /api/players/erase/preview", global(rbac.PlayersErase), s.erasePreview)
 	s.route("POST /api/players/erase", global(rbac.PlayersErase), s.erasePlayer)
 
+	// chat moderation: the settings are global (settings.manage); the review list and the verdicts need chat.review
+	s.route("GET /api/chat-moderation", global(rbac.SettingsManage), s.chatSettings)
+	s.route("PUT /api/chat-moderation", global(rbac.SettingsManage), s.chatSave)
+	s.route("POST /api/chat-moderation/test", global(rbac.SettingsManage), s.chatTest)
+	s.route("POST /api/chat-moderation/resend", global(rbac.SettingsManage), s.chatResend)
+	s.route("POST /api/chat-moderation/discard", global(rbac.SettingsManage), s.chatDiscard)
+	s.route("GET /api/chat-reviews", filtered(rbac.ChatReview, "only servers with chat.review and servers.view; scores, reason, language and model only of items with a verdict; ?server= needs servers.view (404) and chat.review (403) on it"), s.chatReviews)
+	s.route("PUT /api/servers/{id}/chat-reviews/{check}", path(rbac.ChatReview, "a check of another server is 404 check_not_found"), s.chatVerdict)
+
 	s.route("GET /api/updates", decl{Perm: rbac.ServerUpdate, Scope: scopeAny, Note: "only servers with servers.view"}, s.updatesStatus)
 	s.route("POST /api/updates/check", decl{Perm: rbac.ServerUpdate, Scope: scopeAny, Note: "only servers with servers.view"}, s.updatesCheck)
 }

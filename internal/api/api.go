@@ -26,6 +26,7 @@ import (
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/auth"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/bans"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/boundedmap"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/chatmod"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/config"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/erase"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/fleet"
@@ -58,7 +59,9 @@ type Deps struct {
 	Bans     *bans.Service
 	History  *history.Recorder
 	// Erase removes a person's data (nil: the erase routes answer 404).
-	Erase   *erase.Service
+	Erase *erase.Service
+	// Chat is the optional chat moderation (nil: its routes answer 404 and /api/auth/me says it is not there).
+	Chat    *chatmod.Service
 	Updates *updates.Service
 	RBAC    *rbac.Service
 	Audit   *audit.Log

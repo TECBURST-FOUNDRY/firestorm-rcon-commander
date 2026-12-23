@@ -30,6 +30,9 @@ type Settings struct {
 	URL     string `json:"url"`
 }
 
+// Address is the address of the service, as stored.
+func (s Settings) Address() string { return s.URL }
+
 // The reasons a save is refused.
 var (
 	// ErrURL: the address is no https address, or http to this computer only; no user name, query or fragment.

@@ -169,6 +169,9 @@ type Status struct {
 	Refused []Refusal
 }
 
+// Address is the address of the service, as stored.
+func (s Status) Address() string { return s.URL }
+
 // Status reads the settings and the state of the connection.
 func (s *Service) Status() (Status, error) {
 	s.mu.Lock()
@@ -219,11 +222,23 @@ func (s *Service) Status() (Status, error) {
 
 // PageVisible says whether the review page stays reachable: switched on, or flagged messages wait for a decision (a
 // verdict still goes out when it is switched off).
-func (s *Service) PageVisible() (bool, error) {
+func (s *Service) PageVisible() (bool, error) { return s.PageVisibleIn(nil) }
+
+// PageVisibleIn is PageVisible for a person who may review only some servers: flagged messages count only there. nil
+// means every server.
+func (s *Service) PageVisibleIn(servers []string) (bool, error) {
 	if s.on.Load() {
 		return true, nil
 	}
-	n, err := s.countOne(`SELECT COUNT(*) FROM chat_checks WHERE state=? AND review='flagged' AND verdict=''`, CheckScored)
+	if servers != nil && len(servers) == 0 {
+		return false, nil
+	}
+	q, args := `SELECT COUNT(*) FROM chat_checks WHERE state=? AND review='flagged' AND verdict=''`, []any{CheckScored}
+	if servers != nil {
+		q += ` AND server_id IN (` + placeholders(len(servers)) + `)`
+		args = append(args, anys(servers)...)
+	}
+	n, err := s.countOne(q, args...)
 	return n > 0, err
 }
 

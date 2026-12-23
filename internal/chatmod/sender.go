@@ -634,6 +634,9 @@ func (s *Service) dropCheck(id string) {
 	log.Printf("chat moderation: a check was refused by the service and dropped")
 }
 
+// Rating is the score of one kind of message, the threshold of the service and whether the score reached it.
+type Rating = rating
+
 type rating struct {
 	Score     float64 `json:"score"`
 	Threshold float64 `json:"threshold"`

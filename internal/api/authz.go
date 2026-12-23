@@ -267,6 +267,10 @@ type meBody struct {
 	TwoFactorRequired bool   `json:"twoFactorRequired"`
 	BreakGlass        bool   `json:"breakGlass"`
 	Token             bool   `json:"token"`
+	// ChatModeration says the chat moderation has a page for this account: it is switched on, or flagged messages still wait
+	// for a decision (a verdict goes out even when it is off). Only for accounts that may review chat messages somewhere or
+	// manage the settings; false for everybody else and when the feature is not there.
+	ChatModeration bool `json:"chatModeration"`
 }
 
 // banReachBody tells the UI what ban reach the principal may offer.
@@ -331,6 +335,20 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		body.Servers[ref.ID] = perms
+	}
+	if s.d.Chat != nil && p.Stage != auth.StageEnrol {
+		var servers []string // nil: every server (who manages the settings)
+		manage := p.Can(rbac.SettingsManage, "", nil)
+		if !manage {
+			servers = s.chatServers(r)
+		}
+		if manage || len(servers) > 0 {
+			var err error
+			if body.ChatModeration, err = s.d.Chat.PageVisibleIn(servers); err != nil {
+				writeInternal(w, err)
+				return
+			}
+		}
 	}
 	body.Ban.All = s.d.RBAC.All(p.Principal, rbac.PlayersBan)
 	body.Ban.Typed.All = body.Ban.All && s.d.RBAC.All(p.Principal, rbac.PlayersViewIdentifiers)
