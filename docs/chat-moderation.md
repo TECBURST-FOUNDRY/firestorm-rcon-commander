@@ -37,8 +37,7 @@ messages, give them a custom role without `chat.review`. Custom roles never get 
 ## What the service must offer
 
 The commander is the client. The address you enter is the base; the commander adds the paths below to it (a service behind a
-prefix such as `https://host/moderation` works). The address is `https`, or `http` to this computer only (`localhost`,
-`127.0.0.1`, `::1`); it has no user name, no query and no fragment. **No redirect is ever followed**, and the key is sent to the
+prefix such as `https://host/moderation` works). The address is `https`, or `http` to this computer only (the name `localhost` itself, not a subdomain of it, `127.0.0.1`, `::1`); it has no user name, no query and no fragment. **No redirect is ever followed**, and the key is sent to the
 saved address only. Every request carries `Authorization: Bearer <key>` and `Accept: application/json`; bodies are JSON with
 `Content-Type: application/json`. A request is cancelled after 30 seconds and an answer is read up to 1 MiB.
 

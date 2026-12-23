@@ -47,7 +47,7 @@ var (
 	ErrIncomplete = errors.New("chatmod: address and key are needed")
 )
 
-// ParseURL checks the address of the service: https, or http to this computer (a loopback address or localhost); no
+// ParseURL checks the address of the service: https, or http to this computer (the name localhost or a loopback address); no
 // user name, no query, no fragment. A path stays (a service behind a prefix); a slash at its end goes.
 func ParseURL(raw string) (*url.URL, error) {
 	raw = strings.TrimSpace(raw)
@@ -79,7 +79,8 @@ func ParseURL(raw string) (*url.URL, error) {
 }
 
 func loopback(host string) bool {
-	if strings.EqualFold(host, "localhost") || strings.HasSuffix(strings.ToLower(host), ".localhost") {
+	// only the literal name: a subdomain of localhost is resolved by the resolver of the system, which may send it anywhere
+	if strings.EqualFold(host, "localhost") {
 		return true
 	}
 	a, err := netip.ParseAddr(host)

@@ -953,7 +953,7 @@ stays while such messages exist. `false` for everybody else.
 
 `PUT /api/chat-moderation` `{enabled: boolean, url: string, key?: string}`. `enabled` and `url` are required (`url` `""`: none).
 `key` absent: the stored key stays; `""`: remove it; else the new key (printable ASCII, no space, at most 512 bytes). The address is
-`https`, or `http` to this computer only (`localhost`, `127.0.0.1`, `::1`); no user name, query or fragment, at most 2048 bytes;
+`https`, or `http` to this computer only (the name `localhost` itself, not a subdomain of it, `127.0.0.1`, `::1`); no user name, query or fragment, at most 2048 bytes;
 a trailing slash goes. The stored key is only ever sent to the stored address, and no redirect is followed. The checks run in this
 order and the first that fails answers:
 1. `400 bad_request` `{field: enabled | url | key}`.
