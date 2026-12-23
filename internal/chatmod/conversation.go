@@ -31,6 +31,10 @@ type Player struct {
 	HWID, UUID, SteamID string
 	// Restoring: the identifiers of this player are still to be read from the history (the panel started after he came).
 	Restoring bool
+	// Joined is when this visit began, as far as the panel knows (zero: it does not). Earlier are the names the player had
+	// before in this visit; the text may still speak of him by one of them.
+	Joined  time.Time
+	Earlier []string
 }
 
 // Snapshot is everything the service needs of one chat message, taken by the instance under its own lock and handed over
@@ -45,6 +49,9 @@ type Snapshot struct {
 	Text     string
 	// Players is everybody on the server at that moment (the author included).
 	Players []Player
+	// NamesUnknown: the instance has no list of the players of the server yet (it has not been read since it connected),
+	// so the names to replace are not known and the message is not taken in.
+	NamesUnknown bool
 }
 
 // author finds the writer among the players: only when the number carries that name (numbers are reused, and the
@@ -83,8 +90,15 @@ type message struct {
 	team    string
 	text    string // after privacy.RedactText, the names still in it
 	keys    []string
-	// players are the names of everybody on the server at that message
-	players []string
+	// weak: the keys are those of a hardware id, because the person had neither a UUID nor a SteamID.
+	weak bool
+	// visit is the player number, the name and the start of the visit: the same text says it is the same visit of the same
+	// person; known says the start of the visit was known.
+	visit   string
+	known   bool
+	earlier []string
+	// players are the names of everybody on the server at that message, each with the names he had before
+	players []nameGroup
 }
 
 // conversation is the channel of one server (all), or of one team on it (team): the messages that belong together.
@@ -174,34 +188,128 @@ type authorKey struct {
 	key    string
 }
 
+// person is one author of a request: the messages that are by the same person.
+type person struct {
+	number int
+	// keys are what the request says of the person: the keys of the UUID and the SteamID, or only the key of the hardware id
+	// of a person who has neither. All is every key of every message, whatever the request carries.
+	keys   []string
+	all    map[string]bool
+	weak   bool
+	visit  string
+	known  bool
+	names  []string
+	member []*message
+}
+
+// sameStrong says whether two sets of keys of identifiers do not contradict each other: one holds the other (the same
+// person with one more identifier known later), so a UUID and another UUID are two people.
+func sameStrong(a, b []string) bool {
+	in := func(x, y []string) bool {
+		for _, k := range x {
+			found := false
+			for _, l := range y {
+				found = found || k == l
+			}
+			if !found {
+				return false
+			}
+		}
+		return true
+	}
+	return in(a, b) || in(b, a)
+}
+
+// takes says whether the message is by this person: it has a key of the person (the same identifier says so), or it is
+// the same visit under the same number and name without identifiers that contradict each other. A hardware id never joins
+// a person who has a UUID or SteamID unless the visit is known to be the same, and two people never share more than the two
+// keys the service takes.
+func (p *person) takes(m *message) bool {
+	shares := false
+	for _, k := range m.keys {
+		shares = shares || p.all[k]
+	}
+	sameVisit := m.visit == p.visit && p.visit != ""
+	switch {
+	case m.weak && p.weak:
+		return shares || sameVisit && m.known && p.known
+	case m.weak != p.weak:
+		return sameVisit && m.known && p.known
+	}
+	if shares {
+		return len(unionKeys(p.keys, m.keys)) <= 2
+	}
+	return sameVisit && sameStrong(p.keys, m.keys) && len(unionKeys(p.keys, m.keys)) <= 2
+}
+
+func unionKeys(a, b []string) []string {
+	out := append([]string(nil), a...)
+	for _, k := range b {
+		found := false
+		for _, o := range out {
+			found = found || o == k
+		}
+		if !found {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// add takes a message into the person. The keys that go to the service are those of the identifiers (UUID, SteamID); the
+// key of a hardware id goes only when the person has nothing else, so it never stands beside another key.
+func (p *person) add(m *message) {
+	p.member = append(p.member, m)
+	for _, k := range m.keys {
+		p.all[k] = true
+	}
+	switch {
+	case p.weak && !m.weak:
+		p.keys, p.weak = append([]string(nil), m.keys...), false
+	case p.weak == m.weak:
+		p.keys = unionKeys(m.keys, p.keys)
+	}
+	p.names = append(append(p.names, m.name), m.earlier...)
+}
+
 // build makes the request of the marked message and the list in which a person reads it. It keeps no player name,
 // no identifier and no real server name in the request.
 func build(source string, list []*message, target *message, channel string) built {
 	var (
-		numbers = map[string]int{} // the first key of a person -> the number in this request
-		authors []nameNumber
-		names   []string
+		people  []*person
 		out     built
+		which   = make([]*person, len(list))
+		others  []nameGroup
+		authors []authorNames
 	)
 	out.req = wireRequest{ID: target.checkID, Source: source, Channel: channel, AuthorKeys: map[string][]string{}}
-	for _, m := range list {
-		first := m.keys[0]
-		n, ok := numbers[first]
-		if !ok {
-			n = len(numbers) + 1
-			numbers[first] = n
-			authors = append(authors, nameNumber{m.name, n})
-			out.req.AuthorKeys[strconv.Itoa(n)] = m.keys
-			for _, k := range m.keys {
-				out.authors = append(out.authors, authorKey{n, k})
+	for i, m := range list {
+		var p *person
+		for _, q := range people {
+			if q.takes(m) {
+				p = q
+				break
 			}
 		}
-		names = append(names, m.players...)
-		names = append(names, m.name)
+		if p == nil {
+			p = &person{number: len(people) + 1, all: map[string]bool{}, weak: m.weak, visit: m.visit, known: m.known}
+			people = append(people, p)
+		}
+		p.add(m)
+		which[i] = p
+		others = append(others, m.players...)
+		others = append(others, append(nameGroup{m.name}, m.earlier...))
 	}
-	rep := newReplacer(authors, names)
-	for _, m := range list {
-		n := numbers[m.keys[0]]
+	for _, p := range people {
+		authors = append(authors, authorNames{p.number, p.names})
+		out.req.AuthorKeys[strconv.Itoa(p.number)] = p.keys
+		for _, k := range p.keys {
+			out.authors = append(out.authors, authorKey{p.number, k})
+		}
+	}
+	rep := newReplacerGroups(authors, others)
+	for i, m := range list {
+		n := which[i].number
 		sec := int(math.Round(m.at.Sub(target.at).Seconds()))
 		text := cutRunes(rep.replace(m.text), maxText)
 		out.req.Messages = append(out.req.Messages, wireMessage{Author: strconv.Itoa(n), Seconds: sec, Text: text, Target: m == target})
@@ -216,10 +324,13 @@ func newMessage(id string, sn Snapshot, p Player, k *privacy.Keyer) *message {
 	m := &message{
 		checkID: id, at: sn.At, name: sn.Name, team: sn.Team,
 		text: privacy.RedactText(cutRunes(sn.Text, maxText)), keys: k.AuthorKeys(p.UUID, p.HWID, p.SteamID),
+		weak:  k.AuthorKey(privacy.KindUUID, p.UUID) == "" && k.AuthorKey(privacy.KindSteam, p.SteamID) == "",
+		visit: sn.PlayerID + "\x00" + sn.Name + "\x00" + strconv.FormatInt(p.Joined.UnixNano(), 10), known: !p.Joined.IsZero(),
+		earlier: p.Earlier,
 	}
-	m.players = make([]string, 0, len(sn.Players))
+	m.players = make([]nameGroup, 0, len(sn.Players))
 	for _, q := range sn.Players {
-		m.players = append(m.players, q.Name)
+		m.players = append(m.players, append(nameGroup{q.Name}, q.Earlier...))
 	}
 	return m
 }

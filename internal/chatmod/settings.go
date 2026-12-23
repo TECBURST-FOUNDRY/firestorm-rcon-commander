@@ -20,6 +20,11 @@ const (
 	KeySetting = "chat_moderation_key_enc"
 	// ClientSetting holds the name the service gave at the first success (GET /v1/status): the checks belong to it.
 	ClientSetting = "chat_moderation_client"
+	// UsedSetting holds the origin of the service a check was last sent to: the lasting mark that a service holds something.
+	UsedSetting = "chat_moderation_used"
+	// ReviewedSetting holds the origin a verdict was last delivered to (reviewed messages stay there); "" once the
+	// operator chose a new service.
+	ReviewedSetting = "chat_moderation_reviewed"
 	// KeyAAD binds the sealed key to this row and field, so it cannot be moved to another.
 	KeyAAD = "setting:" + KeySetting
 )
@@ -43,6 +48,11 @@ var (
 	// ErrDeletionsPending: deletions have not reached the service yet. They would "succeed" at another service that never
 	// knew the person, so the address, the key and the name of the service stay.
 	ErrDeletionsPending = errors.New("chatmod: deletions are still outstanding")
+	// ErrServiceInUse: the address moves to another origin while the service holds checks or reviewed messages that stay there.
+	// The operator confirms with NewService.
+	ErrServiceInUse = errors.New("chatmod: the service holds checks or reviewed messages that stay there")
+	// ErrOff: a check that was given up is not sent again while the feature is off, so a verdict on it is refused.
+	ErrOff = errors.New("chatmod: switched off")
 	// ErrIncomplete: it cannot be switched on without address and key.
 	ErrIncomplete = errors.New("chatmod: address and key are needed")
 )

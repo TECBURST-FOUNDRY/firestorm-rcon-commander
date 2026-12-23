@@ -18,6 +18,9 @@ type SaveInput struct {
 	Enabled bool
 	URL     string
 	Key     *string
+	// NewService confirms that the address moves to another origin although the service holds checks or reviewed messages
+	// that stay there: verdicts and deletions reach only the new service from then on.
+	NewService bool
 }
 
 // Settings returns what is stored and whether a key is set. The key itself never leaves the service.
@@ -33,17 +36,46 @@ func (s *Service) outstanding() (int, error) {
 	return s.countOne(`SELECT COUNT(*) FROM chat_deletions WHERE done_at=''`)
 }
 
-// Save changes the settings. The address and the sealed key are written in one transaction, so a crash never leaves the
-// old key with a new host. A new origin needs the key in the same request; neither the address nor the key can be cleared,
-// the origin cannot change and a service of another name cannot be confirmed while deletions are outstanding.
+// holdsSomething says whether the service behind the saved address holds checks or reviewed messages: a check that was
+// scored and is still counted here, a verdict still to be sent, or a verdict that was delivered (reviewed messages are
+// kept there for good).
+func (s *Service) holdsSomething(reviewed string) (bool, error) {
+	if reviewed != "" {
+		return true, nil
+	}
+	n, err := s.countOne(`SELECT COUNT(*) FROM chat_checks WHERE state=? OR verdict<>''`, CheckScored)
+	return n > 0, err
+}
+
+// Confirms says whether saving this address without a key confirms a service that answered under another name (state
+// other_client): the same address, no key. A save that brings a key does not confirm anything: it is checked against the
+// name that was stored.
+func (s *Service) Confirms(rawURL string, key *string) bool {
+	if key != nil && strings.TrimSpace(*key) != "" {
+		return false
+	}
+	u, err := ParseURL(rawURL)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.stopped == StateOtherClient && err == nil && Origin(u) == s.cfg.origin
+}
+
+// Save changes the settings. It takes the locks like Hold does, after the request in flight was cancelled, so an answer of
+// the old host never lands in the new settings. The address and the sealed key are written in one transaction, so a crash
+// never leaves the old key with a new host. A new origin needs the key in the same request. While deletions are
+// outstanding neither the address nor the key can be cleared, the service cannot move to another origin than the one a check
+// was last sent to, and a service of another name cannot be confirmed. A move while the service holds checks or reviewed
+// messages needs NewService. After a save that changes the key or the address the sender asks the service for its name
+// before it sends anything.
 // Switching off drops every check that was not sent yet (and queues the deletion of one that may have arrived).
-// After a save the sender asks the service whether it works.
 func (s *Service) Save(in SaveInput) error {
+	s.lockSend()
+	defer s.sendMu.Unlock()
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
 	s.drainLocked()
 	s.mu.Lock()
-	old, stopped := s.cfg, s.stopped
+	old, stopped, used, reviewed := s.cfg, s.stopped, s.used, s.reviewed
 	s.mu.Unlock()
 
 	raw := strings.TrimSpace(in.URL)
@@ -71,9 +103,15 @@ func (s *Service) Save(in SaveInput) error {
 	if originChanged && raw != "" && !keyGiven {
 		return ErrKeyNeeded
 	}
+	// the origin the data went to: the saved one, and after the address was cleared the last one a check was sent to
+	last := old.origin
+	if last == "" {
+		last = used
+	}
+	moved := origin != "" && last != "" && origin != last
 	clearing := raw == "" && old.settings.URL != "" || in.Key != nil && !keySet && old.keySet
-	confirming := stopped == StateOtherClient
-	if clearing || confirming || originChanged && old.origin != "" {
+	confirming := stopped == StateOtherClient && !keyGiven && origin == old.origin && raw != ""
+	if clearing || confirming || moved {
 		n, err := s.outstanding()
 		if err != nil {
 			return err
@@ -82,10 +120,25 @@ func (s *Service) Save(in SaveInput) error {
 			return ErrDeletionsPending
 		}
 	}
+	if moved && !in.NewService {
+		held, err := s.holdsSomething(reviewed)
+		if err != nil {
+			return err
+		}
+		if held {
+			return ErrServiceInUse
+		}
+	}
+	// the name of the service stays when the key or the address is only cleared: what comes next is compared with it. It
+	// goes when the operator moves to another service or confirms one, and when nothing was ever sent (nothing is bound to it)
 	client := old.client
-	if originChanged || confirming || in.Key != nil && !keySet {
+	if moved || confirming || originChanged && used == "" {
 		client = ""
 	}
+	if moved {
+		reviewed = ""
+	}
+	changesTarget := keyGiven || raw != old.settings.URL || clearing
 	sealed := ""
 	if keySet {
 		if keyGiven {
@@ -123,6 +176,9 @@ func (s *Service) Save(in SaveInput) error {
 	if err = set(ClientSetting, client); err != nil {
 		return err
 	}
+	if err = set(ReviewedSetting, reviewed); err != nil {
+		return err
+	}
 	if !in.Enabled { // what was not sent is not sent any more
 		if _, err = s.removeRows(tx, now, `state IN ('waiting','ready')`); err != nil {
 			return err
@@ -140,9 +196,13 @@ func (s *Service) Save(in SaveInput) error {
 		s.cfg.key = ""
 	}
 	s.on.Store(in.Enabled)
-	if confirming || originChanged {
+	if confirming || changesTarget {
 		s.stopped = ""
 	}
+	if changesTarget || client != old.client {
+		s.verified = false
+	}
+	s.reviewed = reviewed
 	s.pauseUntil = time.Time{}
 	s.nextProbe = now // a stopped sender asks at once whether it works now
 	s.lastOK, s.lastFailed = false, false
@@ -293,8 +353,7 @@ func (s *Service) Test(ctx context.Context, rawURL, key string) (TestResult, err
 	}
 	// a request of the sender that hangs must not eat the time of the test: it is cancelled (it is tried again later), and the
 	// time of the test starts when it has the turn
-	s.cancelInflight()
-	s.sendMu.Lock()
+	s.lockSend()
 	defer s.sendMu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, ConnectionTestWait)
 	defer cancel()
@@ -405,6 +464,17 @@ func (s *Service) SetVerdict(serverID, id, verdict, who string) (Check, error) {
 		return Check{}, err
 	}
 	defer tx.Rollback()
+	// a check that was given up is queued again by a verdict; while switched off no check is sent, so the verdict would wait
+	// until the row is kept no longer: it is refused instead
+	var state string
+	if err := tx.QueryRow(`SELECT state FROM chat_checks WHERE id=? AND server_id=?`, id, serverID).Scan(&state); errors.Is(err, sql.ErrNoRows) {
+		return Check{}, ErrNoCheck
+	} else if err != nil {
+		return Check{}, err
+	}
+	if state == CheckFailed && !s.on.Load() {
+		return Check{}, ErrOff
+	}
 	res, err := tx.Exec(`UPDATE chat_checks SET verdict=?, verdict_by=?, verdict_at=?, verdict_state=? WHERE id=? AND server_id=?`,
 		verdict, who, store.Time(now), VerdictQueued, id, serverID)
 	if err != nil {

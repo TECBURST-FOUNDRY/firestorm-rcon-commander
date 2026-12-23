@@ -92,6 +92,11 @@ type config struct {
 func (c config) ready() bool { return c.base != nil && c.key != "" && !c.keyLost }
 
 // Service is the chat moderation.
+//
+// Locks, always taken in this order and never the other way round: sendMu (the sender's step, and whoever must keep it
+// from sending: Hold, Save, Test), then opMu (the intake and what changes the rows with it), then mu (the settings and the
+// state of the connection, held for a moment only). Take them through lockSend, not by hand, so that a request in flight is
+// cancelled and does not make the one who waits wait for its timeout.
 type Service struct {
 	db    *store.Store
 	box   *secretbox.Box
@@ -121,8 +126,17 @@ type Service struct {
 	nextProbe  time.Time
 	backoff    map[string]*backoff
 	cancelReq  context.CancelFunc
+	// verified: the service behind the saved address and key answered with the name the checks belong to. False after
+	// New and after every save that changes the key or the address: until it is true the sender asks GET /v1/status and
+	// sends nothing else.
+	verified bool
+	// used is the origin a check was last sent to ("" while none was): the mark that a service holds something, never
+	// cleared. reviewed is the origin a verdict was last delivered to, "" after the operator chose a new service.
+	used, reviewed string
+	// waiters counts those who wait for sendMu (lockSend); a request that starts meanwhile is cancelled at once.
+	waiters int
 
-	// sendMu is held by the sender for the length of one step, and by Hold.
+	// sendMu is held by the sender for the length of one step, and by Hold, Save and Test.
 	sendMu sync.Mutex
 	wake   chan struct{}
 
@@ -189,8 +203,16 @@ func (s *Service) loadConfig() error {
 	if c.client, _, err = s.db.SettingErr(ClientSetting); err != nil {
 		return err
 	}
+	used, _, err := s.db.SettingErr(UsedSetting)
+	if err != nil {
+		return err
+	}
+	reviewed, _, err := s.db.SettingErr(ReviewedSetting)
+	if err != nil {
+		return err
+	}
 	s.mu.Lock()
-	s.cfg = c
+	s.cfg, s.used, s.reviewed, s.verified = c, used, reviewed, false
 	s.mu.Unlock()
 	return nil
 }
@@ -220,7 +242,7 @@ func (s *Service) Observe(sn Snapshot) string {
 	if !s.on.Load() {
 		return ""
 	}
-	if sn.Channel != gamelog.ChannelAll && sn.Channel != gamelog.ChannelTeam || !nonBlank(sn.Text) {
+	if sn.Channel != gamelog.ChannelAll && sn.Channel != gamelog.ChannelTeam || !nonBlank(sn.Text) || sn.NamesUnknown {
 		return ""
 	}
 	p, ok := sn.author()
@@ -292,11 +314,27 @@ func (s *Service) cancelInflight() {
 	}
 }
 
+// lockSend takes sendMu for somebody who must keep the sender from sending (Hold, Save, Test). The request in flight is
+// cancelled, and a request that starts while somebody waits is cancelled as it starts (call looks at waiters), so the wait
+// is never as long as a request. Release with sendMu.Unlock.
+func (s *Service) lockSend() {
+	s.mu.Lock()
+	s.waiters++
+	c := s.cancelReq
+	s.mu.Unlock()
+	if c != nil {
+		c()
+	}
+	s.sendMu.Lock()
+	s.mu.Lock()
+	s.waiters--
+	s.mu.Unlock()
+}
+
 // Hold stops the sender (the request in flight is cancelled) and the intake until release is called: what a person's
 // erasure needs, so that nothing is sent or taken in between. Hold waits for a step that is running to end.
 func (s *Service) Hold() (release func()) {
-	s.cancelInflight()
-	s.sendMu.Lock()
+	s.lockSend()
 	s.opMu.Lock()
 	s.drainLocked()
 	var once sync.Once
@@ -361,12 +399,13 @@ func (s *Service) DropFromMemory(keys []string) (restore func()) {
 	}
 }
 
-// Configured says whether a service was ever set up: an address or a name the service gave. Without one no deletion
-// is queued (nobody holds anything about the person).
+// Configured says whether a service may hold something about people: a check was sent to one (a mark that is never
+// cleared, so clearing the address and the key does not make it "never set up"), or an address, a key or a name of a
+// service is set. Without any of these no deletion is queued (nobody holds anything about the person).
 func (s *Service) Configured() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.cfg.settings.URL != "" || s.cfg.client != "" || s.cfg.keySet
+	return s.used != "" || s.cfg.settings.URL != "" || s.cfg.client != "" || s.cfg.keySet
 }
 
 func jsonUnmarshal(s string, v any) error { return jsonDecode([]byte(s), v) }
@@ -456,8 +495,13 @@ func (s *Service) handleItem(it item) {
 	s.advance(c, s.now())
 }
 
-// sweep makes the checks ready whose conversation is over, and forgets conversations nobody writes in.
+// sweep makes the checks ready whose conversation is over, forgets conversations nobody writes in, counts the unsent
+// checks again (a full intake opens when they went) and picks up waiting rows that nothing in memory advances.
 func (s *Service) sweep(now time.Time) {
+	if n, err := s.countOne(`SELECT COUNT(*) FROM chat_checks WHERE state IN ('waiting','ready')`); err == nil {
+		s.full.Store(n >= MaxUnsent)
+	}
+	s.adoptOrphans()
 	for ck, c := range s.convs {
 		s.advance(c, now)
 		if len(c.waiting) == 0 && (len(c.msgs) == 0 || now.Sub(c.msgs[len(c.msgs)-1].at) > Gap) {
@@ -486,6 +530,41 @@ func (s *Service) advance(c *conversation, now time.Time) {
 		s.kick()
 	}
 	c.waiting = rest
+}
+
+// adoptOrphans makes ready the rows that wait in the table but in no conversation in memory (the answer of a commit was
+// lost, or making them ready failed at the start): they go out with the context they have. opMu is held, so nothing in
+// memory is half made.
+func (s *Service) adoptOrphans() {
+	inMemory := map[string]bool{}
+	for _, c := range s.convs {
+		for _, m := range c.waiting {
+			inMemory[m.checkID] = true
+		}
+	}
+	rows, err := s.db.DB.Query(`SELECT id FROM chat_checks WHERE state=?`, CheckWaiting)
+	if err != nil {
+		return
+	}
+	var orphans []string
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil && !inMemory[id] {
+			orphans = append(orphans, id)
+		}
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return
+	}
+	for _, id := range orphans {
+		if res, err := s.db.DB.Exec(`UPDATE chat_checks SET state=? WHERE id=? AND state=?`, CheckReady, id, CheckWaiting); err == nil {
+			if n, _ := res.RowsAffected(); n > 0 {
+				s.kick()
+			}
+		}
+	}
 }
 
 var errUnavailable = errors.New("chatmod: the database did not answer")

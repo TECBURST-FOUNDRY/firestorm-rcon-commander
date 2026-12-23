@@ -6,6 +6,7 @@ package chatmod
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -54,6 +55,9 @@ func (s *Service) call(ctx context.Context, cfg config, method, path string, bod
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	s.mu.Lock()
 	s.cancelReq = cancel
+	if s.waiters > 0 { // Hold, Save or Test wait for this step: do not make them wait for a request
+		cancel()
+	}
 	s.mu.Unlock()
 	defer func() {
 		cancel()
@@ -170,7 +174,7 @@ func (s *Service) step(ctx context.Context) bool {
 	s.sendMu.Lock()
 	defer s.sendMu.Unlock()
 	s.mu.Lock()
-	cfg, stopped := s.cfg, s.stopped
+	cfg, stopped, verified := s.cfg, s.stopped, s.verified
 	pause := s.pauseUntil
 	s.mu.Unlock()
 	now := s.now()
@@ -183,13 +187,30 @@ func (s *Service) step(ctx context.Context) bool {
 	if now.Before(pause) {
 		return false
 	}
-	if cfg.client == "" {
-		return s.learnClient(ctx, cfg, now)
+	if !verified { // nothing but the name of the service is asked until it is the one the checks belong to
+		if !s.due(statusKey, now) {
+			return false
+		}
+		return s.probe(ctx, cfg, now, "")
 	}
-	return s.sendDeletion(ctx, cfg, now) || s.sendVerdict(ctx, cfg, now) || s.on.Load() && s.sendCheck(ctx, cfg, now)
+	// a list that cannot be read ends the step: the sender looks again at its next wake, and sends nothing in the meantime
+	did, err := s.sendDeletion(ctx, cfg, now)
+	if err != nil || did {
+		return did
+	}
+	if did, err = s.sendVerdict(ctx, cfg, now); err != nil || did {
+		return did
+	}
+	if !s.on.Load() {
+		return false
+	}
+	return s.sendCheck(ctx, cfg, now)
 }
 
-// due says whether an item may be tried now, and records a failure with a growing wait.
+// statusKey is the backoff key of the question for the name of the service.
+const statusKey = "status"
+
+// due says whether an item may be tried now.
 func (s *Service) due(key string, now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -197,7 +218,18 @@ func (s *Service) due(key string, now time.Time) bool {
 	return b == nil || !now.Before(b.next)
 }
 
+// fail records the failure of an item with a growing wait: the service did not answer or answered with something that
+// does not help.
 func (s *Service) fail(key string, now time.Time) {
+	s.holdOff(key, now)
+	s.mu.Lock()
+	s.lastFailed = true
+	s.mu.Unlock()
+}
+
+// holdOff makes an item wait with a growing wait without saying the service is away: a write to our own database failed
+// after the service had answered. Without the wait the same request would go out again at once, for ever.
+func (s *Service) holdOff(key string, now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	b := s.backoff[key]
@@ -211,7 +243,6 @@ func (s *Service) fail(key string, now time.Time) {
 		d = maxBackoff
 	}
 	b.next = now.Add(d)
-	s.lastFailed = true
 }
 
 func (s *Service) succeed(key string) {
@@ -225,6 +256,40 @@ func (s *Service) forget(key string) {
 	s.mu.Lock()
 	delete(s.backoff, key)
 	s.mu.Unlock()
+}
+
+// prune drops the waits of the items of one kind (the prefix of their key) that are no longer in ids: their row is gone.
+func (s *Service) prune(prefix string, ids []string) {
+	live := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		live[prefix+id] = true
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for k := range s.backoff {
+		if strings.HasPrefix(k, prefix) && !live[k] {
+			delete(s.backoff, k)
+		}
+	}
+}
+
+// listIDs reads the first column of a query as text: the items of one kind, all of them, so that the first one that is due
+// is found whatever the ones before it are doing (a list cut at some number would be blocked by items that wait).
+func (s *Service) listIDs(q string, args ...any) ([]string, error) {
+	rows, err := s.db.DB.Query(q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 // outcome is what an answer means for the item that was sent.
@@ -334,20 +399,27 @@ func (s *Service) probeIfDue(ctx context.Context, cfg config, now time.Time) boo
 	return s.probe(ctx, cfg, now, reason)
 }
 
-// probe asks GET /v1/status. A service that answers with the name we know ends the stop. Another name stops sending
-// until the operator saves again (the checks belong to the name of the key). reason is the state while stopped.
+// probe asks GET /v1/status. A service that answers with the name we know is the one the checks belong to: sending
+// goes on and the service counts as verified. Another name stops sending until the operator saves again. reason is the
+// state while stopped, "" when the sender is not stopped and only asks for the name. An answer that is none, a service
+// that does not answer or is busy makes the next question wait longer each time.
 func (s *Service) probe(ctx context.Context, cfg config, now time.Time, reason string) bool {
 	a, r, valid := s.getStatus(ctx, cfg)
 	s.mu.Lock()
 	s.nextProbe = now.Add(ProbeEvery)
 	s.mu.Unlock()
-	switch {
-	case valid:
+	if valid {
 		return s.acceptClient(cfg, a.Client, now, reason)
-	case r.err == nil && r.status == 401:
-		s.setStopped(StateUnauthorized, now)
-	case r.err == nil && (r.status == 404 || r.status >= 300 && r.status < 400 || r.status >= 200 && r.status < 300):
+	}
+	oc, why := s.judge(r, now)
+	switch {
+	case oc == stopAll:
+		s.setStopped(why, now)
+	case oc == done: // a 2xx that is not the answer of the service: a proxy
 		s.setStopped(StateWrongAddress, now)
+	case oc == pauseAll: // busy: judge set the pause
+	default:
+		s.fail(statusKey, now)
 	}
 	return true
 }
@@ -363,19 +435,27 @@ func (s *Service) setStopped(reason string, now time.Time) {
 	s.mu.Unlock()
 }
 
-// acceptClient compares the name the service gave with the one stored at the first success.
+// acceptClient compares the name the service gave with the one stored at the first success. The same name makes the
+// service verified; another name stops sending until the settings are saved again; a first name is stored.
 func (s *Service) acceptClient(cfg config, name string, now time.Time, reason string) bool {
 	switch {
 	case cfg.client == "":
 		if err := s.db.SetSetting(ClientSetting, name); err != nil {
-			return true // the name is learned again at the next try
+			s.holdOff(statusKey, now) // the name is learned again at the next try
+			return true
 		}
 		s.mu.Lock()
 		s.cfg.client = name
+		s.verified = true
 		s.mu.Unlock()
+		s.succeed(statusKey)
 		s.recover(now)
 	case cfg.client == name:
 		if reason != StateOtherClient {
+			s.mu.Lock()
+			s.verified = true
+			s.mu.Unlock()
+			s.succeed(statusKey)
 			s.recover(now)
 		}
 	default:
@@ -385,46 +465,39 @@ func (s *Service) acceptClient(cfg config, name string, now time.Time, reason st
 	return true
 }
 
-// learnClient asks for the name of the service before anything is sent to it.
-func (s *Service) learnClient(ctx context.Context, cfg config, now time.Time) bool {
-	return s.probe(ctx, cfg, now, "")
-}
-
 // ---- deletions ----
 
-type deletion struct {
-	id      int64
-	kind    string
-	payload string
-}
-
-func (s *Service) sendDeletion(ctx context.Context, cfg config, now time.Time) bool {
-	rows, err := s.db.DB.Query(`SELECT id, kind, payload FROM chat_deletions WHERE done_at='' AND refused='' ORDER BY id LIMIT 50`)
+// sendDeletion sends the first deletion that is due. It says whether it did something; an error is a list that could not
+// be read.
+func (s *Service) sendDeletion(ctx context.Context, cfg config, now time.Time) (bool, error) {
+	ids, err := s.listIDs(`SELECT id FROM chat_deletions WHERE done_at='' AND refused='' ORDER BY id`)
 	if err != nil {
-		return false
+		return false, err
 	}
-	var list []deletion
-	for rows.Next() {
-		var d deletion
-		if rows.Scan(&d.id, &d.kind, &d.payload) == nil {
-			list = append(list, d)
-		}
-	}
-	rows.Close()
-	for _, d := range list {
-		key := "d:" + strconv.FormatInt(d.id, 10)
+	s.prune("d:", ids)
+	for _, sid := range ids {
+		key := "d:" + sid
 		if !s.due(key, now) {
 			continue
 		}
+		var kind, payload string
+		if err := s.db.DB.QueryRow(`SELECT kind, payload FROM chat_deletions WHERE id=? AND done_at='' AND refused=''`, sid).Scan(&kind, &payload); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			return false, err
+		}
 		var r response
-		switch d.kind {
+		switch kind {
 		case DeleteCheck:
-			r = s.call(ctx, cfg, http.MethodDelete, "/v1/checks/"+url.PathEscape(d.payload), nil)
+			r = s.call(ctx, cfg, http.MethodDelete, "/v1/checks/"+url.PathEscape(payload), nil)
 		default:
 			var keys []string
-			if json.Unmarshal([]byte(d.payload), &keys) != nil || len(keys) == 0 {
-				s.refuse(d.id, 0, "bad_payload", now)
-				return true
+			if json.Unmarshal([]byte(payload), &keys) != nil || len(keys) == 0 {
+				if err := s.refuse(sid, 0, "bad_payload", now); err != nil {
+					s.holdOff(key, now)
+				}
+				return true, nil
 			}
 			body, _ := json.Marshal(map[string]any{"keys": keys})
 			r = s.call(ctx, cfg, http.MethodPost, "/v1/authors/delete", body)
@@ -433,7 +506,7 @@ func (s *Service) sendDeletion(ctx context.Context, cfg config, now time.Time) b
 		switch oc {
 		case done:
 			deleted, ok := 0, true
-			if d.kind == DeleteAuthors {
+			if kind == DeleteAuthors {
 				var a struct {
 					Deleted *int `json:"deleted"`
 				}
@@ -446,27 +519,34 @@ func (s *Service) sendDeletion(ctx context.Context, cfg config, now time.Time) b
 			}
 			if !ok { // a 2xx that is not the answer of the service: it did not arrive
 				s.stop(StateWrongAddress, now)
-				return true
+				return true, nil
 			}
-			s.db.DB.Exec(`UPDATE chat_deletions SET done_at=?, deleted=? WHERE id=?`, store.Time(now), deleted, d.id)
+			if _, err := s.db.DB.Exec(`UPDATE chat_deletions SET done_at=?, deleted=? WHERE id=?`, store.Time(now), deleted, sid); err != nil {
+				s.holdOff(key, now) // it is asked again after a wait: deleting twice is harmless
+				return true, nil
+			}
 			s.succeed(key)
 		case dropIt: // refused: the person is still stored there; it stays in the list and the operator sees it
-			s.refuse(d.id, r.status, r.code, now)
+			if err := s.refuse(sid, r.status, r.code, now); err != nil {
+				s.holdOff(key, now)
+				return true, nil
+			}
 			s.forget(key)
 		case stopAll:
 			s.stop(why, now)
 		case tryAgain:
 			s.fail(key, now)
 		}
-		return true
+		return true, nil
 	}
-	return false
+	return false, nil
 }
 
 // refuse keeps a deletion the service refuses, with the status and the code, where the operator sees it.
-func (s *Service) refuse(id int64, status int, code string, now time.Time) {
+func (s *Service) refuse(id string, status int, code string, now time.Time) error {
 	j, _ := json.Marshal(Refusal{At: now.UTC(), Status: status, Code: code})
-	s.db.DB.Exec(`UPDATE chat_deletions SET refused=? WHERE id=?`, string(j), id)
+	_, err := s.db.DB.Exec(`UPDATE chat_deletions SET refused=? WHERE id=?`, string(j), id)
+	return err
 }
 
 // Refusal is a deletion the service refused.
@@ -478,112 +558,199 @@ type Refusal struct {
 
 // ---- verdicts ----
 
-func (s *Service) sendVerdict(ctx context.Context, cfg config, now time.Time) bool {
-	rows, err := s.db.DB.Query(`SELECT id, verdict FROM chat_checks WHERE verdict_state=? AND state=? ORDER BY verdict_at, id LIMIT 50`, VerdictQueued, CheckScored)
+// sendVerdict sends the first verdict that is due.
+func (s *Service) sendVerdict(ctx context.Context, cfg config, now time.Time) (bool, error) {
+	ids, err := s.listIDs(`SELECT id FROM chat_checks WHERE verdict_state=? AND state=? ORDER BY verdict_at, id`, VerdictQueued, CheckScored)
 	if err != nil {
-		return false
+		return false, err
 	}
-	type v struct{ id, verdict string }
-	var list []v
-	for rows.Next() {
-		var x v
-		if rows.Scan(&x.id, &x.verdict) == nil {
-			list = append(list, x)
-		}
-	}
-	rows.Close()
-	for _, x := range list {
-		key := "v:" + x.id
+	s.prune("v:", ids)
+	for _, id := range ids {
+		key := "v:" + id
 		if !s.due(key, now) {
 			continue
 		}
-		body, _ := json.Marshal(map[string]string{"verdict": x.verdict})
-		r := s.call(ctx, cfg, http.MethodPut, "/v1/checks/"+url.PathEscape(x.id)+"/review", body)
-		set := func(state string) {
-			// only the verdict that was sent: one changed in the meantime stays queued
-			s.db.DB.Exec(`UPDATE chat_checks SET verdict_state=? WHERE id=? AND verdict=? AND verdict_state=?`, state, x.id, x.verdict, VerdictQueued)
+		var verdict string
+		if err := s.db.DB.QueryRow(`SELECT verdict FROM chat_checks WHERE id=? AND verdict_state=? AND state=?`, id, VerdictQueued, CheckScored).Scan(&verdict); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			return false, err
 		}
-		switch {
-		case r.err == nil && r.status == http.StatusNotFound && r.code == "not_found":
-			set(VerdictGone)
+		body, _ := json.Marshal(map[string]string{"verdict": verdict})
+		r := s.call(ctx, cfg, http.MethodPut, "/v1/checks/"+url.PathEscape(id)+"/review", body)
+		// only the verdict that was sent: one changed in the meantime stays queued
+		set := func(state string) error {
+			_, err := s.db.DB.Exec(`UPDATE chat_checks SET verdict_state=? WHERE id=? AND verdict=? AND verdict_state=?`, state, id, verdict, VerdictQueued)
+			return err
+		}
+		if r.err == nil && r.status == http.StatusNotFound && r.code == "not_found" {
+			if err := set(VerdictGone); err != nil {
+				s.holdOff(key, now)
+				return true, nil
+			}
 			s.forget(key)
-			return true
+			return true, nil
 		}
 		oc, why := s.judge(r, now)
 		switch oc {
 		case done:
 			if r.status != http.StatusNoContent {
 				s.stop(StateWrongAddress, now)
-				return true
+				return true, nil
 			}
-			set(VerdictSent)
+			// the service keeps what it was told for good: remember where, before the verdict counts as sent
+			if err := s.markReviewed(cfg.origin); err != nil {
+				s.holdOff(key, now)
+				return true, nil
+			}
+			if err := set(VerdictSent); err != nil {
+				s.holdOff(key, now)
+				return true, nil
+			}
 			s.succeed(key)
 		case dropIt: // the service will not take it: it is not retried for ever
-			set(VerdictGone)
+			if err := set(VerdictGone); err != nil {
+				s.holdOff(key, now)
+				return true, nil
+			}
 			s.forget(key)
 		case stopAll:
 			s.stop(why, now)
 		case tryAgain:
 			s.fail(key, now)
 		}
-		return true
+		return true, nil
 	}
-	return false
+	return false, nil
+}
+
+// markReviewed remembers the origin a verdict was delivered to.
+func (s *Service) markReviewed(origin string) error {
+	s.mu.Lock()
+	same := s.reviewed == origin
+	s.mu.Unlock()
+	if same {
+		return nil
+	}
+	if err := s.db.SetSetting(ReviewedSetting, origin); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.reviewed = origin
+	s.mu.Unlock()
+	return nil
+}
+
+// markUsed remembers the origin a check is about to be sent to (before the first one goes there: a crash must not leave a
+// service that holds a check but is not known to).
+func (s *Service) markUsed(origin string) error {
+	s.mu.Lock()
+	same := s.used == origin
+	s.mu.Unlock()
+	if same {
+		return nil
+	}
+	if err := s.db.SetSetting(UsedSetting, origin); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.used = origin
+	s.mu.Unlock()
+	return nil
 }
 
 // ---- checks ----
 
-type pending struct {
-	id, request, tried string
-}
-
+// sendCheck sends the first check that is due, and gives up the ones that were tried for too long.
 func (s *Service) sendCheck(ctx context.Context, cfg config, now time.Time) bool {
-	rows, err := s.db.DB.Query(`SELECT id, request, first_try_at FROM chat_checks WHERE state=? ORDER BY ts, id LIMIT 50`, CheckReady)
+	rows, err := s.db.DB.Query(`SELECT id, first_try_at FROM chat_checks WHERE state=? ORDER BY ts, id`, CheckReady)
 	if err != nil {
 		return false
 	}
+	type pending struct{ id, tried string }
 	var list []pending
+	var ids []string
 	for rows.Next() {
 		var p pending
-		if rows.Scan(&p.id, &p.request, &p.tried) == nil {
-			list = append(list, p)
+		if rows.Scan(&p.id, &p.tried) != nil {
+			rows.Close()
+			return false
 		}
+		list = append(list, p)
+		ids = append(ids, p.id)
 	}
+	err = rows.Err()
 	rows.Close()
+	if err != nil {
+		return false
+	}
+	s.prune("c:", ids)
+	s.prune("g:", ids)
 	acted := false
 	for _, p := range list {
+		key := "c:" + p.id
+		// giving up does not wait for the pause of a request that failed; it waits only for itself, when the database
+		// would not take it
 		if t := store.ParseTime(p.tried); p.tried != "" && now.Sub(t) >= GiveUp {
-			s.giveUp(p.id, now)
-			s.forget("c:" + p.id)
+			gkey := "g:" + p.id
+			if !s.due(gkey, now) {
+				continue
+			}
+			if err := s.giveUp(p.id, now); err != nil {
+				s.holdOff(gkey, now)
+				continue
+			}
+			s.forget(gkey)
+			s.forget(key)
 			acted = true
 			continue
 		}
-		key := "c:" + p.id
 		if !s.due(key, now) {
 			continue
+		}
+		var request string
+		if err := s.db.DB.QueryRow(`SELECT request FROM chat_checks WHERE id=? AND state=?`, p.id, CheckReady).Scan(&request); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			return acted
+		}
+		// the service will hold something from this request on: the mark comes first
+		if err := s.markUsed(cfg.origin); err != nil {
+			s.holdOff(key, now)
+			return true
 		}
 		if p.tried == "" {
 			res, err := s.db.DB.Exec(`UPDATE chat_checks SET first_try_at=? WHERE id=? AND state=?`, store.Time(now), p.id, CheckReady)
 			if err != nil {
-				return acted
+				s.holdOff(key, now)
+				return true
 			}
 			if n, _ := res.RowsAffected(); n == 0 {
 				continue
 			}
 		}
-		r := s.call(ctx, cfg, http.MethodPost, "/v1/checks", []byte(p.request))
+		r := s.call(ctx, cfg, http.MethodPost, "/v1/checks", []byte(request))
 		oc, why := s.judge(r, now)
 		switch oc {
 		case done:
-			if !s.scored(p.id, r.body, now) {
+			ok, err := s.scored(p.id, r.body, now)
+			switch {
+			case err != nil: // the service has it; what it said is stored when the database works, by asking again
+				s.holdOff(key, now)
+			case !ok:
 				s.restoreTry(p.id, p.tried)
 				s.stop(StateWrongAddress, now)
-				return true
+			default:
+				s.succeed(key)
 			}
-			s.succeed(key)
 		case dropIt:
-			s.dropCheck(p.id)
-			s.forget(key)
+			if err := s.dropCheck(p.id); err != nil {
+				s.holdOff(key, now)
+			} else {
+				s.forget(key)
+			}
 		case stopAll:
 			s.restoreTry(p.id, p.tried) // it was not stored there: the ten minutes start again after the stop
 			s.stop(why, now)
@@ -596,42 +763,59 @@ func (s *Service) sendCheck(ctx context.Context, cfg config, now time.Time) bool
 	return acted
 }
 
+// restoreTry puts the time of the first try back after a stop. When that fails the check is given up a little early at
+// worst, which the service tolerates (it is then deleted there), so the error is not acted on.
 func (s *Service) restoreTry(id, tried string) {
-	s.db.DB.Exec(`UPDATE chat_checks SET first_try_at=? WHERE id=? AND state=?`, tried, id, CheckReady)
+	_, _ = s.db.DB.Exec(`UPDATE chat_checks SET first_try_at=? WHERE id=? AND state=?`, tried, id, CheckReady)
 }
 
 // giveUp ends a check that was tried for ten minutes: it is failed, and the service may hold it, so its deletion is queued.
-func (s *Service) giveUp(id string, now time.Time) {
+func (s *Service) giveUp(id string, now time.Time) (err error) {
 	tx, err := s.db.DB.Begin()
 	if err != nil {
-		return
+		return err
 	}
+	defer rollbackOn(tx, &err)
 	res, err := tx.Exec(`UPDATE chat_checks SET state=? WHERE id=? AND state=?`, CheckFailed, id, CheckReady)
 	if err != nil {
-		tx.Rollback()
-		return
+		return err
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
 		var verdict string
-		tx.QueryRow(`SELECT verdict FROM chat_checks WHERE id=?`, id).Scan(&verdict)
+		if err = tx.QueryRow(`SELECT verdict FROM chat_checks WHERE id=?`, id).Scan(&verdict); err != nil {
+			return err
+		}
 		if verdict == "" {
-			QueueCheckDeletion(tx, id, now)
+			if err = QueueCheckDeletion(tx, id, now); err != nil {
+				return err
+			}
 		}
 	}
-	tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
 	log.Printf("chat moderation: a check was given up after %s", GiveUp)
+	return nil
 }
 
 // dropCheck removes a check the service refuses: it was not stored there.
-func (s *Service) dropCheck(id string) {
+func (s *Service) dropCheck(id string) (err error) {
 	tx, err := s.db.DB.Begin()
 	if err != nil {
-		return
+		return err
 	}
-	tx.Exec(`DELETE FROM chat_check_authors WHERE check_id=?`, id)
-	tx.Exec(`DELETE FROM chat_checks WHERE id=? AND state=?`, id, CheckReady)
-	tx.Commit()
+	defer rollbackOn(tx, &err)
+	if _, err = tx.Exec(`DELETE FROM chat_check_authors WHERE check_id=?`, id); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(`DELETE FROM chat_checks WHERE id=? AND state=?`, id, CheckReady); err != nil {
+		return err
+	}
+	if err = tx.Commit(); err != nil {
+		return err
+	}
 	log.Printf("chat moderation: a check was refused by the service and dropped")
+	return nil
 }
 
 // Rating is the score of one kind of message, the threshold of the service and whether the score reached it.
@@ -661,11 +845,12 @@ type Scores struct {
 	Spam  *rating `json:"spam"`
 }
 
-// scored stores the answer of the service. It says false for an answer that is not one (a proxy's page).
-func (s *Service) scored(id string, body []byte, now time.Time) bool {
+// scored stores the answer of the service. ok is false for an answer that is not one (a proxy's page); err is a database
+// that did not take it.
+func (s *Service) scored(id string, body []byte, now time.Time) (ok bool, err error) {
 	var a verdictAnswer
 	if json.Unmarshal(body, &a) != nil || !strings.EqualFold(a.ID, id) || a.Abuse == nil {
-		return false
+		return false, nil
 	}
 	review := ""
 	if a.Review != nil {
@@ -684,9 +869,9 @@ func (s *Service) scored(id string, body []byte, now time.Time) bool {
 	}
 	scores, _ := json.Marshal(Scores{Abuse: a.Abuse, Spam: a.Spam})
 	// only a check that is still ready: one that was discarded in the meantime stays gone (its deletion is queued)
-	s.db.DB.Exec(`UPDATE chat_checks SET state=?, scored_at=?, review=?, expires_at=?, language=?, scores=?, model=?, request='' WHERE id=? AND state=?`,
+	_, err = s.db.DB.Exec(`UPDATE chat_checks SET state=?, scored_at=?, review=?, expires_at=?, language=?, scores=?, model=?, request='' WHERE id=? AND state=?`,
 		CheckScored, store.Time(now), review, expires, cutText(a.Language.Code, 16), string(scores), cutText(a.Model, 64), id, CheckReady)
-	return true
+	return err == nil, err
 }
 
 func cutText(s string, n int) string {

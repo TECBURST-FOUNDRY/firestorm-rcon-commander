@@ -102,3 +102,60 @@ func TestReplacementCanMakeTheTextLongerAndItIsCutAfterwards(t *testing.T) {
 		t.Fatal("not cut by characters")
 	}
 }
+
+// People are called by the name without the tag in brackets, and the tagless name is the same person.
+func TestANameIsAlsoMetWithoutItsLeadingTag(t *testing.T) {
+	authors := []nameNumber{{"[ABC]Bob", 1}}
+	got := replaceWith("bob you are bad, [ABC]Bob too, and kevin, zoe and {X}Kevin, (Y)Zoe", authors, "{X}Kevin", "(Y)Zoe", "[T]Al", "[ABCDEF]")
+	if got != "@1 you are bad, @1 too, and @2, @3 and @2, @3" {
+		t.Fatalf("%q", got)
+	}
+	// fewer than three characters left: the tag is part of the name, and the rest is not replaced alone
+	if got := replaceWith("al said hi to [T]Al", nil, "[T]Al"); got != "al said hi to @1" {
+		t.Fatalf("%q", got)
+	}
+}
+
+// ß is ss and the Turkish i is an i, in the name and in the text, whichever way round.
+func TestSpecialLettersCompareLikeTheirPlainSpelling(t *testing.T) {
+	for _, c := range []struct {
+		name, text, want string
+	}{
+		{"Straße", "STRASSE is here", "@1 is here"},
+		{"Strasse", "straße is here", "@1 is here"},
+		{"STRASSE", "Straße!", "@1!"},
+		{"İsmail", "ismail and ISMAIL", "@1 and @1"},
+		{"Ismail", "İsmail and ısmail", "@1 and @1"},
+		{"Strasse", "Straßen", "Straßen"}, // a longer word
+		{"Stras", "Straß", "Straß"},       // never ends inside the sharp s
+		{"Straße", "Strasse", "@1"},
+	} {
+		if got := replaceWith(c.text, nil, c.name); got != c.want {
+			t.Errorf("%q in %q: got %q, want %q", c.name, c.text, got, c.want)
+		}
+	}
+	// the text keeps its own letters around the name
+	if got := replaceWith("Grüße, STRASSE und Straße", nil, "Straße"); got != "Grüße, @1 und @1" {
+		t.Fatalf("%q", got)
+	}
+}
+
+// Decomposed accents are a different spelling: documented, not compared.
+func TestAnAccentWrittenWithACombiningMarkIsAnotherSpelling(t *testing.T) {
+	if got := replaceWith("jose\u0301 and José", nil, "José"); got != "jose\u0301 and @1" {
+		t.Fatalf("%q", got)
+	}
+}
+
+// A name the player had before in this visit is still a name in the text, with the number of the same person.
+func TestAnEarlierNameOfAPlayerIsReplacedLikeTheCurrentOne(t *testing.T) {
+	r := newReplacerGroups([]authorNames{{1, nameGroup{"Alpha", "Old Alpha"}}}, []nameGroup{{"Charlie", "[C]Chuck"}})
+	if got := r.replace("old alpha, alpha and Chuck and charlie"); got != "@1, @1 and @2 and @2" {
+		t.Fatalf("%q", got)
+	}
+	// a name that belongs to an author already keeps the author's number for the whole group
+	r = newReplacerGroups([]authorNames{{1, nameGroup{"Alpha"}}}, []nameGroup{{"Alpha", "Former Alpha"}})
+	if got := r.replace("former alpha"); got != "@1" {
+		t.Fatalf("%q", got)
+	}
+}

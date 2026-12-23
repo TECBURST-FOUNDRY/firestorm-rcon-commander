@@ -93,18 +93,24 @@ func (k *Keyer) AuthorKey(kind, value string) string {
 	return "k_" + hex.EncodeToString(m.Sum(nil)[:16])
 }
 
-// AuthorKeys returns the keys that stand for one person: the one of the UUID (the hardware id when there is no UUID),
-// then the one of the SteamID where it is known. Never the IP address, which people share. Nothing when the person
-// has none of the three: such a person could never be found again, so nothing about them is sent.
+// AuthorKeys returns the keys that stand for one person: the one of the UUID and the one of the SteamID where they are
+// known, at most two. The key of the hardware id is made only for a person who has neither: a hardware id is text the client
+// sends, so two people can show the same one, and a key that stood beside a UUID or SteamID would join them (the people of a
+// request are told apart by their keys, and an erasure follows the keys that stand beside each other). Never the IP address,
+// which people share. Nothing when the person has none of the three: such a person could never be found again, so nothing
+// about them is sent.
 func (k *Keyer) AuthorKeys(uuid, hwid, steam string) []string {
 	var out []string
 	if key := k.AuthorKey(KindUUID, uuid); key != "" {
 		out = append(out, key)
-	} else if key := k.AuthorKey(KindHWID, hwid); key != "" {
-		out = append(out, key)
 	}
 	if key := k.AuthorKey(KindSteam, steam); key != "" {
 		out = append(out, key)
+	}
+	if len(out) == 0 {
+		if key := k.AuthorKey(KindHWID, hwid); key != "" {
+			out = append(out, key)
+		}
 	}
 	return out
 }

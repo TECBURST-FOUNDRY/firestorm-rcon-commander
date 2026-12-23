@@ -5,6 +5,7 @@ package instance
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -198,5 +199,110 @@ func TestForgetLinesRemovesLinesFromTheRing(t *testing.T) {
 		if strings.Contains(l.Text, "Anna") {
 			t.Fatal("the line stays")
 		}
+	}
+}
+
+// pollRow is a row of the player list of the server.
+func pollRow(id, name, team string) []string {
+	return []string{id, name, team, "10", "0", "0", "0", "0", "0", "203.0.113.9", "none"}
+}
+
+// A player who was on the server before the panel started and whose identifiers the history could not restore has no name in
+// the log; his name stands in the list of the players, and the others write it in their messages.
+func TestAPlayerOnlyTheListKnowsIsHandedOverWithHisName(t *testing.T) {
+	f := &fakeChat{on: true, id: "x"}
+	e := chatEnv(t, f)
+	e.setPlayers(pollRow("9", "Zebulon", "GDI"))
+	eventually(t, "the poll lists him", func() bool {
+		e.in.mu.Lock()
+		defer e.in.mu.Unlock()
+		for _, p := range e.in.players {
+			if p.ID == "9" {
+				return true
+			}
+		}
+		return false
+	})
+	e.in.mu.Lock()
+	e.in.idents["9"] = &ident{seen: time.Now()} // what the poll makes of him when the history has nothing
+	e.in.mu.Unlock()
+	e.in.onLine([]string{"CHAT", "Say;", "GDI,7,Anna", "said:", "Zebulon is cheating"})
+	found := false
+	for _, p := range f.snapshots()[0].Players {
+		if p.ID == "9" {
+			found = true
+			if p.Name != "Zebulon" {
+				t.Errorf("the name of player 9 is %q", p.Name)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("player 9 is not in the snapshot")
+	}
+	// one who is in the list only, with no entry of his own at all, is there with his name as well
+	e.in.mu.Lock()
+	delete(e.in.idents, "9")
+	e.in.mu.Unlock()
+	e.in.onLine([]string{"CHAT", "Say;", "GDI,7,Anna", "said:", "Zebulon again"})
+	got := f.snapshots()
+	for _, p := range got[len(got)-1].Players {
+		if p.ID == "9" && p.Name != "Zebulon" {
+			t.Errorf("the name of player 9 is %q", p.Name)
+		}
+	}
+}
+
+// Before the list of the players was read once, the names on the server are not known, and the message says so.
+func TestTheSnapshotSaysWhenTheNamesOnTheServerAreNotKnownYet(t *testing.T) {
+	f := &fakeChat{on: true, id: "x"}
+	e := chatEnv(t, f)
+	e.in.mu.Lock()
+	e.in.players = nil
+	unknown := e.in.chatSnapshot(gamelog.Chat{Channel: gamelog.ChannelAll, PlayerID: "7", Name: "Anna", Text: "hi"}, time.Now()).NamesUnknown
+	e.in.players = []Player{}
+	known := !e.in.chatSnapshot(gamelog.Chat{Channel: gamelog.ChannelAll, PlayerID: "7", Name: "Anna", Text: "hi"}, time.Now()).NamesUnknown
+	e.in.mu.Unlock()
+	if !unknown || !known {
+		t.Fatalf("unknown without a list: %v, known with an empty one: %v", unknown, known)
+	}
+}
+
+// The names a player had before in this visit are handed over, a few of them.
+func TestTheEarlierNamesOfAPlayerAreHandedOver(t *testing.T) {
+	f := &fakeChat{on: true, id: "x"}
+	e := chatEnv(t, f)
+	now := time.Now()
+	e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindChangeName, PlayerID: "7", OldName: "Anna", Name: "Anni", Team: "GDI"}, now)
+	e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindChangeName, PlayerID: "7", OldName: "Anni", Name: "Annika", Team: "GDI"}, now)
+	for i := 0; i < 2*maxEarlierNames; i++ {
+		e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindChangeName, PlayerID: "7", OldName: "", Name: fmt.Sprintf("Anna%d", i), Team: "GDI"}, now)
+	}
+	e.in.onLine([]string{"CHAT", "Say;", "Nod,8,Ben", "said:", "hello"})
+	for _, p := range f.snapshots()[0].Players {
+		if p.ID != "7" {
+			continue
+		}
+		if len(p.Earlier) != maxEarlierNames || p.Earlier[len(p.Earlier)-1] != fmt.Sprintf("Anna%d", 2*maxEarlierNames-2) {
+			t.Fatalf("earlier names %v", p.Earlier)
+		}
+	}
+	e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindChangeName, PlayerID: "8", OldName: "Ben", Name: "Benny", Team: "Nod"}, now)
+	e.in.onLine([]string{"CHAT", "Say;", "GDI,7,Anna15", "said:", "hello"})
+	got := f.snapshots()
+	for _, p := range got[len(got)-1].Players {
+		if p.ID == "8" && (len(p.Earlier) != 1 || p.Earlier[0] != "Ben") {
+			t.Fatalf("earlier names of Ben %v", p.Earlier)
+		}
+	}
+}
+
+// A player the server holds in memory is found by his identifiers, whatever the history has written yet.
+func TestAnyIdentFindsAPlayerOnTheServer(t *testing.T) {
+	e := chatEnv(t, nil)
+	if !e.in.AnyIdent(func(hwid, uuid, steam string) bool { return uuid == "uu-1" && hwid == "hw-1" }) {
+		t.Fatal("not found")
+	}
+	if e.in.AnyIdent(func(hwid, uuid, steam string) bool { return uuid == "somebody-else" }) {
+		t.Fatal("found somebody who is not there")
 	}
 }

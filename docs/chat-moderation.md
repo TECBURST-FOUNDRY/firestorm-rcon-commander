@@ -179,10 +179,10 @@ panel has not yet read who sits behind it, or the number was just given to someb
 **Names.** In every text the names of the players who were on the server at that message, and of everybody who wrote one of the
 messages of the request, are replaced by `@<n>`: the author number if the person is in the request, else the next free number.
 Whole words only, upper and lower case alike, the longest name first, in one pass (what was put in is never replaced again);
-a name of fewer than three characters only where it is written exactly like that. Names are data and never a pattern. This is
+a name of fewer than three characters only where it is written exactly like that. A leading tag in brackets (`[ABC]Bob`, `{X}Kevin`, `(Y)Zoe`) may be left out when at least three characters remain: `Bob` is then the same person. `ß` is written as `ss`, `İ` and `ı` as `i`. The names a player had earlier in the same visit are replaced as well, with the same number. All names of one person share one number. A letter with a combining accent (`e` and `U+0301`) is another spelling than the one-piece letter and is not recognised: that is a limit. The names are known only after the commander has read the list of the players once; until then no message is taken in. Names are data and never a pattern. This is
 a safety net and not a promise: what a person writes about somebody in other words, or a nickname nobody has, stays in the text.
 
-**Author keys** are made from the UUID (the hardware id when there is none) and the SteamID with a secret that stays in the data
+**Author keys** are made from the UUID and the SteamID (the hardware id only when a person has neither: a hardware id is text a player sends, so two people can show the same one, and it never stands beside a key that identifies better) with a secret that stays in the data
 folder (`identifier-key`), with their own purpose, so they differ from the keys the commander shows to people without the right
 to see identifiers, and nobody can compute one from a UUID without the secret. They are **lasting**: the same person has the same
 keys for ever. Deleting them at the service is how a person is removed ([below](#removing-a-person)). **If you lose the secret
@@ -229,7 +229,13 @@ the service may already hold it). What was already sent and answered stays as ab
 on the page "Chat moderation" so that somebody can still decide, and **the verdict still goes out** as long as the address and the key
 are there. The address or the key can be removed only while no deletion is outstanding (`deletions_pending`): they have to reach the
 service first, or the person would stay stored there. Changing to another service (another origin) is refused for the same
-reason, and needs the new key in the same request and a fresh login: **a saved key is never sent to another host**.
+reason, and needs the new key in the same request and a fresh login: **a saved key is never sent to another host**. While the
+old service holds something that was sent to it or a verdict that went out, the move needs `newService: true` as well
+(`service_in_use`); what was sent stays at the old one. A verdict on a check that failed cannot be given while it is off (`off`).
+Whatever the service answers under, its name is asked for and compared before a check, a verdict or a deletion is sent, after
+every start and every change; the question is repeated with growing waits while nobody answers.
+
+**Locks.** The service takes its locks in one order: the one that holds the sender (`sendMu`), then the one of the operations (`opMu`), then the one of the state (`mu`). Hold, Save and Test take the first; a save cancels a request that is in flight.
 
 "Discard all undecided" removes every message nobody decided on, flagged ones too, and queues their deletion at the service.
 

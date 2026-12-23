@@ -123,6 +123,8 @@ func failChat(w http.ResponseWriter, err error) {
 		writeErr(w, 409, "key_needed", nil)
 	case errors.Is(err, chatmod.ErrDeletionsPending):
 		writeErr(w, 409, "deletions_pending", nil)
+	case errors.Is(err, chatmod.ErrServiceInUse):
+		writeErr(w, 409, "service_in_use", nil)
 	case errors.Is(err, chatmod.ErrIncomplete):
 		writeErr(w, 409, "incomplete", nil)
 	default:
@@ -139,9 +141,10 @@ func (s *Server) chatSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Enabled *bool   `json:"enabled"`
-		Address *string `json:"url"`
-		Key     *string `json:"key"`
+		Enabled    *bool   `json:"enabled"`
+		Address    *string `json:"url"`
+		Key        *string `json:"key"`
+		NewService bool    `json:"newService"`
 	}
 	if !decode(w, r, &in) {
 		return
@@ -162,18 +165,13 @@ func (s *Server) chatSave(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// whatever the save changes, it takes a fresh login: it decides what is sent where and what a service may keep
+	if !s.needFresh(w, r) {
+		return
+	}
 	old, oldKey := s.d.Chat.Settings()
-	confirming := false // saving while another service answers under another name confirms it
-	if st, err := s.d.Chat.Status(); err == nil && st.State == chatmod.StateOtherClient {
-		confirming = true
-	}
-	// the key and the address decide where the key goes: a stolen cookie must not be enough to change them
-	if key != nil || addr != old.Address() {
-		if !s.needFresh(w, r) {
-			return
-		}
-	}
-	if err := s.d.Chat.Save(chatmod.SaveInput{Enabled: *in.Enabled, URL: addr, Key: key}); err != nil {
+	confirming := s.d.Chat.Confirms(addr, key) // saving the same address without a key accepts a service that answers under another name
+	if err := s.d.Chat.Save(chatmod.SaveInput{Enabled: *in.Enabled, URL: addr, Key: key, NewService: in.NewService}); err != nil {
 		failChat(w, err)
 		return
 	}
@@ -275,23 +273,38 @@ func (s *Server) chatResend(w http.ResponseWriter, r *http.Request) {
 	if !s.noToken(w, r) {
 		return
 	}
+	// either the deletions that went through after a time (the service was restored from a backup), or the refused ones
 	var in struct {
-		Since string `json:"since"`
+		Since   string `json:"since"`
+		Refused bool   `json:"refused"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	since, err := time.Parse(time.RFC3339, in.Since)
-	if err != nil || since.Year() < 2000 {
+	var n int
+	var err error
+	detail := ""
+	switch {
+	case in.Refused && in.Since != "":
 		writeErr(w, 400, "bad_request", map[string]string{"field": "since"})
 		return
+	case in.Refused:
+		n, err = s.d.Chat.ResendRefused()
+		detail = fmt.Sprintf("count=%d refused=true", n)
+	default:
+		since, perr := time.Parse(time.RFC3339, in.Since)
+		if perr != nil || since.Year() < 2000 {
+			writeErr(w, 400, "bad_request", map[string]string{"field": "since"})
+			return
+		}
+		n, err = s.d.Chat.Resend(since)
+		detail = fmt.Sprintf("count=%d since=%s", n, since.UTC().Format(time.RFC3339))
 	}
-	n, err := s.d.Chat.Resend(since)
 	if err != nil {
 		writeInternal(w, err)
 		return
 	}
-	s.audit(r, audit.ChatModerationResend, "", "", fmt.Sprintf("count=%d since=%s", n, since.UTC().Format(time.RFC3339)))
+	s.audit(r, audit.ChatModerationResend, "", "", detail)
 	writeJSON(w, 200, map[string]int{"count": n})
 }
 
@@ -479,6 +492,9 @@ func (s *Server) chatVerdict(w http.ResponseWriter, r *http.Request) {
 		return
 	case errors.Is(err, chatmod.ErrNoCheck):
 		writeErr(w, 404, "check_not_found", nil)
+		return
+	case errors.Is(err, chatmod.ErrOff):
+		writeErr(w, 409, "off", nil)
 		return
 	case err != nil:
 		writeInternal(w, err)
