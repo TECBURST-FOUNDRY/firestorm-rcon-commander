@@ -245,10 +245,17 @@ func TestAPlayerOnlyTheListKnowsIsHandedOverWithHisName(t *testing.T) {
 	e.in.mu.Unlock()
 	e.in.onLine([]string{"CHAT", "Say;", "GDI,7,Anna", "said:", "Zebulon again"})
 	got := f.snapshots()
+	seen := false
 	for _, p := range got[len(got)-1].Players {
-		if p.ID == "9" && p.Name != "Zebulon" {
-			t.Errorf("the name of player 9 is %q", p.Name)
+		if p.ID == "9" {
+			seen = true
+			if p.Name != "Zebulon" {
+				t.Errorf("the name of player 9 is %q", p.Name)
+			}
 		}
+	}
+	if !seen {
+		t.Fatal("a player only the list knows is not in the snapshot")
 	}
 }
 

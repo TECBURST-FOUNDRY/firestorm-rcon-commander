@@ -1037,7 +1037,7 @@ verdict on a check that is still waiting or being sent is accepted and goes out 
 verdict works (the last one goes out); a verdict on a check that was given up (`failed`) puts it in the queue again. Errors:
 `400 bad_request` `{field: verdict}`; `404 not_found` (no such server, or not visible); `403 forbidden` (no `chat.review` there);
 `404 check_not_found` (no such check on that server, an id that is not the form of a check id, or it is gone: the UI says the
-message was not taken in or has been removed). Audit `chat.review`: `serverId` the server, `target` the id of the check, `detail` the verdict; never the text or a name.
+message was not taken in or has been removed); `409 off` (the check failed and the service is switched off: a verdict on it would never go out, switch it on first). Audit `chat.review`: `serverId` the server, `target` the id of the check, `detail` the verdict; never the text or a name.
 
 Codes added by these routes: `key_needed`, `deletions_pending`, `incomplete` (all `409`), `check_not_found` (`404`).
 The audit actions are `chat_moderation.update`, `chat_moderation.resend`, `chat_moderation.discard` and `chat.review`.

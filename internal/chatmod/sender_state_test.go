@@ -123,10 +123,15 @@ func TestAnAnswerTheDatabaseCannotStoreIsNotAskedForAgainAtOnce(t *testing.T) {
 		e := newEnv(t)
 		e.pump()
 		e.ready("hello there")
-		e.fake.Enqueue(chatmodtest.Reply{Status: 422})
-		storetest.Fail(t, e.st, func(q string) bool { return strings.HasPrefix(q, "DELETE FROM chat_check_authors") })
+		for i := 0; i < 20; i++ {
+			e.fake.Enqueue(chatmodtest.Reply{Status: 422})
+		}
+		storetest.Fail(t, e.st, func(q string) bool { return strings.HasPrefix(q, "DELETE FROM chat_check") })
 		if e.steps(100) > 2 {
 			t.Fatal("a hot loop")
+		}
+		if n := len(e.fake.CallsTo("POST", "/v1/checks")); n != 1 {
+			t.Fatalf("%d requests without the clock moving", n)
 		}
 	})
 	t.Run("verdict sent", func(t *testing.T) {
