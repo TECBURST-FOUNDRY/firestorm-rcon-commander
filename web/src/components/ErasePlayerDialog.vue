@@ -15,11 +15,12 @@ import { api, type EraseIdentity, type ErasePreview, type EraseResult, type Eras
 import { errorMessage } from '../i18n'
 import { reauthed } from '../lib/adminReauth'
 import { fmtDateTime, fmtNumber } from '../lib/format'
-import { canContinue, failureOf, identKey, picksOf, removesAlone, selectionAfter, sensitiveKind } from '../lib/erase'
+import { canContinue, eraseErrorMessage, failureOf, identKey, picksOf, removesAlone, selectionAfter, sensitiveKind, whoseOf, worthShowing, type EraseWhose } from '../lib/erase'
 
 const emit = defineEmits<{ erased: [EraseResult] }>()
 const { t } = useI18n()
 const COUNTS = ['sessions', 'logLines', 'checks', 'audit', 'bans'] as const
+const NOT_BANS = ['sessions', 'logLines', 'checks', 'audit'] as const
 
 const start = ref<EraseStart | null>(null)
 const label = ref('')
@@ -36,6 +37,8 @@ const error = ref('')
 const notice = ref('')
 const removing = ref(false)
 const result = ref<EraseResult | null>(null)
+/** whose data went, as it was on the screen when it did (the preview is gone by then) */
+const removed = ref<EraseWhose | null>(null)
 let run = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 onBeforeUnmount(() => { run++; clearTimeout(timer) })
@@ -47,7 +50,7 @@ const ready = computed(() => !!preview.value && (alone.value ? !counting.value &
 
 function show(s: EraseStart, who = '') {
   start.value = s; label.value = who
-  phase.value = 'preview'; preview.value = null; identities.value = []; selected.value = new Set(); bans.value = false; error.value = ''; notice.value = ''; result.value = null; countedFor.value = ''
+  phase.value = 'preview'; preview.value = null; identities.value = []; selected.value = new Set(); bans.value = false; error.value = ''; notice.value = ''; result.value = null; removed.value = null; countedFor.value = ''
   void load(null, '')
 }
 /** The preview of the start; `keep` is the selection to carry over after the data changed. */
@@ -65,7 +68,7 @@ async function load(keep: Set<string> | null, note: string) {
     countedFor.value = keep && [...selected.value].sort().join('\n') !== p.identities.filter((i) => i.selected).map(identKey).sort().join('\n') ? '' : selection.value
     notice.value = note
     if (countedFor.value === '' && picks.value.length) void recount(true)
-  } catch (e) { if (mine === run) error.value = errorMessage(e) } finally { if (mine === run) loading.value = false }
+  } catch (e) { if (mine === run) error.value = eraseErrorMessage(e) } finally { if (mine === run) loading.value = false }
 }
 async function recount(now = false) {
   clearTimeout(timer)
@@ -80,7 +83,7 @@ async function recount(now = false) {
       const p = await api.erasePreview(s, picks.value)
       if (mine !== run) return // a newer selection is on its way
       preview.value = { ...p, identities: identities.value }; countedFor.value = want; error.value = ''
-    } catch (e) { if (mine === run) { error.value = errorMessage(e); countedFor.value = '' } } finally { if (mine === run) counting.value = false }
+    } catch (e) { if (mine === run) { error.value = eraseErrorMessage(e); countedFor.value = '' } } finally { if (mine === run) counting.value = false }
   }
   if (now) await go(); else timer = setTimeout(go, 350)
 }
@@ -94,6 +97,9 @@ watch(selection, () => { if (preview.value && !loading.value) { counting.value =
 const counts = computed(() => preview.value?.counts ?? { sessions: 0, logLines: 0, checks: 0, bans: 0, audit: 0 })
 const linkText = (i: EraseIdentity) => i.links.map((l) => (l.via === 'start' ? t('erase.link_start') : t(`erase.link_${l.via}`))).join(' · ')
 const sharedBans = computed(() => counts.value.bans)
+const whose = computed(() => whoseOf(identities.value, selected.value, label.value))
+const confirmCounts = computed(() => worthShowing(counts.value, NOT_BANS))
+const doneCounts = computed(() => (result.value ? worthShowing(result.value, COUNTS) : []))
 
 async function remove() {
   const s = start.value, p = preview.value
@@ -102,13 +108,16 @@ async function remove() {
   try {
     const sent = await reauthed(() => api.erase(s, picks.value, bans.value, p.token))
     if (!sent) return // the check was cancelled: nothing happened
+    removed.value = whose.value
     result.value = sent.value; phase.value = 'done'
     emit('erased', sent.value)
   } catch (e) {
     const f = failureOf(e)
     if (f === 'changed') { phase.value = 'preview'; await load(new Set(selected.value), t('erase.changedNotice')) }
     else if (f === 'unknown') { phase.value = 'unknown'; error.value = errorMessage(e) }
-    else { phase.value = 'preview'; error.value = errorMessage(e) }
+    // the person is online, or the data is still being written: nothing was changed and the same button tries again
+    else if (f === 'online' || f === 'busy') error.value = eraseErrorMessage(e)
+    else { phase.value = 'preview'; error.value = eraseErrorMessage(e) }
   } finally { removing.value = false }
 }
 async function lookAgain() { phase.value = 'preview'; error.value = ''; await load(null, '') }
@@ -161,9 +170,14 @@ defineExpose({ show })
       <template v-else-if="phase === 'confirm'">
         <p class="m-0 flex items-start gap-2 text-lg font-bold text-danger-text"><TriangleAlert :size="22" class="mt-0.5 flex-none" aria-hidden="true" />{{ t('erase.confirmTitle') }}</p>
         <p class="m-0">{{ t('erase.confirmBody') }}</p>
+        <div class="card px-3.5 py-2.5" data-testid="erase-whose">
+          <h3 class="m-0 text-[15px] font-bold">{{ t('erase.whose') }}</h3>
+          <p v-if="whose.names.length" class="m-0 mt-1 break-words font-semibold">{{ t('erase.names', { names: whose.names.join(', ') }) }}</p>
+          <ul class="m-0 mt-1 grid list-none gap-1 p-0"><li v-for="i in whose.idents" :key="identKey(i)" class="flex flex-wrap items-center gap-x-2 gap-y-1"><span class="tag">{{ t(`erase.kind_${i.kind}`) }}</span><Sensitive :value="i.value" :kind="sensitiveKind(i.kind)" /></li></ul>
+        </div>
         <ul class="m-0 grid list-none gap-0.5 p-0 num" data-testid="erase-summary">
-          <li v-for="k in COUNTS.filter((c) => c !== 'bans')" :key="k">{{ t(`erase.count_${k}`, { n: fmtNumber(counts[k]) }, counts[k]) }}</li>
-          <li class="font-semibold">{{ bans ? t('erase.count_bans', { n: fmtNumber(counts.bans) }, counts.bans) : t('erase.bansStay', { n: fmtNumber(counts.bans) }, counts.bans) }}</li>
+          <li v-for="k in confirmCounts" :key="k">{{ t(`erase.count_${k}`, { n: fmtNumber(counts[k]) }, counts[k]) }}</li>
+          <li v-if="counts.bans > 0" class="font-semibold">{{ bans ? t('erase.count_bans', { n: fmtNumber(counts.bans) }, counts.bans) : t('erase.bansStay', { n: fmtNumber(counts.bans) }, counts.bans) }}</li>
         </ul>
         <div class="rounded-lg bg-surface-2 px-3 py-2"><p class="m-0 font-bold">{{ t('erase.staysTitle') }}</p><p class="m-0">{{ t('erase.stays') }}</p></div>
       </template>
@@ -171,7 +185,12 @@ defineExpose({ show })
       <!-- result -->
       <template v-else-if="phase === 'done' && result">
         <p class="m-0 text-lg font-bold" role="status">{{ t('erase.doneTitle') }}</p>
-        <ul class="m-0 grid list-none gap-0.5 p-0 num" data-testid="erase-done"><li v-for="k in COUNTS" :key="k">{{ t(`erase.count_${k}`, { n: fmtNumber(result[k]) }, result[k]) }}</li><li>{{ t('erase.deletionsQueued', { n: fmtNumber(result.deletions) }, result.deletions) }}</li></ul>
+        <div v-if="removed && (removed.names.length || removed.idents.length)" class="card px-3.5 py-2.5" data-testid="erase-removed">
+          <h3 class="m-0 text-[15px] font-bold">{{ t('erase.whoseDone') }}</h3>
+          <p v-if="removed.names.length" class="m-0 mt-1 break-words font-semibold">{{ t('erase.names', { names: removed.names.join(', ') }) }}</p>
+          <ul class="m-0 mt-1 grid list-none gap-1 p-0"><li v-for="i in removed.idents" :key="identKey(i)" class="flex flex-wrap items-center gap-x-2 gap-y-1"><span class="tag">{{ t(`erase.kind_${i.kind}`) }}</span><Sensitive :value="i.value" :kind="sensitiveKind(i.kind)" /></li></ul>
+        </div>
+        <ul class="m-0 grid list-none gap-0.5 p-0 num" data-testid="erase-done"><li v-for="k in doneCounts" :key="k">{{ t(`erase.count_${k}`, { n: fmtNumber(result[k]) }, result[k]) }}</li><li v-if="result.deletions > 0">{{ t('erase.deletionsQueued', { n: fmtNumber(result.deletions) }, result.deletions) }}</li></ul>
       </template>
 
       <!-- the answer was lost -->

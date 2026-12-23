@@ -277,7 +277,7 @@
     "incomplete": "Per attivarla servono un indirizzo e una chiave.",
     "check_not_found": "Questo messaggio non è stato acquisito o è stato rimosso.",
     "changed": "I dati sono cambiati dopo l'anteprima. Guardali di nuovo.",
-    "player_online": "Questa persona è online adesso. Riprova quando se ne sarà andata.",
+    "player_online": "Questa persona è online adesso, oppure un server la tiene ancora in memoria. Riprova quando se ne sarà andata.",
     "too_many": "Troppe voci della cronologia appartengono a questa persona per elencarle.",
     "outcome_unknown": "La risposta si è persa, quindi non si sa se ha funzionato. Riapri l'anteprima: se le voci della cronologia non ci sono più, ha funzionato.",
     "field_url": "Inserisci un indirizzo che inizia con https:// (http:// solo per questo computer), senza nome utente, query o #.",
@@ -1090,7 +1090,7 @@
     "continue": "Continua",
     "back": "Indietro",
     "confirmTitle": "Non si può annullare",
-    "confirmBody": "I dati qui sopra vengono rimossi per sempre da questo pannello, e il servizio di moderazione chat riceve l'ordine di cancellare ciò che ha su questi identificativi.",
+    "confirmBody": "I dati di questa persona vengono rimossi per sempre da questo pannello, e il servizio di moderazione chat riceve l'ordine di cancellare ciò che ha su questi identificativi.",
     "staysTitle": "Cosa resta",
     "stays": "I backup e altre copie del database, il file di log del programma, ciò che altri hanno scritto e che nomina soltanto la persona, e i ban, a meno che tu non abbia scelto di rimuoverli.",
     "confirm": "Rimuovi per sempre",
@@ -1104,6 +1104,9 @@
     "close": "Chiudi",
     "nothingToPick": "Questa voce della cronologia non contiene identificativi, quindi viene rimossa solo questa voce.",
     "link_hwid_warn": "Chiunque può inviare un ID hardware qualsiasi: controlla i nomi prima di sceglierlo.",
-    "bansStay": "{n} ban resta. | {n} ban restano."
+    "bansStay": "{n} ban resta. | {n} ban restano.",
+    "busy": "I dati sono ancora in scrittura. Riprova tra un momento.",
+    "whose": "Di chi sono i dati",
+    "whoseDone": "Di chi erano i dati rimossi"
   }
 }

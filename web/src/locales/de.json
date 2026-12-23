@@ -277,7 +277,7 @@
     "incomplete": "Zum Einschalten braucht es eine Adresse und einen Schlüssel.",
     "check_not_found": "Diese Nachricht wurde nicht aufgenommen oder ist entfernt worden.",
     "changed": "Die Daten haben sich seit der Vorschau geändert. Sieh sie dir noch einmal an.",
-    "player_online": "Diese Person ist gerade online. Versuche es noch einmal, wenn sie gegangen ist.",
+    "player_online": "Diese Person ist gerade online, oder ein Server hat sie noch im Speicher. Versuche es noch einmal, wenn sie gegangen ist.",
     "too_many": "Zu dieser Person gehören zu viele Verlaufseinträge, um sie aufzulisten.",
     "outcome_unknown": "Die Antwort ist verloren gegangen, deshalb ist unklar, ob es geklappt hat. Öffne die Vorschau noch einmal: Sind die Verlaufseinträge weg, hat es geklappt.",
     "field_url": "Gib eine Adresse ein, die mit https:// beginnt (http:// nur für diesen Rechner), ohne Benutzername, Query oder #.",
@@ -1090,7 +1090,7 @@
     "continue": "Weiter",
     "back": "Zurück",
     "confirmTitle": "Das lässt sich nicht rückgängig machen",
-    "confirmBody": "Die Daten oben werden endgültig aus diesem Panel entfernt, und der Chat-Moderationsdienst wird angewiesen, zu diesen Kennungen alles zu löschen.",
+    "confirmBody": "Die Daten dieser Person werden endgültig aus diesem Panel entfernt, und der Chat-Moderationsdienst wird angewiesen, alles zu löschen, was er zu diesen Kennungen gespeichert hat.",
     "staysTitle": "Was bleibt",
     "stays": "Backups und andere Kopien der Datenbank, die eigene Logdatei des Programms, was andere geschrieben haben und die Person nur erwähnt, und die Bans, außer du hast gewählt, sie zu entfernen.",
     "confirm": "Endgültig entfernen",
@@ -1104,6 +1104,9 @@
     "close": "Schließen",
     "nothingToPick": "Dieser Verlaufseintrag enthält keine Kennung, deshalb wird nur dieser eine Eintrag entfernt.",
     "link_hwid_warn": "Jeder kann eine beliebige Hardware-ID senden: Prüfe die Namen, bevor du sie wählst.",
-    "bansStay": "{n} Ban bleibt. | {n} Bans bleiben."
+    "bansStay": "{n} Ban bleibt. | {n} Bans bleiben.",
+    "busy": "Die Daten werden noch geschrieben. Versuche es gleich noch einmal.",
+    "whose": "Wessen Daten",
+    "whoseDone": "Wessen Daten entfernt wurden"
   }
 }

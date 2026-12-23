@@ -277,7 +277,7 @@
     "incomplete": "Pour l'activer, il faut une adresse et une clé.",
     "check_not_found": "Ce message n'a pas été pris en compte ou a été supprimé.",
     "changed": "Les données ont changé depuis l'aperçu. Regardez-les à nouveau.",
-    "player_online": "Cette personne est en ligne en ce moment. Réessayez quand elle sera partie.",
+    "player_online": "Cette personne est en ligne en ce moment, ou un serveur la garde encore en mémoire. Réessayez quand elle sera partie.",
     "too_many": "Trop d'entrées d'historique appartiennent à cette personne pour les lister.",
     "outcome_unknown": "La réponse s'est perdue, on ne sait donc pas si cela a marché. Rouvrez l'aperçu : si les entrées d'historique ont disparu, c'est fait.",
     "field_url": "Saisissez une adresse qui commence par https:// (http:// seulement pour cet ordinateur), sans nom d'utilisateur, requête ni #.",
@@ -1090,7 +1090,7 @@
     "continue": "Continuer",
     "back": "Retour",
     "confirmTitle": "C'est irréversible",
-    "confirmBody": "Les données ci-dessus sont supprimées définitivement de ce panneau, et le service de modération du chat reçoit l'ordre d'effacer ce qu'il détient sur ces identifiants.",
+    "confirmBody": "Les données de cette personne sont supprimées définitivement de ce panneau, et le service de modération du chat reçoit l'ordre d'effacer ce qu'il détient sur ces identifiants.",
     "staysTitle": "Ce qui reste",
     "stays": "Les sauvegardes et autres copies de la base, le fichier de log propre au programme, ce que d'autres ont écrit et qui ne fait que mentionner la personne, et les bannissements sauf si vous avez choisi de les supprimer.",
     "confirm": "Supprimer définitivement",
@@ -1104,6 +1104,9 @@
     "close": "Fermer",
     "nothingToPick": "Cette entrée d'historique ne contient aucun identifiant, seule cette entrée est donc supprimée.",
     "link_hwid_warn": "N'importe qui peut envoyer n'importe quel identifiant matériel : vérifiez les noms avant de le choisir.",
-    "bansStay": "{n} bannissement reste. | {n} bannissements restent."
+    "bansStay": "{n} bannissement reste. | {n} bannissements restent.",
+    "busy": "Les données sont encore en cours d'écriture. Réessayez dans un instant.",
+    "whose": "À qui sont les données",
+    "whoseDone": "À qui étaient les données supprimées"
   }
 }

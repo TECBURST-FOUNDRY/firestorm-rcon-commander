@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { EraseIdentity, ErasePreview } from '../api'
-import { canContinue, detectKind, failureOf, identKey, picksOf, removesAlone, selectionAfter, sensitiveKind } from './erase'
+import { canContinue, detectKind, failureOf, identKey, picksOf, removesAlone, selectionAfter, sensitiveKind, whoseOf, worthShowing } from './erase'
 
 const ident = (kind: EraseIdentity['kind'], value: string, selected = false): EraseIdentity => ({ kind, value, names: [], visits: 1, servers: [], firstSeen: null, lastSeen: null, links: [{ via: 'start' }], selected, shared: false, online: false })
 const preview = (identities: EraseIdentity[]): ErasePreview => ({ identities, online: false, counts: { sessions: 0, logLines: 0, checks: 0, bans: 0, audit: 0 }, token: 't' })
@@ -59,8 +59,31 @@ describe('failures', () => {
     expect(failureOf({ code: 'too_many' })).toBe('other')
     expect(failureOf(new Error('x'))).toBe('other')
   })
+  it('a 503 internal is "busy" (nothing was changed, try again), other 5xx are not', () => {
+    expect(failureOf({ status: 503, code: 'internal' })).toBe('busy')
+    expect(failureOf({ status: 500, code: 'internal' })).toBe('other')
+    expect(failureOf({ status: 503, code: 'outcome_unknown' })).toBe('unknown')
+  })
   it('names the kind for Sensitive', () => {
     expect(sensitiveKind('steamId')).toBe('steam')
     expect(sensitiveKind('hwid')).toBe('hwid')
+  })
+})
+
+describe('the last steps say whose data it is and leave out empty lines', () => {
+  const counts = { sessions: 0, logLines: 0, checks: 3, bans: 0, audit: 0 }
+  it('leaves out a count of 0, except the history entries', () => {
+    expect(worthShowing(counts, ['sessions', 'logLines', 'checks', 'audit'])).toEqual(['sessions', 'checks'])
+    expect(worthShowing({ ...counts, bans: 2, checks: 0 }, ['sessions', 'logLines', 'checks', 'audit', 'bans'])).toEqual(['sessions', 'bans'])
+  })
+  it('names the people and the identifiers that were picked, nothing else', () => {
+    const a = { ...ident('uuid', 'u1'), names: ['Anna', 'Annie'] }, b = { ...ident('hwid', 'h1'), names: ['Bob'] }, c = { ...ident('steamId', 's1'), names: ['Anna'] }
+    const w = whoseOf([a, b, c], new Set([identKey(a), identKey(c)]))
+    expect(w.names).toEqual(['Anna', 'Annie'])
+    expect(w.idents).toEqual([{ kind: 'uuid', value: 'u1' }, { kind: 'steamId', value: 's1' }])
+  })
+  it('falls back to the name of the history row when nothing was picked (a row without identifiers)', () => {
+    expect(whoseOf([], new Set(), 'Anna')).toEqual({ names: ['Anna'], idents: [] })
+    expect(whoseOf([], new Set())).toEqual({ names: [], idents: [] })
   })
 })

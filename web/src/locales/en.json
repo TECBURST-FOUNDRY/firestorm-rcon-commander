@@ -277,7 +277,7 @@
     "incomplete": "Switched on needs an address and a key.",
     "check_not_found": "This message was not taken in, or it has been removed.",
     "changed": "The data changed since the preview. Look at it again.",
-    "player_online": "This person is online now. Try again when they have left.",
+    "player_online": "This person is online now, or a server still holds them in memory. Try again when they have left.",
     "too_many": "Too many history entries belong to this person to list them.",
     "outcome_unknown": "The answer got lost, so it is not known whether it worked. Open the preview again: if the history entries are gone, it did.",
     "field_url": "Enter an address that starts with https:// (http:// only for this computer), without user name, query or #.",
@@ -1090,7 +1090,7 @@
     "continue": "Continue",
     "back": "Back",
     "confirmTitle": "This cannot be undone",
-    "confirmBody": "The data above is removed from this panel for good, and the chat moderation service is told to delete what it holds about these identifiers.",
+    "confirmBody": "The data of this person is removed from this panel for good, and the chat moderation service is told to delete what it holds about these identifiers.",
     "staysTitle": "What stays",
     "stays": "Backups and other copies of the database, the program's own log file, what other people wrote that only mentions the person, and the bans unless you chose to remove them.",
     "confirm": "Remove for good",
@@ -1104,6 +1104,9 @@
     "close": "Close",
     "nothingToPick": "This history entry holds no identifier, so only this one entry is removed.",
     "link_hwid_warn": "Anybody can send any hardware id: check the names before you pick it.",
-    "bansStay": "{n} ban stays. | {n} bans stay."
+    "bansStay": "{n} ban stays. | {n} bans stay.",
+    "busy": "The data is still being written. Try again in a moment.",
+    "whose": "Whose data",
+    "whoseDone": "Whose data was removed"
   }
 }

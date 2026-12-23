@@ -202,5 +202,11 @@ describe('mock removing a person', () => {
     const body = { kind: 'hwid', value: 'm0000000000000004', picks: [{ kind: 'hwid', value: 'm0000000000000004' }], bans: false, token: one.token }
     expect(await code(t.request('POST', '/players/erase', body))).toBe('changed')
     expect(await code(t.request('POST', '/players/erase', body))).toBe('ok')
+    // busy: the first removal is a 503, the same request a moment later goes through
+    const busy = await preview(t, { kind: 'hwid', value: 'm0000000000000006' })
+    const again = { kind: 'hwid', value: 'm0000000000000006', picks: [{ kind: 'hwid', value: 'm0000000000000006' }], bans: false, token: busy.token }
+    const failed = await t.request('POST', '/players/erase', again).catch((e: { status: number; code: string }) => e) as { status: number; code: string }
+    expect([failed.status, failed.code]).toEqual([503, 'internal'])
+    expect(await code(t.request('POST', '/players/erase', again))).toBe('ok')
   })
 })

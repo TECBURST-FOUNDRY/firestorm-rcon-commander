@@ -277,7 +277,7 @@
     "incomplete": "Włączenie wymaga adresu i klucza.",
     "check_not_found": "Ta wiadomość nie została przyjęta albo została usunięta.",
     "changed": "Dane zmieniły się od czasu podglądu. Zobacz je jeszcze raz.",
-    "player_online": "Ta osoba jest teraz online. Spróbuj ponownie, gdy wyjdzie.",
+    "player_online": "Ta osoba jest teraz online albo któryś serwer nadal trzyma ją w pamięci. Spróbuj ponownie, gdy wyjdzie.",
     "too_many": "Ta osoba ma zbyt wiele wpisów w historii, by je wylistować.",
     "outcome_unknown": "Odpowiedź zaginęła, więc nie wiadomo, czy się udało. Otwórz podgląd ponownie: jeśli wpisów historii już nie ma, to się udało.",
     "field_url": "Wpisz adres zaczynający się od https:// (http:// tylko dla tego komputera), bez nazwy użytkownika, zapytania i #.",
@@ -1090,7 +1090,7 @@
     "continue": "Dalej",
     "back": "Wstecz",
     "confirmTitle": "Tego nie da się cofnąć",
-    "confirmBody": "Powyższe dane zostaną z tego panelu usunięte na stałe, a usługa moderacji czatu dostanie polecenie usunięcia wszystkiego, co przechowuje o tych identyfikatorach.",
+    "confirmBody": "Dane tej osoby zostaną z tego panelu usunięte na stałe, a usługa moderacji czatu dostanie polecenie usunięcia wszystkiego, co przechowuje o tych identyfikatorach.",
     "staysTitle": "Co zostaje",
     "stays": "Kopie zapasowe i inne kopie bazy danych, własny plik logu programu, to, co napisali inni i tylko wspomnieli o tej osobie, oraz bany, chyba że wybrano ich usunięcie.",
     "confirm": "Usuń na stałe",
@@ -1104,6 +1104,9 @@
     "close": "Zamknij",
     "nothingToPick": "Ten wpis historii nie zawiera identyfikatora, więc usunięty zostanie tylko on.",
     "link_hwid_warn": "Każdy może wysłać dowolny identyfikator sprzętu: sprawdź nicki, zanim go wybierzesz.",
-    "bansStay": "{n} ban zostaje. | {n} bany zostają. | {n} banów zostaje."
+    "bansStay": "{n} ban zostaje. | {n} bany zostają. | {n} banów zostaje.",
+    "busy": "Dane są jeszcze zapisywane. Spróbuj ponownie za chwilę.",
+    "whose": "Czyje to dane",
+    "whoseDone": "Czyje dane usunięto"
   }
 }

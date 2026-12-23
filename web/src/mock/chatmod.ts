@@ -179,6 +179,7 @@ export function createChatMod(deps: ChatModDeps) {
   // ---- removing a person ----
   const erased = new Set<number>()
   let changedOnce = false
+  let busyOnce = false
   const hash = (s: string) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) } return (h >>> 0).toString(16).padStart(8, '0') }
   const idKey = (k: string, v: string) => `${k}\0${v.toLowerCase()}`
   const kinds: EraseKind[] = ['uuid', 'hwid', 'steamId']
@@ -357,6 +358,7 @@ export function createChatMod(deps: ChatModDeps) {
       deps.fresh()
       if (!Array.isArray(body?.picks)) throw bad('picks')
       const full = build({ ...body, picks: undefined })
+      if (full.identities.some((x) => x.value.toLowerCase() === 'm0000000000000006') && !busyOnce) { busyOnce = true; throw new ApiError(503, 'internal') } // Retry-After: the events are not all written yet
       if (full.identities.some((x) => x.value.toLowerCase() === 'm0000000000000003')) throw new ApiError(503, 'outcome_unknown')
       if (body.picks.length === 0 && full.identities.length > 0) throw bad('picks')
       const p = build(body)

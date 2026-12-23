@@ -277,7 +277,7 @@
     "incomplete": "Para activarla hacen falta una dirección y una clave.",
     "check_not_found": "Este mensaje no se recibió o se ha eliminado.",
     "changed": "Los datos cambiaron desde la vista previa. Míralos de nuevo.",
-    "player_online": "Esta persona está en línea ahora. Inténtalo de nuevo cuando se haya ido.",
+    "player_online": "Esta persona está en línea ahora, o un servidor todavía la tiene en memoria. Inténtalo de nuevo cuando se haya ido.",
     "too_many": "Hay demasiadas entradas del historial de esta persona para listarlas.",
     "outcome_unknown": "La respuesta se perdió, así que no se sabe si funcionó. Abre la vista previa otra vez: si las entradas del historial ya no están, funcionó.",
     "field_url": "Escribe una dirección que empiece por https:// (http:// solo para este equipo), sin nombre de usuario, consulta ni #.",
@@ -1090,7 +1090,7 @@
     "continue": "Continuar",
     "back": "Atrás",
     "confirmTitle": "No se puede deshacer",
-    "confirmBody": "Los datos de arriba se eliminan de este panel para siempre, y al servicio de moderación del chat se le ordena borrar lo que tenga sobre estos identificadores.",
+    "confirmBody": "Los datos de esta persona se eliminan de este panel para siempre, y al servicio de moderación del chat se le ordena borrar lo que tenga sobre estos identificadores.",
     "staysTitle": "Qué se queda",
     "stays": "Las copias de seguridad y otras copias de la base de datos, el archivo de registro propio del programa, lo que otras personas escribieron y solo menciona a la persona, y los baneos salvo que elijas eliminarlos.",
     "confirm": "Eliminar para siempre",
@@ -1104,6 +1104,9 @@
     "close": "Cerrar",
     "nothingToPick": "Esta entrada del historial no tiene ningún identificador, así que solo se elimina esta entrada.",
     "link_hwid_warn": "Cualquiera puede enviar cualquier ID de hardware: revisa los nombres antes de elegirlo.",
-    "bansStay": "{n} baneo se queda. | {n} baneos se quedan."
+    "bansStay": "{n} baneo se queda. | {n} baneos se quedan.",
+    "busy": "Los datos todavía se están escribiendo. Inténtalo de nuevo en un momento.",
+    "whose": "De quién son los datos",
+    "whoseDone": "De quién eran los datos eliminados"
   }
 }

@@ -4,6 +4,7 @@
 // Pure rules of "Remove player data" (unit tested): which kind a typed value is, the selection of identities, when the
 // button may be pressed and what an error of the removal means.
 import type { EraseIdentity, EraseKind, ErasePreview } from '../api'
+import { errorMessage, t } from '../i18n'
 
 export const ERASE_KINDS: readonly EraseKind[] = ['steamId', 'uuid', 'hwid']
 
@@ -41,12 +42,34 @@ export function canContinue(s: { picked: number; counting: boolean; countedFor: 
 /** A history row that holds no identifier at all is removed alone: nothing to pick, an empty `picks`. */
 export const removesAlone = (p: ErasePreview) => p.identities.length === 0
 
-export type EraseFailure = 'changed' | 'online' | 'unknown' | 'other'
-/** What the page does with a failed removal: look again (changed), say the person is online, say it is not known if it went through. */
+export type EraseFailure = 'changed' | 'online' | 'busy' | 'unknown' | 'other'
+/**
+ * A 503 `internal` with `Retry-After`: the events the servers reported are not all written yet, nothing was changed, and a
+ * moment later it works. The database that does not answer is the same answer; it is also nothing changed and also "try again".
+ */
+export const isBusy = (e: unknown) => (e as { status?: number })?.status === 503 && (e as { code?: string })?.code === 'internal'
+/** What the page does with a failed removal: look again (changed), say the person is online, say it is busy, say it is not known if it went through. */
 export function failureOf(e: unknown): EraseFailure {
   const code = (e as { code?: string })?.code
-  return code === 'changed' ? 'changed' : code === 'player_online' ? 'online' : code === 'outcome_unknown' ? 'unknown' : 'other'
+  return code === 'changed' ? 'changed' : code === 'player_online' ? 'online' : isBusy(e) ? 'busy' : code === 'outcome_unknown' ? 'unknown' : 'other'
 }
+/** The sentence for an error of the two erase routes: the generic one, except for the busy answer. */
+export const eraseErrorMessage = (e: unknown) => (isBusy(e) ? t('erase.busy') : errorMessage(e))
 
 /** The kind in the vocabulary of `Sensitive`. */
 export const sensitiveKind = (k: EraseKind) => (k === 'steamId' ? 'steam' : k)
+
+export type EraseCountKey = 'sessions' | 'logLines' | 'checks' | 'audit' | 'bans'
+/**
+ * The count lines of the last steps that say something: a zero is left out ("0 bans stay", "0 chat message checks" tell
+ * nobody anything), except the history entries, where 0 says that the person was never in the history.
+ */
+export const worthShowing = (counts: Readonly<Record<EraseCountKey, number>>, keys: readonly EraseCountKey[]) => keys.filter((k) => k === 'sessions' || counts[k] > 0)
+
+/** Whose data it is: the names of the picked identities (or of the one history row) and the picked identifiers. */
+export interface EraseWhose { names: string[]; idents: { kind: EraseKind; value: string }[] }
+export function whoseOf(identities: readonly EraseIdentity[], selected: ReadonlySet<string>, fallbackName = ''): EraseWhose {
+  const picked = identities.filter((i) => selected.has(identKey(i)))
+  const names = [...new Set(picked.flatMap((i) => i.names))]
+  return { names: names.length ? names : fallbackName ? [fallbackName] : [], idents: picked.map((i) => ({ kind: i.kind, value: i.value })) }
+}

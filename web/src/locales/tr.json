@@ -277,7 +277,7 @@
     "incomplete": "Açmak için bir adres ve bir anahtar gerekir.",
     "check_not_found": "Bu mesaj alınmadı veya kaldırıldı.",
     "changed": "Veriler önizlemeden sonra değişti. Yeniden bakın.",
-    "player_online": "Bu kişi şu an çevrimiçi. Çıkınca tekrar deneyin.",
+    "player_online": "Bu kişi şu an çevrimiçi ya da bir sunucu onu hâlâ bellekte tutuyor. Çıkınca tekrar deneyin.",
     "too_many": "Bu kişiye ait çok fazla geçmiş kaydı var, listelenemiyor.",
     "outcome_unknown": "Yanıt kayboldu, bu yüzden işe yarayıp yaramadığı bilinmiyor. Önizlemeyi yeniden açın: geçmiş kayıtları gittiyse işe yaramıştır.",
     "field_url": "https:// ile başlayan bir adres girin (http:// yalnızca bu bilgisayar için), kullanıcı adı, sorgu veya # olmadan.",
@@ -1090,7 +1090,7 @@
     "continue": "Devam",
     "back": "Geri",
     "confirmTitle": "Bu geri alınamaz",
-    "confirmBody": "Yukarıdaki veriler bu panelden kalıcı olarak kaldırılır ve sohbet moderasyonu hizmetine bu tanımlayıcılarla ilgili tuttuğu her şeyi silmesi söylenir.",
+    "confirmBody": "Bu kişinin verileri bu panelden kalıcı olarak kaldırılır ve sohbet moderasyonu hizmetine bu tanımlayıcılarla ilgili tuttuğu her şeyi silmesi söylenir.",
     "staysTitle": "Ne kalır",
     "stays": "Veritabanının yedekleri ve diğer kopyaları, programın kendi günlük dosyası, başkalarının yazdığı ve kişiden yalnızca söz eden metinler ve, kaldırmayı seçmediyseniz, banlar.",
     "confirm": "Kalıcı olarak kaldır",
@@ -1104,6 +1104,9 @@
     "close": "Kapat",
     "nothingToPick": "Bu geçmiş kaydında tanımlayıcı yok, bu yüzden yalnızca bu kayıt kaldırılır.",
     "link_hwid_warn": "Herkes istediği donanım kimliğini gönderebilir: seçmeden önce adları kontrol edin.",
-    "bansStay": "{n} ban kalır. | {n} ban kalır."
+    "bansStay": "{n} ban kalır. | {n} ban kalır.",
+    "busy": "Veriler hâlâ yazılıyor. Biraz sonra tekrar deneyin.",
+    "whose": "Kimin verileri",
+    "whoseDone": "Kimin verileri kaldırıldı"
   }
 }

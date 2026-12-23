@@ -277,7 +277,7 @@
     "incomplete": "Para ativar, é preciso um endereço e uma chave.",
     "check_not_found": "Esta mensagem não foi recebida ou já foi removida.",
     "changed": "Os dados mudaram desde a prévia. Veja de novo.",
-    "player_online": "Esta pessoa está online agora. Tente de novo quando ela sair.",
+    "player_online": "Esta pessoa está online agora, ou um servidor ainda a mantém na memória. Tente de novo quando ela sair.",
     "too_many": "Há entradas demais no histórico desta pessoa para listá-las.",
     "outcome_unknown": "A resposta se perdeu, então não se sabe se funcionou. Abra a prévia de novo: se as entradas do histórico sumiram, funcionou.",
     "field_url": "Digite um endereço que comece com https:// (http:// só para este computador), sem nome de usuário, consulta ou #.",
@@ -1090,7 +1090,7 @@
     "continue": "Continuar",
     "back": "Voltar",
     "confirmTitle": "Isto não pode ser desfeito",
-    "confirmBody": "Os dados acima são removidos deste painel de vez, e o serviço de moderação do chat é avisado para excluir o que guarda sobre estes identificadores.",
+    "confirmBody": "Os dados desta pessoa são removidos deste painel de vez, e o serviço de moderação do chat é avisado para excluir o que guarda sobre estes identificadores.",
     "staysTitle": "O que fica",
     "stays": "Backups e outras cópias do banco de dados, o arquivo de log do próprio programa, o que outras pessoas escreveram e só menciona a pessoa, e os banimentos, a menos que você tenha escolhido removê-los.",
     "confirm": "Remover de vez",
@@ -1104,6 +1104,9 @@
     "close": "Fechar",
     "nothingToPick": "Esta entrada do histórico não tem identificador, então só ela é removida.",
     "link_hwid_warn": "Qualquer um pode enviar qualquer ID de hardware: confira os nomes antes de escolher.",
-    "bansStay": "{n} banimento fica. | {n} banimentos ficam."
+    "bansStay": "{n} banimento fica. | {n} banimentos ficam.",
+    "busy": "Os dados ainda estão sendo gravados. Tente de novo em instantes.",
+    "whose": "De quem são os dados",
+    "whoseDone": "De quem eram os dados removidos"
   }
 }
