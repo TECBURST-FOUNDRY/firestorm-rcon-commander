@@ -252,6 +252,51 @@ func TestCopyKeepsKeyChecksCleansTextAndKeepsIds(t *testing.T) {
 	}
 }
 
+// The chat moderation tables go over with their ids: a deletion keeps its number, the next one comes after it, and the
+// rows of the other three tables arrive as they were. Runs on PostgreSQL only (it needs a target).
+func TestCopyCarriesTheChatModerationTables(t *testing.T) {
+	if !storetest.OnPostgres() {
+		t.Skip("PostgreSQL only")
+	}
+	dir := t.TempDir()
+	src, err := store.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`INSERT INTO chat_checks(id,server_id,ts,channel,state,request) VALUES('c1','s1','2026-01-01T00:00:00Z','all','ready','{}')`,
+		`INSERT INTO chat_check_authors(check_id,author,author_key) VALUES('c1',1,'k_aa'),('c1',2,'k_bb')`,
+		`INSERT INTO chat_sources(server_id,source) VALUES('s1','src')`,
+		`INSERT INTO chat_deletions(kind,payload,created_at) VALUES('check','a','t'),('check','b','t'),('check','c','t')`,
+		`DELETE FROM chat_deletions WHERE payload='c'`,
+	} {
+		if _, err := src.DB.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	src.Close()
+	target := t.TempDir()
+	if _, err := storetest.Open(target); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := copySQLiteToPostgres(dir, storetest.DatabaseURL(target), &out); err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	dst, _ := storetest.Open(target)
+	defer dst.Close()
+	var checks, authors, deletions int
+	dst.DB.QueryRow(`SELECT COUNT(*) FROM chat_checks`).Scan(&checks)
+	dst.DB.QueryRow(`SELECT COUNT(*) FROM chat_check_authors`).Scan(&authors)
+	dst.DB.QueryRow(`SELECT COUNT(*) FROM chat_deletions`).Scan(&deletions)
+	if checks != 1 || authors != 2 || deletions != 2 {
+		t.Fatalf("copied %d checks, %d authors, %d deletions", checks, authors, deletions)
+	}
+	if id, err := store.InsertID(dst.DB, `INSERT INTO chat_deletions(kind,payload,created_at) VALUES('check','n','t')`); err != nil || id != 4 {
+		t.Fatalf("an id SQLite gave away was reused: %d %v", id, err)
+	}
+}
+
 // Review 1, M5: the URL is not left in the environment that update commands and systemctl inherit.
 func TestTheDatabaseURLIsRemovedFromTheEnvironmentAfterItWasRead(t *testing.T) {
 	t.Setenv("PANEL_DATABASE_URL", "postgres://u:s3cr3t@h/d")

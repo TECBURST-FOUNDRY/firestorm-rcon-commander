@@ -13,7 +13,7 @@ import (
 // Migration 11 on a populated version-10 database: what exists is owned by the UI, nothing is lost.
 func TestMigration11MarksExistingObjectsAsUIOwned(t *testing.T) {
 	t.Parallel()
-	if len(migrations) != 12 {
+	if len(migrations) != 12 { // the first twelve; later ones are in laterMigrations
 		t.Fatalf("%d migrations", len(migrations))
 	}
 	path := filepath.Join(t.TempDir(), "panel.db")

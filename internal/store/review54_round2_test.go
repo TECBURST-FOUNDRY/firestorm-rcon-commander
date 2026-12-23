@@ -51,7 +51,7 @@ func TestR2Migration10OnAPopulatedVersion9Database(t *testing.T) {
 	s.DB.QueryRow(`SELECT COUNT(*) FROM auth_sessions`).Scan(&n)
 	s.DB.QueryRow(`SELECT last_step FROM totp`).Scan(&last)
 	t.Logf("version %d; h1 fresh_at=%q reauth_at=%q stage=%q sid=%q method=%q; sessions %d; totp last_step %d", v, fresh, reauth, stage, sid, method, n, last)
-	if v != len(migrations) || fresh != "2026-12-20T10:00:00Z" || reauth != "" || stage != "full" || n != 2 || last != 123 {
+	if v != migrationCount() || fresh != "2026-12-20T10:00:00Z" || reauth != "" || stage != "full" || n != 2 || last != 123 {
 		t.Error("migration 10 changed data")
 	}
 	// reopening is a no-op

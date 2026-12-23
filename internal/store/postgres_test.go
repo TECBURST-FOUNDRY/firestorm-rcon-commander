@@ -260,7 +260,7 @@ func TestNocaseColumnsCompareCaseInsensitively(t *testing.T) {
 func TestPostgresMigrationIsRecordedAsTheBaseline(t *testing.T) {
 	st := openPG(t)
 	var v, n int
-	if err := st.DB.QueryRow(`SELECT MAX(version), COUNT(*) FROM schema_version`).Scan(&v, &n); err != nil || v != 12 || n != 1 {
+	if err := st.DB.QueryRow(`SELECT MAX(version), COUNT(*) FROM schema_version`).Scan(&v, &n); err != nil || v != 13 || n != 2 {
 		t.Fatalf("version %d, rows %d, %v", v, n, err)
 	}
 	if !st.Postgres() {

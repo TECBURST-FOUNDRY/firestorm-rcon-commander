@@ -231,7 +231,7 @@ func TestMigrationsToTheCurrentVersion(t *testing.T) {
 		if err := s.DB.QueryRow(`SELECT COUNT(*) FROM retired_servers`).Scan(&rt); err != nil {
 			t.Fatal(err)
 		}
-		if v != len(migrations) || withSources != 0 {
+		if v != migrationCount() || withSources != 0 {
 			t.Fatalf("version %d, bans with sources %d", v, withSources)
 		}
 		fi, err := os.Stat(path + ".pre-rbac")
@@ -241,10 +241,9 @@ func TestMigrationsToTheCurrentVersion(t *testing.T) {
 	}
 	t.Run("v2", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "panel.db")
-		saved := migrations
-		migrations = migrations[:2]
+		restore := limitMigrations(2)
 		s, err := OpenFile(path)
-		migrations = saved
+		restore()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -259,10 +258,9 @@ func TestMigrationsToTheCurrentVersion(t *testing.T) {
 // (their creator is unknown); used and already revoked ones stay as they were.
 func TestMigration5RevokesPendingInvites(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "panel.db")
-	saved := migrations
-	migrations = migrations[:4]
+	restore := limitMigrations(4)
 	s, err := OpenFile(path)
-	migrations = saved
+	restore()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,10 +290,9 @@ func TestMigration5RevokesPendingInvites(t *testing.T) {
 // with stored groups counts as granted, one with neither as waiting; local accounts are not touched.
 func TestMigration8BackfillsEverGranted(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "panel.db")
-	saved := migrations
-	migrations = saved[:7]
+	restore := limitMigrations(7)
 	s, err := OpenFile(path)
-	migrations = saved
+	restore()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -379,4 +376,12 @@ func TestMigration9OnAPopulatedVersion8Database(t *testing.T) {
 			t.Errorf("table %s: %v", tbl, err)
 		}
 	}
+}
+
+// limitMigrations makes the first n migrations the only ones, as a database of an older program has them (the later
+// ones go with the rest); the returned function puts them back.
+func limitMigrations(n int) (restore func()) {
+	saved, later := migrations, laterMigrations
+	migrations, laterMigrations = saved[:n], nil
+	return func() { migrations, laterMigrations = saved, later }
 }

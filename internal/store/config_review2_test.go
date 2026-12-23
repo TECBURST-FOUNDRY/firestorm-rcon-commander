@@ -47,7 +47,7 @@ func TestMigration12OnPopulatedV11(t *testing.T) {
 	st.DB.QueryRow(`SELECT COUNT(*) FROM player_sessions`).Scan(&n)
 	st.DB.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='player_sessions_left'`).Scan(&idx)
 	t.Logf("version=%d rows=%d index=%d", v, n, idx)
-	if v != 12 || n != 5000 || idx != 1 {
+	if v != migrationCount() || n != 5000 || idx != 1 {
 		t.Fatal("migration 12 failed")
 	}
 	// a second open does not run it again
