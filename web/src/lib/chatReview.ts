@@ -3,7 +3,7 @@
 
 // Pure rules of the chat moderation screens (unit tested): what may be shown before a decision, how the lists grow, the
 // words for states and test results.
-import type { ChatMessage, ChatReviewItem, ChatReviewView, ChatServiceState, ChatTestResult, ChatVerdict, ChatScore } from '../api'
+import type { ChatMessage, ChatModerationInput, ChatReviewItem, ChatReviewView, ChatServiceState, ChatTestResult, ChatVerdict, ChatScore } from '../api'
 
 /** The four decisions, in the order of the buttons. */
 export const VERDICTS: readonly ChatVerdict[] = ['abuse', 'spam', 'neither', 'unsure']
@@ -81,10 +81,11 @@ export function testKey(r: ChatTestResult): string {
 /** Does the test result count as working (a green line)? */
 export const testWorks = (r: ChatTestResult) => r.ok && r.error !== 'other_client'
 
-/** What the settings form may send: the key only when one was typed (an empty field keeps the stored key; "" would delete it). */
-export function settingsBody(f: { enabled: boolean; url: string; key: string }): { enabled: boolean; url: string; key?: string } {
-  const body: { enabled: boolean; url: string; key?: string } = { enabled: f.enabled, url: f.url.trim() }
+/** What the settings form may send: the key only when one was typed (an empty field keeps the stored key; "" would delete it); `newService` only after the person said the address is another service. */
+export function settingsBody(f: { enabled: boolean; url: string; key: string }, newService = false): ChatModerationInput {
+  const body: ChatModerationInput = { enabled: f.enabled, url: f.url.trim() }
   if (f.key !== '') body.key = f.key
+  if (newService) body.newService = true
   return body
 }
 /** The body of the test: nothing typed means the stored settings are tested. */

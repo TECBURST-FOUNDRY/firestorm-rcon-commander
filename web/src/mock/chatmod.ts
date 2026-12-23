@@ -9,9 +9,12 @@
 //                           unexpected_answer, no_connection, context_not_ready)
 //   key "wrong"             the test (and a saved key) says unauthorized
 //   the first ~25 seconds   two deletions are outstanding: clearing the address or the key, or another origin, is deletions_pending
+//   another origin       service_in_use (the old service holds messages): save again with newService, which the page asks for
+//   switched off, then a decision on the message the service never answered (view "More messages", the last one): off
 // Cases in "Remove player data" (type the value as hardware id): m0000000000000002 -> too_many on the preview,
 //   m0000000000000003 -> outcome_unknown on the removal, m0000000000000004 -> changed on the first removal,
-//   m0000000000000005 -> an identity that is shared (more than 100 sessions).
+//   m0000000000000005 -> an identity that is shared (more than 100 sessions), m0000000000000006 -> the first removal is busy
+//   (503 with Retry-After, the events are not written yet); a person who is online is player_online.
 import { ApiError } from '../api/transport'
 import type {
   Ban, ChatModerationSettings, ChatResult, ChatReviewItem, ChatServiceState, ChatTestError, ChatVerdict, EraseCounts, EraseIdentity, EraseKind, ErasePreview, Session,
@@ -55,6 +58,7 @@ const SEEDS: Seed[] = [
   { server: 1, ago: 95, channel: 'all', flagged: false, review: 'borderline', abuse: 0.44, spam: 0.01, language: 'en', messages: [line(2, 'nice try, rookie', 0, true), line(3, 'thanks I guess', 5)] },
   { server: 0, ago: 130, channel: 'team', flagged: false, review: 'sample', abuse: 0.02, spam: 0.01, language: 'en', messages: [line(4, 'sniper on the hill', 0, true), line(5, 'on it', 3)] },
   { server: 2, ago: 160, channel: 'all', flagged: false, review: 'sample', abuse: 0.03, spam: 0.2, language: 'de', messages: [line(6, 'Treffen wir uns um acht im Teamspeak?', 0, true)] },
+  { server: 2, ago: 230, channel: 'all', flagged: false, review: '', abuse: 0, spam: 0, language: 'en', state: 'failed', messages: [line(5, 'anyone seen the new patch notes?', 0, true)] },
   { server: 3, ago: 200, channel: 'all', flagged: false, review: '', abuse: 0.01, spam: 0.01, language: 'en', state: 'ready', messages: [line(1, 'gg everyone', 0, true)] },
   { server: 1, ago: 260, channel: 'all', flagged: true, review: 'flagged', abuse: 0.9, spam: 0.0, language: 'en', verdict: 'abuse', messages: [line(3, 'you play like a potato, quit', 0, true), line(2, 'ok', 4)] },
   { server: 2, ago: 300, channel: 'all', flagged: true, review: 'flagged', abuse: 0.55, spam: 0.0, language: 'en', verdict: 'neither', messages: [line(4, 'I will destroy your barracks', 0, true), line(5, 'bring it', 5)] },
@@ -71,7 +75,9 @@ export function createChatMod(deps: ChatModDeps) {
   const uuid = () => `${(0x7000 + nextId++).toString(16).padStart(8, '0')}-0c3a-4b1e-9d2f-${(now % 0xffffffffff).toString(16).padStart(12, '0')}`
 
   const settings = { enabled: true, url: MOCK_URL, keySet: true, client: 'club-eu', since: iso(now - 3 * 3600000) }
-  const refused = [{ at: iso(now - 26 * MIN), status: 422, code: 'bad_request' }]
+  let refused = [{ at: iso(now - 26 * MIN), status: 422, code: 'bad_request' }]
+  // the old service holds messages that were sent to it, until the address was saved as another service
+  let holdsOld = true
   let pendingUntil = now + 25000
   const pending = () => (Date.now() < pendingUntil ? 2 : 0)
   // for the browser checks and tests: the outstanding deletions are delivered (mock mode only)
@@ -255,14 +261,17 @@ export function createChatMod(deps: ChatModDeps) {
       if (typeof body.url !== 'string' || !validUrl(body.url)) throw bad('url')
       if (body.key !== undefined && (typeof body.key !== 'string' || !/^[\x21-\x7e]{0,512}$/.test(body.key))) throw bad('key')
       const url = body.url.replace(/\/+$/, '')
+      if (body.newService !== undefined && typeof body.newService !== 'boolean') throw bad('newService')
       const changedUrl = url !== settings.url
-      if (body.key !== undefined || changedUrl) deps.fresh()
+      deps.fresh() // every save, also one that only changes the switch
       const keyAfter = body.key === undefined ? settings.keySet : body.key !== ''
       if (body.enabled && (!url || !keyAfter)) throw new ApiError(409, 'incomplete')
       const moved = !!url && originOf(url) !== originOf(settings.url)
       if (moved && !body.key) throw new ApiError(409, 'key_needed')
       const confirms = serviceState() === 'other_client'
       if (pending() > 0 && (!url || body.key === '' || moved || confirms)) throw new ApiError(409, 'deletions_pending')
+      if (moved && holdsOld && body.newService !== true) throw new ApiError(409, 'service_in_use')
+      if (moved && body.newService === true) holdsOld = false
       const detail = [`enabled=${body.enabled}`, `host=${hostOf(url)}`, body.key === undefined ? '' : `key=${body.key === '' ? 'removed' : settings.keySet ? 'replaced' : 'set'}`].filter(Boolean).join(' ')
       settings.enabled = body.enabled; settings.url = url
       if (body.key !== undefined) { storedKey = body.key; settings.keySet = body.key !== '' }
@@ -282,6 +291,13 @@ export function createChatMod(deps: ChatModDeps) {
     }
     if (path === '/chat-moderation/resend' && method === 'POST') {
       needSettings()
+      if (body?.refused === true) {
+        if (body.since !== undefined) throw bad('since')
+        const n = refused.length
+        refused = []
+        deps.audit('chat_moderation.resend', '', `count=${n} refused=true`)
+        return { count: n }
+      }
       const t = Date.parse(String(body?.since ?? ''))
       if (!body?.since || Number.isNaN(t)) throw bad('since')
       resent.push({ at: Date.now(), since: String(body.since) })
@@ -324,6 +340,7 @@ export function createChatMod(deps: ChatModDeps) {
       const id = decodeURIComponent(m[2]!)
       const it = items.find((i) => i.id === id && i.serverId === sid)
       if (!it) throw new ApiError(404, 'check_not_found')
+      if (it.state === 'failed' && !settings.enabled) throw new ApiError(409, 'off')
       it.verdict = body.verdict; it.verdictBy = meName; it.verdictAt = iso(); it.verdictState = it.state === 'scored' ? 'sent' : 'queued'
       if (it.state === 'failed') it.state = 'ready'
       deps.audit('chat.review', it.id, body.verdict)

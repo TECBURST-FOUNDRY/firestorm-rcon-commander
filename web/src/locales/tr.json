@@ -284,7 +284,10 @@
     "field_key": "Anahtar yalnızca boşluksuz yazdırılabilir karakterler içerebilir, en fazla 512.",
     "field_since": "Geçerli bir tarih ve saat seçin.",
     "field_value": "Yazdığınız değeri kontrol edin.",
-    "field_picks": "En az bir kimlik seçin."
+    "field_picks": "En az bir kimlik seçin.",
+    "service_in_use": "Eski hizmette, ona gönderilmiş mesajlar ve kararlar hâlâ duruyor. Devam etmek için yeni adresin başka bir hizmet olduğunu onaylayın.",
+    "off": "Sohbet moderasyonu kapalı ve hizmet bu mesaja hiç yanıt vermedi, bu yüzden bir karar asla gönderilmez. Önce sohbet moderasyonunu açın.",
+    "forbidden_token": "Bu ayarları yalnızca oturum açmış bir kişi değiştirebilir, bir API belirteci değiştiremez."
   },
   "find": {
     "truncated": "Eşleşen {total} ziyaretin en yeni {shown} tanesindeki kişiler gösteriliyor. Eskileri görmek için aramayı daraltın.",
@@ -1025,7 +1028,7 @@
     "deletionsTitle": "Hizmetteki silmeler",
     "deletionsPending": "{n} silme hâlâ hizmete ulaşmalı. | {n} silme hâlâ hizmete ulaşmalı.",
     "deletionsNone": "Bekleyen silme yok.",
-    "deletionsRefused": "Hizmet bu silmeleri kesin olarak reddetti. Kişi başka yolla kaldırılana kadar burada kalırlar.",
+    "deletionsRefused": "Hizmet bu oyuncuların verilerini silmeyi reddetti, bu yüzden veriler hâlâ onda duruyor. Silmeleri yeniden gönderebilirsiniz.",
     "refusedRow": "{time}: durum {status}, {code}",
     "resendTitle": "Yedekten sonra silmeleri yeniden gönder",
     "resendHint": "Hizmet bir yedekten geri yüklendiyse, o yedekten sonra iletilen silmeler orada kaybolmuştur. Yedeğin saatini girin: o zamandan beri iletilen her silme yeniden gönderilir.",
@@ -1040,7 +1043,10 @@
     "discardConfirmTitle": "Karar verilmemiş tüm mesajlar atılsın mı?",
     "discardConfirmBody": "Karar verilmemiş her mesaj burada kaldırılır ve hizmette silinir. Bu geri alınamaz. Karar verilen mesajlar kalır.",
     "discardConfirm": "At",
-    "discardDone": "{n} mesaj atıldı. | {n} mesaj atıldı."
+    "discardDone": "{n} mesaj atıldı. | {n} mesaj atıldı.",
+    "newServiceTitle": "Bu başka bir hizmet mi?",
+    "newServiceBody": "Adres, öncekinden farklı bir hizmete ait. Eski hizmet, kendisine daha önce gönderilenleri saklar: yanıtladığı mesajları ve giden kararları, yazarlarının kalıcı takma adlarıyla birlikte. Bu program onları artık orada silemez. Bundan sonra kararlar ve silmeler yalnızca yeni hizmete gider. Biri kaldırılmayı isterse eski hizmetin işletmecisine kendiniz başvurun.",
+    "newServiceConfirm": "Evet, yeni hizmeti kaydet"
   },
   "erase": {
     "title": "Oyuncu verilerini kaldır",

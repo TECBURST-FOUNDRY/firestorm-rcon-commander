@@ -284,7 +284,10 @@
     "field_key": "A chave só pode ter caracteres imprimíveis, sem espaços, no máximo 512.",
     "field_since": "Escolha uma data e hora válidas.",
     "field_value": "Confira o valor digitado.",
-    "field_picks": "Escolha pelo menos uma identidade."
+    "field_picks": "Escolha pelo menos uma identidade.",
+    "service_in_use": "O serviço antigo ainda guarda mensagens e decisões que foram enviadas a ele. Confirme que o novo endereço é outro serviço para continuar.",
+    "off": "A moderação do chat está desligada e o serviço nunca respondeu a esta mensagem, então uma decisão nunca seria enviada. Ligue primeiro a moderação do chat.",
+    "forbidden_token": "Só uma pessoa conectada pode alterar estas configurações, não um token de API."
   },
   "find": {
     "truncated": "Mostrando pessoas das {shown} visitas mais recentes, de {total} correspondentes. Refine a busca para ver as mais antigas.",
@@ -1025,7 +1028,7 @@
     "deletionsTitle": "Exclusões no serviço",
     "deletionsPending": "{n} exclusão ainda precisa chegar ao serviço. | {n} exclusões ainda precisam chegar ao serviço.",
     "deletionsNone": "Nenhuma exclusão esperando.",
-    "deletionsRefused": "O serviço recusou estas exclusões em definitivo. Elas ficam aqui até a pessoa ser removida de outro jeito.",
+    "deletionsRefused": "O serviço se recusou a excluir os dados destes jogadores, então ainda os guarda. Você pode enviar as exclusões de novo.",
     "refusedRow": "{time}: status {status}, {code}",
     "resendTitle": "Reenviar exclusões após um backup",
     "resendHint": "Se o serviço foi restaurado de um backup, as exclusões feitas depois desse backup se perderam lá. Informe a hora do backup: toda exclusão entregue desde então é enviada de novo.",
@@ -1040,7 +1043,10 @@
     "discardConfirmTitle": "Descartar todas as mensagens sem decisão?",
     "discardConfirmBody": "Toda mensagem sem decisão é removida aqui e excluída no serviço. Isso não pode ser desfeito. As mensagens decididas ficam.",
     "discardConfirm": "Descartar",
-    "discardDone": "{n} mensagem descartada. | {n} mensagens descartadas."
+    "discardDone": "{n} mensagem descartada. | {n} mensagens descartadas.",
+    "newServiceTitle": "É outro serviço?",
+    "newServiceBody": "O endereço pertence a um serviço diferente do anterior. O serviço antigo guarda o que já foi enviado a ele: as mensagens que respondeu e as decisões que saíram, com os pseudônimos permanentes de quem as escreveu. Este programa não pode mais excluí-los lá. A partir de agora, decisões e exclusões vão só para o serviço novo. Se alguém pedir para ser removido, fale você mesmo com o operador do serviço antigo.",
+    "newServiceConfirm": "Sim, salvar o serviço novo"
   },
   "erase": {
     "title": "Remover dados do jogador",

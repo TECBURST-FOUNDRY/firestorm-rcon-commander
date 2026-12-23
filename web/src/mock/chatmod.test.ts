@@ -62,6 +62,16 @@ describe('mock chat review list', () => {
     // changing it again is allowed
     expect((await t.request<ChatReviewItem>('PUT', `/servers/${first.serverId}/chat-reviews/${first.id}`, { verdict: 'abuse' })).verdict).toBe('abuse')
   })
+  it('refuses a verdict on a message the service never answered while the feature is off', async () => {
+    const t = await as('admin')
+    const failed = (await list(t, '?view=other')).items.find((i) => i.state === 'failed')!
+    expect(failed).toBeTruthy()
+    ;(globalThis as { __mockDeliverDeletions?: () => void }).__mockDeliverDeletions?.()
+    await t.request('PUT', '/chat-moderation', { enabled: false, url: 'https://moderation.example.org/api' })
+    expect(await code(t.request('PUT', `/servers/${failed.serverId}/chat-reviews/${failed.id}`, { verdict: 'spam' }))).toBe('off')
+    await t.request('PUT', '/chat-moderation', { enabled: true, url: 'https://moderation.example.org/api' })
+    expect((await t.request<ChatReviewItem>('PUT', `/servers/${failed.serverId}/chat-reviews/${failed.id}`, { verdict: 'spam' })).state).toBe('ready')
+  })
   it('refuses a verdict that is no verdict, and a check that was not taken in', async () => {
     const t = await as('admin')
     const first = (await list(t)).items[0]!
@@ -92,8 +102,14 @@ describe('mock chat moderation settings', () => {
     expect(await code(save(t, { enabled: true }))).toBe('bad_request:url')
     expect(await code(save(t, { enabled: true, url: 'https://new-host.example/', key: 'abc' }))).toBe('deletions_pending')
     ;(globalThis as { __mockDeliverDeletions?: () => void }).__mockDeliverDeletions?.()
-    const ok = await save(t, { enabled: true, url: 'https://new-host.example/', key: 'abc' })
+    // the old service holds messages: the move needs the word that it is another service
+    expect(await code(save(t, { enabled: true, url: 'https://new-host.example/', key: 'abc' }))).toBe('service_in_use')
+    const ok = await save(t, { enabled: true, url: 'https://new-host.example/', key: 'abc', newService: true })
     expect(ok.url).toBe('https://new-host.example')
+  })
+  it('lets an address change on that does not move to another origin without the word', async () => {
+    const t = await as('admin')
+    expect((await save(t, { enabled: true, url: 'https://moderation.example.org/other-path' })).url).toBe('https://moderation.example.org/other-path')
   })
   it('keeps outstanding deletions from being cut off', async () => {
     const t = await as('admin')
@@ -120,6 +136,10 @@ describe('mock chat moderation settings', () => {
     const t = await as('admin')
     expect(await t.request('POST', '/chat-moderation/resend', { since: new Date(Date.now() - 86400000).toISOString() })).toEqual({ count: 2 })
     expect(await code(t.request('POST', '/chat-moderation/resend', { since: 'yesterday' }))).toBe('bad_request:since')
+    // the refused deletions go out again; both words, or none, is a bad request
+    expect(await code(t.request('POST', '/chat-moderation/resend', { refused: true, since: new Date().toISOString() }))).toBe('bad_request:since')
+    expect(await t.request('POST', '/chat-moderation/resend', { refused: true })).toEqual({ count: 1 })
+    expect((await t.request<ChatModerationSettings>('GET', '/chat-moderation')).deletions.refused).toEqual([])
     const before = await list(t)
     const gone = await t.request<{ count: number }>('POST', '/chat-moderation/discard', {})
     expect(gone.count).toBeGreaterThanOrEqual(before.total)

@@ -258,7 +258,7 @@ export const ERROR_CODES = [
   'invalid_code', 'two_factor_expired', 'two_factor_required', 'reauth_required', 'totp_active', 'no_public_url', 'no_passkey', 'too_many_passkeys', 'invalid_passkey', 'passkey_exists', 'no_second_factor', 'reauth_method', 'second_factor_locked', 'token_role', 'too_many_tokens', 'conflict',
   'managed_by_config', 'config_invalid', 'config_readonly', 'config_none',
   'user_taken', 'user_disabled', 'provider_user', 'provider_id_taken', 'provider_name_taken', 'issuer_locked', 'public_url_required', 'role_name_taken', 'role_in_use', 'lockout', 'role_builtin', 'invite_invalid', 'invalid_setup_code',
-  'key_needed', 'deletions_pending', 'incomplete', 'check_not_found', 'changed', 'player_online', 'too_many', 'outcome_unknown',
+  'key_needed', 'deletions_pending', 'service_in_use', 'incomplete', 'off', 'check_not_found', 'changed', 'player_online', 'too_many', 'outcome_unknown',
 ] as const
 export type ErrorCode = (typeof ERROR_CODES)[number]
 
@@ -518,7 +518,7 @@ export interface ChatModerationSettings {
   open: number
   deletions: { pending: number; refused: { at: string; status: number; code: string }[] }
 }
-export interface ChatModerationInput { enabled: boolean; url: string; key?: string }
+export interface ChatModerationInput { enabled: boolean; url: string; key?: string; /** the new address is another service than the one that holds messages (`409 service_in_use`) */ newService?: boolean }
 export type ChatTestError = 'unauthorized' | 'wrong_address' | 'no_connection' | 'timeout' | 'rate_limited' | 'service_error' | 'unexpected_answer' | 'context_not_ready' | 'other_client'
 export interface ChatTestResult { ok: boolean; contextReady: boolean; error?: ChatTestError }
 

@@ -284,7 +284,10 @@
     "field_key": "La clé ne peut contenir que des caractères imprimables sans espaces, 512 au plus.",
     "field_since": "Choisissez une date et une heure valides.",
     "field_value": "Vérifiez la valeur saisie.",
-    "field_picks": "Choisissez au moins un identifiant."
+    "field_picks": "Choisissez au moins un identifiant.",
+    "service_in_use": "L'ancien service détient encore des messages et des décisions qui lui ont été envoyés. Confirmez que la nouvelle adresse est un autre service pour continuer.",
+    "off": "La modération du chat est désactivée et le service n'a jamais répondu pour ce message : une décision ne serait donc jamais envoyée. Activez d'abord la modération du chat.",
+    "forbidden_token": "Seule une personne connectée peut modifier ces réglages, pas un jeton d'API."
   },
   "find": {
     "truncated": "Personnes tirées des {shown} visites les plus récentes sur {total} correspondantes. Affinez la recherche pour voir les plus anciennes.",
@@ -1025,7 +1028,7 @@
     "deletionsTitle": "Suppressions auprès du service",
     "deletionsPending": "{n} suppression doit encore arriver au service. | {n} suppressions doivent encore arriver au service.",
     "deletionsNone": "Aucune suppression en attente.",
-    "deletionsRefused": "Le service a refusé ces suppressions définitivement. Elles restent ici tant que la personne n'est pas supprimée autrement.",
+    "deletionsRefused": "Le service a refusé de supprimer les données de ces joueurs et les conserve donc encore. Vous pouvez renvoyer les suppressions.",
     "refusedRow": "{time} : statut {status}, {code}",
     "resendTitle": "Renvoyer les suppressions après une sauvegarde",
     "resendHint": "Si le service a été restauré depuis une sauvegarde, les suppressions passées après cette sauvegarde y sont perdues. Saisissez l'heure de la sauvegarde : toutes les suppressions livrées depuis repartent.",
@@ -1040,7 +1043,10 @@
     "discardConfirmTitle": "Écarter tous les messages non tranchés ?",
     "discardConfirmBody": "Chaque message que personne n'a tranché est supprimé ici et effacé auprès du service. Cette action est irréversible. Les messages tranchés restent.",
     "discardConfirm": "Écarter",
-    "discardDone": "{n} message écarté. | {n} messages écartés."
+    "discardDone": "{n} message écarté. | {n} messages écartés.",
+    "newServiceTitle": "S'agit-il d'un autre service ?",
+    "newServiceBody": "L'adresse appartient à un autre service que jusqu'ici. L'ancien service garde ce qui lui a déjà été envoyé : les messages auxquels il a répondu et les décisions transmises, avec les pseudonymes durables de leurs auteurs. Ce programme ne peut plus les y supprimer. Désormais, les décisions et les suppressions ne vont qu'au nouveau service. Si quelqu'un demande à être supprimé, adressez-vous vous-même à l'exploitant de l'ancien service.",
+    "newServiceConfirm": "Oui, enregistrer le nouveau service"
   },
   "erase": {
     "title": "Supprimer les données d'un joueur",

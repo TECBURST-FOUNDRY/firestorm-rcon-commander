@@ -107,6 +107,7 @@ export function errorMessage(e: unknown): string {
   if (code === 'forbidden' && params.reason === 'waiting_tags') return i18n.global.t('errors.forbidden_waiting_tags', { binding: params.binding ?? '' })
   if (code === 'conflict' && params.reason === 'credentials_changed') return i18n.global.t('errors.conflict_credentials_changed')
   if (code === 'forbidden' && params.reason === 'host') return i18n.global.t('errors.forbidden_host')
+  if (code === 'forbidden' && params.reason === 'token') return i18n.global.t('errors.forbidden_token')
   if (code === 'bad_request' && params.field === 'permissions') return i18n.global.t('errors.field_permissions')
   if (code === 'bad_request' && params.field && i18n.global.te(`errors.field_${params.field}`)) return i18n.global.t(`errors.field_${params.field}`)
   if (code === 'second_factor_locked') {

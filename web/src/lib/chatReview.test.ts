@@ -60,6 +60,9 @@ describe('the settings form', () => {
     expect(settingsBody({ enabled: true, url: ' https://x.example/api ', key: '' })).toEqual({ enabled: true, url: 'https://x.example/api' })
     expect('key' in settingsBody({ enabled: true, url: 'https://x.example', key: '' })).toBe(false)
     expect(settingsBody({ enabled: false, url: '', key: 'k1' })).toEqual({ enabled: false, url: '', key: 'k1' })
+    // only after the person said the address is another service
+    expect(settingsBody({ enabled: true, url: 'https://y.example', key: 'k2' }, true)).toEqual({ enabled: true, url: 'https://y.example', key: 'k2', newService: true })
+    expect('newService' in settingsBody({ enabled: true, url: 'https://y.example', key: 'k2' })).toBe(false)
   })
   it('tests the stored settings when nothing changed', () => {
     expect(testBody({ url: 'https://x.example', key: '' }, { url: 'https://x.example' })).toEqual({})

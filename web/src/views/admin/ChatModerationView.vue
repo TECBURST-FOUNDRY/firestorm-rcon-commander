@@ -52,12 +52,13 @@ const keyRequired = computed(() => needsKey(form.value.url, stored.value))
 const dirty = computed(() => !!data.value && (form.value.enabled !== data.value.enabled || form.value.url.trim() !== data.value.url || form.value.key !== ''))
 
 function clearErrors() { urlError.value = ''; keyError.value = ''; formError.value = '' }
-async function save() {
+async function save(newService = false) {
   clearErrors()
   if (keyRequired.value && !form.value.key) { keyError.value = t('errors.key_needed'); return }
   saving.value = true
+  let another = false
   try {
-    const sent = await reauthed(() => api.saveChatSettings(settingsBody(form.value)))
+    const sent = await reauthed(() => api.saveChatSettings(settingsBody(form.value, newService)))
     if (!sent) return // the check was cancelled: the form stays as it is
     fill(sent.value)
     result.value = null
@@ -67,11 +68,14 @@ async function save() {
   } catch (e) {
     const code = e instanceof ApiError ? e.code : ''
     const field = e instanceof ApiError ? e.params.field : ''
-    if (code === 'key_needed') keyError.value = errorMessage(e)
+    if (code === 'service_in_use' && !newService) another = true // asked below, once the button is free again
+    else if (code === 'key_needed') keyError.value = errorMessage(e)
     else if (code === 'bad_request' && field === 'url') urlError.value = errorMessage(e)
     else if (code === 'bad_request' && field === 'key') keyError.value = errorMessage(e)
     else formError.value = errorMessage(e)
   } finally { saving.value = false }
+  // the old service holds messages: what stays there is said, and the address is saved as another service on a yes
+  if (another && await confirm({ title: t('chatmod.newServiceTitle'), body: t('chatmod.newServiceBody'), confirmLabel: t('chatmod.newServiceConfirm'), danger: true })) await save(true)
 }
 async function test() {
   clearErrors(); result.value = null; resultError.value = ''
@@ -92,6 +96,7 @@ const since = ref('')
 const sinceAt = computed(() => localToInstant(since.value))
 const resending = ref(false)
 const sinceError = ref('')
+const refusedError = ref('')
 async function resend() {
   sinceError.value = ''
   const at = sinceAt.value
@@ -102,6 +107,16 @@ async function resend() {
     toasts.ok(t('chatmod.resendDone', { n: r.count }, r.count))
     await load()
   } catch (e) { sinceError.value = errorMessage(e) } finally { resending.value = false }
+}
+const resendingRefused = ref(false)
+async function resendRefused() {
+  refusedError.value = ''
+  resendingRefused.value = true
+  try {
+    const r = await api.resendRefusedChatDeletions()
+    toasts.ok(t('chatmod.resendDone', { n: r.count }, r.count))
+    await load()
+  } catch (e) { refusedError.value = errorMessage(e) } finally { resendingRefused.value = false }
 }
 const discarding = ref(false)
 async function discard() {
@@ -152,7 +167,7 @@ const tone = computed(() => (data.value ? stateTone(data.value.state) : 'muted')
       </div>
 
       <!-- settings -->
-      <form class="card flex flex-col gap-4 p-4" novalidate autocomplete="off" data-testid="chatmod-form" @submit.prevent="save">
+      <form class="card flex flex-col gap-4 p-4" novalidate autocomplete="off" data-testid="chatmod-form" @submit.prevent="save()">
         <h2 class="m-0 text-base font-bold">{{ t('chatmod.settingsTitle') }}</h2>
         <p v-if="formError" class="note-error !mt-0" role="alert" data-testid="chatmod-error">{{ formError }}</p>
         <label class="check !min-h-[var(--tap)]"><input v-model="form.enabled" type="checkbox" data-testid="chatmod-enabled" /><span class="font-semibold">{{ t('chatmod.enable') }}</span></label>
@@ -188,6 +203,8 @@ const tone = computed(() => (data.value ? stateTone(data.value.state) : 'muted')
         <div v-if="data.deletions.refused.length">
           <p class="m-0 font-semibold text-warn">{{ t('chatmod.deletionsRefused') }}</p>
           <ul class="m-0 mt-1 list-disc pl-5" data-testid="chatmod-refused"><li v-for="(r, i) in data.deletions.refused" :key="i" class="num">{{ t('chatmod.refusedRow', { time: fmtDateTime(r.at), status: r.status, code: r.code }) }}</li></ul>
+          <button type="button" class="btn mt-2" :disabled="resendingRefused" data-testid="chatmod-resend-refused" @click="resendRefused"><Loader2 v-if="resendingRefused" :size="18" class="animate-spin" aria-hidden="true" /><Send v-else :size="18" aria-hidden="true" />{{ t('chatmod.resendButton') }}</button>
+          <p v-if="refusedError" class="note-error" role="alert">{{ refusedError }}</p>
         </div>
         <div class="max-w-xl border-t border-border pt-3">
           <h3 class="m-0 text-base font-bold">{{ t('chatmod.resendTitle') }}</h3>

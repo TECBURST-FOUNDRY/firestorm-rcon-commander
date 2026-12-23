@@ -284,7 +284,10 @@
     "field_key": "La chiave può contenere solo caratteri stampabili senza spazi, al massimo 512.",
     "field_since": "Scegli una data e un'ora valide.",
     "field_value": "Controlla il valore inserito.",
-    "field_picks": "Scegli almeno un identificativo."
+    "field_picks": "Scegli almeno un identificativo.",
+    "service_in_use": "Il vecchio servizio conserva ancora messaggi e decisioni che gli sono stati inviati. Conferma che il nuovo indirizzo è un altro servizio per procedere.",
+    "off": "La moderazione chat è disattivata e il servizio non ha mai risposto per questo messaggio, quindi una decisione non verrebbe mai inviata. Attiva prima la moderazione chat.",
+    "forbidden_token": "Solo una persona con accesso effettuato può modificare queste impostazioni, non un token API."
   },
   "find": {
     "truncated": "Persone ricavate dalle {shown} visite più recenti su {total} corrispondenti. Restringi la ricerca per vedere le più vecchie.",
@@ -1025,7 +1028,7 @@
     "deletionsTitle": "Cancellazioni presso il servizio",
     "deletionsPending": "{n} cancellazione deve ancora arrivare al servizio. | {n} cancellazioni devono ancora arrivare al servizio.",
     "deletionsNone": "Nessuna cancellazione in attesa.",
-    "deletionsRefused": "Il servizio ha rifiutato queste cancellazioni in via definitiva. Restano qui finché la persona non viene rimossa in un altro modo.",
+    "deletionsRefused": "Il servizio ha rifiutato di cancellare i dati di questi giocatori, quindi li conserva ancora. Puoi inviare di nuovo le cancellazioni.",
     "refusedRow": "{time}: stato {status}, {code}",
     "resendTitle": "Reinvia le cancellazioni dopo un backup",
     "resendHint": "Se il servizio è stato ripristinato da un backup, le cancellazioni passate dopo quel backup lì sono perse. Inserisci l'ora del backup: ogni cancellazione consegnata da allora viene inviata di nuovo.",
@@ -1040,7 +1043,10 @@
     "discardConfirmTitle": "Scartare tutti i messaggi non decisi?",
     "discardConfirmBody": "Ogni messaggio su cui nessuno ha deciso viene rimosso qui e cancellato presso il servizio. Non si può annullare. I messaggi decisi restano.",
     "discardConfirm": "Scarta",
-    "discardDone": "{n} messaggio scartato. | {n} messaggi scartati."
+    "discardDone": "{n} messaggio scartato. | {n} messaggi scartati.",
+    "newServiceTitle": "È un altro servizio?",
+    "newServiceBody": "L'indirizzo appartiene a un servizio diverso da prima. Il vecchio servizio conserva ciò che gli è già stato inviato: i messaggi a cui ha risposto e le decisioni inviate, con gli pseudonimi permanenti di chi le ha scritte. Questo programma non può più cancellarli lì. D'ora in poi decisioni e cancellazioni vanno solo al nuovo servizio. Se qualcuno chiede di essere rimosso, rivolgiti tu stesso al gestore del vecchio servizio.",
+    "newServiceConfirm": "Sì, salva il nuovo servizio"
   },
   "erase": {
     "title": "Rimuovi i dati del giocatore",

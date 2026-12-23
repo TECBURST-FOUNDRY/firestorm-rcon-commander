@@ -284,7 +284,10 @@
     "field_key": "The key may only hold printable characters without spaces, at most 512.",
     "field_since": "Pick a valid date and time.",
     "field_value": "Check the value you typed.",
-    "field_picks": "Pick at least one identity."
+    "field_picks": "Pick at least one identity.",
+    "service_in_use": "The old service still holds messages and decisions that were sent to it. Confirm that the new address is another service to move on.",
+    "off": "The chat moderation is switched off and the service never answered for this message, so a decision would never be sent. Switch the chat moderation on first.",
+    "forbidden_token": "Only a person who is logged in can change these settings, not an API token."
   },
   "find": {
     "truncated": "Showing people from the newest {shown} of {total} matching visits. Narrow the search to see older ones.",
@@ -1025,7 +1028,7 @@
     "deletionsTitle": "Deletions at the service",
     "deletionsPending": "{n} deletion still has to reach the service. | {n} deletions still have to reach the service.",
     "deletionsNone": "No deletions are waiting.",
-    "deletionsRefused": "The service refused these deletions for good. They stay here until the person is removed another way.",
+    "deletionsRefused": "The service refused to delete the data of these players, so it still holds it. You can send the deletions again.",
     "refusedRow": "{time}: status {status}, {code}",
     "resendTitle": "Send deletions again after a backup",
     "resendHint": "If the service was restored from a backup, the deletions that went through after that backup are lost there. Enter the time of the backup: every deletion delivered since then goes out again.",
@@ -1040,7 +1043,10 @@
     "discardConfirmTitle": "Discard all undecided messages?",
     "discardConfirmBody": "Every message nobody has decided on is removed here and deleted at the service. This cannot be undone. Decided messages stay.",
     "discardConfirm": "Discard",
-    "discardDone": "{n} message discarded. | {n} messages discarded."
+    "discardDone": "{n} message discarded. | {n} messages discarded.",
+    "newServiceTitle": "Is this another service?",
+    "newServiceBody": "The address belongs to another service than before. The old service keeps what was already sent to it: the messages it answered and the decisions that went out, with the lasting pseudonyms of their writers. This program cannot delete them there any more. From now on, decisions and deletions go only to the new service. If somebody asks to be removed, ask the operator of the old service yourself.",
+    "newServiceConfirm": "Yes, save the new service"
   },
   "erase": {
     "title": "Remove player data",

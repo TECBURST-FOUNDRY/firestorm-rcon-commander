@@ -284,7 +284,10 @@
     "field_key": "Der Schlüssel darf nur druckbare Zeichen ohne Leerzeichen enthalten, höchstens 512.",
     "field_since": "Wähle ein gültiges Datum mit Uhrzeit.",
     "field_value": "Prüfe den eingegebenen Wert.",
-    "field_picks": "Wähle mindestens eine Kennung."
+    "field_picks": "Wähle mindestens eine Kennung.",
+    "service_in_use": "Der alte Dienst hält noch Nachrichten und Entscheidungen, die ihm geschickt wurden. Bestätige, dass die neue Adresse ein anderer Dienst ist, um weiterzumachen.",
+    "off": "Die Chat-Moderation ist ausgeschaltet, und der Dienst hat auf diese Nachricht nie geantwortet. Eine Entscheidung würde deshalb nie gesendet. Schalte zuerst die Chat-Moderation ein.",
+    "forbidden_token": "Diese Einstellungen kann nur eine angemeldete Person ändern, kein API-Token."
   },
   "find": {
     "truncated": "Es werden Personen aus den neuesten {shown} von {total} passenden Besuchen gezeigt. Grenze die Suche ein, um ältere zu sehen.",
@@ -1025,7 +1028,7 @@
     "deletionsTitle": "Löschungen beim Dienst",
     "deletionsPending": "{n} Löschung muss noch beim Dienst ankommen. | {n} Löschungen müssen noch beim Dienst ankommen.",
     "deletionsNone": "Keine Löschungen warten.",
-    "deletionsRefused": "Der Dienst hat diese Löschungen endgültig abgelehnt. Sie bleiben hier, bis die Person auf anderem Weg entfernt wird.",
+    "deletionsRefused": "Der Dienst hat sich geweigert, die Daten dieser Spieler zu löschen, und hat sie deshalb weiterhin. Du kannst die Löschungen erneut senden.",
     "refusedRow": "{time}: Status {status}, {code}",
     "resendTitle": "Löschungen nach einem Backup erneut senden",
     "resendHint": "Wurde der Dienst aus einem Backup wiederhergestellt, sind die Löschungen, die nach diesem Backup durchgegangen sind, dort verloren. Gib die Zeit des Backups ein: Jede seitdem zugestellte Löschung geht noch einmal raus.",
@@ -1040,7 +1043,10 @@
     "discardConfirmTitle": "Alle unentschiedenen Nachrichten verwerfen?",
     "discardConfirmBody": "Jede Nachricht, über die niemand entschieden hat, wird hier entfernt und beim Dienst gelöscht. Das lässt sich nicht rückgängig machen. Entschiedene Nachrichten bleiben.",
     "discardConfirm": "Verwerfen",
-    "discardDone": "{n} Nachricht verworfen. | {n} Nachrichten verworfen."
+    "discardDone": "{n} Nachricht verworfen. | {n} Nachrichten verworfen.",
+    "newServiceTitle": "Ist das ein anderer Dienst?",
+    "newServiceBody": "Die Adresse gehört zu einem anderen Dienst als bisher. Der alte Dienst behält, was ihm schon geschickt wurde: die Nachrichten, die er beantwortet hat, und die Entscheidungen, die hinausgegangen sind, samt den dauerhaften Pseudonymen der Verfasser. Dieses Programm kann sie dort nicht mehr löschen. Ab jetzt gehen Entscheidungen und Löschungen nur noch an den neuen Dienst. Wenn jemand verlangt, entfernt zu werden, wende dich selbst an den Betreiber des alten Dienstes.",
+    "newServiceConfirm": "Ja, neuen Dienst speichern"
   },
   "erase": {
     "title": "Spielerdaten entfernen",

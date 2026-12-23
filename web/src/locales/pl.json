@@ -284,7 +284,10 @@
     "field_key": "Klucz może zawierać tylko drukowalne znaki bez spacji, najwyżej 512.",
     "field_since": "Wybierz prawidłową datę i godzinę.",
     "field_value": "Sprawdź wpisaną wartość.",
-    "field_picks": "Wybierz co najmniej jeden identyfikator."
+    "field_picks": "Wybierz co najmniej jeden identyfikator.",
+    "service_in_use": "Stara usługa nadal przechowuje wiadomości i decyzje, które do niej wysłano. Aby przejść dalej, potwierdź, że nowy adres to inna usługa.",
+    "off": "Moderacja czatu jest wyłączona, a usługa nigdy nie odpowiedziała na tę wiadomość, więc decyzja nigdy by nie została wysłana. Najpierw włącz moderację czatu.",
+    "forbidden_token": "Te ustawienia może zmienić tylko zalogowana osoba, a nie token API."
   },
   "find": {
     "truncated": "Pokazano osoby z {shown} najnowszych spośród {total} pasujących wizyt. Zawęź wyszukiwanie, aby zobaczyć starsze.",
@@ -1025,7 +1028,7 @@
     "deletionsTitle": "Usunięcia w usłudze",
     "deletionsPending": "{n} usunięcie nadal musi dotrzeć do usługi. | {n} usunięcia nadal muszą dotrzeć do usługi. | {n} usunięć nadal musi dotrzeć do usługi.",
     "deletionsNone": "Żadne usunięcia nie czekają.",
-    "deletionsRefused": "Usługa odrzuciła te usunięcia na stałe. Zostają tutaj, dopóki osoba nie zostanie usunięta inaczej.",
+    "deletionsRefused": "Usługa odmówiła usunięcia danych tych graczy, więc nadal je przechowuje. Możesz wysłać usunięcia ponownie.",
     "refusedRow": "{time}: status {status}, {code}",
     "resendTitle": "Wyślij usunięcia ponownie po kopii zapasowej",
     "resendHint": "Jeśli usługę przywrócono z kopii zapasowej, usunięcia przekazane po tej kopii zostały tam utracone. Podaj czas kopii: każde usunięcie dostarczone od tamtej pory zostanie wysłane ponownie.",
@@ -1040,7 +1043,10 @@
     "discardConfirmTitle": "Odrzucić wszystkie nierozstrzygnięte wiadomości?",
     "discardConfirmBody": "Każda wiadomość bez decyzji zostanie usunięta tutaj i w usłudze. Tego nie da się cofnąć. Rozstrzygnięte wiadomości zostają.",
     "discardConfirm": "Odrzuć",
-    "discardDone": "Odrzucono {n} wiadomość. | Odrzucono {n} wiadomości. | Odrzucono {n} wiadomości."
+    "discardDone": "Odrzucono {n} wiadomość. | Odrzucono {n} wiadomości. | Odrzucono {n} wiadomości.",
+    "newServiceTitle": "Czy to inna usługa?",
+    "newServiceBody": "Adres należy do innej usługi niż dotąd. Stara usługa zachowuje to, co już do niej wysłano: wiadomości, na które odpowiedziała, i wysłane decyzje, razem ze stałymi pseudonimami autorów. Ten program nie może ich tam już usunąć. Od teraz decyzje i usunięcia trafiają tylko do nowej usługi. Jeśli ktoś poprosi o usunięcie, zwróć się sam do operatora starej usługi.",
+    "newServiceConfirm": "Tak, zapisz nową usługę"
   },
   "erase": {
     "title": "Usuń dane gracza",

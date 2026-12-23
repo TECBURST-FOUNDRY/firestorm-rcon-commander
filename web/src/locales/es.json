@@ -284,7 +284,10 @@
     "field_key": "La clave solo puede tener caracteres imprimibles sin espacios, 512 como máximo.",
     "field_since": "Elige una fecha y hora válidas.",
     "field_value": "Revisa el valor escrito.",
-    "field_picks": "Elige al menos un identificador."
+    "field_picks": "Elige al menos un identificador.",
+    "service_in_use": "El servicio antiguo todavía conserva mensajes y decisiones que se le enviaron. Confirma que la nueva dirección es otro servicio para continuar.",
+    "off": "La moderación del chat está desactivada y el servicio nunca respondió a este mensaje, así que una decisión no se enviaría nunca. Activa primero la moderación del chat.",
+    "forbidden_token": "Solo una persona con sesión iniciada puede cambiar estos ajustes, no un token de API."
   },
   "find": {
     "truncated": "Personas obtenidas de las {shown} visitas más recientes de {total} coincidentes. Acota la búsqueda para ver las más antiguas.",
@@ -1025,7 +1028,7 @@
     "deletionsTitle": "Eliminaciones en el servicio",
     "deletionsPending": "{n} eliminación aún tiene que llegar al servicio. | {n} eliminaciones aún tienen que llegar al servicio.",
     "deletionsNone": "No hay eliminaciones en espera.",
-    "deletionsRefused": "El servicio rechazó estas eliminaciones de forma definitiva. Se quedan aquí hasta que se elimine a la persona de otra manera.",
+    "deletionsRefused": "El servicio se negó a eliminar los datos de estos jugadores, así que todavía los conserva. Puedes volver a enviar las eliminaciones.",
     "refusedRow": "{time}: estado {status}, {code}",
     "resendTitle": "Reenviar eliminaciones tras una copia de seguridad",
     "resendHint": "Si el servicio se restauró desde una copia de seguridad, las eliminaciones realizadas después de esa copia se pierden allí. Escribe la hora de la copia: cada eliminación entregada desde entonces se envía de nuevo.",
@@ -1040,7 +1043,10 @@
     "discardConfirmTitle": "¿Descartar todos los mensajes no decididos?",
     "discardConfirmBody": "Cada mensaje sobre el que nadie ha decidido se quita aquí y se elimina en el servicio. No se puede deshacer. Los mensajes decididos se quedan.",
     "discardConfirm": "Descartar",
-    "discardDone": "{n} mensaje descartado. | {n} mensajes descartados."
+    "discardDone": "{n} mensaje descartado. | {n} mensajes descartados.",
+    "newServiceTitle": "¿Es otro servicio?",
+    "newServiceBody": "La dirección pertenece a otro servicio distinto del anterior. El servicio antiguo conserva lo que ya se le envió: los mensajes que respondió y las decisiones que salieron, con los seudónimos permanentes de sus autores. Este programa ya no puede eliminarlos allí. A partir de ahora, las decisiones y las eliminaciones solo van al servicio nuevo. Si alguien pide que se le elimine, pídeselo tú mismo al operador del servicio antiguo.",
+    "newServiceConfirm": "Sí, guardar el servicio nuevo"
   },
   "erase": {
     "title": "Eliminar datos del jugador",

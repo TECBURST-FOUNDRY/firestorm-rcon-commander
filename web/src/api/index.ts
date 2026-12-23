@@ -176,6 +176,8 @@ export const api = {
   saveChatSettings: (input: ChatModerationInput) => transport.request<ChatModerationSettings>('PUT', '/chat-moderation', input),
   testChatService: (input: { url?: string; key?: string } = {}) => transport.request<ChatTestResult>('POST', '/chat-moderation/test', input),
   resendChatDeletions: (since: string) => transport.request<{ count: number }>('POST', '/chat-moderation/resend', { since }),
+  /** the deletions the service refused go out again */
+  resendRefusedChatDeletions: () => transport.request<{ count: number }>('POST', '/chat-moderation/resend', { refused: true }),
   discardChatChecks: () => transport.request<{ count: number }>('POST', '/chat-moderation/discard', {}),
   /** an object (items, total, open), not a bare array */
   chatReviews: (p: { view?: ChatReviewView; server?: string } & PageArgs = {}) => transport.request<ChatReviewList>('GET', `/chat-reviews${q({ view: p.view, server: p.server, limit: p.limit, offset: p.offset })}`),
