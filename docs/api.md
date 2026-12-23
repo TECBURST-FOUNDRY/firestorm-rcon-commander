@@ -863,10 +863,11 @@ form the game writes before anything is searched.
   **A name or an IP address never links anybody.** `selected`: the identity is in the selection the `counts` are for. Without
   `picks` that is every identity linked through a UUID or a SteamID; an identity linked through a hardware id is never
   selected (a player can send any text as hardware id), and the hardware id of the start only when the row has no UUID or
-  SteamID, or when it was typed. `picks` asks for the counts of another selection (each must be one of `identities`).
+  SteamID, or when it was typed. A hardware id that is picked takes only sessions that hold no UUID or SteamID that is not
+  picked too (see the removal below). `picks` asks for the counts of another selection (each must be one of `identities`).
   `shared`: so many sessions hold this identifier (more than 100) that its other holders are not followed; `visits` is the
   count. `online`: a session of it is open. `counts`: `sessions` rows of the history, `logLines` of the moderation log, `checks`
-  of the chat moderation (also those where the person is only context), `bans` that hold a picked hardware id, UUID or SteamID
+  of the chat moderation (also those where the person is only context), `bans` that go with the selection by the rule below
   (bans are removed only when asked), `audit` rows in which a name is replaced. `token` is a hash of what `identities`
   shows. A typed value that no session holds is still one identity with `visits` 0 (the chat moderation service may hold
   messages under it).
@@ -879,17 +880,20 @@ form the game writes before anything is searched.
   ```
   Needs a fresh login (`428 reauth_required`, see Accounts). `picks` are exactly the identities to remove, each one of the
   preview's `identities` (`400 bad_request {field: picks}` otherwise, and when nothing is picked; a history row that holds
-  no identifier at all is removed alone with empty `picks`); `token` is the preview's. The removal takes every session that
-  holds a picked value, so a picked hardware id also removes everybody else who sent it. `bans: true` also deletes the bans that
-  hold a picked value (the person can join again); without it they stay. `deletions` is the number of deletions queued for
-  the chat moderation service (0 when none was ever set up), `ringLines` the lines dropped from the live logs. `bansStale: true`
-  (only then present) says the bans were deleted but the list in memory could not be read again: restart the program.
-  Errors: `409 changed` (the data differs from what the token covers: preview again), `409 player_online` (a session of a
-  picked identity is open), `409 too_many`, `400 bad_request`, `404 not_found`, `428`, `403`, `503 internal` (nothing was
-  changed; a failed commit leaves every row as it was).
-  The audit row `player.erase` holds counts only (`sessions=2 logLines=9 checks=3 bans=0 audit=1 deletions=2`), no name and no
-  identifier. The moderation log lines and audit rows that are removed or changed are only those that name the player by the
-  structured reference (the player number and the name, on that server, within the time of an erased session); see player-data.md.
+  no identifier at all is removed alone with empty `picks`); `token` is the preview's (it covers the identities, their sessions
+  and the bans that hold any of them). **A session or ban goes when it holds a picked UUID or SteamID. A picked hardware id alone
+  takes it only if it holds no UUID or SteamID that is not picked as well**: somebody who merely shares a hardware id stays
+  unless his own UUID or SteamID is picked too. `bans: true` also deletes the bans that go by this rule (the person can join
+  again, and the bans stop holding at once); without it they stay. `deletions` is the number of deletions queued for
+  the chat moderation service (0 when none was ever set up), `ringLines` the lines dropped from the live logs.
+  Errors: `409 changed` (the data differs from what the token covers: preview again), `409 player_online` (a session that
+  would be removed is open), `409 too_many`, `400 bad_request`, `404 not_found`, `428`, `403`, `503 internal` (the database did
+  not answer, or the transaction failed: every row is as it was, and the chat moderation is as before), `503 outcome_unknown`
+  (the answer of the commit was lost and nothing shows whether it went through: preview again; the sessions are gone if it did).
+  The audit row `player.erase` is written in the same transaction and holds counts only (`sessions=2 logLines=9 checks=3 bans=0
+  audit=1 deletions=2`), no name and no identifier. The moderation log lines and audit rows that are removed or changed are only
+  those that name the player by the structured reference (the player number and the name, on that server, within the time of
+  an erased session, and not when the next session of the same number could claim them as well); see player-data.md.
 
 ### Updates
 - `GET /api/updates` -> `UpdateStatus` (`server.update` on at least one server; `servers` lists only visible servers)

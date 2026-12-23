@@ -466,6 +466,29 @@ func matches(b *Ban, id Identity) bool {
 		(b.MatchIP && eq(b.IP, id.IP))
 }
 
+// Forget removes bans from the list in memory after they were deleted from the table (erasing a person), so that they
+// stop holding at once. It reads nothing from the database.
+func (s *Service) Forget(ids []int64) {
+	gone := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		gone[id] = true
+	}
+	s.mu.Lock()
+	kept := make([]*Ban, 0, len(s.bans))
+	for _, b := range s.bans {
+		if !gone[b.ID] {
+			kept = append(kept, b)
+		}
+	}
+	s.bans = kept
+	s.mu.Unlock()
+	s.hitMu.Lock()
+	for id := range gone {
+		delete(s.dirtyHits, id)
+	}
+	s.hitMu.Unlock()
+}
+
 // RecordHit counts a kick caused by a ban.
 func (s *Service) RecordHit(id int64) {
 	s.mu.Lock()

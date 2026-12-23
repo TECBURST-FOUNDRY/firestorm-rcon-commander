@@ -6,6 +6,7 @@ package erase
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"log"
 	"sort"
 	"strings"
@@ -21,8 +22,9 @@ import (
 type Chat interface {
 	// Hold stops the sender and the intake until the returned function is called.
 	Hold() (release func())
-	// DropFromMemory removes the people with these author keys from the conversations in memory.
-	DropFromMemory(keys []string)
+	// DropFromMemory removes the people with these author keys from the conversations in memory; the function it returns
+	// puts them back (an erasure that did not happen).
+	DropFromMemory(keys []string) (restore func())
 	// Configured says whether a service was ever set up; without one no deletion is queued.
 	Configured() bool
 	// RemoveChecks deletes checks in the caller's transaction and queues the deletion of those the service may hold.
@@ -39,8 +41,8 @@ type Options struct {
 	FlushLog func(context.Context) error
 	// ForgetLines removes lines from the log rings of the servers (fleet.Fleet.ForgetLines); nil: no rings.
 	ForgetLines func(match func(serverID string, ts time.Time, kind, text string) bool) int
-	// BansChanged is called after bans were deleted (bans.Service.Reload); its error is logged and returned in Result.
-	BansChanged func() error
+	// BansDeleted is called after bans were deleted, with their ids (bans.Service.Forget): they stop holding at once.
+	BansDeleted func(ids []int64)
 	// Now is the clock; time.Now by default.
 	Now func() time.Time
 }
@@ -75,9 +77,6 @@ type Result struct {
 	Deletions int `json:"deletions"`
 	// RingLines is the number of lines removed from the log rings in memory.
 	RingLines int `json:"ringLines"`
-	// BansStale is set when the bans were deleted but the list in memory could not be read again: the program must be
-	// restarted for the person to be free of them.
-	BansStale bool `json:"bansStale,omitempty"`
 }
 
 // sessionsOf returns the sessions of a selection: every session that holds a selected identity, and the start row when it
@@ -93,9 +92,15 @@ func (s *Service) sessionsOf(q querier, g *graph, sel map[idk]bool) ([]sess, err
 		}
 		return refs[i].canon < refs[j].canon
 	})
-	out, err := loadBy(q, refs, maxSessions)
+	all, err := loadBy(q, refs, maxSessions)
 	if err != nil {
 		return nil, err
+	}
+	var out []sess
+	for _, x := range all {
+		if decide(x.idents(), sel) {
+			out = append(out, x)
+		}
 	}
 	have := map[int64]bool{}
 	for _, x := range out {
@@ -137,29 +142,20 @@ func keysOf(k *privacy.Keyer, g *graph, sel map[idk]bool) []string {
 	return out
 }
 
-// bansOf returns the ids of the bans that hold a selected hardware id, UUID or SteamID. A ban that holds only a name or an
-// address is not the person's: neither links anybody.
+// bansOf returns the ids of the bans that belong to the selection (decide): a ban that holds only a name or an address is not
+// the person's, as neither links anybody.
 func bansOf(q querier, sel map[idk]bool) ([]int64, error) {
-	rows, err := q.Query(`SELECT id, hwid, uuid, steam_id FROM bans ORDER BY id`)
+	bs, err := readBans(q)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var out []int64
-	for rows.Next() {
-		var id int64
-		var hwid, uuid, steam string
-		if err := rows.Scan(&id, &hwid, &uuid, &steam); err != nil {
-			return nil, err
-		}
-		for _, p := range []struct{ k, v string }{{privacy.KindHWID, hwid}, {privacy.KindUUID, uuid}, {privacy.KindSteam, steam}} {
-			if c := canon(p.k, store.CleanText(p.v)); c != "" && sel[idk{p.k, c}] {
-				out = append(out, id)
-				break
-			}
+	for _, b := range bs {
+		if decide(b.held, sel) {
+			out = append(out, b.id)
 		}
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 func uniq(in []string) []string {
@@ -232,19 +228,20 @@ func (s *Service) Preview(ctx context.Context, st Start, picks []Ref) (Preview, 
 		}
 		c.Checks = len(ids)
 	}
-	online := onlineOf(sessions)
-	return Preview{Identities: g.view(sel, online), Online: len(online) > 0, Counts: c, Token: g.token()}, nil
+	return Preview{Identities: g.view(sel, onlineOf(sessions)), Online: anyOpen(sessions), Counts: c, Token: g.token()}, nil
 }
 
 // Erase removes the picked identities' sessions and the rest of the person's data. token is the one the preview gave; when
-// the data changed since, ErrChanged. It refuses while a session is open (ErrPlayerOnline).
+// the data changed since, ErrChanged. It refuses while a session is open (ErrPlayerOnline). record, when set, writes the
+// audit row of the erasure in the same transaction (it gets the counts; the row must hold no name and no identifier).
 //
 // The order matters: first the chat moderation is held (nothing is sent, nothing is taken in) and the person is dropped
-// from its memory; then ONE transaction queues the deletions at the service and removes the local rows, so they happen
-// together or not at all; last the log rings lose the lines. A failed commit leaves every row as it was. What stays
-// different then: the memory of the chat moderation has forgotten the person's messages as context for the messages of
-// others (they are sent without them), and a request to the service that was under way was cancelled and is sent again.
-func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans bool, token string) (Result, error) {
+// from its memory; then ONE transaction queues the deletions at the service and removes the rows here, so they happen
+// together or not at all; last the log rings and the ban list in memory lose the person. When the transaction fails, every
+// row is as it was and the memory of the chat moderation is put back. When the answer of the commit is lost and the rows
+// show it went through, the erasure counts as done; when nothing shows which it was, ErrOutcomeUnknown (preview again: the
+// sessions are gone if it went through).
+func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans bool, token string, record func(tx *sql.Tx, r Result) error) (Result, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	g, err := build(s.o.DB.DB, st)
@@ -265,7 +262,7 @@ func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans boo
 	if len(sel) == 0 && len(sessions) == 0 {
 		return Result{}, ErrNothingPicked
 	}
-	if len(onlineOf(sessions)) > 0 || anyOpen(sessions) {
+	if anyOpen(sessions) {
 		return Result{}, ErrPlayerOnline
 	}
 	// lines still queued for the table would be written after the delete
@@ -276,6 +273,7 @@ func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans boo
 	}
 	keys := keysOf(s.o.Keyer, g, sel)
 	queue := false
+	undo := func() {}
 	if s.o.Chat != nil {
 		release := s.o.Chat.Hold()
 		defer release()
@@ -283,13 +281,16 @@ func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans boo
 		if err != nil {
 			return Result{}, err
 		}
-		s.o.Chat.DropFromMemory(append(append([]string{}, keys...), beside...))
+		restore := s.o.Chat.DropFromMemory(append(append([]string{}, keys...), beside...))
+		undo = restore
+		defer func() { undo() }() // runs before the release: an erasure that did not happen leaves the memory as it was
 		queue = s.o.Chat.Configured()
 	}
 
 	now := s.o.Now()
 	var res Result
 	var pl plan
+	var banIDs []int64
 	tx, err := s.o.DB.DB.Begin()
 	if err != nil {
 		return Result{}, err
@@ -357,11 +358,10 @@ func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans boo
 	}
 	res.Audit = len(pl.auditEdit)
 	if withBans {
-		ids, err := bansOf(tx, sel)
-		if err != nil {
+		if banIDs, err = bansOf(tx, sel); err != nil {
 			return fail(err)
 		}
-		if res.Bans, err = deleteIDs(tx, `DELETE FROM bans WHERE id IN (`, ids); err != nil {
+		if res.Bans, err = deleteIDs(tx, `DELETE FROM bans WHERE id IN (`, banIDs); err != nil {
 			return fail(err)
 		}
 	}
@@ -372,19 +372,62 @@ func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans boo
 	if res.Sessions, err = deleteIDs(tx, `DELETE FROM player_sessions WHERE id IN (`, sids); err != nil {
 		return fail(err)
 	}
-	if err := tx.Commit(); err != nil {
-		return Result{}, err
+	if record != nil {
+		if err := record(tx, res); err != nil {
+			return fail(err)
+		}
 	}
+	if err := tx.Commit(); err != nil {
+		// the answer of the commit may be lost: the sessions say what happened
+		left, cerr := countSessions(s.o.DB.DB, sids)
+		switch {
+		case cerr != nil || len(sids) == 0:
+			undo = func() {} // nobody knows: the memory stays as it is
+			return Result{}, fmt.Errorf("%w: %v", ErrOutcomeUnknown, err)
+		case left > 0:
+			return Result{}, err
+		}
+		log.Printf("erase: the answer of the commit was lost, the rows show that it went through")
+	}
+	undo = func() {}
 	if s.o.ForgetLines != nil {
 		res.RingLines = s.o.ForgetLines(pl.forgets)
 	}
-	if res.Bans > 0 && s.o.BansChanged != nil {
-		if err := s.o.BansChanged(); err != nil {
-			log.Printf("erase: the bans were deleted but the list in memory could not be read again: %v", err)
-			res.BansStale = true
-		}
+	if len(banIDs) > 0 && s.o.BansDeleted != nil {
+		s.o.BansDeleted(banIDs)
 	}
 	return res, nil
+}
+
+// countSessions says how many of the sessions are still in the table.
+func countSessions(q querier, ids []int64) (int, error) {
+	n := 0
+	for len(ids) > 0 {
+		k := min(len(ids), 200)
+		args := make([]any, k)
+		for i, id := range ids[:k] {
+			args[i] = id
+		}
+		rows, err := q.Query(`SELECT COUNT(*) FROM player_sessions WHERE id IN (`+marks(k)+`)`, args...)
+		if err != nil {
+			return 0, err
+		}
+		c := 0
+		if rows.Next() {
+			if err := rows.Scan(&c); err != nil {
+				rows.Close()
+				return 0, err
+			}
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return 0, err
+		}
+		n += c
+		ids = ids[k:]
+	}
+	return n, nil
 }
 
 func anyOpen(ss []sess) bool {

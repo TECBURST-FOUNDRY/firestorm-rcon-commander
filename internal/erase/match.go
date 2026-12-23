@@ -184,7 +184,10 @@ type edit struct {
 
 // plan is what erasing the sessions removes from the log and the audit.
 type plan struct {
-	spans     []span
+	spans []span
+	// others are the sessions that stay and cover the same player number on the same server in the same time (a number that
+	// went to somebody else the moment the person left): what they could claim as well is not touched
+	others    []span
 	logIDs    []int64
 	auditEdit []edit
 }
@@ -194,11 +197,32 @@ func planFor(q querier, sessions []sess, now time.Time) (plan, error) {
 	var pl plan
 	logSeen := map[int64]bool{}
 	auditSeen := map[int64]bool{}
+	erased := map[int64]bool{}
+	for _, x := range sessions {
+		erased[x.id] = true
+	}
+	otherSeen := map[int64]bool{}
 	for _, x := range sessions {
 		p := newSpan(x, now)
 		to := p.to
 		if to.IsZero() {
 			to = now
+		}
+		// the sessions that stay and share the number in that time
+		orows, err := q.Query(`SELECT `+sessionCols+` FROM player_sessions WHERE server_id=? AND player_id=? AND joined_at<=? AND (left_at IS NULL OR left_at>=?)`,
+			x.server, x.player, store.Time(to), store.Time(p.from))
+		if err != nil {
+			return plan{}, err
+		}
+		others, err := scanSessions(orows)
+		if err != nil {
+			return plan{}, err
+		}
+		for _, o := range others {
+			if !erased[o.id] && !otherSeen[o.id] {
+				otherSeen[o.id] = true
+				pl.others = append(pl.others, newSpan(o, now))
+			}
 		}
 		rows, err := q.Query(`SELECT id, ts, kind, text FROM modlog WHERE server_id=? AND day>=? AND day<=? AND ts>=? AND ts<=? AND kind<>'panel'`,
 			x.server, p.from.UTC().Format("2006-01-02"), to.UTC().Format("2006-01-02"), store.Time(p.from), store.Time(to))
@@ -223,23 +247,23 @@ func planFor(q querier, sessions []sess, now time.Time) (plan, error) {
 		}
 		p.aliases(lines)
 		for _, l := range lines {
-			if !logSeen[l.id] && p.namesPlayer(l.kind, l.text) {
+			if !logSeen[l.id] && p.namesPlayer(l.kind, l.text) && !pl.claimed(x.server, l.ts, l.kind, l.text) {
 				logSeen[l.id] = true
 				pl.logIDs = append(pl.logIDs, l.id)
 			}
 		}
-		arows, err := q.Query(`SELECT id, detail FROM audit WHERE action=? AND server_id=? AND ts>=? AND ts<=?`, audit.PlayerAction, x.server, store.Time(p.from), store.Time(to))
+		arows, err := q.Query(`SELECT id, ts, detail FROM audit WHERE action=? AND server_id=? AND ts>=? AND ts<=?`, audit.PlayerAction, x.server, store.Time(p.from), store.Time(to))
 		if err != nil {
 			return plan{}, err
 		}
 		for arows.Next() {
 			var id int64
-			var detail string
-			if err := arows.Scan(&id, &detail); err != nil {
+			var ats, detail string
+			if err := arows.Scan(&id, &ats, &detail); err != nil {
 				arows.Close()
 				return plan{}, err
 			}
-			if d, ok := p.scrub(detail); ok && !auditSeen[id] {
+			if d, ok := p.scrub(detail); ok && !auditSeen[id] && !pl.claimedAudit(x.server, store.ParseTime(ats), detail) {
 				auditSeen[id] = true
 				pl.auditEdit = append(pl.auditEdit, edit{id, d})
 			}
@@ -273,7 +297,29 @@ func (p span) scrub(detail string) (string, bool) {
 func (pl plan) forgets(server string, ts time.Time, kind, text string) bool {
 	for _, p := range pl.spans {
 		if p.matches(server, ts, kind, text) {
+			return !pl.claimed(server, ts, kind, text)
+		}
+	}
+	return false
+}
+
+// claimed says whether a session that stays could claim the line as well.
+func (pl plan) claimed(server string, ts time.Time, kind, text string) bool {
+	for _, o := range pl.others {
+		if o.matches(server, ts, kind, text) {
 			return true
+		}
+	}
+	return false
+}
+
+// claimedAudit is claimed for the detail of an audit row of a player action.
+func (pl plan) claimedAudit(server string, ts time.Time, detail string) bool {
+	for _, o := range pl.others {
+		if o.server == server && o.in(ts) {
+			if _, ok := o.scrub(detail); ok {
+				return true
+			}
 		}
 	}
 	return false

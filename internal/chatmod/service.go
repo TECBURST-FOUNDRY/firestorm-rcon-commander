@@ -311,13 +311,22 @@ func (s *Service) Hold() (release func()) {
 
 // DropFromMemory removes every message of the given author keys from the conversations in memory, and the checks that
 // wait for their later messages, so that the last message of a person never goes out as somebody else's context. It
-// belongs to Hold: call it while it is held (it takes no lock itself).
-func (s *Service) DropFromMemory(keys []string) {
+// belongs to Hold: call it while it is held (it takes no lock itself). The function it returns puts back what was
+// removed, for an erasure that did not happen: call it before the hold is released.
+func (s *Service) DropFromMemory(keys []string) (restore func()) {
 	gone := map[string]bool{}
 	for _, k := range keys {
 		gone[k] = true
 	}
+	type saved struct {
+		ck      convKey
+		c       *conversation
+		msgs    []*message
+		waiting []*message
+	}
+	var before []saved
 	for ck, c := range s.convs {
+		before = append(before, saved{ck, c, append([]*message(nil), c.msgs...), append([]*message(nil), c.waiting...)})
 		hit := func(m *message) bool {
 			for _, k := range m.keys {
 				if gone[k] {
@@ -342,6 +351,12 @@ func (s *Service) DropFromMemory(keys []string) {
 		c.waiting = w
 		if len(c.msgs) == 0 && len(c.waiting) == 0 {
 			delete(s.convs, ck)
+		}
+	}
+	return func() {
+		for _, sv := range before {
+			sv.c.msgs, sv.c.waiting = sv.msgs, sv.waiting
+			s.convs[sv.ck] = sv.c
 		}
 	}
 }

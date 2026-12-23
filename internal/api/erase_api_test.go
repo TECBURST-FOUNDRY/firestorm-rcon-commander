@@ -15,7 +15,7 @@ import (
 )
 
 func (e *testEnv) withErase() {
-	e.srv.d.Erase = erase.New(erase.Options{DB: e.st, Keyer: e.keys, ForgetLines: e.fleet.ForgetLines, BansChanged: e.bans.Reload})
+	e.srv.d.Erase = erase.New(erase.Options{DB: e.st, Keyer: e.keys, ForgetLines: e.fleet.ForgetLines, BansDeleted: e.bans.Forget})
 }
 
 func (e *testEnv) eraseSession(server, player, name, uuid, steam string, left *time.Time) int64 {

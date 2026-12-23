@@ -4,6 +4,7 @@
 package api
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -71,6 +72,8 @@ func failErase(w http.ResponseWriter, err error) {
 		writeErr(w, 409, "changed", nil)
 	case errors.Is(err, erase.ErrTooMany):
 		writeErr(w, 409, "too_many", nil)
+	case errors.Is(err, erase.ErrOutcomeUnknown):
+		writeErr(w, 503, "outcome_unknown", nil)
 	default:
 		writeInternal(w, err)
 	}
@@ -111,12 +114,20 @@ func (s *Server) erasePlayer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.d.Audit.Flush() // rows that wait for the database name players too
-	res, err := s.d.Erase.Erase(r.Context(), in.start(), in.Picks, in.Bans, in.Token)
+	// the audit row is written in the transaction of the removal, so it is there exactly when the removal is; counts only:
+	// the row names no person and no identifier
+	record := func(tx *sql.Tx, res erase.Result) error {
+		e := audit.Entry{Action: audit.PlayerErase,
+			Detail: fmt.Sprintf("sessions=%d logLines=%d checks=%d bans=%d audit=%d deletions=%d", res.Sessions, res.LogLines, res.Checks, res.Bans, res.Audit, res.Deletions)}
+		if p := s.pr(r); p != nil {
+			e.ActorID, e.Actor = p.User.ID, p.Actor
+		}
+		return s.d.Audit.AddTx(tx, e)
+	}
+	res, err := s.d.Erase.Erase(r.Context(), in.start(), in.Picks, in.Bans, in.Token, record)
 	if err != nil {
 		failErase(w, err)
 		return
 	}
-	// counts only: the row names no person and no identifier
-	s.audit(r, audit.PlayerErase, "", "", fmt.Sprintf("sessions=%d logLines=%d checks=%d bans=%d audit=%d deletions=%d", res.Sessions, res.LogLines, res.Checks, res.Bans, res.Audit, res.Deletions))
 	writeJSON(w, 200, res)
 }

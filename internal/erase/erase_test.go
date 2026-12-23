@@ -6,6 +6,7 @@ package erase
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -301,7 +302,7 @@ func TestATypedHardwareIdStartsFromThatValueOnly(t *testing.T) {
 	if !idOf(t, p, "hwid", hwidA).Selected || idOf(t, p, "uuid", uuidA).Selected || idOf(t, p, "uuid", "uuid-b5").Selected {
 		t.Fatalf("%+v", p.Identities)
 	}
-	if p.Counts.Sessions != 2 { // Anna's row of s1 and Boris
+	if p.Counts.Sessions != 0 { // both rows that hold it also hold a uuid that is not picked
 		t.Fatalf("%+v", p.Counts)
 	}
 	_ = w
@@ -330,7 +331,7 @@ func TestEraseRemovesExactlyThePersonsRowsAndLines(t *testing.T) {
 	if p.Counts.Bans != 2 || p.Counts.Audit != 2 {
 		t.Fatalf("%+v", p.Counts)
 	}
-	res, err := e.svc.Erase(context.Background(), Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"steamId", steamA}}, true, p.Token)
+	res, err := e.svc.Erase(context.Background(), Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"steamId", steamA}}, true, p.Token, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -404,28 +405,221 @@ func TestBansStayUnlessAskedAndOnlyTheOnesOfTheSelection(t *testing.T) {
 	w := e.world()
 	b := mustBan(e, "Anna", "", uuidA, "")
 	p, _ := e.svc.Preview(context.Background(), Start{SessionID: w.annaS1}, nil)
-	res, err := e.svc.Erase(context.Background(), Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"steamId", steamA}}, false, p.Token)
+	res, err := e.svc.Erase(context.Background(), Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"steamId", steamA}}, false, p.Token, nil)
 	if err != nil || res.Bans != 0 || !e.exists("bans", b) {
 		t.Fatalf("%+v %v", res, err)
 	}
 }
 
-func TestAPickedHardwareIdTakesEveryoneWhoHoldsIt(t *testing.T) {
+func TestAPickedHardwareIdNeverTakesSomebodyWhoseUUIDIsNotPicked(t *testing.T) {
 	e := newEnv(t, false)
 	w := e.world()
-	p, _ := e.svc.Preview(context.Background(), Start{SessionID: w.annaS1}, nil)
-	// the picks decide: uuid and the hardware id; Boris holds the hardware id and goes with it
-	res, err := e.svc.Erase(context.Background(), Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"hwid", hwidA}}, false, p.Token)
+	ctx := context.Background()
+	banBoris := mustBan(e, "Boris", hwidA, uuidB5, "") // holds the hardware id and the uuid of somebody else
+	banHW := mustBan(e, "x", hwidA, "", "")            // holds nothing but the hardware id
+	p, _ := e.svc.Preview(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"hwid", hwidA}})
+	if p.Counts.Sessions != 2 || p.Counts.Bans != 1 {
+		t.Fatalf("the preview counts Boris: %+v", p.Counts)
+	}
+	res, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"hwid", hwidA}}, true, p.Token, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Sessions != 3 || e.exists("player_sessions", w.boris) {
+	if res.Sessions != 2 || res.Bans != 1 || !e.exists("player_sessions", w.boris) || !e.exists("bans", banBoris) || e.exists("bans", banHW) {
 		t.Fatalf("%+v", res)
 	}
-	// the preview with these picks said the same
-	if !e.exists("player_sessions", w.namesake) || !e.exists("player_sessions", w.other) {
-		t.Fatal("somebody else went")
+	// Boris goes when his uuid is picked as well
+	p, _ = e.svc.Preview(ctx, Start{Kind: "hwid", Value: hwidA}, nil)
+	res, err = e.svc.Erase(ctx, Start{Kind: "hwid", Value: hwidA}, []Ref{{"uuid", uuidB5}, {"hwid", hwidA}}, true, p.Token, nil)
+	if err != nil || res.Sessions != 1 || e.exists("player_sessions", w.boris) || e.exists("bans", banBoris) {
+		t.Fatalf("%+v %v", res, err)
 	}
+}
+
+const uuidB5 = "uuid-b5"
+
+func TestARowWithOnlyAHardwareIdTakesOnlyRowsWithoutUUIDOrSteamID(t *testing.T) {
+	e := newEnv(t, false)
+	ctx := context.Background()
+	a := e.session("s1", "30", "Solo", "", "hwid-solo", "", t0, tp(t0.Add(time.Hour)))
+	b := e.session("s1", "31", "Solo2", "", "hwid-solo", "", t0.Add(2*time.Hour), tp(t0.Add(3*time.Hour)))
+	c := e.session("s1", "32", "Other", "uuid-o", "hwid-solo", "", t0.Add(4*time.Hour), tp(t0.Add(5*time.Hour)))
+	p, err := e.svc.Preview(ctx, Start{SessionID: a}, nil)
+	if err != nil || p.Counts.Sessions != 2 || !idOf(t, p, "hwid", "hwid-solo").Selected || idOf(t, p, "uuid", "uuid-o").Selected {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if _, err := e.svc.Erase(ctx, Start{SessionID: a}, []Ref{{"hwid", "hwid-solo"}}, false, p.Token, nil); err != nil {
+		t.Fatal(err)
+	}
+	if e.exists("player_sessions", a) || e.exists("player_sessions", b) || !e.exists("player_sessions", c) {
+		t.Fatal("the wrong rows went")
+	}
+}
+
+// A hardware id that very many sessions hold is listed with its count, never followed, and takes nobody with a UUID.
+func TestASharedHardwareIdIsShownAndNotFollowed(t *testing.T) {
+	e := newEnv(t, false)
+	ctx := context.Background()
+	first := e.session("s1", "1", "P0", "uuid-p0", "hwid-common", "", t0, tp(t0.Add(time.Minute)))
+	for i := 1; i <= maxShared+1; i++ {
+		e.session("s1", "1", fmt.Sprint("P", i), fmt.Sprint("uuid-p", i), "hwid-common", "", t0.Add(time.Duration(i)*time.Hour), tp(t0.Add(time.Duration(i)*time.Hour+time.Minute)))
+	}
+	p, err := e.svc.Preview(ctx, Start{SessionID: first}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := idOf(t, p, "hwid", "hwid-common")
+	if !h.Shared || h.Visits != maxShared+2 || h.Selected || len(p.Identities) != 2 || p.Counts.Sessions != 1 {
+		t.Fatalf("%+v", p)
+	}
+}
+
+// A number that goes to somebody else the moment the person leaves: nothing that the next session could claim is touched.
+func TestANumberThatIsReusedAtOnceKeepsTheNextPersonsLines(t *testing.T) {
+	e := newEnv(t, false)
+	ctx := context.Background()
+	j := t0.Add(time.Hour)
+	mine := e.session("s1", "12", "Anna", uuidA, "", "", t0, tp(j))
+	next := e.session("s1", "12", "Anna", "uuid-next", "", "", j, tp(j.Add(time.Hour)))
+	before := e.modlog("s1", j.Add(-time.Minute), "chat", chatLine("GDI", "12", "Anna", "mine")...)
+	atBoundary := e.modlog("s1", j, "chat", chatLine("GDI", "12", "Anna", "who knows")...)
+	after := e.modlog("s1", j.Add(10*time.Second), "chat", chatLine("GDI", "12", "Anna", "the next one")...)
+	a1 := e.auditRow("s1", j.Add(-time.Minute), "player.action", "makeadmin", "12 Anna; ok")
+	a2 := e.auditRow("s1", j.Add(10*time.Second), "player.action", "makeadmin", "12 Anna; ok")
+	p, _ := e.svc.Preview(ctx, Start{SessionID: mine}, nil)
+	if p.Counts.LogLines != 1 || p.Counts.Audit != 1 {
+		t.Fatalf("%+v", p.Counts)
+	}
+	res, err := e.svc.Erase(ctx, Start{SessionID: mine}, []Ref{{"uuid", uuidA}}, false, p.Token, nil)
+	if err != nil || res.LogLines != 1 || res.RingLines != 1 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if e.exists("modlog", before) || !e.exists("modlog", atBoundary) || !e.exists("modlog", after) || !e.exists("player_sessions", next) {
+		t.Fatal("the wrong lines went")
+	}
+	var d1, d2 string
+	e.st.DB.QueryRow(`SELECT detail FROM audit WHERE id=?`, a1).Scan(&d1)
+	e.st.DB.QueryRow(`SELECT detail FROM audit WHERE id=?`, a2).Scan(&d2)
+	if d1 != "12 [removed]; ok" || d2 != "12 Anna; ok" {
+		t.Fatalf("%q %q", d1, d2)
+	}
+}
+
+func TestABanCreatedAfterThePreviewChangesTheToken(t *testing.T) {
+	e := newEnv(t, false)
+	w := e.world()
+	ctx := context.Background()
+	p, _ := e.svc.Preview(ctx, Start{SessionID: w.annaS1}, nil)
+	mustBan(e, "late", "", uuidA, "")
+	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, true, p.Token, nil); !errors.Is(err, ErrChanged) {
+		t.Fatalf("a ban nobody saw was deleted: %v", err)
+	}
+}
+
+func TestTheOnlineFlagCountsARowWithoutIdentifiers(t *testing.T) {
+	e := newEnv(t, false)
+	id := e.session("s1", "50", "Nobody", "", "", "", t0, nil)
+	p, err := e.svc.Preview(context.Background(), Start{SessionID: id}, nil)
+	if err != nil || !p.Online {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if _, err := e.svc.Erase(context.Background(), Start{SessionID: id}, nil, false, p.Token, nil); !errors.Is(err, ErrPlayerOnline) {
+		t.Fatal(err)
+	}
+}
+
+// The answer of the commit is lost (the rows are gone), or the commit fails: what the caller learns and what is left.
+func TestALostCommitAnswerIsRecognisedByTheRows(t *testing.T) {
+	e := newEnv(t, false)
+	w := e.world()
+	ctx := context.Background()
+	p, _ := e.svc.Preview(ctx, Start{SessionID: w.annaS1}, nil)
+	storetest.FailCommit(t, e.st)
+	var recorded Result
+	res, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, false, p.Token, func(tx *sql.Tx, r Result) error { recorded = r; return nil })
+	if err != nil {
+		t.Fatalf("the rows show that it went through: %v", err)
+	}
+	if res.Sessions != 2 || recorded.Sessions != 2 || e.exists("player_sessions", w.annaS1) || len(e.forgot) != res.RingLines || res.RingLines == 0 {
+		t.Fatalf("%+v %v", res, e.forgot)
+	}
+}
+
+func TestALostCommitAnswerWithoutSessionsIsReportedAsUnknown(t *testing.T) {
+	e := newEnv(t, false)
+	ctx := context.Background()
+	p, _ := e.svc.Preview(ctx, Start{Kind: "uuid", Value: "nobody-here"}, nil)
+	storetest.FailCommit(t, e.st)
+	if _, err := e.svc.Erase(ctx, Start{Kind: "uuid", Value: "nobody-here"}, []Ref{{"uuid", "nobody-here"}}, false, p.Token, nil); !errors.Is(err, ErrOutcomeUnknown) {
+		t.Fatal(err)
+	}
+}
+
+// A refused or failed erasure puts the chat memory back: the waiting checks of the person are still in the database and must
+// still become ready.
+func TestAnErasureThatDoesNotHappenLeavesTheChatMemoryAsItWas(t *testing.T) {
+	e := newEnv(t, true)
+	w := e.world()
+	ctx := context.Background()
+	e.say("12", "first by anna")
+	e.later(time.Second)
+	waiting := e.say("12", "second by anna")
+	if e.count(`SELECT COUNT(*) FROM chat_checks WHERE state='waiting'`) < 1 {
+		t.Fatal("nothing waits")
+	}
+	p, _ := e.svc.Preview(ctx, Start{SessionID: w.annaS1}, nil)
+	// a stale token is refused before anything is touched; a failure inside the transaction is the case that needs the undo
+	storetest.Fail(t, e.st, func(q string) bool { return strings.Contains(q, "DELETE FROM player_sessions") })
+	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, false, p.Token, nil); err == nil {
+		t.Fatal("no error")
+	}
+	storetest.Heal(e.st)
+	// Cleo answers twice: the checks of Anna become ready, which they could not if the memory had forgotten them
+	e.later(time.Second)
+	e.say("14", "answer one")
+	e.later(time.Second)
+	e.say("14", "answer two")
+	e.later(time.Second)
+	if st := e.checkState(waiting); st != chatmod.CheckReady {
+		t.Fatalf("the check of the person is %q", st)
+	}
+}
+
+// What the erasure took from the database but not from a waiting check of somebody else: nothing is left behind.
+func TestWaitingChecksOfOthersLeaveNoOrphanRows(t *testing.T) {
+	e := newEnv(t, true)
+	w := e.world()
+	ctx := context.Background()
+	e.say("12", "by anna")
+	e.later(time.Second)
+	cleo := e.say("14", "by cleo, anna is in the context so far")
+	p, _ := e.svc.Preview(ctx, Start{SessionID: w.annaS1}, nil)
+	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, false, p.Token, nil); err != nil {
+		t.Fatal(err)
+	}
+	e.later(time.Second)
+	e.say("14", "x")
+	e.later(time.Second)
+	e.say("14", "y")
+	e.later(time.Hour)
+	e.pump()
+	if e.checkState(cleo) != "" {
+		t.Fatal("the check came back")
+	}
+	if n := e.count(`SELECT COUNT(*) FROM chat_check_authors WHERE check_id NOT IN (SELECT id FROM chat_checks)`); n != 0 {
+		t.Fatalf("%d orphan author rows", n)
+	}
+	for _, k := range e.keyer.AuthorKeys(uuidA, "", steamA) {
+		if e.count(`SELECT COUNT(*) FROM chat_check_authors WHERE author_key=?`, k) != 0 {
+			t.Fatal("a key of the person came back")
+		}
+	}
+}
+
+func (e *env) checkState(id string) string {
+	var s string
+	e.st.DB.QueryRow(`SELECT state FROM chat_checks WHERE id=?`, id).Scan(&s)
+	return s
 }
 
 func TestErasingNeedsAFreshTokenAndListedPicks(t *testing.T) {
@@ -433,21 +627,21 @@ func TestErasingNeedsAFreshTokenAndListedPicks(t *testing.T) {
 	w := e.world()
 	ctx := context.Background()
 	p, _ := e.svc.Preview(ctx, Start{SessionID: w.annaS1}, nil)
-	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, false, "00"); !errors.Is(err, ErrChanged) {
+	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, false, "00", nil); !errors.Is(err, ErrChanged) {
 		t.Fatalf("a wrong token: %v", err)
 	}
-	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", "uuid-b8"}}, false, p.Token); !errors.Is(err, ErrBadPick) {
+	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", "uuid-b8"}}, false, p.Token, nil); !errors.Is(err, ErrBadPick) {
 		t.Fatalf("an identity the preview does not list: %v", err)
 	}
-	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"name", "Anna"}}, false, p.Token); !errors.Is(err, ErrBadPick) {
+	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"name", "Anna"}}, false, p.Token, nil); !errors.Is(err, ErrBadPick) {
 		t.Fatalf("a name: %v", err)
 	}
-	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, nil, false, p.Token); !errors.Is(err, ErrNothingPicked) {
+	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, nil, false, p.Token, nil); !errors.Is(err, ErrNothingPicked) {
 		t.Fatalf("nothing: %v", err)
 	}
 	// the data changes after the preview: a new visit of the same uuid
 	e.session("s1", "30", "Anna", uuidA, "hwid-a3", steamA, t0.Add(8*time.Hour), tp(t0.Add(9*time.Hour)))
-	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, false, p.Token); !errors.Is(err, ErrChanged) {
+	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, false, p.Token, nil); !errors.Is(err, ErrChanged) {
 		t.Fatalf("stale: %v", err)
 	}
 	if e.count(`SELECT COUNT(*) FROM player_sessions`) != 8 {
@@ -465,7 +659,7 @@ func TestAnOpenSessionRefusesTheErasure(t *testing.T) {
 		t.Fatalf("%+v %v", p, err)
 	}
 	before := e.count(`SELECT COUNT(*) FROM player_sessions`)
-	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, false, p.Token); !errors.Is(err, ErrPlayerOnline) {
+	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, false, p.Token, nil); !errors.Is(err, ErrPlayerOnline) {
 		t.Fatal(err)
 	}
 	if e.count(`SELECT COUNT(*) FROM player_sessions`) != before {
@@ -482,7 +676,7 @@ func TestARowWithoutIdentifiersIsErasedAlone(t *testing.T) {
 		t.Fatalf("%+v %v", p, err)
 	}
 	line := e.modlog("s1", t0.Add(time.Minute), "chat", chatLine("GDI", "20", "Anna", "hi")...)
-	res, err := e.svc.Erase(ctx, Start{SessionID: w.other}, nil, false, p.Token)
+	res, err := e.svc.Erase(ctx, Start{SessionID: w.other}, nil, false, p.Token, nil)
 	if err != nil || res.Sessions != 1 || res.LogLines != 1 || e.exists("modlog", line) {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -499,7 +693,7 @@ func TestAFailedCommitLeavesEveryRow(t *testing.T) {
 	p, _ := e.svc.Preview(ctx, Start{SessionID: w.annaS1}, nil)
 	storetest.Fail(t, e.st, func(q string) bool { return strings.Contains(q, "DELETE FROM player_sessions") })
 	before := [3]int{e.count(`SELECT COUNT(*) FROM player_sessions`), e.count(`SELECT COUNT(*) FROM modlog`), e.count(`SELECT COUNT(*) FROM audit`)}
-	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"steamId", steamA}}, true, p.Token); err == nil {
+	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"steamId", steamA}}, true, p.Token, nil); err == nil {
 		t.Fatal("no error")
 	}
 	storetest.Heal(e.st)
@@ -582,7 +776,7 @@ func TestErasingTheChatOfAPersonHereAndAtTheService(t *testing.T) {
 	if p.Counts.Checks < 4 { // a, c1, c2 and wait at least
 		t.Fatalf("%+v", p.Counts)
 	}
-	res, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"steamId", steamA}}, false, p.Token)
+	res, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"steamId", steamA}}, false, p.Token, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -667,7 +861,7 @@ func TestNoDeletionIsQueuedWhenNoServiceWasEverSetUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, _ := e2.svc.Preview(context.Background(), Start{SessionID: w.annaS1}, nil)
-	res, err := e2.svc.Erase(context.Background(), Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, false, p.Token)
+	res, err := e2.svc.Erase(context.Background(), Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, false, p.Token, nil)
 	if err != nil || res.Checks != 1 || res.Deletions != 0 {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -692,7 +886,7 @@ func TestKeysBesideAreDeletedToo(t *testing.T) {
 		}
 	}
 	p, _ := e.svc.Preview(context.Background(), Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}})
-	if _, err := e.svc.Erase(context.Background(), Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, false, p.Token); err != nil {
+	if _, err := e.svc.Erase(context.Background(), Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}}, false, p.Token, nil); err != nil {
 		t.Fatal(err)
 	}
 	var payloads []string
@@ -716,7 +910,7 @@ func TestATypedValueWithoutLocalRowsStillReachesTheService(t *testing.T) {
 	if err != nil || p.Counts.Sessions != 0 || len(p.Identities) != 1 || !p.Identities[0].Selected {
 		t.Fatalf("%+v %v", p, err)
 	}
-	res, err := e.svc.Erase(ctx, Start{Kind: "uuid", Value: "uuid-unknown-here"}, []Ref{{"uuid", "UUID-unknown-here "}}, false, p.Token)
+	res, err := e.svc.Erase(ctx, Start{Kind: "uuid", Value: "uuid-unknown-here"}, []Ref{{"uuid", "UUID-unknown-here "}}, false, p.Token, nil)
 	if err != nil || res.Deletions != 1 {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -799,7 +993,7 @@ func TestADeletionThatCannotBeQueuedLeavesTheCheckRowsAndTheSessions(t *testing.
 	authors := e.count(`SELECT COUNT(*) FROM chat_check_authors`)
 	p, _ := e.svc.Preview(ctx, Start{SessionID: w.annaS1}, nil)
 	storetest.Fail(t, e.st, func(q string) bool { return strings.Contains(q, "INSERT INTO chat_deletions") })
-	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"steamId", steamA}}, true, p.Token); err == nil {
+	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"steamId", steamA}}, true, p.Token, nil); err == nil {
 		t.Fatal("no error")
 	}
 	storetest.Heal(e.st)
@@ -810,7 +1004,7 @@ func TestADeletionThatCannotBeQueuedLeavesTheCheckRowsAndTheSessions(t *testing.
 	// the sender was released: it still works, and a second try goes through
 	e.pump()
 	p, _ = e.svc.Preview(ctx, Start{SessionID: w.annaS1}, nil)
-	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"steamId", steamA}}, false, p.Token); err != nil {
+	if _, err := e.svc.Erase(ctx, Start{SessionID: w.annaS1}, []Ref{{"uuid", uuidA}, {"steamId", steamA}}, false, p.Token, nil); err != nil {
 		t.Fatal(err)
 	}
 	// the check that was sent (under way or answered) is deleted at the service by its id too

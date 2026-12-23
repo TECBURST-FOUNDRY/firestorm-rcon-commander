@@ -35,6 +35,8 @@ var (
 	ErrPlayerOnline  = errors.New("erase: the player is online")
 	ErrChanged       = errors.New("erase: the data changed since the preview")
 	ErrTooMany       = errors.New("erase: too many sessions to look at at once")
+	// ErrOutcomeUnknown: the answer of the commit was lost and the rows do not show whether it went through.
+	ErrOutcomeUnknown = errors.New("erase: it is not known whether the erasure was done")
 )
 
 // Limits that keep one request small. A hardware id that many sessions share is shown, with its count, but not followed.
@@ -166,6 +168,8 @@ type graph struct {
 	sessions map[int64]sess
 	// startSessions are the sessions the start names (a row; or the sessions that hold the typed value)
 	startSessions []int64
+	// banIDs are the bans that hold any identity of the graph: what the token covers of them
+	banIDs []int64
 }
 
 type querier interface {
@@ -461,7 +465,88 @@ func build(q querier, st Start) (*graph, error) {
 			}
 		}
 	}
+	ids, err := bansHolding(q, g)
+	if err != nil {
+		return nil, err
+	}
+	g.banIDs = ids
 	return g, nil
+}
+
+// decide says whether a row (a session or a ban) that holds the identities held belongs to the person the selection names.
+// A picked UUID or SteamID is enough. A picked hardware id alone is not: a player can send any text as hardware id, so a row
+// that reaches the selection only through it goes only when it holds no UUID or SteamID that is not picked as well.
+func decide(held []idk, sel map[idk]bool) bool {
+	hw := false
+	for _, r := range held {
+		if sel[r] {
+			if r.kind != privacy.KindHWID {
+				return true
+			}
+			hw = true
+		}
+	}
+	if !hw {
+		return false
+	}
+	for _, r := range held {
+		if r.kind != privacy.KindHWID && !sel[r] {
+			return false
+		}
+	}
+	return true
+}
+
+// identsOfBan are the identities a ban holds (a name or an address is no identity).
+func identsOfBan(hwid, uuid, steam string) []idk {
+	var out []idk
+	for _, p := range []struct{ k, v string }{{privacy.KindUUID, uuid}, {privacy.KindHWID, hwid}, {privacy.KindSteam, steam}} {
+		if c := canon(p.k, store.CleanText(p.v)); c != "" {
+			out = append(out, idk{p.k, c})
+		}
+	}
+	return out
+}
+
+type banRow struct {
+	id   int64
+	held []idk
+}
+
+func readBans(q querier) ([]banRow, error) {
+	rows, err := q.Query(`SELECT id, hwid, uuid, steam_id FROM bans ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []banRow
+	for rows.Next() {
+		var id int64
+		var hwid, uuid, steam string
+		if err := rows.Scan(&id, &hwid, &uuid, &steam); err != nil {
+			return nil, err
+		}
+		out = append(out, banRow{id, identsOfBan(hwid, uuid, steam)})
+	}
+	return out, rows.Err()
+}
+
+// bansHolding returns the bans that hold any identity of the graph.
+func bansHolding(q querier, g *graph) ([]int64, error) {
+	bs, err := readBans(q)
+	if err != nil {
+		return nil, err
+	}
+	var out []int64
+	for _, b := range bs {
+		for _, r := range b.held {
+			if _, ok := g.nodes[r]; ok {
+				out = append(out, b.id)
+				break
+			}
+		}
+	}
+	return out, nil
 }
 
 // ---- the answer ----
@@ -578,6 +663,9 @@ func (g *graph) token() string {
 		}
 		return refs[i].canon < refs[j].canon
 	})
+	for _, id := range g.banIDs {
+		w("ban" + itoa(id))
+	}
 	for _, r := range refs {
 		n := g.nodes[r]
 		w(r.kind)

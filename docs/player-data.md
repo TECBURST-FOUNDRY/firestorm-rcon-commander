@@ -94,15 +94,18 @@ scope-all binding, never an API token) and a fresh login.
 
 What it removes:
 
-- the **sessions** of the player history that hold a picked UUID, hardware id or SteamID;
+- the **sessions** of the player history that hold a picked UUID or SteamID, and those that hold a picked hardware id and no
+  UUID or SteamID that is not picked as well (somebody who only shares a hardware id with the person stays, unless you pick his
+  UUID or SteamID too);
 - the lines of the **moderation log** that name the player by the structured player reference of the game (`<team>,<number>,<name>`,
   where the game writes a player: a message he wrote, his joining, leaving and name changes, a vote he started), on that
   server, within the time of an erased session. A name that only looks alike, another player with the same name or the same
-  number at another time, and a name that contains the name are not touched;
+  number at another time, and a name that contains the name are not touched, nor is a line that the next player who got the
+  same number at the moment the person left could own as well;
 - in the **audit log** the rows stay, as the log is a record of what people did; where a row about a player action names
   the player (the rights handed out in the game), the name becomes `[removed]`, in the rows of the same server and time. The
   row of the removal itself holds only counts;
-- the **bans** that hold a picked UUID, hardware id or SteamID, only when you ask for it (the person can join again). A ban
+- the **bans** that hold a picked UUID or SteamID (or a picked hardware id and nothing else of that kind), only when you ask for it (the person can join again). A ban
   that holds only a name or an address is not recognised as theirs and stays;
 - every **chat check** in which one of the person's author keys stands, also as the context of somebody else's message,
   with its rows of authors; checks that were not sent yet are dropped;
