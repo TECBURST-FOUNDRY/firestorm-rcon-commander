@@ -284,3 +284,47 @@ var pollRe = regexp.MustCompile(`^(ServerInfo|GameInfo|Rotation|ClientList|Clien
 func (e Event) IsPoll() bool {
 	return e.Kind == KindRconCmd && pollRe.MatchString(strings.TrimSpace(e.Command))
 }
+
+// Chat channels of a player's message.
+const (
+	ChannelAll  = "all"
+	ChannelTeam = "team"
+)
+
+// Chat is one message a player typed ("Say;" to everybody, "TeamSay;" to the team).
+type Chat struct {
+	Channel  string // ChannelAll or ChannelTeam
+	Team     string // the team of the player when he wrote
+	PlayerID string
+	Name     string
+	Text     string
+}
+
+// ParseChat reads a player's chat message from the fields of a line. The shape is exactly
+// CHAT, Say; | TeamSay;, "<team>,<id>,<name>", said:, <text>: five fields. Anything else is not a player's message: a
+// message of the server (HostSay;), a line with more fields (a text that carried a field separator), an empty text. A text that
+// holds " | " is refused too, because that is how a line is shown in the log: such a text could pass for the
+// fields of another line wherever the line is read again from its shown form.
+func ParseChat(f []string) (Chat, bool) {
+	if len(f) != 5 || f[0] != "CHAT" || f[3] != "said:" {
+		return Chat{}, false
+	}
+	var channel string
+	switch f[1] {
+	case "Say;":
+		channel = ChannelAll
+	case "TeamSay;":
+		channel = ChannelTeam
+	default:
+		return Chat{}, false
+	}
+	team, id, name, ok := ParseRef(f[2])
+	if !ok || name == "" {
+		return Chat{}, false
+	}
+	text := f[4]
+	if strings.TrimSpace(text) == "" || strings.Contains(text, " | ") || strings.Contains(text, STX) {
+		return Chat{}, false
+	}
+	return Chat{Channel: channel, Team: team, PlayerID: id, Name: name, Text: text}, true
+}

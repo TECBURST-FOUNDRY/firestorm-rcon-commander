@@ -185,3 +185,46 @@ func TestParsePlayerTrimsIdentifiers(t *testing.T) {
 		t.Errorf("HWID: hwid %q uuid %q", ev.HWID, ev.UUID)
 	}
 }
+
+func TestParseChatTakesPlayerMessagesOnly(t *testing.T) {
+	line := func(parts ...string) string { return strings.Join(parts, STX) }
+	ok := []struct {
+		raw  string
+		want Chat
+	}{
+		{line("CHAT", "Say;", "GDI,12,Anna", "said:", "hello there"), Chat{ChannelAll, "GDI", "12", "Anna", "hello there"}},
+		{line("CHAT", "TeamSay;", "Nod,3,Bo,b", "said:", "push left"), Chat{ChannelTeam, "Nod", "3", "Bo,b", "push left"}},
+		{line("CHAT", "Say;", "GDI,12,Anna", "said:", `quoted \u0041 text`), Chat{ChannelAll, "GDI", "12", "Anna", "quoted A text"}},
+	}
+	for _, c := range ok {
+		got, isChat := ParseChat(Split(c.raw))
+		if !isChat || got != c.want {
+			t.Errorf("%q: %+v %v", c.raw, got, isChat)
+		}
+	}
+	for name, raw := range map[string]string{
+		"server message":   line("CHAT", "HostSay;", "GDI,12,Anna", "said:", "hi"),
+		"server says":      line("CHAT", "HostSay;", "hello"),
+		"empty text":       line("CHAT", "Say;", "GDI,12,Anna", "said:", ""),
+		"blank text":       line("CHAT", "Say;", "GDI,12,Anna", "said:", "  \t"),
+		"separator in it":  line("CHAT", "Say;", "GDI,12,Anna", "said:", "a | PLAYER | Exit; | GDI,1,X"),
+		"a field more":     line("CHAT", "Say;", "GDI,12,Anna", "said:", "a", "b"),
+		"a field less":     line("CHAT", "Say;", "GDI,12,Anna", "said:"),
+		"no player number": line("CHAT", "Say;", "GDI,x,Anna", "said:", "hi"),
+		"no name":          line("CHAT", "Say;", "GDI,12,", "said:", "hi"),
+		"other word":       line("CHAT", "Say;", "GDI,12,Anna", "says:", "hi"),
+		"other kind":       line("PLAYER", "Say;", "GDI,12,Anna", "said:", "hi"),
+		"unknown channel":  line("CHAT", "RadioSay;", "GDI,12,Anna", "said:", "hi"),
+	} {
+		if got, isChat := ParseChat(Split(raw)); isChat {
+			t.Errorf("%s was taken: %+v", name, got)
+		}
+	}
+	if _, isChat := ParseChat(nil); isChat {
+		t.Error("no fields")
+	}
+	// the same line as the fields of an STX in the text: the text becomes a field of its own and the line is no chat
+	if _, isChat := ParseChat(Split("CHAT" + STX + "Say;" + STX + "GDI,1,A" + STX + "said:" + STX + "x" + STX + "y")); isChat {
+		t.Error("a text with a field separator was taken")
+	}
+}
