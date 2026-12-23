@@ -4,7 +4,6 @@
 package chatmod
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -105,5 +104,4 @@ func TestNoPlayerTextWithoutARuleForItsEnd(t *testing.T) {
 	if (keepRow{state: CheckScored, review: "flagged", ts: base, scoredAt: base}).ends(far, 1, true) {
 		t.Error("an open flagged check ended by time")
 	}
-	_ = strings.Contains
 }

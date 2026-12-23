@@ -20,10 +20,9 @@ func key(n int) string { return fmt.Sprintf("k_%032x", n) }
 func TestADeletionOfAuthorsGoesOutAndTheCountIsStored(t *testing.T) {
 	e := newEnv(t)
 	e.pump()
-	a, b := e.ready("one"), ""
+	e.ready("one")
 	e.pump()
 	keys := e.s.keyerKeysOf(t, "uuid-alpha")
-	_ = b
 	if n := len(e.fake.Stored(testClient)); n != 1 {
 		t.Fatalf("%d stored", n)
 	}
@@ -40,7 +39,6 @@ func TestADeletionOfAuthorsGoesOutAndTheCountIsStored(t *testing.T) {
 	if len(e.fake.Stored(testClient)) != 0 {
 		t.Fatal("the service still holds the check")
 	}
-	_ = a
 	if st := e.status(); st.Pending != 0 || len(st.Refused) != 0 {
 		t.Fatalf("%+v", st)
 	}
@@ -305,7 +303,7 @@ func TestCloseWritesWhatIsQueued(t *testing.T) {
 func TestHoldStopsTheSenderAndTheIntakeAndDropsAPersonFromMemory(t *testing.T) {
 	e := newEnv(t)
 	e.pump()
-	id := e.say("1", "alpha writes")
+	e.say("1", "alpha writes")
 	e.at(time.Second)
 	e.say("2", "bravo writes")
 	release := e.s.Hold()
@@ -328,7 +326,6 @@ func TestHoldStopsTheSenderAndTheIntakeAndDropsAPersonFromMemory(t *testing.T) {
 	e.at(Gap + time.Second)
 	e.s.Sync()
 	// whoever is still waiting is not given Alpha's message as context any more
-	_ = id
 	for _, c := range e.s.convs {
 		for _, m := range c.msgs {
 			if m.name == "Alpha" {
