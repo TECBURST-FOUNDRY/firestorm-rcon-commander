@@ -95,7 +95,7 @@ async function send() {
             </template>
             <template v-else><span class="badge mr-1.5">{{ t(`kind.${x.l.kind}`) }}</span><span class="text-muted"><template v-if="x.l.kind === 'vote' && parseVoteStart(x.l.text)"><MaskedText :text="t('chat.voteStarted', { what: parseVoteStart(x.l.text)!.what, name: parseVoteStart(x.l.text)!.by })" /></template><MaskedText v-else :text="x.l.text" /></span></template>
           </div>
-          <button v-if="canReport && x.l.chatId && x.p" type="button" class="btn btn-ghost btn-sm quiet flex-none !min-h-8 text-muted pointer-coarse:!min-h-11" :aria-label="t('moderation.reportLabel')" data-testid="chat-report" @click="report?.show(ctx.id.value, x.l.chatId, { name: x.p.name, team: x.p.team, text: x.p.message }, x.l.ts)"><Flag :size="15" aria-hidden="true" />{{ t('moderation.report') }}</button>
+          <button v-if="canReport && x.l.chatId && x.p" type="button" class="btn btn-ghost btn-sm quiet flex-none !min-h-8 text-muted pointer-coarse:!min-h-[var(--tap)]" :aria-label="t('moderation.reportLabel')" data-testid="chat-report" @click="report?.show(ctx.id.value, x.l.chatId, { name: x.p.name, team: x.p.team, text: x.p.message }, x.l.ts)"><Flag :size="15" aria-hidden="true" />{{ t('moderation.report') }}</button>
         </div>
       </div>
       <button v-if="!atBottom" type="button" class="btn btn-primary absolute bottom-3 right-3 shadow-[var(--shadow)]" @click="toBottom"><ArrowDown :size="18" aria-hidden="true" />{{ t('log.jump') }}</button>

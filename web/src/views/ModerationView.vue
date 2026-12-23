@@ -139,7 +139,7 @@ const viewLabel = (v: ChatReviewView) => ({ open: t('moderation.viewOpen'), othe
     </div>
 
     <div class="flex items-center gap-2">
-      <div class="seg flex-1 lg:max-w-md lg:flex-none" role="group" :aria-label="t('moderation.views')">
+      <div class="seg seg-wrap flex-1 lg:max-w-md lg:flex-none" role="group" :aria-label="t('moderation.views')">
         <button v-for="v in VIEWS" :key="v" type="button" :aria-pressed="view === v" :data-testid="`view-${v}`" @click="setQuery({ view: v })">
           {{ viewLabel(v) }}<span v-if="v === 'open' && openNow" class="num ml-1" aria-hidden="true">{{ openNow }}</span><span v-if="v === 'open' && openNow" class="sr-only"> ({{ t('moderation.openCount', openNow) }})</span>
         </button>

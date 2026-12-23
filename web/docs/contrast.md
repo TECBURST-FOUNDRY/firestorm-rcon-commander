@@ -104,3 +104,21 @@ D nod
 D nod on bg
   #ff8076 on #0c0f13  →  7.87:1  PASS (needs 4.5:1)
 ```
+
+## Chat moderation and removing player data (measured with `contrast.go`)
+
+Marked line: accent text and a 4 px bar on `surface-3` (the bar is also meaning in the text "Marked", not colour alone). The `.tag-*` classes are 14 px at every width and sit on a 16 to 18 % tint over the card.
+
+| Pair | Light | Dark |
+|---|---|---|
+| marked label (accent text) on surface-3 | 5.64:1 | 7.44:1 |
+| [ui] marked bar on surface-3 / on surface | 5.64:1 / 7.13:1 | 7.44:1 / 9.22:1 |
+| marked message text on surface-3 | 14.38:1 | 12.01:1 |
+| context lines, distance (muted) on surface | 8.06:1 | 7.85:1 |
+| stat labels (muted) on surface-2 | 6.99:1 | 7.20:1 |
+| tag-ok on tint | 5.22:1 | 7.41:1 |
+| tag-warn on tint | 5.15:1 | 7.05:1 |
+| tag-danger on tint | 5.02:1 | 6.04:1 |
+| tag-accent on tint | 5.36:1 | 6.43:1 |
+| warn text (refused, shared) on surface | 6.75:1 | 10.52:1 |
+| note-error on surface | 6.57:1 | 8.03:1 |

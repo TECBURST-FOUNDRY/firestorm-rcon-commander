@@ -78,7 +78,7 @@ const scoreRows = computed(() => {
       <div v-if="showButtons">
         <p v-if="wait" class="m-0 mb-2 text-[14px] text-muted" role="status" data-testid="review-wait">{{ t(wait) }}</p>
         <div class="verdicts" role="group" :aria-label="t('moderation.decideFor')" :aria-busy="!!sending">
-          <button v-for="v in VERDICTS" :key="v" type="button" class="btn btn-decide" :aria-pressed="decided ? item.verdict === v : undefined" :disabled="!!sending" data-verdict :data-testid="`verdict-${v}`" @click="pick(v)">
+          <button v-for="v in VERDICTS" :key="v" type="button" class="btn btn-decide !min-h-[var(--tap)]" :aria-pressed="decided ? item.verdict === v : undefined" :disabled="!!sending" data-verdict :data-testid="`verdict-${v}`" @click="pick(v)">
             <Loader2 v-if="sending === v" :size="18" class="animate-spin" aria-hidden="true" /><component :is="icons[v]" v-else :size="18" class="flex-none" aria-hidden="true" />{{ t(`moderation.verdict_${v}`) }}
           </button>
         </div>
