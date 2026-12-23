@@ -293,7 +293,7 @@ a route without a declaration. The permission catalogue, the built-in roles
   open streams close at once; the UI shows the login page.
 - `servers.tags`, `servers.connection`, `servers.update_command`,
   `servers.create`, `servers.delete`, `users.manage`, `rbac.manage`,
-  `auth.manage`, `settings.manage` count only from a scope-all binding.
+  `auth.manage`, `settings.manage`, `players.erase` count only from a scope-all binding.
   `console.run` is effective only together with `players.view_identifiers`.
 - Every write action, login, failed login, user, role and binding change and
   every opening of identifiers is written to the audit table (`GET /api/audit`).
@@ -834,6 +834,62 @@ empty tag) counts like all servers.
   server's log shows the command and an error, if there was one.
 - `DELETE /api/bans/{id}` -> `204` (`bans.lift` on the whole reach, else `403`;
   a ban the caller cannot see is `404 ban_not_found`; lifts the ban, keeps it in the list as inactive, records who lifted it)
+
+### Removing a person's data
+Two routes, global-only permission `players.erase` (only Super admin holds it by default; an API token never does). They remove one
+person from the history, the moderation log, the audit log, the bans and the chat moderation, at the program and at the
+chat moderation service. What is removed and what is not: [player-data.md](player-data.md).
+
+Both take the same **start**: a history row (`sessionId`) or one typed value (`kind`: `uuid`, `hwid` or `steamId`, and `value`),
+never both. A SteamID may be typed as decimal SteamID64, `0x0110...`, `STEAM_0:1:n` or `[U:1:n]`; it is turned into the
+form the game writes before anything is searched.
+
+- `POST /api/players/erase/preview` `{sessionId | kind, value, picks?: [{kind, value}]}` -> `200`
+  ```json
+  {
+    "identities": [
+      {"kind": "uuid", "value": "uuid-1", "names": ["Anna"], "visits": 2, "servers": ["s1", "s2"],
+       "firstSeen": "2026-12-01T12:00:00Z", "lastSeen": "2026-12-01T17:00:00Z",
+       "links": [{"via": "start"}, {"via": "steamId", "value": "0x0110000100000010"}],
+       "selected": true, "shared": false, "online": false}
+    ],
+    "online": false,
+    "counts": {"sessions": 2, "logLines": 9, "checks": 3, "bans": 1, "audit": 1},
+    "token": "9f2c..."
+  }
+  ```
+  `identities` are every UUID, hardware id and SteamID that shares a session with the start (the start itself first). `links`
+  says what ties one to the start: `via` is `start`, or the kind (`uuid`, `hwid`, `steamId`) of the value both share.
+  **A name or an IP address never links anybody.** `selected`: the identity is in the selection the `counts` are for. Without
+  `picks` that is every identity linked through a UUID or a SteamID; an identity linked through a hardware id is never
+  selected (a player can send any text as hardware id), and the hardware id of the start only when the row has no UUID or
+  SteamID, or when it was typed. `picks` asks for the counts of another selection (each must be one of `identities`).
+  `shared`: so many sessions hold this identifier (more than 100) that its other holders are not followed; `visits` is the
+  count. `online`: a session of it is open. `counts`: `sessions` rows of the history, `logLines` of the moderation log, `checks`
+  of the chat moderation (also those where the person is only context), `bans` that hold a picked hardware id, UUID or SteamID
+  (bans are removed only when asked), `audit` rows in which a name is replaced. `token` is a hash of what `identities`
+  shows. A typed value that no session holds is still one identity with `visits` 0 (the chat moderation service may hold
+  messages under it).
+  Errors: `400 bad_request {field: sessionId | kind | value | picks}`, `404 not_found` (no such history row), `409 too_many`
+  (more than 20 000 sessions), `403`. A preview writes an `identifiers.open` audit row (surface `players.erase`) like any
+  other opening of identifiers.
+- `POST /api/players/erase` `{sessionId | kind, value, picks: [{kind, value}], bans: bool, token}` -> `200`
+  ```json
+  {"sessions": 2, "logLines": 9, "checks": 3, "bans": 0, "audit": 1, "deletions": 2, "ringLines": 9}
+  ```
+  Needs a fresh login (`428 reauth_required`, see Accounts). `picks` are exactly the identities to remove, each one of the
+  preview's `identities` (`400 bad_request {field: picks}` otherwise, and when nothing is picked; a history row that holds
+  no identifier at all is removed alone with empty `picks`); `token` is the preview's. The removal takes every session that
+  holds a picked value, so a picked hardware id also removes everybody else who sent it. `bans: true` also deletes the bans that
+  hold a picked value (the person can join again); without it they stay. `deletions` is the number of deletions queued for
+  the chat moderation service (0 when none was ever set up), `ringLines` the lines dropped from the live logs. `bansStale: true`
+  (only then present) says the bans were deleted but the list in memory could not be read again: restart the program.
+  Errors: `409 changed` (the data differs from what the token covers: preview again), `409 player_online` (a session of a
+  picked identity is open), `409 too_many`, `400 bad_request`, `404 not_found`, `428`, `403`, `503 internal` (nothing was
+  changed; a failed commit leaves every row as it was).
+  The audit row `player.erase` holds counts only (`sessions=2 logLines=9 checks=3 bans=0 audit=1 deletions=2`), no name and no
+  identifier. The moderation log lines and audit rows that are removed or changed are only those that name the player by the
+  structured reference (the player number and the name, on that server, within the time of an erased session); see player-data.md.
 
 ### Updates
 - `GET /api/updates` -> `UpdateStatus` (`server.update` on at least one server; `servers` lists only visible servers)

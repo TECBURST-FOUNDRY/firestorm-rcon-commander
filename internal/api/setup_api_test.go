@@ -75,7 +75,7 @@ func TestFirstRunSetup(t *testing.T) {
 		}
 	}
 	me := jm(t, e.expect(e.do("GET", "/api/auth/me", nil, nil, cookie), 200, ""))
-	if me["user"] != "boss" || len(me["globalPermissions"].([]any)) != 9 || me["initialPassword"] != false {
+	if me["user"] != "boss" || len(me["globalPermissions"].([]any)) != 10 || me["initialPassword"] != false {
 		t.Fatalf("the new Super admin: %v", me)
 	}
 	e.expect(e.do("GET", "/api/users", nil, nil, cookie), 200, "")

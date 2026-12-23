@@ -144,6 +144,10 @@ func (s *Server) routes() {
 	s.route("GET /api/config/export", global(rbac.AuthManage), s.configExport)
 	s.route("PUT /api/config/retention", global(rbac.AuthManage), s.configRetention)
 
+	// removing a person's data for good (Super admin only, a fresh login for the removal itself)
+	s.route("POST /api/players/erase/preview", global(rbac.PlayersErase), s.erasePreview)
+	s.route("POST /api/players/erase", global(rbac.PlayersErase), s.erasePlayer)
+
 	s.route("GET /api/updates", decl{Perm: rbac.ServerUpdate, Scope: scopeAny, Note: "only servers with servers.view"}, s.updatesStatus)
 	s.route("POST /api/updates/check", decl{Perm: rbac.ServerUpdate, Scope: scopeAny, Note: "only servers with servers.view"}, s.updatesCheck)
 }

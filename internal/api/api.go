@@ -27,6 +27,7 @@ import (
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/bans"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/boundedmap"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/config"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/erase"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/fleet"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/history"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/idp"
@@ -56,9 +57,11 @@ type Deps struct {
 	Fleet    *fleet.Fleet
 	Bans     *bans.Service
 	History  *history.Recorder
-	Updates  *updates.Service
-	RBAC     *rbac.Service
-	Audit    *audit.Log
+	// Erase removes a person's data (nil: the erase routes answer 404).
+	Erase   *erase.Service
+	Updates *updates.Service
+	RBAC    *rbac.Service
+	Audit   *audit.Log
 	// Keys makes the opaque identifier keys sent to principals without
 	// players.view_identifiers.
 	Keys *privacy.Keyer

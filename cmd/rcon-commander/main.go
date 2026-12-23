@@ -32,6 +32,7 @@ import (
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/bans"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/chatmod"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/config"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/erase"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/fleet"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/history"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/idp"
@@ -386,7 +387,8 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 	go al.Run(ctx) // writes what the database did not take earlier
 	cfg := &config.Manager{DataDir: dataDir, FlagPath: opts.configPath,
 		Engine: &config.Engine{DB: st, RBAC: rb, IDP: ip, Auth: au, Fleet: fl, Audit: al, PublicURLFlag: opts.publicURLFlag}}
-	deps := api.Deps{Auth: au, Fleet: fl, Bans: bs, History: hist, Updates: upd, RBAC: rb, Audit: al, Keys: keys, IDP: ip, Config: cfg, Version: version, UI: ui, SourceURL: opts.sourceURL,
+	er := erase.New(erase.Options{DB: st, Keyer: keys, Chat: chat, FlushLog: hist.FlushLog, ForgetLines: fl.ForgetLines, BansChanged: bs.Reload})
+	deps := api.Deps{Auth: au, Fleet: fl, Bans: bs, History: hist, Erase: er, Updates: upd, RBAC: rb, Audit: al, Keys: keys, IDP: ip, Config: cfg, Version: version, UI: ui, SourceURL: opts.sourceURL,
 		TrustedProxies: opts.trustedProxies, AllowedHosts: opts.allowedHosts}
 	go hist.RunRetention(ctx, 24*time.Hour, time.Now, func() int { return config.RetentionDays(st) }, func(rows, days int) {
 		al.Add(audit.Entry{Actor: "retention job", Action: audit.IdentifiersPurged,
