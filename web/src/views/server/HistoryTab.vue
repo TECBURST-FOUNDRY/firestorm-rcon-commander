@@ -3,10 +3,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Ban as BanIcon, ChevronRight, Search } from 'lucide-vue-next'
+import { Ban as BanIcon, ChevronRight, Eraser, Search } from 'lucide-vue-next'
 import { api, type Session } from '../../api'
 import { errorMessage } from '../../i18n'
 import { useServer } from '../../lib/serverContext'
@@ -18,6 +18,8 @@ import { keyed } from '../../lib/keys'
 import { useServerPerms } from '../../lib/perms'
 import TeamBadge from '../../components/TeamBadge.vue'
 import HistoryBanDialog from '../../components/HistoryBanDialog.vue'
+import ErasePlayerDialog from '../../components/ErasePlayerDialog.vue'
+import { useAuth, PERM } from '../../stores/auth'
 import Dialog from '../../components/Dialog.vue'
 import IdList from '../../components/IdList.vue'
 import SearchField from '../../components/SearchField.vue'
@@ -32,6 +34,8 @@ const wide = useWide()
 const { item: picked, open: pickedOpen, then } = usePicked<Session>()
 const ctx = useServer()
 const perms = useServerPerms()
+const auth = useAuth()
+const canErase = computed(() => auth.canGlobal(PERM.erase))
 const prefs = usePrefs()
 const route = useRoute()
 const { page, size, setPage, setSize } = usePaging()
@@ -61,6 +65,8 @@ async function load() {
 watch([q, () => prefs.privacy], () => { clearTimeout(timer); if (page.value > 1) void setPage(1, true); timer = setTimeout(load, 250) })
 watch([page, size], () => { clearTimeout(timer); void load() })
 onMounted(load)
+const eraser = ref<InstanceType<typeof ErasePlayerDialog>>()
+const erase = (s: Session) => eraser.value?.show({ sessionId: s.id }, s.name)
 const dlg = ref<InstanceType<typeof HistoryBanDialog>>()
 const ban = (s: Session) => dlg.value?.show({ name: s.name, hwid: s.hwid, steamId: s.steamId, uuid: s.uuid, ip: s.ip, serverId: s.serverId, online: !s.leftAt, keys: s.keys, sessionId: s.id })
 </script>
@@ -99,6 +105,7 @@ const ban = (s: Session) => dlg.value?.show({ name: s.name, hwid: s.hwid, steamI
           <dt class="text-muted">HWID</dt><dd class="m-0"><Sensitive :value="s.hwid" kind="hwid" :keyed="keyed(s, 'hwid')" copy /></dd>
         </dl>
         <button v-if="perms.can('players.ban')" type="button" class="btn btn-outline-danger btn-sm mt-2" @click="ban(s)"><BanIcon :size="16" aria-hidden="true" />{{ t('players.ban') }}<span class="sr-only"> {{ s.name }}</span></button>
+        <button v-if="canErase" type="button" class="btn btn-sm mt-2 ml-2" data-testid="history-erase" @click="erase(s)"><Eraser :size="16" aria-hidden="true" />{{ t('erase.button') }}<span class="sr-only"> {{ s.name }}</span></button>
       </li>
     </ul>
     </template>
@@ -108,8 +115,10 @@ const ban = (s: Session) => dlg.value?.show({ name: s.name, hwid: s.hwid, steamI
       <div v-if="picked" class="grid gap-3">
         <IdList :o="picked" />
         <div v-if="perms.can('players.ban')" class="list"><button type="button" class="row row-danger" @click="then(ban)"><BanIcon :size="20" class="flex-none" aria-hidden="true" /><span class="row-title">{{ t('players.ban') }}</span><ChevronRight :size="18" class="row-end" aria-hidden="true" /></button></div>
+        <div v-if="canErase" class="list"><button type="button" class="row" data-testid="history-erase-row" @click="then(erase)"><Eraser :size="20" class="flex-none" aria-hidden="true" /><span class="row-title">{{ t('erase.button') }}</span><ChevronRight :size="18" class="ml-auto flex-none text-muted" aria-hidden="true" /></button></div>
       </div>
     </Dialog>
     <HistoryBanDialog ref="dlg" @banned="load" />
+    <ErasePlayerDialog v-if="canErase" ref="eraser" @erased="load" />
   </div>
 </template>

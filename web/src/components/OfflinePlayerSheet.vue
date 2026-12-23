@@ -7,9 +7,11 @@ Copyright (C) 2026 TECBURST and contributors
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { Ban as BanIcon, History } from 'lucide-vue-next'
+import { Ban as BanIcon, Eraser, History } from 'lucide-vue-next'
 import Dialog from './Dialog.vue'
 import HistoryBanDialog from './HistoryBanDialog.vue'
+import ErasePlayerDialog from './ErasePlayerDialog.vue'
+import { useAuth, PERM } from '../stores/auth'
 import { api, type Session } from '../api'
 import { useServer } from '../lib/serverContext'
 import { useServerPerms } from '../lib/perms'
@@ -18,6 +20,8 @@ const { t } = useI18n()
 const router = useRouter()
 const ctx = useServer()
 const perms = useServerPerms()
+const auth = useAuth()
+const eraser = ref<InstanceType<typeof ErasePlayerDialog>>()
 const target = ref<{ name: string; playerId: string } | null>(null)
 const found = ref<Session | null>(null)
 const loading = ref(false)
@@ -43,6 +47,12 @@ function doBan() {
   open.value = false
   ban.value?.show({ name: s.name, hwid: s.hwid, steamId: s.steamId, uuid: s.uuid, ip: s.ip, serverId: s.serverId, online: !s.leftAt, keys: s.keys, sessionId: s.id })
 }
+function doErase() {
+  const sess = found.value
+  if (!sess) return
+  open.value = false
+  eraser.value?.show({ sessionId: sess.id }, sess.name)
+}
 function toHistory() {
   const name = target.value?.name ?? ''
   open.value = false
@@ -61,8 +71,10 @@ defineExpose({ show })
       <div class="grid gap-2 sm:grid-cols-2">
         <button v-if="perms.can('players.ban')" type="button" class="btn btn-outline-danger" :disabled="!found" data-testid="offline-ban" @click="doBan"><BanIcon :size="17" aria-hidden="true" />{{ t('players.ban') }}</button>
         <button v-if="perms.can('history.view')" type="button" class="btn" data-testid="offline-history" @click="toHistory"><History :size="17" aria-hidden="true" />{{ t('offline.showHistory') }}</button>
+        <button v-if="auth.canGlobal(PERM.erase)" type="button" class="btn" :disabled="!found" data-testid="offline-erase" @click="doErase"><Eraser :size="17" aria-hidden="true" />{{ t('erase.button') }}</button>
       </div>
     </div>
   </Dialog>
   <HistoryBanDialog ref="ban" />
+  <ErasePlayerDialog v-if="auth.canGlobal(PERM.erase)" ref="eraser" />
 </template>

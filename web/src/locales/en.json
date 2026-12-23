@@ -1067,7 +1067,7 @@
     "link_start": "What you started from",
     "link_uuid": "Shares a UUID with the start",
     "link_steamId": "Shares a SteamID with the start",
-    "link_hwid": "Shares a hardware id with the start. Anybody can send any hardware id: check the names before you pick it.",
+    "link_hwid": "Shares a hardware id with the start.",
     "link_via": "{how}: {value}",
     "counts": "Removed with this selection",
     "count_sessions": "{n} history entry | {n} history entries",
@@ -1090,11 +1090,14 @@
     "confirm": "Remove for good",
     "removing": "Removing…",
     "doneTitle": "Removed",
-    "done": "Removed: {sessions} history entries, {logLines} moderation log lines, {checks} chat message checks, {bans} bans, {audit} audit entries. {deletions} deletions were queued at the chat moderation service.",
+    "deletionsQueued": "{n} deletion was queued at the chat moderation service. | {n} deletions were queued at the chat moderation service.",
     "unknownTitle": "It is not known whether it worked",
     "lookAgain": "Look again",
     "fromHistory": "Remove player data of {name}",
     "reauthNote": "Needs a fresh login.",
-    "close": "Close"
+    "close": "Close",
+    "nothingToPick": "This history entry holds no identifier, so only this one entry is removed.",
+    "link_hwid_warn": "Anybody can send any hardware id: check the names before you pick it.",
+    "bansStay": "{n} ban stays. | {n} bans stay."
   }
 }
