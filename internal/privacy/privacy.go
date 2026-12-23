@@ -72,6 +72,43 @@ func (k *Keyer) Key(kind, value string) string {
 	return "k_" + hex.EncodeToString(m.Sum(nil)[:8])
 }
 
+// authorPurpose separates the author keys of chat moderation from every other key made here: they are made from a
+// key of their own, so the keys the API shows (Key) and these never meet, and the service that holds them cannot
+// look a person up in the panel's views or the other way round.
+const authorPurpose = "chat-author-v1"
+
+// AuthorKey returns the lasting pseudonym of one identifier of a person (kind: KindUUID, KindHWID or KindSteam) for the
+// chat moderation service: "k_" and 32 hex digits, "" for an empty value. It differs from Key of the same value.
+func (k *Keyer) AuthorKey(kind, value string) string {
+	v := norm(value)
+	if v == "" {
+		return ""
+	}
+	p := hmac.New(sha256.New, k.key)
+	p.Write([]byte(authorPurpose))
+	m := hmac.New(sha256.New, p.Sum(nil))
+	m.Write([]byte(kind))
+	m.Write([]byte{0})
+	m.Write([]byte(v))
+	return "k_" + hex.EncodeToString(m.Sum(nil)[:16])
+}
+
+// AuthorKeys returns the keys that stand for one person: the one of the UUID (the hardware id when there is no UUID),
+// then the one of the SteamID where it is known. Never the IP address, which people share. Nothing when the person
+// has none of the three: such a person could never be found again, so nothing about them is sent.
+func (k *Keyer) AuthorKeys(uuid, hwid, steam string) []string {
+	var out []string
+	if key := k.AuthorKey(KindUUID, uuid); key != "" {
+		out = append(out, key)
+	} else if key := k.AuthorKey(KindHWID, hwid); key != "" {
+		out = append(out, key)
+	}
+	if key := k.AuthorKey(KindSteam, steam); key != "" {
+		out = append(out, key)
+	}
+	return out
+}
+
 // KeysOf computes the keys of one set of values.
 func (k *Keyer) KeysOf(ip, hwid, uuid, steam string) *Keys {
 	out := &Keys{IP: k.Key(KindIP, ip), HWID: k.Key(KindHWID, hwid), UUID: k.Key(KindUUID, uuid), SteamID: k.Key(KindSteam, steam)}

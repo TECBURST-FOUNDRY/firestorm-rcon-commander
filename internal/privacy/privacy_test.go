@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -116,5 +117,43 @@ func TestRedactLineFixture(t *testing.T) {
 		if got := k.RedactLine(c.In); got != c.Out {
 			t.Errorf("%s: %q\n got  %q\n want %q", c.Name, c.In, got, c.Out)
 		}
+	}
+}
+
+func TestAuthorKeyShapeAndPurpose(t *testing.T) {
+	k := NewKeyerFromSecret("author test")
+	key := k.AuthorKey(KindUUID, "uuid-one")
+	if !regexp.MustCompile(`^k_[0-9a-f]{32}$`).MatchString(key) {
+		t.Fatalf("shape: %q", key)
+	}
+	for _, kind := range []string{KindUUID, KindHWID, KindSteam, KindIP} {
+		if a, b := k.AuthorKey(kind, "same value"), k.Key(kind, "same value"); a == b || strings.TrimPrefix(a, "k_")[:16] == strings.TrimPrefix(b, "k_") {
+			t.Errorf("%s: the author key %q is the key %q or starts like it", kind, a, b)
+		}
+	}
+	if k.AuthorKey(KindUUID, "x") == k.AuthorKey(KindHWID, "x") {
+		t.Error("a UUID and a hardware id of the same text give one key")
+	}
+	if k.AuthorKey(KindUUID, " UUID-One ") != key || k.AuthorKey(KindUUID, "") != "" {
+		t.Error("the value is trimmed and folded, an empty one has no key")
+	}
+	if NewKeyerFromSecret("another").AuthorKey(KindUUID, "uuid-one") == key {
+		t.Error("the key does not depend on the secret")
+	}
+}
+
+func TestAuthorKeysOfAPerson(t *testing.T) {
+	k := NewKeyerFromSecret("author test")
+	if got := k.AuthorKeys("u", "h", "s"); len(got) != 2 || got[0] != k.AuthorKey(KindUUID, "u") || got[1] != k.AuthorKey(KindSteam, "s") {
+		t.Errorf("uuid and steam: %v", got)
+	}
+	if got := k.AuthorKeys("", "h", ""); len(got) != 1 || got[0] != k.AuthorKey(KindHWID, "h") {
+		t.Errorf("hwid when there is no uuid: %v", got)
+	}
+	if got := k.AuthorKeys("", "h", "s"); len(got) != 2 {
+		t.Errorf("hwid and steam: %v", got)
+	}
+	if got := k.AuthorKeys(" ", "", "\t"); len(got) != 0 {
+		t.Errorf("a person with nothing to key: %v", got)
 	}
 }
