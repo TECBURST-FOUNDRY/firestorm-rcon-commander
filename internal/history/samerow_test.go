@@ -4,6 +4,8 @@
 package history
 
 import (
+	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -211,5 +213,33 @@ func TestFenceDoesNotWaitForTheDatabase(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("Fence waited for the lock held during database statements")
+	}
+}
+
+// Settle returns once the events queued before it are in the table, and gives up at the end of its context.
+func TestSettleWaitsForTheQueuedEvents(t *testing.T) {
+	st, err := storetest.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	r, _ := New(st)
+	defer r.Close()
+	r.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "4", Name: "Quill", IP: "203.0.113.4", UUID: "uuid-quill"}, time.Now())
+	if err := r.Settle(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	st.DB.QueryRow(`SELECT COUNT(*) FROM player_sessions WHERE uuid='uuid-quill'`).Scan(&n)
+	if n != 1 {
+		t.Fatalf("the join is not written: %d", n)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	release := storetest.Hang(t, st, func(q string) bool { return strings.Contains(q, "player_sessions") })
+	defer release()
+	r.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "5", Name: "Reed", IP: "203.0.113.5"}, time.Now())
+	if err := r.Settle(ctx); err == nil {
+		t.Fatal("Settle waited for a database that does not answer")
 	}
 }

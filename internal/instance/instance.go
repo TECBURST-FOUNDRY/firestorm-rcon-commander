@@ -84,7 +84,13 @@ type ident struct {
 	// restore: the identifiers of a player who was here before the panel started are still to be read from the
 	// history (pollPlayers); until that worked the next poll tries again
 	restore bool
+	// earlier are the names the player had before in this visit (a change of name), the last few: the chat may still
+	// speak of him by one of them
+	earlier []string
 }
+
+// maxEarlierNames is how many earlier names of a player are kept.
+const maxEarlierNames = 8
 
 // Instance is one server.
 type Instance struct {
@@ -583,14 +589,43 @@ func (i *Instance) addLineChat(kind, text, actor string, chat *gamelog.Chat) {
 }
 
 // chatSnapshot is the state chat moderation needs of one message: who is on the server, with the identifiers the
-// panel knows. i.mu is held.
+// panel knows. A player the log did not tell the name of (he was here before the panel started) has the name of the player
+// list, and one who is in the list only is there as well, because his name stands in what the others write. Until the list
+// was read once the names are not known, and the message says so. i.mu is held.
 func (i *Instance) chatSnapshot(c gamelog.Chat, now time.Time) chatmod.Snapshot {
 	snap := chatmod.Snapshot{ServerID: i.cfg.ID, At: now, Channel: c.Channel, Team: c.Team, PlayerID: c.PlayerID, Name: c.Name, Text: c.Text,
-		Players: make([]chatmod.Player, 0, len(i.idents))}
+		Players: make([]chatmod.Player, 0, len(i.idents)+len(i.players)), NamesUnknown: i.players == nil}
+	listed := make(map[string]Player, len(i.players))
+	for _, p := range i.players {
+		listed[p.ID] = p
+	}
 	for id, d := range i.idents {
-		snap.Players = append(snap.Players, chatmod.Player{ID: id, Name: d.name, Team: d.team, HWID: d.hwid, UUID: d.uuid, SteamID: d.steam, Restoring: d.restore})
+		name := d.name
+		if name == "" {
+			name = listed[id].Name
+		}
+		snap.Players = append(snap.Players, chatmod.Player{ID: id, Name: name, Team: d.team, HWID: d.hwid, UUID: d.uuid, SteamID: d.steam,
+			Restoring: d.restore, Joined: d.joined, Earlier: d.earlier})
+	}
+	for _, p := range i.players {
+		if _, ok := i.idents[p.ID]; !ok {
+			snap.Players = append(snap.Players, chatmod.Player{ID: p.ID, Name: p.Name, Team: p.Team})
+		}
 	}
 	return snap
+}
+
+// AnyIdent says whether the identifiers of one player on the server satisfy match (hardware id, UUID, SteamID as the panel
+// holds them). Erasing a person asks it: a player whose join the history has not written yet is still here.
+func (i *Instance) AnyIdent(match func(hwid, uuid, steam string) bool) bool {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	for _, d := range i.idents {
+		if match(d.hwid, d.uuid, d.steam) {
+			return true
+		}
+	}
+	return false
 }
 
 // ForgetLines removes the lines of the log ring for which match says so (erasing a person) and says how many went.
@@ -685,6 +720,26 @@ func (i *Instance) onLine(fields []string) {
 // bound is for a log that names ever new player numbers).
 const MaxIdents = 1024
 
+// rename makes now the name of the player and keeps the one he had (and the one the log says he had) for the chat.
+func (d *ident) rename(now, old string) {
+	for _, n := range []string{d.name, old} {
+		if n == "" || n == now {
+			continue
+		}
+		dup := false
+		for _, e := range d.earlier {
+			dup = dup || e == n
+		}
+		if !dup {
+			d.earlier = append(d.earlier, n)
+		}
+	}
+	if len(d.earlier) > maxEarlierNames {
+		d.earlier = append([]string(nil), d.earlier[len(d.earlier)-maxEarlierNames:]...)
+	}
+	d.name = now
+}
+
 // putIdent stores the identifiers of one player; i.mu is held. At the limit the entry seen longest ago makes room,
 // but never one of a player who was in the last player list: for them the map may grow past the limit.
 func (i *Instance) putIdent(id string, d *ident) {
@@ -736,7 +791,7 @@ func (i *Instance) trackPlayer(ev gamelog.Event, now time.Time) {
 		delete(i.kicked, ev.PlayerID)
 	case gamelog.KindChangeName:
 		if d := i.idents[ev.PlayerID]; d != nil {
-			d.name = ev.Name
+			d.rename(ev.Name, ev.OldName)
 		}
 	}
 	i.mu.Unlock()

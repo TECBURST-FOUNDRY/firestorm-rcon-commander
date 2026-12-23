@@ -35,6 +35,9 @@ var (
 	ErrPlayerOnline  = errors.New("erase: the player is online")
 	ErrChanged       = errors.New("erase: the data changed since the preview")
 	ErrTooMany       = errors.New("erase: too many sessions to look at at once")
+	// ErrNotSettled: the events the servers reported were not written in time, so the history may lack a session: nothing
+	// was looked at and nothing changed. Try again.
+	ErrNotSettled = errors.New("erase: the queued player events were not written in time")
 	// ErrOutcomeUnknown: the answer of the commit was lost and the rows do not show whether it went through.
 	ErrOutcomeUnknown = errors.New("erase: it is not known whether the erasure was done")
 )
@@ -209,14 +212,22 @@ func kindColumn(kind string) string {
 }
 
 // loadBy returns the sessions that hold one of the identities, at most limit (limit+1 rows are read, so the caller can tell
-// that there are more). Each kind is a statement of its own, in chunks, so no statement carries many values.
+// that there are more). Each kind is a statement of its own, in chunks, so no statement carries many values. A value with a
+// letter outside ASCII is looked for by reading the column and comparing in Go (wide): the databases fold only ASCII in
+// lower() (SQLite everywhere, PostgreSQL by the locale of the database), so a stored "HW-Ä1" is not the lower-case form
+// "hw-ä1" in any statement, and an erasure that did not find the session would report success.
 func loadBy(q querier, refs []idk, limit int) ([]sess, error) {
 	seen := map[int64]bool{}
 	var out []sess
 	for _, kind := range []string{privacy.KindUUID, privacy.KindHWID, privacy.KindSteam} {
 		var vals []any
+		wide := map[string]bool{}
 		for _, r := range refs {
-			if r.kind == kind {
+			switch {
+			case r.kind != kind:
+			case !isASCII(r.canon):
+				wide[r.canon] = true
+			default:
 				for _, v := range spellings(r) {
 					vals = append(vals, v)
 				}
@@ -244,8 +255,54 @@ func loadBy(q querier, refs []idk, limit int) ([]sess, error) {
 			}
 			vals = vals[n:]
 		}
+		if len(wide) > 0 {
+			got, err := loadWide(q, kind, wide)
+			if err != nil {
+				return nil, err
+			}
+			for _, x := range got {
+				if !seen[x.id] {
+					seen[x.id] = true
+					out = append(out, x)
+				}
+			}
+			if len(out) > limit {
+				return nil, ErrTooMany
+			}
+		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].id < out[j].id })
+	return out, nil
+}
+
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
+
+// loadWide returns the sessions whose value of the kind is one of want in its canonical form, comparing in Go.
+func loadWide(q querier, kind string, want map[string]bool) ([]sess, error) {
+	rows, err := q.Query(`SELECT ` + sessionCols + ` FROM player_sessions WHERE ` + kindColumn(kind) + ` <> '' ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	all, err := scanSessions(rows)
+	if err != nil {
+		return nil, err
+	}
+	var out []sess
+	for _, x := range all {
+		for _, r := range x.idents() {
+			if r.kind == kind && want[r.canon] {
+				out = append(out, x)
+				break
+			}
+		}
+	}
 	return out, nil
 }
 
@@ -265,6 +322,10 @@ func loadByID(q querier, id int64) (sess, bool, error) {
 
 // countOf is the number of sessions that hold one identity.
 func countOf(q querier, r idk) (int, error) {
+	if !isASCII(r.canon) {
+		got, err := loadWide(q, r.kind, map[string]bool{r.canon: true})
+		return len(got), err
+	}
 	vals := make([]any, 0, 2)
 	for _, v := range spellings(r) {
 		vals = append(vals, v)

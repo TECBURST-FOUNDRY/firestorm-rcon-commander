@@ -4,6 +4,7 @@
 package chatmod
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -108,26 +109,38 @@ func TestNoPlayerTextWithoutARuleForItsEnd(t *testing.T) {
 	}
 }
 
-// A verdict on a check that was given up queues it again; while the feature is off nothing sends checks, so the row must not
-// wait for ever (the one text without an end is an open flagged one).
-func TestAFailedCheckDecidedWhileOffDoesNotStayForEver(t *testing.T) {
+// A verdict on a check that was given up queues it again. While the feature is off nothing sends checks, so the verdict
+// is refused (nothing changes) instead of vanishing within the hour.
+func TestAVerdictOnAFailedCheckIsRefusedWhileOff(t *testing.T) {
 	e := newEnv(t)
 	id := e.rawRow("", "srv1", CheckFailed, map[string]string{"messages": `[{"name":"Alpha","team":"GDI","text":"hi","seconds":0,"target":true,"author":1}]`})
 	if err := e.s.Save(SaveInput{Enabled: false, URL: e.fake.URL}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := e.s.SetVerdict("srv1", id, "neither", "someone"); !errors.Is(err, ErrOff) {
+		t.Fatalf("%v", err)
+	}
+	if e.state(id) != CheckFailed || e.count(`SELECT COUNT(*) FROM chat_checks WHERE verdict<>''`) != 0 {
+		t.Fatalf("the refused verdict changed the row: %s", e.state(id))
+	}
+}
+
+// An old check that a person decides on while the sender is stopped is counted from the verdict, not from the message: it
+// does not vanish at the next hourly run, and it goes a day after the verdict.
+func TestADecidedFailedCheckIsKeptADayFromTheVerdict(t *testing.T) {
+	e := newEnv(t)
+	e.fake.SetKeys(map[string]string{}) // the key is refused: the sender stops
+	e.pump()
+	id := e.rawRow("", "srv1", CheckFailed, map[string]string{"messages": `[{"name":"Alpha","team":"GDI","text":"hi","seconds":0,"target":true,"author":1}]`})
+	e.clock.Add(10 * day)
 	if _, err := e.s.SetVerdict("srv1", id, "neither", "someone"); err != nil {
 		t.Fatal(err)
 	}
-	if e.state(id) != CheckReady {
-		t.Fatalf("state %s", e.state(id))
-	}
-	e.clock.Add(UnsentKept - time.Minute)
 	if n, err := e.s.Keep(); err != nil || n != 0 {
-		t.Fatalf("too early: %d %v", n, err)
+		t.Fatalf("vanished at once: %d %v", n, err)
 	}
-	e.clock.Add(2 * time.Minute)
-	if n, err := e.s.Keep(); err != nil || n != 1 || e.count(`SELECT COUNT(*) FROM chat_checks`) != 0 {
+	e.clock.Add(UnsentKept + time.Minute)
+	if n, err := e.s.Keep(); err != nil || n != 1 {
 		t.Fatalf("kept for ever: %d %v", n, err)
 	}
 }

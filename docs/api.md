@@ -894,7 +894,7 @@ form the game writes before anything is searched.
   again, and the bans stop holding at once); without it they stay. `deletions` is the number of deletions queued for
   the chat moderation service (0 when none was ever set up), `ringLines` the lines dropped from the live logs.
   Errors: `409 changed` (the data differs from what the token covers: preview again), `409 player_online` (a session that
-  would be removed is open), `409 too_many`, `400 bad_request`, `404 not_found`, `428`, `403`, `503 internal` (the database did
+  would be removed is open, or a server holds the person right now, whatever the history has), `409 too_many`, `400 bad_request`, `404 not_found`, `428`, `403`, `503 internal` (the events the servers reported are not all written yet, `Retry-After` says when to try again; the database did
   not answer, or the transaction failed: every row is as it was, and the chat moderation is as before), `503 outcome_unknown`
   (the answer of the commit was lost and nothing shows whether it went through: preview again; the sessions are gone if it did).
   The audit row `player.erase` is written in the same transaction and holds counts only (`sessions=2 logLines=9 checks=3 bans=0
@@ -920,7 +920,7 @@ stays while such messages exist. `false` for everybody else.
 | Route | Permission |
 |---|---|
 | `GET /api/chat-moderation` | `settings.manage` |
-| `PUT /api/chat-moderation` | `settings.manage`, a fresh login when the key or the address changes |
+| `PUT /api/chat-moderation` | `settings.manage`, a fresh login, whatever the request changes |
 | `POST /api/chat-moderation/test` | `settings.manage`, a fresh login when a key is typed or the address differs from the stored one |
 | `POST /api/chat-moderation/resend` | `settings.manage` |
 | `POST /api/chat-moderation/discard` | `settings.manage` |
@@ -951,19 +951,23 @@ stays while such messages exist. `false` for everybody else.
   service refused for good (status and its error code, never its text); they stay until the person is removed another way.
 - **The key is never returned**, logged or audited: `keySet` says there is one.
 
-`PUT /api/chat-moderation` `{enabled: boolean, url: string, key?: string}`. `enabled` and `url` are required (`url` `""`: none).
+`PUT /api/chat-moderation` `{enabled: boolean, url: string, key?: string, newService?: boolean}`. `enabled` and `url` are required (`url` `""`: none).
 `key` absent: the stored key stays; `""`: remove it; else the new key (printable ASCII, no space, at most 512 bytes). The address is
-`https`, or `http` to this computer only (`localhost`, `127.0.0.1`, `::1`); no user name, query or fragment, at most 2048 bytes;
+`https`, or `http` to this computer only (the name `localhost` itself, not a subdomain of it, `127.0.0.1`, `::1`); no user name, query or fragment, at most 2048 bytes;
 a trailing slash goes. The stored key is only ever sent to the stored address, and no redirect is followed. The checks run in this
 order and the first that fails answers:
 1. `400 bad_request` `{field: enabled | url | key}`.
-2. `428 reauth_required` when `key` is present (also `""`) or the address differs from the stored one; changing the switch only
-   does not need it.
+2. `428 reauth_required`: every save needs a fresh login, also one that only changes the switch.
 3. `409 incomplete`: switched on without an address or without a key (the key counts when one is stored or comes with the request).
 4. `409 key_needed`: an address is given and its origin (scheme, host, port) is not the stored one (or none was stored), and no
    key comes with the request: a stored key never goes to another host.
 5. `409 deletions_pending`: the address or the key would be cleared, the origin would change, or a service of another name would be
    confirmed, while deletions at the service are outstanding (they would "succeed" at a service that never knew the person).
+   The origin compared is the one of the last service a check was sent to, also when the address was cleared since.
+6. `409 service_in_use`: the origin would change (or the address and key were cleared and come back as another origin) while the
+   service holds something: a message that was sent and answered, or a verdict that went out. Send `newService: true` to say that
+   the new address is another service: what was sent stays at the old one, and verdicts and deletions reach only the new one.
+   The name the new service gives is then asked for and compared before anything is sent.
 
 Saving while `state` is `other_client` confirms the other service as the new one (same rules; the audit row says
 `confirmed=other_client`).
@@ -980,9 +984,9 @@ when address or key are missing; `400 bad_request` `{field: url | key}`. A probl
 with `ok: true`: `context_not_ready` (it works, but cannot score the context of a conversation yet) and `other_client` (it answers
 under another name than the checks were sent under). Not audited.
 
-`POST /api/chat-moderation/resend` `{since: RFC 3339}` -> `{"count": n}`: the deletions that went through at or after `since` go out
-again (the service was restored from a backup; use the time of the backup). `400 bad_request` `{field: since}`. Audit
-`chat_moderation.resend`, `detail` `count=2 since=2026-12-20T00:00:00Z`.
+`POST /api/chat-moderation/resend` `{since: RFC 3339}` or `{refused: true}` (exactly one) -> `{"count": n}`: with `since` the deletions that went through at or after it go out
+again (the service was restored from a backup; use the time of the backup); with `refused` the deletions the service refused go out again (they were wrong once, for example a service that was updated since). `400 bad_request` `{field: since}` when both or neither is given. Audit
+`chat_moderation.resend`, `detail` `count=2 since=2026-12-20T00:00:00Z` (`count=1 refused=true` for refused ones).
 
 `POST /api/chat-moderation/discard` -> `{"count": n}`: every check nobody decided on is removed (flagged ones too), and deleted at
 the service where it may hold them; decided ones stay. Audit `chat_moderation.discard`, `detail` `count=n`.
@@ -1033,7 +1037,7 @@ verdict on a check that is still waiting or being sent is accepted and goes out 
 verdict works (the last one goes out); a verdict on a check that was given up (`failed`) puts it in the queue again. Errors:
 `400 bad_request` `{field: verdict}`; `404 not_found` (no such server, or not visible); `403 forbidden` (no `chat.review` there);
 `404 check_not_found` (no such check on that server, an id that is not the form of a check id, or it is gone: the UI says the
-message was not taken in or has been removed). Audit `chat.review`: `serverId` the server, `target` the id of the check, `detail` the verdict; never the text or a name.
+message was not taken in or has been removed); `409 off` (the check failed and the service is switched off: a verdict on it would never go out, switch it on first). Audit `chat.review`: `serverId` the server, `target` the id of the check, `detail` the verdict; never the text or a name.
 
 Codes added by these routes: `key_needed`, `deletions_pending`, `incomplete` (all `409`), `check_not_found` (`404`).
 The audit actions are `chat_moderation.update`, `chat_moderation.resend`, `chat_moderation.discard` and `chat.review`.

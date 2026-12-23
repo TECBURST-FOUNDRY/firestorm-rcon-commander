@@ -36,7 +36,7 @@ func TestURLRules(t *testing.T) {
 		"", "mod.example.org", "ftp://mod.example.org", "http://mod.example.org", "http://10.0.0.5:80", "http://192.168.1.1",
 		"https://user@mod.example.org", "https://user:pw@mod.example.org", "https://mod.example.org?x=1", "https://mod.example.org/?",
 		"https://mod.example.org#frag", "https://mod.example.org/a#", "https://", "https:///x", "//mod.example.org", "https://mod example.org",
-		"http://localhost.evil.example", "javascript:alert(1)", "https:mod.example.org", "https://mod.example.org\\@evil",
+		"http://localhost.evil.example", "http://evil.localhost", "http://a.b.localhost:8080", "javascript:alert(1)", "https:mod.example.org", "https://mod.example.org\\@evil",
 	} {
 		if u, err := ParseURL(in); !errors.Is(err, ErrURL) {
 			t.Errorf("%q was accepted as %v", in, u)

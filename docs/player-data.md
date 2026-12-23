@@ -64,7 +64,7 @@ three before and two after it, never more than five minutes apart), and **author
 - The text first loses addresses, hardware ids, UUIDs and SteamIDs (the same cutting the moderation log uses), and the names
   of the players who were on the server are replaced by a number, so a name is not sent. What a person writes about
   themselves in words stays in the text.
-- An author key is a pseudonym of a person's UUID (or hardware id when there is no UUID) and of the SteamID: 32 hexadecimal
+- An author key is a pseudonym of a person's UUID and of the SteamID (the hardware id only when a person has neither): 32 hexadecimal
   digits made with a secret that stays in your data folder, so nobody can compute it from a UUID without that secret. It is
   **lasting**: the same person has the same keys for ever. It is sent so that the person's data can be deleted again. The
   service never gets a name, an IP address or the time of a message.
@@ -88,7 +88,7 @@ scope-all binding, never an API token) and a fresh login.
    player can send any text as hardware id and would take other people with it. **A name or an IP address never links anybody.**
    Pick the identities to remove, check the counts, and confirm; the removal refuses (`409 changed`) when the data changed
    since the preview, and (`409 player_online`) while one of the sessions is open.
-3. The removal holds the chat moderation (nothing is sent, nothing is taken in), forgets the person in its memory, and then, in
+3. The removal first waits until the events the servers reported are written (`503 internal` with `Retry-After` when that takes too long), and refuses while a server holds the person (`409 player_online`). It then holds the chat moderation (nothing is sent, nothing is taken in), forgets the person in its memory, and then, in
    **one transaction**, queues the deletions at the service and removes the rows here, so that both happen or neither. After
    it the live logs lose the lines too.
 

@@ -150,8 +150,12 @@ func TestAuthorKeysOfAPerson(t *testing.T) {
 	if got := k.AuthorKeys("", "h", ""); len(got) != 1 || got[0] != k.AuthorKey(KindHWID, "h") {
 		t.Errorf("hwid when there is no uuid: %v", got)
 	}
-	if got := k.AuthorKeys("", "h", "s"); len(got) != 2 {
-		t.Errorf("hwid and steam: %v", got)
+	// the key of a hardware id never stands beside another one: two people can show the same hardware id
+	if got := k.AuthorKeys("", "h", "s"); len(got) != 1 || got[0] != k.AuthorKey(KindSteam, "s") {
+		t.Errorf("hwid and steam: only the steam key: %v", got)
+	}
+	if got := k.AuthorKeys("u", "h", ""); len(got) != 1 || got[0] != k.AuthorKey(KindUUID, "u") {
+		t.Errorf("uuid and hwid: only the uuid key: %v", got)
 	}
 	if got := k.AuthorKeys(" ", "", "\t"); len(got) != 0 {
 		t.Errorf("a person with nothing to key: %v", got)

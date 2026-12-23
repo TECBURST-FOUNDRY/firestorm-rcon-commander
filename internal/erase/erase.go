@@ -31,6 +31,9 @@ type Chat interface {
 	RemoveChecks(tx *sql.Tx, at time.Time, ids []string, queue bool) (int, error)
 }
 
+// DefaultSettleWait is how long erasing waits for the queued events and log lines to be written.
+const DefaultSettleWait = 15 * time.Second
+
 // Options build a Service.
 type Options struct {
 	DB    *store.Store
@@ -39,6 +42,14 @@ type Options struct {
 	Chat Chat
 	// FlushLog writes the moderation log lines queued so far (history.Recorder.FlushLog); nil: nothing to wait for.
 	FlushLog func(context.Context) error
+	// Settle returns once the player events queued so far (joins, leaves, new names) are written
+	// (history.Recorder.Settle); nil: nothing to wait for. Looking before they are written would miss a session.
+	Settle func(context.Context) error
+	// SettleWait is how long Settle and FlushLog may take together; 15 seconds by default.
+	SettleWait time.Duration
+	// Online says whether a player on one of the servers holds identifiers that satisfy match (fleet.Fleet.AnyIdent): a
+	// person who is on a server is not erased, whatever the history says yet.
+	Online func(match func(hwid, uuid, steam string) bool) bool
 	// ForgetLines removes lines from the log rings of the servers (fleet.Fleet.ForgetLines); nil: no rings.
 	ForgetLines func(match func(serverID string, ts time.Time, kind, text string) bool) int
 	// BansDeleted is called after bans were deleted, with their ids (bans.Service.Forget): they stop holding at once.
@@ -77,6 +88,58 @@ type Result struct {
 	Deletions int `json:"deletions"`
 	// RingLines is the number of lines removed from the log rings in memory.
 	RingLines int `json:"ringLines"`
+}
+
+// settle waits until what the servers reported before this moment is in the tables: player events and moderation log
+// lines. When that does not happen in time nothing is looked at, and ErrNotSettled says so.
+func (s *Service) settle(ctx context.Context) error {
+	wait := s.o.SettleWait
+	if wait <= 0 {
+		wait = DefaultSettleWait
+	}
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	if s.o.Settle != nil {
+		if err := s.o.Settle(ctx); err != nil {
+			return fmt.Errorf("%w: %v", ErrNotSettled, err)
+		}
+	}
+	// lines still queued for the table would be written after the delete
+	if s.o.FlushLog != nil {
+		if err := s.o.FlushLog(ctx); err != nil {
+			return fmt.Errorf("%w: %v", ErrNotSettled, err)
+		}
+	}
+	return nil
+}
+
+// onServer says whether a player who is on a server now is the person the selection names, by what the servers hold in
+// memory: the history learns of a join a moment later.
+func (s *Service) onServer(sel map[idk]bool) bool {
+	if s.o.Online == nil {
+		return false
+	}
+	return s.o.Online(func(hwid, uuid, steam string) bool { return decide(identsOfBan(hwid, uuid, steam), sel) })
+}
+
+// identOnServer marks the identities of the graph that a player on a server holds.
+func (s *Service) identOnServer(g *graph, online map[idk]bool) {
+	if s.o.Online == nil {
+		return
+	}
+	for r := range g.nodes {
+		r := r
+		if s.o.Online(func(hwid, uuid, steam string) bool {
+			for _, h := range identsOfBan(hwid, uuid, steam) {
+				if h == r {
+					return true
+				}
+			}
+			return false
+		}) {
+			online[r] = true
+		}
+	}
 }
 
 // sessionsOf returns the sessions of a selection: every session that holds a selected identity, and the start row when it
@@ -188,6 +251,9 @@ func onlineOf(sessions []sess) map[idk]bool {
 func (s *Service) Preview(ctx context.Context, st Start, picks []Ref) (Preview, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.settle(ctx); err != nil {
+		return Preview{}, err
+	}
 	g, err := build(s.o.DB.DB, st)
 	if err != nil {
 		return Preview{}, err
@@ -228,7 +294,9 @@ func (s *Service) Preview(ctx context.Context, st Start, picks []Ref) (Preview, 
 		}
 		c.Checks = len(ids)
 	}
-	return Preview{Identities: g.view(sel, onlineOf(sessions)), Online: anyOpen(sessions), Counts: c, Token: g.token()}, nil
+	online := onlineOf(sessions)
+	s.identOnServer(g, online)
+	return Preview{Identities: g.view(sel, online), Online: anyOpen(sessions) || s.onServer(sel), Counts: c, Token: g.token()}, nil
 }
 
 // Erase removes the picked identities' sessions and the rest of the person's data. token is the one the preview gave; when
@@ -244,6 +312,9 @@ func (s *Service) Preview(ctx context.Context, st Start, picks []Ref) (Preview, 
 func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans bool, token string, record func(tx *sql.Tx, r Result) error) (Result, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.settle(ctx); err != nil {
+		return Result{}, err
+	}
 	g, err := build(s.o.DB.DB, st)
 	if err != nil {
 		return Result{}, err
@@ -262,14 +333,11 @@ func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans boo
 	if len(sel) == 0 && len(sessions) == 0 {
 		return Result{}, ErrNothingPicked
 	}
-	if anyOpen(sessions) {
+	// a person who is on a server is not erased, whether or not the history has the join yet. This comes before the hold of
+	// the chat moderation, which takes in what was handed over before it: whoever is off the servers now wrote their last
+	// message before they left, so it is taken in by then, and the rows are there to remove.
+	if anyOpen(sessions) || s.onServer(sel) {
 		return Result{}, ErrPlayerOnline
-	}
-	// lines still queued for the table would be written after the delete
-	if s.o.FlushLog != nil {
-		if err := s.o.FlushLog(ctx); err != nil {
-			return Result{}, err
-		}
 	}
 	keys := keysOf(s.o.Keyer, g, sel)
 	queue := false
@@ -277,6 +345,9 @@ func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans boo
 	if s.o.Chat != nil {
 		release := s.o.Chat.Hold()
 		defer release()
+		if s.onServer(sel) { // came back while the hold was taken
+			return Result{}, ErrPlayerOnline
+		}
 		beside, err := chatmod.KeysBeside(s.o.DB.DB, keys)
 		if err != nil {
 			return Result{}, err

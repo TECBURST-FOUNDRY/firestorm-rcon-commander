@@ -51,7 +51,13 @@ func (r keepRow) ends(now time.Time, retentionDays int, checksDown, verdictsDown
 	var end time.Time
 	switch r.state {
 	case CheckWaiting, CheckReady:
-		if checksDown && !now.Before(r.ts.Add(UnsentKept)) {
+		// a day from the later of the message and the verdict that queued it again: an old check that a person decided on
+		// must not vanish within the hour
+		since := r.ts
+		if r.verdictAt.After(since) {
+			since = r.verdictAt
+		}
+		if checksDown && !now.Before(since.Add(UnsentKept)) {
 			return true
 		}
 		return !limit.IsZero() && !now.Before(limit)
@@ -265,6 +271,17 @@ func (s *Service) ServerRemoved(serverID string) {
 // says how many.
 func (s *Service) Resend(since time.Time) (int, error) {
 	res, err := s.db.DB.Exec(`UPDATE chat_deletions SET done_at='', deleted=0 WHERE done_at<>'' AND done_at>=?`, store.Time(since))
+	return s.resent(res, err)
+}
+
+// ResendRefused sends the deletions the service refused once more (the operator fixed what it objected to). It says how
+// many.
+func (s *Service) ResendRefused() (int, error) {
+	res, err := s.db.DB.Exec(`UPDATE chat_deletions SET refused='' WHERE done_at='' AND refused<>''`)
+	return s.resent(res, err)
+}
+
+func (s *Service) resent(res sql.Result, err error) (int, error) {
 	if err != nil {
 		return 0, err
 	}

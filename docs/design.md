@@ -169,7 +169,9 @@ other:
   restart loses only later context. Names become `@n`, author keys come from `privacy.Keyer`.
 - **Sender.** One goroutine, one request at a time: deletions, then verdicts, then checks. It reads the answer by the table of
   errors (stop, wait, drop, try again), never follows a redirect and sends the key to the saved origin only. A person who erases
-  somebody (`Hold`) stops it and the intake for the length of the removal.
+  somebody (`Hold`) stops it and the intake for the length of the removal. The locks are taken in one order: `sendMu`, `opMu`, `mu`.
+  The name of the service is asked for and compared before anything is sent; a write error after an answer holds the item off
+  instead of asking again at once.
 - **Keeping.** An hourly job removes rows by the rules of the state, and queues the deletion at the service of every undecided
   check that goes early. Removing a server, discarding and erasing a person go through the same function, so a deletion is queued
   in the transaction that removes the rows.

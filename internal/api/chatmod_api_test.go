@@ -619,7 +619,7 @@ func TestTheConnectionTestAnswersWithCodesOnly(t *testing.T) {
 	e.expect(e.do("POST", "/api/chat-moderation/test", m{"key": "has space"}, nil, admin), 400, "bad_request")
 }
 
-func TestChangingTheKeyOrTheAddressNeedsAFreshLogin(t *testing.T) {
+func TestSavingNeedsAFreshLoginWhateverItChanges(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
 	c := e.withChat()
@@ -643,14 +643,18 @@ func TestChangingTheKeyOrTheAddressNeedsAFreshLogin(t *testing.T) {
 	if s, _ := c.svc.Settings(); s.URL != c.fake.URL || !s.Enabled {
 		t.Fatalf("a refused change was applied: %+v", s)
 	}
-	// what changes neither: the switch, the stored key to the stored address
-	e.expect(e.do("PUT", "/api/chat-moderation", m{"enabled": false, "url": c.fake.URL}, nil, admin), 200, "")
-	e.expect(e.do("PUT", "/api/chat-moderation", m{"enabled": true, "url": c.fake.URL + "/"}, nil, admin), 200, "")
+	// the switch alone and a save that changes nothing need it as well; reading and the test of the stored key do not
+	stale("PUT", "/api/chat-moderation", m{"enabled": false, "url": c.fake.URL})
+	stale("PUT", "/api/chat-moderation", m{"enabled": true, "url": c.fake.URL + "/"})
+	if s, _ := c.svc.Settings(); !s.Enabled {
+		t.Fatalf("a refused change was applied: %+v", s)
+	}
 	e.expect(e.do("POST", "/api/chat-moderation/test", m{}, nil, admin), 200, "")
 	e.expect(e.do("POST", "/api/chat-moderation/test", m{"url": c.fake.URL}, nil, admin), 200, "")
 	e.expect(e.do("GET", "/api/chat-moderation", nil, nil, admin), 200, "")
 	// a fresh login again, and it works
 	e.reauthPassword(admin, e.pw)
+	e.expect(e.do("PUT", "/api/chat-moderation", m{"enabled": false, "url": c.fake.URL}, nil, admin), 200, "")
 	e.expect(e.do("PUT", "/api/chat-moderation", m{"enabled": true, "url": c.fake.URL, "key": chatKeyB}, nil, admin), 200, "")
 }
 
@@ -1024,5 +1028,84 @@ func TestSavingAfterAnotherNameConfirmsItAndSaysSo(t *testing.T) {
 	c.pump()
 	if st := e.getJSON("/api/chat-moderation", admin, 200); st["state"] != "ok" {
 		t.Fatalf("%v", st)
+	}
+}
+
+// ---- another service, refused deletions, a verdict while off ----
+
+func TestMovingToAnotherServiceNeedsNewServiceWhileTheOldOneHoldsSomething(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	c := e.withChat()
+	c.on()
+	c.pump()
+	admin := e.login()
+	srv := e.addNamed(admin, "Alpha", nil)
+	c.check(srv, "a message", true)
+	other := chatmodtest.New(map[string]string{"other-key": "panel-z"})
+	t.Cleanup(other.Close)
+	move := m{"enabled": true, "url": other.URL, "key": "other-key"}
+	e.expect(e.do("PUT", "/api/chat-moderation", move, nil, admin), 409, "service_in_use")
+	if s, _ := c.svc.Settings(); s.URL != c.fake.URL {
+		t.Fatalf("a refused save changed the address: %s", s.URL)
+	}
+	move["newService"] = true
+	e.expect(e.do("PUT", "/api/chat-moderation", move, nil, admin), 200, "")
+	if s, _ := c.svc.Settings(); s.URL != other.URL {
+		t.Fatalf("%s", s.URL)
+	}
+	if rows := e.auditRows(audit.ChatModerationUpdate); len(rows) != 1 || strings.Contains(rows[0].Detail, "other-key") {
+		t.Fatalf("%+v", rows)
+	}
+}
+
+func TestRefusedDeletionsAreSentAgainOnRequest(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	c := e.withChat()
+	c.on()
+	c.pump()
+	admin := e.login()
+	id := "00000001-0000-4000-8000-000000000000"
+	if err := chatmod.QueueCheckDeletion(e.st.DB, id, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	c.fake.Enqueue(chatmodtest.Reply{Status: 422})
+	c.pump()
+	if st := e.getJSON("/api/chat-moderation", admin, 200); len(st["deletions"].(m)["refused"].([]any)) != 1 {
+		t.Fatalf("%v", st)
+	}
+	// one of the two: not both, not none
+	e.expect(e.do("POST", "/api/chat-moderation/resend", m{"refused": true, "since": time.Now().Format(time.RFC3339)}, nil, admin), 400, "bad_request")
+	e.expect(e.do("POST", "/api/chat-moderation/resend", m{}, nil, admin), 400, "bad_request")
+	r := jm(t, e.expect(e.do("POST", "/api/chat-moderation/resend", m{"refused": true}, nil, admin), 200, ""))
+	if r["count"].(float64) != 1 {
+		t.Fatalf("%v", r)
+	}
+	c.pump()
+	st := e.getJSON("/api/chat-moderation", admin, 200)
+	if st["deletions"].(m)["pending"].(float64) != 0 || len(st["deletions"].(m)["refused"].([]any)) != 0 {
+		t.Fatalf("%v", st)
+	}
+	if rows := e.auditRows(audit.ChatModerationResend); len(rows) != 1 || rows[0].Detail != "count=1 refused=true" {
+		t.Fatalf("%+v", rows)
+	}
+}
+
+func TestAVerdictOnAGivenUpCheckIsRefusedWhileOff(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	c := e.withChat()
+	c.on()
+	c.pump()
+	admin := e.login()
+	srv := e.addNamed(admin, "Alpha", nil)
+	id := c.check(srv, "a message", false)
+	e.st.DB.Exec(`UPDATE chat_checks SET state='failed' WHERE id=?`, id)
+	off := m{"enabled": false, "url": c.fake.URL}
+	e.expect(e.do("PUT", "/api/chat-moderation", off, nil, admin), 200, "")
+	e.expect(e.do("PUT", "/api/servers/"+srv+"/chat-reviews/"+id, m{"verdict": "spam"}, nil, admin), 409, "off")
+	if e.count(`SELECT COUNT(*) FROM chat_checks WHERE verdict<>''`) != 0 {
+		t.Fatal("the refused verdict was stored")
 	}
 }
