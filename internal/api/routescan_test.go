@@ -213,6 +213,9 @@ func scanRoutes(t *testing.T, root string) []string {
 				if v, _ := strconv.Unquote(im.Path.Value); strings.HasSuffix(v, "/internal/idp/idptest") && !strings.Contains(filepath.ToSlash(p), "/idp/idptest/") {
 					bad = append(bad, p+": imports the fake providers of the tests")
 				}
+				if v, _ := strconv.Unquote(im.Path.Value); strings.HasSuffix(v, "/internal/chatmod/chatmodtest") && !strings.Contains(filepath.ToSlash(p), "/chatmod/chatmodtest/") {
+					bad = append(bad, p+": imports the fake service of the tests")
+				}
 				if v, _ := strconv.Unquote(im.Path.Value); v == "net/http/pprof" || v == "expvar" {
 					bad = append(bad, p+": imports "+v+" (registers handlers on the default mux)")
 				}
@@ -242,8 +245,8 @@ func goFiles(t *testing.T, root string) map[string]*ast.File {
 			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 				return err
 			}
-			if strings.Contains(filepath.ToSlash(p), "/idp/idptest/") {
-				return nil // fake providers for tests; the import check below keeps them out of the binary
+			if strings.Contains(filepath.ToSlash(p), "/idp/idptest/") || strings.Contains(filepath.ToSlash(p), "/chatmod/chatmodtest/") {
+				return nil // fake providers and a fake service for tests; the import check below keeps them out of the binary
 			}
 			f, err := parser.ParseFile(fset, p, nil, 0)
 			if err != nil {

@@ -215,7 +215,7 @@ func build(source string, list []*message, target *message, channel string) buil
 func newMessage(id string, sn Snapshot, p Player, k *privacy.Keyer) *message {
 	m := &message{
 		checkID: id, at: sn.At, name: sn.Name, team: sn.Team,
-		text: privacy.RedactText(sn.Text), keys: k.AuthorKeys(p.UUID, p.HWID, p.SteamID),
+		text: privacy.RedactText(cutRunes(sn.Text, maxText)), keys: k.AuthorKeys(p.UUID, p.HWID, p.SteamID),
 	}
 	m.players = make([]string, 0, len(sn.Players))
 	for _, q := range sn.Players {

@@ -134,7 +134,7 @@ func (s *Service) Save(in SaveInput) error {
 		s.convs = map[convKey]*conversation{}
 	}
 	s.mu.Lock()
-	s.cfg = config{settings: settings, key: key, keySet: keySet, base: base, origin: origin, client: client}
+	s.cfg = config{settings: settings, key: key, keySet: keySet, keyLost: old.keyLost && !keyGiven && keySet, base: base, origin: origin, client: client}
 	if !keySet {
 		s.cfg.key = ""
 	}

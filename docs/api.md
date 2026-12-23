@@ -145,8 +145,9 @@ interface ServerInput extends Omit<ServerConfig, 'passwordSet'> {
 // password (and the content of a password file): at most 256 bytes, no control character
 // (else 400 invalid_server, field password).
 
-interface LogLine { seq: number; ts: string; kind: string; text: string; actor?: string }
+interface LogLine { seq: number; ts: string; kind: string; text: string; actor?: string; chatId?: string }
 // actor: the user behind a 'panel' line (an action started from the UI)
+// chatId: the id of the chat moderation check of a player's message; only while that is switched on and the message was taken in
 // kind: 'chat' | 'player' | 'admin' | 'vote' | 'map' | 'game' | 'rcon' | 'panel' | 'other'
 
 interface Ban {
