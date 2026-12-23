@@ -55,6 +55,7 @@ const more = ref(false)
 let run = 0
 async function load(append = false) {
   const mine = ++run
+  const counted = review.generation
   error.value = ''
   if (append) more.value = true; else loading.value = true
   try {
@@ -62,7 +63,7 @@ async function load(append = false) {
     if (mine !== run) return
     items.value = append ? mergePage(items.value ?? [], r.items) : r.items
     total.value = r.total
-    review.set(r.open)
+    review.set(r.open, counted)
   } catch (e) {
     if (mine !== run) return
     error.value = errorMessage(e)
@@ -86,7 +87,7 @@ async function decide(it: ChatReviewItem, v: ChatVerdict) {
     const next = await api.chatVerdict(it.serverId, it.id, v)
     // in place: the list does not jump under the finger; it is read again when the view is opened the next time
     items.value = replaceItem(items.value ?? [], next)
-    void review.refresh()
+    review.decided(view.value === 'open' && it.verdict === null)
     void nextTick(() => cards.value[it.id]?.focusChange())
   } catch (e) {
     errors.value = { ...errors.value, [it.id]: e instanceof ApiError && e.code === 'check_not_found' ? t('moderation.checkGone') : errorMessage(e) }

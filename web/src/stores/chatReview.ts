@@ -19,6 +19,8 @@ export const useModerationAccess = () => {
  */
 export const useChatReview = defineStore('chatReview', () => {
   const open = ref<number | null>(null)
+  /** counts up with every decision, so that an answer to an earlier question can be told from a current one */
+  const generation = ref(0)
   const access = useModerationAccess()
   let timer: ReturnType<typeof setInterval> | undefined
   let run = 0
@@ -45,8 +47,21 @@ export const useChatReview = defineStore('chatReview', () => {
     document.removeEventListener('visibilitychange', onVisible)
     run++
   }
-  /** a page that counted them itself (the list answers with `open` too) */
-  function set(n: number) { open.value = n }
+  /**
+   * A page that counted them itself (the list answers with `open` too). `since` is `generation` as it was when the request
+   * started: a count that was asked for before a decision is older than the decision and is dropped.
+   */
+  function set(n: number, since = generation.value) { if (since === generation.value) open.value = n }
   function clear() { open.value = null }
-  return { open, refresh, start, stop, set, clear }
+  /**
+   * A message got its verdict (`wasOpen`: it was one of the flagged ones nobody had decided on): the number goes down at once, in the tab of the page and in the menu alike (they
+   * both show `open`), and every count that was asked for earlier is dropped. The next answer of the server confirms it.
+   */
+  function decided(wasOpen: boolean) {
+    generation.value++
+    run++
+    if (wasOpen && open.value) open.value--
+    void refresh()
+  }
+  return { open, generation, refresh, start, stop, set, clear, decided }
 })
