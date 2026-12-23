@@ -185,3 +185,20 @@ var _ = strings.Contains
 func newBareEnv2(t *testing.T) (*secretbox.Box, error) {
 	return secretbox.NewFromKey(bytes.Repeat([]byte{3}, 32))
 }
+
+// rawRow writes a row as the service would have left it: the columns that are given, the rest empty.
+func (e *env) rawRow(id, server, state string, cols map[string]string) string {
+	e.t.Helper()
+	if id == "" {
+		id, _ = newID()
+	}
+	names, marks := []string{"id", "server_id", "ts", "channel", "state"}, []string{"?", "?", "?", "?", "?"}
+	args := []any{id, server, store.Time(e.clock.Now()), "all", state}
+	for k, v := range cols {
+		names, marks, args = append(names, k), append(marks, "?"), append(args, v)
+	}
+	if _, err := e.st.DB.Exec(`INSERT INTO chat_checks(`+strings.Join(names, ",")+`) VALUES(`+strings.Join(marks, ",")+`)`, args...); err != nil {
+		e.t.Fatal(err)
+	}
+	return id
+}
