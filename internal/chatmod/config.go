@@ -335,8 +335,16 @@ func (s *Service) SetVerdict(serverID, id, verdict, who string) (Check, error) {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return Check{}, ErrNoCheck
 	}
-	if _, err = tx.Exec(`UPDATE chat_checks SET state=?, first_try_at='' WHERE id=? AND state=?`, CheckReady, id, CheckFailed); err != nil {
+	res, err = tx.Exec(`UPDATE chat_checks SET state=?, first_try_at='' WHERE id=? AND state=?`, CheckReady, id, CheckFailed)
+	if err != nil {
 		return Check{}, err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		// the deletion that was queued when it was given up must not take it away again; one that went out already
+		// has made the service refuse the id for a while, and the check is then dropped with the answer 410
+		if _, err = tx.Exec(`DELETE FROM chat_deletions WHERE kind=? AND payload=? AND done_at='' AND refused=''`, DeleteCheck, id); err != nil {
+			return Check{}, err
+		}
 	}
 	if err = tx.Commit(); err != nil {
 		return Check{}, err
