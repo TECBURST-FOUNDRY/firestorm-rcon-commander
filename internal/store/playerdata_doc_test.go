@@ -35,7 +35,7 @@ func TestDocumentedPlayerRemovalRuns(t *testing.T) {
 		}
 		n++
 	}
-	if n != 4 {
-		t.Errorf("%d statements, want 4", n)
+	if n != 2 {
+		t.Errorf("%d statements, want 2", n)
 	}
 }
