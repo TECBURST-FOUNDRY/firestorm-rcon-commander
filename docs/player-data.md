@@ -8,7 +8,7 @@ This page lists what the commander keeps about players and about the people who 
 about it. It describes the program; it is not legal advice. **You, the operator, decide why and how long this data
 is kept and are responsible for it** (in the EU: the controller under the GDPR). The program sends none of it anywhere,
 with one exception that is off until an administrator switches it on: **chat moderation** sends what players write in the
-chat to a scoring service you run (see *Chat moderation*, below). Everything else stays in your database and your backups.
+chat to a scoring service you run (see *Chat moderation*, below, and [chat-moderation.md](chat-moderation.md)). Everything else stays in your database and your backups.
 
 Everything below is in the database: `<data>/panel.db` on SQLite, or the PostgreSQL database. It is **not
 encrypted**; protect it and every copy of it like the RCON passwords, which are in it in plain text too

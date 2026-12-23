@@ -100,6 +100,8 @@ internal/runtime      service control drivers: none, systemd (user/system);
 internal/bans         ban store and matcher (HWID, SteamID, UUID, optional IP)
 internal/updates      manifest poller, per-server comparison, update-when-empty
 internal/history      player sessions and the daily moderation log
+internal/chatmod      optional chat moderation: intake, sender, keeping (below)
+internal/erase        removing one person's data, at the chat moderation service too
 internal/store        SQLite (modernc.org/sqlite, pure Go) or PostgreSQL (pgx) with migrations
 internal/auth         single admin: password hash, sessions, login throttle
 internal/api          HTTP JSON API + SSE streams, embeds web/dist
@@ -151,6 +153,29 @@ game cannot unban over RCON and its format is unknown.
 The server has no mute state; the panel follows every TextMute/TextUnMute in the
 RCON log (from the panel or any other admin), forgets a player on exit and lifts
 all mutes when a new map starts (mutes last one round).
+
+### Chat moderation
+
+`internal/chatmod` is optional and off until an administrator gives it the address and the key of a scoring service that the
+operator hosts ([chat-moderation.md](chat-moderation.md) has the protocol, what leaves and the rules of keeping). One `Service`
+is built in `main.go` and handed to the instances (a small interface) and to the API. It has three parts that never wait for each
+other:
+
+- **Intake.** `instance.onLine` hands over every chat line that passed the flood limit with a snapshot taken under the instance's
+  lock (server, time, channel, team, writer, who is on the server). `Observe` reads one atomic flag and does one non-blocking send
+  on a bounded queue (a full queue drops and counts); it calls nothing back, takes no lock and touches no database. A goroutine
+  builds the conversation (per server and channel or team, five minutes between neighbours, three before and two after),
+  writes the row of the check at once (state `waiting`) and freezes the request when the conversation is over (`ready`), so a
+  restart loses only later context. Names become `@n`, author keys come from `privacy.Keyer`.
+- **Sender.** One goroutine, one request at a time: deletions, then verdicts, then checks. It reads the answer by the table of
+  errors (stop, wait, drop, try again), never follows a redirect and sends the key to the saved origin only. A person who erases
+  somebody (`Hold`) stops it and the intake for the length of the removal.
+- **Keeping.** An hourly job removes rows by the rules of the state, and queues the deletion at the service of every undecided
+  check that goes early. Removing a server, discarding and erasing a person go through the same function, so a deletion is queued
+  in the transaction that removes the rows.
+
+The API is a thin layer over it (`internal/api/chatmod_api.go`): the scores, the reason, the language and the model of a check are
+part of an item only once a person gave a verdict; the key is sealed with the box of the login providers and never returned.
 
 ### Updates
 

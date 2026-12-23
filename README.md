@@ -80,6 +80,8 @@ Then, as you need it:
 - **Bans that hold.** They recognise the player, not only the name, and count on one server, some or all of them.
 - **History and search:** who was on which server and when, also under other names. Ban someone who has already left.
 - **Live chat and log,** a console with suggestions, map change, end of the round.
+- **Chat moderation (optional, off):** a scoring service you run yourself flags insults and spam; people decide, nothing is
+  punished automatically. [What it sends and what you owe your players](docs/chat-moderation.md).
 - **Updates:** see which game servers run an old version. On Linux the commander can also start, stop and update them.
 - **A team with roles:** who may do what, on which servers. Every action is in a log.
 - **Private mode** hides IP addresses and player IDs with one tap, for streams and screenshots.

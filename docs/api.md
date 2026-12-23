@@ -33,7 +33,7 @@ The UI under `/` is the embedded `web/dist`. This file is the contract between
   `runtime_unavailable` (server has runtime `none`), `runtime_failed` (params.output),
   `server_name_taken`, `invalid_server`, `ban_not_found`, `no_identifier`,
   `conflict` (params.reason `credentials_changed`), `user_taken`, `user_disabled`, `role_name_taken`, `role_in_use`, `lockout`,
-  `role_builtin`, `invite_invalid`, `invalid_setup_code`, `managed_by_config`, `config_invalid`, `config_readonly`, `config_none`, `config_not_uploaded`, `internal`.
+  `role_builtin`, `invite_invalid`, `invalid_setup_code`, `key_needed`, `deletions_pending`, `incomplete`, `check_not_found`, `managed_by_config`, `config_invalid`, `config_readonly`, `config_none`, `config_not_uploaded`, `internal`.
 - HTTP status per code: `unauthorized` 401, `forbidden` 403, `bad_request`
   `invalid_player` `invalid_map` `missing_text` `unknown_action`
   `invalid_server` (params.field) `no_identifier` 400, `internal` 500 (503 when the database does not answer: nothing was decided or changed, try again; the UI keeps the session), `not_found` `ban_not_found` 404 (a ban
@@ -267,6 +267,7 @@ interface UpdateStatus {
     // ban.typed: where the account may also type identifier values into a ban
     // (it needs players.view_identifiers on the whole reach, see POST /api/bans);
     // for a single server `servers` says it.
+    chatModeration: boolean             // the chat moderation has a page for this account, see "Chat moderation" below
   }
   ```
 - `POST /api/auth/password` `{current, next}` -> `204`, or `200 {revokedTokens: n}` when n > 0 API tokens of the caller ended with the old password (the page says so before the button and tells the number after it) (an account with a second factor also needs a fresh check: `428`) (next 12 to 72 bytes, else `400 bad_request` `{field: next}`); changes the caller's own password and sets a fresh device cookie for the caller's browser (the old tokens are retired). The change is written only against the hash the current password was compared with: when a reset link, an administrator or another change got in between, it does nothing and answers like a wrong current password (`400 invalid_password`), and no session, token or device token changes.
@@ -294,7 +295,10 @@ a route without a declaration. The permission catalogue, the built-in roles
 - `servers.tags`, `servers.connection`, `servers.update_command`,
   `servers.create`, `servers.delete`, `users.manage`, `rbac.manage`,
   `auth.manage`, `settings.manage`, `players.erase` count only from a scope-all binding.
-  `console.run` is effective only together with `players.view_identifiers`.
+  `console.run` is effective only together with `players.view_identifiers`, and `chat.review` only together with `log.view`
+  (`rbac.Requires`: one table; the evaluation, the access check, the roles and the `requires` of the role catalogue all read it).
+  `chat.review` is in the built-in roles Moderator, Admin and Super admin and not in Viewer. The built-in roles are not stored:
+  an update that adds a permission gives it to them at once, and custom roles never get it by themselves.
 - Every write action, login, failed login, user, role and binding change and
   every opening of identifiers is written to the audit table (`GET /api/audit`).
   An *opening* is a request or stream connection that returns identifier
@@ -518,10 +522,10 @@ true}`): the person logs in with the new password and the second factor.
 | Route | Permission | Notes |
 |---|---|---|
 | `GET /api/roles` | `rbac.manage` | `{roles: [{id, name, builtin, editable, permissions[], bindings[{id, userId, username, scope}]}], catalogue: [{permission, global, group, requires}]}`. Templates first (Viewer, Moderator, Admin, Super admin), then custom roles by name. Groups: `players`, `chat_log`, `map_server`, `bans`, `history_audit`, `admin` |
-| `POST /api/roles` `{name, permissions}` | `rbac.manage` | `201`. `409 role_name_taken` (case-insensitive, also against the templates); `400 bad_request {field: permissions, reason: dependency}` for `console.run` without `players.view_identifiers`; `403 forbidden {reason: grant}` for a permission the caller does not hold on all servers |
+| `POST /api/roles` `{name, permissions}` | `rbac.manage` | `201`. `409 role_name_taken` (case-insensitive, also against the templates); `400 bad_request {field: permissions, reason: dependency}` for `console.run` without `players.view_identifiers` and for `chat.review` without `log.view`; `403 forbidden {reason: grant}` for a permission the caller does not hold on all servers |
 | `PATCH /api/roles/{id}` `{name?, permissions?}` | `rbac.manage` | `400 role_builtin` for a template (Super admin cannot be edited). Users bound to the role lose their sessions. Adding a permission needs it on all servers, and so does removing one (`403 grant`). A rename needs every permission of the role (`403 grant`) and, for a name the config file's bindings use (the old or the new one, unless the name is pinned to a role: the file's binding follows a role made in the UI by id from the first apply on, whatever it is called), the grant ceiling for each such binding, judged with the permissions the role will have after the change (`403 forbidden`, `reason: waiting_binding`); so does adding permissions to a role whose name the file uses. `POST /api/roles` with such a name needs the same ceiling |
 | `DELETE /api/roles/{id}` | `rbac.manage` | `409 role_in_use {count}` while bound: `GET /api/roles` lists the bindings. Bindings of API tokens that no longer live (expired, revoked, gone) do not hold the role: they are removed first, with one audit row `binding.remove` per binding (target `token:<id>`) |
-| `GET /api/access/check?user=&server=&permission=` | `rbac.manage` | `{user, server, checks: [{permission, global, allowed, reason?, via: [{bindingId, roleId, roleName, scope}]}]}`. Without `permission`: every permission (the matrix); `server` is needed for scopable ones. `reason` when denied: `no_grant`, `outside_scope`, `global_needs_all`, `needs_identifiers`, `unknown_server`, `disabled`. `404` for an unknown user or server |
+| `GET /api/access/check?user=&server=&permission=` | `rbac.manage` | `{user, server, checks: [{permission, global, allowed, reason?, via: [{bindingId, roleId, roleName, scope}]}]}`. Without `permission`: every permission (the matrix); `server` is needed for scopable ones. `reason` when denied: `no_grant`, `outside_scope`, `global_needs_all`, `needs_identifiers` (`console.run`), `needs_log_view` (`chat.review`), `unknown_server`, `disabled`. `404` for an unknown user or server |
 | `GET /api/access/targets` | `rbac.manage` | `{servers: [{id, name, tags}], tags: [{tag, servers}], users: [{id, username, displayName, status}]}`: everything a scope or a check can name, for the binding dialog with its live preview and the check access pickers. The whole fleet, not only servers the caller may open |
 | `GET /api/audit?actor=&server=&action=&from=&to=&limit=&offset=` | `audit.view` | newest first, `X-Total-Count`, `from`/`to` RFC 3339 (inclusive), `limit` 50 (max 200). Entries: `{id, ts, actorId, actor, serverId, action, target, detail}` |
 
@@ -546,6 +550,9 @@ Audit actions written by phase 2, always with the acting user: `user.create`,
 `invite.revoke`, `invite.accept` (actor: the invitee), `role.create`,
 `role.update`, `role.delete`, `binding.add`, `binding.remove`,
 `setup.complete`. Invite tokens and the setup code are never written.
+
+Chat moderation writes `chat_moderation.update`, `chat_moderation.resend`, `chat_moderation.discard` and `chat.review` (see
+"Chat moderation"); none of them holds a message, a player name or the key.
 
 New error codes: `user_taken` 409, `user_disabled` 409, `role_name_taken` 409,
 `role_in_use` 409, `lockout` 409, `role_builtin` 400, `invite_invalid` 404,
@@ -894,6 +901,137 @@ form the game writes before anything is searched.
   audit=1 deletions=2`), no name and no identifier. The moderation log lines and audit rows that are removed or changed are only
   those that name the player by the structured reference (the player number and the name, on that server, within the time of
   an erased session, and not when the next session of the same number could claim them as well); see player-data.md.
+
+### Chat moderation
+The optional chat moderation sends chat messages to a scoring service the operator runs and shows people the messages the service
+wants looked at (what it is, what leaves the program: [chat-moderation.md](chat-moderation.md)). A score never punishes anybody.
+The settings are global and need `settings.manage` (a scope-all binding; a person at a session, never an API token: a token
+holding it gets `403 forbidden` with `params.reason` `token` on every write below). Looking at messages and deciding needs
+`chat.review` on the server (scopable, group `chat_log`, needs `log.view`; Moderator, Admin and Super admin hold it).
+
+Without the feature (no service built in) every route below answers `404 not_found`, and `chatModeration` of `GET /api/auth/me`
+is `false`.
+
+**`GET /api/auth/me`, field `chatModeration`:** `true` when the account holds `settings.manage`, or `chat.review` on a server it
+sees, **and** the page is there: the chat moderation is switched on, or flagged messages nobody decided on wait (on a server
+the account may review; for `settings.manage`: on any server). A verdict still goes out when it is switched off, so the page
+stays while such messages exist. `false` for everybody else.
+
+| Route | Permission |
+|---|---|
+| `GET /api/chat-moderation` | `settings.manage` |
+| `PUT /api/chat-moderation` | `settings.manage`, a fresh login when the key or the address changes |
+| `POST /api/chat-moderation/test` | `settings.manage`, a fresh login when a key is typed or the address differs from the stored one |
+| `POST /api/chat-moderation/resend` | `settings.manage` |
+| `POST /api/chat-moderation/discard` | `settings.manage` |
+| `GET /api/chat-reviews` | `chat.review` (filtered: only servers with `chat.review` and `servers.view`) |
+| `PUT /api/servers/{id}/chat-reviews/{check}` | `chat.review` on the server (path scope) |
+
+**Settings.** `GET /api/chat-moderation` and a successful `PUT` answer `200`:
+```json
+{
+  "enabled": true,
+  "url": "https://moderation.example.org:8443/api",
+  "keySet": true,
+  "state": "ok",
+  "stateSince": "2026-12-23T21:40:02Z",
+  "dropped": 0,
+  "waiting": 0,
+  "open": 3,
+  "deletions": { "pending": 0, "refused": [ { "at": "2026-12-23T21:41:00Z", "status": 422, "code": "bad_request" } ] }
+}
+```
+- `state`: `off`, `not_ready` (switched on, address or key missing), `connecting`, `ok`, `unavailable` (the service does not answer
+  or is busy; sending goes on by itself), `unauthorized` (the key was refused), `wrong_address` (what answers is not the
+  service), `other_client` (the service answers under another name than before, see below), `key_unreadable` (the sealed
+  key no longer opens: the key file of the data folder was replaced; save a new key). `stateSince` is when it began.
+- `dropped`: messages lost since the start because a queue was full. `waiting`: checks not sent yet. `open`: flagged messages
+  nobody decided on, on all servers. `deletions.pending`: deletions at the service still to go out; `refused`: deletions the
+  service refused for good (status and its error code, never its text); they stay until the person is removed another way.
+- **The key is never returned**, logged or audited: `keySet` says there is one.
+
+`PUT /api/chat-moderation` `{enabled: boolean, url: string, key?: string}`. `enabled` and `url` are required (`url` `""`: none).
+`key` absent: the stored key stays; `""`: remove it; else the new key (printable ASCII, no space, at most 512 bytes). The address is
+`https`, or `http` to this computer only (`localhost`, `127.0.0.1`, `::1`); no user name, query or fragment, at most 2048 bytes;
+a trailing slash goes. The stored key is only ever sent to the stored address, and no redirect is followed. Rules, in this order:
+- `400 bad_request` `{field: enabled | url | key}`.
+- `428 reauth_required` when `key` is present (also `""`) or the address differs from the stored one; changing the switch only
+  does not need it.
+- `409 key_needed`: the origin (scheme, host, port) changes and no key comes with it, or an address is given for the first time.
+- `409 deletions_pending`: the address or the key would be cleared, the origin would change, or a service of another name would be
+  confirmed, while deletions at the service are outstanding (they would "succeed" at a service that never knew the person).
+- `409 incomplete`: switched on without an address or without a key.
+- Saving again while `state` is `other_client` confirms the other service as the new one (subject to the same rules).
+- Switching off drops every check that was not sent yet; verdicts and deletions already queued still go out.
+Audit: `chat_moderation.update`, `detail` lists what changed: `enabled=true host=moderation.example.org:8443 key=set|replaced|removed`
+(`no change` when nothing did); never the key, the path or the rest of the address.
+
+`POST /api/chat-moderation/test` `{url?: string, key?: string}` (send `{}` to test the stored settings) -> `200`
+`{"ok": boolean, "contextReady": boolean, "error"?: string}`. It asks the service for its status and stores nothing. The stored key
+goes to the stored address only; to test another address a key must be typed (`409 key_needed` otherwise); `409 incomplete`
+when address or key are missing; `400 bad_request` `{field: url | key}`. A problem of the service is `200` with `ok: false` and
+`error` one of: `unauthorized` (key refused), `wrong_address` (not the service, a redirect or 404), `no_connection`,
+`timeout` (20 seconds), `rate_limited`, `service_error` (5xx), `unexpected_answer`. Never the text of the service. Two codes come
+with `ok: true`: `context_not_ready` (it works, but cannot score the context of a conversation yet) and `other_client` (it answers
+under another name than the checks were sent under). Not audited.
+
+`POST /api/chat-moderation/resend` `{since: RFC 3339}` -> `{"count": n}`: the deletions that went through at or after `since` go out
+again (the service was restored from a backup; use the time of the backup). `400 bad_request` `{field: since}`. Audit
+`chat_moderation.resend`, `detail` `count=2 since=2026-12-20T00:00:00Z`.
+
+`POST /api/chat-moderation/discard` -> `{"count": n}`: every check nobody decided on is removed (flagged ones too), and deleted at
+the service where it may hold them; decided ones stay. Audit `chat_moderation.discard`, `detail` `count=n`.
+
+**The review list.** `GET /api/chat-reviews?view=open|other|done&server=&limit=&offset=` -> `200`, header `X-Total-Count`:
+```json
+{
+  "items": [ ChatReviewItem ],
+  "total": 12,
+  "open": 3
+}
+```
+`view`: `open` (flagged, no verdict; the default), `other` (the rest without a verdict), `done` (a verdict exists); newest first.
+`limit` 1 to 200 (default 50), `offset` 0 or more; anything else, an unknown `view`, is `400 bad_request` `{field: view | limit | offset}`.
+`server` limits the list to one server: `404 not_found` when the account does not see it, `403 forbidden` when it may not review there.
+Only checks the service has answered are listed. `total` counts the view, `open` the flagged messages nobody decided on on the
+servers the account may review (for the badge). `403` when the account may review no server. A list is `[]`, never `null`.
+```ts
+interface ChatReviewItem {
+  id: string                 // the id of the check (a UUID)
+  serverId: string
+  ts: string                 // when the marked message was written
+  channel: 'all' | 'team'
+  messages: { name: string; team: string; text: string; seconds: number; target: boolean }[]
+  // the marked message (target) and, as they were around it, up to three before (seconds < 0) and two after (seconds > 0), in order.
+  // Names and texts as the log shows them; addresses, hardware ids, UUIDs and SteamIDs are already cut out of the texts.
+  state: 'waiting' | 'ready' | 'scored' | 'failed'   // waiting: more messages may follow; ready: not sent or no answer yet; failed: the service never answered
+  verdict: 'abuse' | 'spam' | 'neither' | 'unsure' | null
+  verdictBy: string | null   // the account that decided (the name of the user, or of the token and its owner)
+  verdictAt: string | null
+  verdictState: 'queued' | 'sent' | 'gone' | null    // queued: not at the service yet; gone: the service no longer has the check
+  result: ChatResult | null
+}
+interface ChatResult {      // only with a verdict AND an answer of the service; null otherwise
+  review: '' | 'flagged' | 'borderline' | 'sample'   // why the service wanted a person to look
+  language: string
+  abuse: { score: number; threshold: number; flagged: boolean } | null
+  spam:  { score: number; threshold: number; flagged: boolean } | null   // null when the small model answered
+  model: string
+}
+```
+**No score, reason, language or model leaves the server before a person decided**: not in a list, not in a header or a count. The
+views themselves (`open` is the flagged ones) are all a list says.
+
+`PUT /api/servers/{id}/chat-reviews/{check}` `{verdict: "abuse" | "spam" | "neither" | "unsure"}` -> `200` `ChatReviewItem`, now
+with its `verdict` and, when the service has answered, its `result` (`result` is `null` while it has not: `state` says why). A
+verdict on a check that is still waiting or being sent is accepted and goes out once the service has answered; changing a
+verdict works (the last one goes out); a verdict on a check that was given up (`failed`) puts it in the queue again. Errors:
+`400 bad_request` `{field: verdict}`; `404 not_found` (no such server, or not visible); `403 forbidden` (no `chat.review` there);
+`404 check_not_found` (no such check on that server, or it is gone: the UI says the message was not taken in or has been
+removed). Audit `chat.review`: `serverId` the server, `target` the id of the check, `detail` the verdict; never the text or a name.
+
+Codes added by these routes: `key_needed`, `deletions_pending`, `incomplete` (all `409`), `check_not_found` (`404`).
+The audit actions are `chat_moderation.update`, `chat_moderation.resend`, `chat_moderation.discard` and `chat.review`.
 
 ### Updates
 - `GET /api/updates` -> `UpdateStatus` (`server.update` on at least one server; `servers` lists only visible servers)

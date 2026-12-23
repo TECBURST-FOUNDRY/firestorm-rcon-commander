@@ -90,7 +90,9 @@ CREATE DATABASE rcon OWNER rcon;
 3. Migrates the schema. A new database gets a baseline that equals SQLite's schema after migration 12 (recorded as
    version 12); later migrations carry a text for both databases. A database that is **newer** than the program (its stored
    version is higher than the last migration the program knows) is refused, on both databases, with a sentence that
-   names both versions; an older program never writes into it. Start the newer program, or restore a backup.
+   names both versions; an older program never writes into it. Start the newer program, or restore a backup. Version 13 is the
+   one that adds the tables of the chat moderation ([chat-moderation.md](chat-moderation.md)): a program from before it refuses
+   such a database, so **going back to an older version needs the backup from before the update**.
 
 ### The data directory is still needed
 
