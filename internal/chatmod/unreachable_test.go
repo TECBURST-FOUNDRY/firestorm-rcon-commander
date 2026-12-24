@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/chatmod/chatmodtest"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/secretbox"
 )
 
@@ -52,5 +53,35 @@ func TestChecksOfAServiceNotAskedYetAreNotDropped(t *testing.T) {
 	}
 	if e.state(id) != CheckReady {
 		t.Errorf("a ready row went before the service was asked at all")
+	}
+}
+
+// A service that is busy for days while a deletion waits: the deletion goes first each time, so the sender never reaches a
+// check. The ready rows must age out all the same.
+func TestReadyChecksAgeOutBehindADeletionThatNeverGetsThrough(t *testing.T) {
+	e := newEnv(t)
+	e.pump()
+	tx, _ := e.st.DB.Begin()
+	if err := QueueCheckDeletion(tx, "an-old-check", e.clock.Now()); err != nil {
+		t.Fatal(err)
+	}
+	tx.Commit()
+	id := e.rawRow("", "srv1", CheckReady, map[string]string{"request": "{}", "messages": "[]"})
+	for range 2000 {
+		e.fake.Enqueue(chatmodtest.Reply{Status: 503})
+	}
+	for range 72 * 4 {
+		e.clock.Add(15 * time.Minute)
+		for i := 0; i < 5 && e.s.Step(t.Context()); i++ {
+		}
+		if _, err := e.s.Keep(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := e.count(`SELECT COUNT(*) FROM chat_checks WHERE id=?`, id); n != 0 {
+		t.Errorf("the row is still there after three days, state %q", e.state(id))
+	}
+	if n := e.count(`SELECT COUNT(*) FROM chat_deletions WHERE payload='an-old-check' AND done_at=''`); n != 1 {
+		t.Errorf("the deletion is gone: %d", n)
 	}
 }

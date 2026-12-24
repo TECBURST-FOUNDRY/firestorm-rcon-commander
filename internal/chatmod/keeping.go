@@ -117,13 +117,13 @@ func (s *Service) senderDown() bool {
 	return s.stopped != "" || !s.cfg.ready()
 }
 
-// checksUnsendable says whether no check can be sent now: the sender is down, or the service was not verified and the last
-// question for its name failed (a start while it does not answer: the sender never gets as far as a check). A service that
-// was not asked yet does not count, so the first run after a long outage keeps what is queued.
+// checksUnsendable says whether checks may be stuck: the last request failed. The sender may then never get as far as a
+// check, because the question for the name, a deletion or a verdict goes first and fails each time. A service that was not
+// asked yet does not count, so the first run after a long outage keeps what is queued.
 func (s *Service) checksUnsendable() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return !s.verified && s.lastFailed
+	return s.lastFailed
 }
 
 func (s *Service) keepLoop(ctx context.Context) {

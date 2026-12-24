@@ -8,8 +8,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -602,11 +600,8 @@ func TestTheConnectionTestAnswersWithCodesOnly(t *testing.T) {
 	if r := test(m{"key": "a-key-nobody-knows"}); r["ok"] != false || r["error"] != "unauthorized" {
 		t.Fatalf("%v", r)
 	}
-	// nobody there
-	gone := httptest.NewServer(http.NotFoundHandler())
-	url := gone.URL
-	gone.Close()
-	if r := test(m{"url": url, "key": chatKey}); r["ok"] != false || r["error"] != "no_connection" {
+	// nobody there: port 1, because the port of a server that was closed may already belong to a parallel test
+	if r := test(m{"url": "http://127.0.0.1:1", "key": chatKey}); r["ok"] != false || r["error"] != "no_connection" {
 		t.Fatalf("%v", r)
 	}
 	// another name than the checks were sent under

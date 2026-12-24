@@ -34,7 +34,7 @@ var (
 	ErrNothingPicked = errors.New("erase: nothing is picked")
 	ErrPlayerOnline  = errors.New("erase: the player is online")
 	ErrChanged       = errors.New("erase: the data changed since the preview")
-	// ErrStartNotRemoved: a session the start names is not among those the erasure would remove. Nothing is changed.
+	// ErrStartNotRemoved: a session of the start that belongs to the selection is not among those the erasure would remove. Nothing is changed.
 	ErrStartNotRemoved = errors.New("erase: a session of the start is not among those removed")
 	ErrTooMany         = errors.New("erase: too many sessions to look at at once")
 	// ErrNotSettled: the events the servers reported were not written in time, so the history may lack a session: nothing

@@ -147,7 +147,7 @@ func QueueCheckDeletion(q queuer, id string, at time.Time) error {
 
 // removeRows deletes the checks selected by where, and their author rows. For each check that nobody decided and
 // that the service may hold (it was tried, or it was answered) a deletion of that check is queued in the same transaction. A
-// check that was never tried needs none.
+// check that was never tried needs none; one that waits with a verdict may have been tried and given up before.
 func (s *Service) removeRows(tx *sql.Tx, at time.Time, where string, args ...any) (int, error) {
 	return s.removeRowsQuiet(tx, at, false, where, args...)
 }
@@ -167,7 +167,7 @@ func (s *Service) removeRowsQuiet(tx *sql.Tx, at time.Time, quiet bool, where st
 			return 0, err
 		}
 		ids = append(ids, id)
-		if !quiet && (verdict == "" || vstate == VerdictQueued) && (tried != "" || state == CheckScored) {
+		if !quiet && (verdict == "" || vstate == VerdictQueued) && (tried != "" || state == CheckScored || state == CheckReady && verdict != "") {
 			deletes = append(deletes, id)
 		}
 	}

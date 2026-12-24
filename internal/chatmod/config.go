@@ -485,15 +485,15 @@ func (s *Service) SetVerdict(serverID, id, verdict, who string) (Check, error) {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return Check{}, ErrNoCheck
 	}
-	res, err = tx.Exec(`UPDATE chat_checks SET state=?, first_try_at=? WHERE id=? AND state=?`, CheckReady, store.Time(now), id, CheckFailed)
+	res, err = tx.Exec(`UPDATE chat_checks SET state=?, first_try_at='' WHERE id=? AND state=?`, CheckReady, id, CheckFailed)
 	if err != nil {
 		return Check{}, err
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
-		// the new ten minutes start now, and the row keeps the mark that it was tried (the service may hold it: leaving it
-		// off, or removing the server, must still queue a deletion). The deletion that was queued when it was given up must not
-		// take it away again; one that went out already
-		// has made the service refuse the id for a while, and the check is then dropped with the answer 410
+		// the new ten minutes start with the next try, not now: nothing may be sendable at the moment. The service may hold
+		// the check from the tries before; removeRows knows such a row by its verdict. The deletion that was queued when the
+		// check was given up must not take it away again; one that went out already has made the service refuse the id for a
+		// while, and the check is then dropped with the answer 410
 		if _, err = tx.Exec(`DELETE FROM chat_deletions WHERE kind=? AND payload=? AND done_at='' AND refused=''`, DeleteCheck, id); err != nil {
 			return Check{}, err
 		}

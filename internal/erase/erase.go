@@ -385,7 +385,7 @@ func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans boo
 	for _, x := range again {
 		sids = append(sids, x.id)
 	}
-	if err := checkStartRemoved(g, sids); err != nil {
+	if err := checkStartRemoved(g, sel, sids); err != nil {
 		return fail(err)
 	}
 	if pl, err = planFor(tx, again, now); err != nil {
@@ -473,14 +473,19 @@ func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans boo
 	return res, nil
 }
 
-// checkStartRemoved fails when a session the start names is not among the ones that are removed.
-func checkStartRemoved(g *graph, removed []int64) error {
+// checkStartRemoved fails when a session the start names belongs to the selection and is not among the ones that are
+// removed. A typed hardware id also starts from the sessions of other people who show it: those stay, and that is no error.
+func checkStartRemoved(g *graph, sel map[idk]bool, removed []int64) error {
 	have := make(map[int64]bool, len(removed))
 	for _, id := range removed {
 		have[id] = true
 	}
 	for _, id := range g.startSessions {
-		if !have[id] {
+		x, ok := g.sessions[id]
+		if !ok || have[id] {
+			continue
+		}
+		if held := x.idents(); len(held) == 0 || decide(held, sel) {
 			return ErrStartNotRemoved
 		}
 	}

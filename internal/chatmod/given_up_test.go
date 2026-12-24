@@ -76,11 +76,6 @@ func TestAVerdictOnAFailedCheckThenSwitchingOffQueuesItsDeletion(t *testing.T) {
 	if _, err := e.s.SetVerdict("srv1", id, "abuse", "mod"); err != nil {
 		t.Fatal(err)
 	}
-	var first string
-	e.st.DB.QueryRow(`SELECT first_try_at FROM chat_checks WHERE id=?`, id).Scan(&first)
-	if first == "" {
-		t.Fatalf("the trace of the earlier tries is gone")
-	}
 	if err := e.s.Save(SaveInput{Enabled: false, URL: e.fake.URL}); err != nil {
 		t.Fatal(err)
 	}
@@ -100,5 +95,23 @@ func TestATriedReadyCheckHoldsTheService(t *testing.T) {
 	err := e.s.Save(SaveInput{Enabled: true, URL: "https://other.example.org", Key: ptr("another-key")})
 	if !errors.Is(err, ErrServiceInUse) {
 		t.Errorf("move: %v", err)
+	}
+}
+
+// A decision on a failed check while nothing can be sent waits for the sender: its ten minutes begin with the next try.
+func TestADecisionWhileNothingCanBeSentIsTriedAfterwards(t *testing.T) {
+	e := newEnv(t)
+	e.pump()
+	tried := store.Time(e.clock.Now().Add(-20 * time.Minute))
+	id := e.rawRow("", "srv1", CheckFailed, map[string]string{"request": "{}", "messages": "[]", "first_try_at": tried})
+	e.s.stop(StateUnauthorized, e.clock.Now())
+	if _, err := e.s.SetVerdict("srv1", id, "abuse", "mod"); err != nil {
+		t.Fatal(err)
+	}
+	e.pump()
+	e.clock.Add(GiveUp + 10*time.Minute)
+	e.pump() // the service takes the key again
+	if n := len(e.fake.CallsTo("POST", "/v1/checks")); n == 0 {
+		t.Errorf("given up without one try after the decision, state %q", e.state(id))
 	}
 }

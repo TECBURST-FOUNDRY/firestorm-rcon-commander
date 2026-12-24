@@ -5,6 +5,7 @@ package erase
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -72,15 +73,60 @@ func TestTheVisitsOfASharedIdentifierAreCountedWhateverItFoldsTo(t *testing.T) {
 // An erasure whose start session is not among the sessions it removes fails and changes nothing.
 func TestAnErasureThatMissesASessionOfTheStartChangesNothing(t *testing.T) {
 	e := newEnv(t, false)
-	sid := e.session("s1", "31", "Zed", "uuid-z", "", "", t0, tp(t0.Add(time.Hour)))
-	g := &graph{startSessions: []int64{sid}}
-	if err := checkStartRemoved(g, nil); err == nil {
-		t.Fatal("no error although the start session is not removed")
-	}
-	if err := checkStartRemoved(g, []int64{sid + 1, sid}); err != nil {
+	// a tab at the end: Go trims it, the TRIM of the database does not, so the search by value misses the row
+	sid := e.session("s1", "31", "Zed", "", "hwid-tab-1\t", "", t0, tp(t0.Add(time.Hour)))
+	line := e.modlog("s1", t0.Add(time.Minute), "chat", chatLine("GDI", "31", "Zed", "hello")...)
+	start := Start{SessionID: sid}
+	p, err := e.svc.Preview(context.Background(), start, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := checkStartRemoved(&graph{}, nil); err != nil {
+	var picks []Ref
+	for _, id := range p.Identities {
+		picks = append(picks, Ref{id.Kind, id.Value})
+	}
+	if p, err = e.svc.Preview(context.Background(), start, picks); err != nil {
 		t.Fatal(err)
 	}
+	if _, err = e.svc.Erase(context.Background(), start, picks, true, p.Token, nil); !errors.Is(err, ErrStartNotRemoved) {
+		t.Fatalf("got %v", err)
+	}
+	if !e.exists("player_sessions", sid) || !e.exists("modlog", line) {
+		t.Error("something was removed")
+	}
+}
+
+// Two people show the same hardware id and it is typed as the start: the session of the other one is a session of the start
+// too, and it stays without stopping the erasure.
+func TestATypedHardwareIdThatTwoPeopleShareErasesTheSelectedOneOnly(t *testing.T) {
+	start := Start{Kind: "hwid", Value: hwidA}
+	t.Run("the person", func(t *testing.T) {
+		e := newEnv(t, false)
+		w := e.world()
+		p, err := e.svc.Preview(context.Background(), start, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.svc.Erase(context.Background(), start, []Ref{{"uuid", uuidA}, {"steamId", steamA}, {"hwid", hwidA}}, true, p.Token, nil); err != nil {
+			t.Fatal(err)
+		}
+		if e.exists("player_sessions", w.annaS1) || e.exists("player_sessions", w.annaS2) || !e.exists("player_sessions", w.boris) {
+			t.Error("the wrong sessions went")
+		}
+	})
+	t.Run("the hardware id alone", func(t *testing.T) {
+		e := newEnv(t, false)
+		w := e.world()
+		ban := mustBan(e, "x", hwidA, "", "")
+		p, err := e.svc.Preview(context.Background(), start, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.svc.Erase(context.Background(), start, []Ref{{"hwid", hwidA}}, true, p.Token, nil); err != nil {
+			t.Fatal(err)
+		}
+		if e.exists("bans", ban) || !e.exists("player_sessions", w.annaS1) || !e.exists("player_sessions", w.boris) {
+			t.Error("only the ban that holds nothing but the hardware id goes")
+		}
+	})
 }
