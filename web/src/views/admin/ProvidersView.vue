@@ -262,7 +262,7 @@ const where = (sc: TestLoginResult['bindings'][number]['scope']) => scopeText(sc
         <div>
           <h3 class="m-0 text-base font-bold">{{ t('test.groups') }}</h3>
           <p v-if="!result.groups.length" class="m-0 text-muted">{{ t('test.noGroups') }}</p>
-          <ul v-else class="m-0 flex list-none flex-wrap gap-1 p-0"><li v-for="g in result.groups" :key="g"><RouterLink :to="{ path: '/groups', query: { subject: g } }" class="badge mono no-underline" :title="t('test.bindThis')">{{ g }}</RouterLink></li></ul>
+          <ul v-else class="m-0 flex list-none flex-wrap gap-1 p-0"><li v-for="g in result.groups" :key="g"><RouterLink :to="{ path: '/groups', query: { subject: g } }" class="badge mono whitespace-normal break-all no-underline" :title="t('test.bindThis')">{{ g }}</RouterLink></li></ul>
         </div>
         <div>
           <h3 class="m-0 text-base font-bold">{{ t('test.bindings') }}</h3>

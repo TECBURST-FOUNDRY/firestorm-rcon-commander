@@ -1,5 +1,5 @@
 {
-  "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
+  "app": { "name": "Firestorm RCON Commander", "short": "FRC" },
   "boot": { "title": "Le panneau ne répond pas", "unreachable": "Le serveur est injoignable. Vérifiez votre connexion réseau.", "failed": "Le serveur n’a pas pu répondre pour le moment. C’est généralement temporaire.", "auto": "Nouvelle tentative automatique.", "connectionLost": "Connexion perdue. Vérifiez votre réseau et réessayez.", "loadFailed": "Cette page n’a pas pu être chargée. Réessayez." },
   "common": {
     "newVersion": "Une nouvelle version du Commander est disponible.", "loadNew": "Charger",
@@ -141,9 +141,9 @@
   "chat": {
     "idleWarning": "Alerte AFK",
     "warned": "a reçu un avertissement : {text}",
-    "sendAs": "Envoyer en tant que", "sendAsHint": "Admin : les joueurs le voient comme un message d'admin. Serveur : il apparaît comme une annonce du serveur.", "asAdmin": "Admin", "asHost": "Serveur", "sayAdmin": "Message à tous en tant qu'admin",
+    "sendAs": "Envoyer en tant que", "sendAsHint": "Admin : les joueurs le voient comme un message d'admin. Serveur : il apparaît comme une annonce du serveur.", "asAdmin": "Admin", "asHost": "Serveur",
     "show": "Afficher", "chatAndEvents": "Chat et événements", "chatOnly": "Chat seulement", "empty": "Rien pour l'instant. Les nouveaux messages apparaissent ici en direct.",
-    "say": "Dire quelque chose en tant que serveur", "voteStarted": "Vote : {what}, lancé par {name}", "joined": "a rejoint la partie", "left": "est parti", "sent": "Message envoyé."
+    "say": "Message à tous", "voteStarted": "Vote : {what}, lancé par {name}", "joined": "a rejoint la partie", "left": "est parti", "sent": "Message envoyé."
   },
   "log": {
     "filter": "Filtrer les lignes du log", "intro": "Voici le journal brut du serveur de jeu, lignes les plus récentes en bas. Pour les conversations, utilisez l'onglet Chat.", "types": "Types de lignes", "pause": "Pause", "resume": "Reprendre", "fullscreen": "Plein écran", "exitFullscreen": "Quitter le plein écran",

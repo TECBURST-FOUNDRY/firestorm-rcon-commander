@@ -207,7 +207,7 @@ a restore before you need it.
 ## Update and going back
 
 1. Back up (above).
-2. Set the new tag in `.env` (`RCON_COMMANDER_VERSION=0.3.0`), `docker compose pull`, `docker compose up -d`.
+2. Set the new tag in `.env` (`RCON_COMMANDER_VERSION=0.3.1`), `docker compose pull`, `docker compose up -d`.
    Kubernetes: change `newTag` in `base/kustomization.yaml` and apply the overlay again. Portainer: change the variable
    and *Update the stack*, with *Re-pull image*.
 3. The commander migrates the database at start. Check `https://<DOMAIN>/api/health` and the log.

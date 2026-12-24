@@ -17,7 +17,7 @@ const { t } = useI18n()
 <template>
   <span class="inline-flex flex-wrap items-center gap-x-2">
     <Lock v-if="compact" :size="15" class="flex-none text-info" role="img" :aria-label="t('managed.badge')" data-testid="managed-badge" />
-    <span v-else class="badge badge-info" data-testid="managed-badge"><Lock :size="14" aria-hidden="true" />{{ t('managed.badge') }}</span>
+    <span v-else class="badge badge-info whitespace-normal" data-testid="managed-badge"><Lock :size="14" class="flex-none" aria-hidden="true" />{{ t('managed.badge') }}</span>
     <span :id="id" class="sr-only">{{ t('managed.reason') }}</span>
   </span>
 </template>

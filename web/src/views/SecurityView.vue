@@ -158,7 +158,7 @@ const methodText = (m: string) => (['password', 'password+totp', 'password+recov
             <p class="m-0 text-muted">{{ t('twofactor.appIntro') }}</p>
             <button type="button" class="btn btn-primary self-start" :disabled="busy" data-testid="totp-start" @click="startTotp"><Plus :size="18" aria-hidden="true" />{{ t('twofactor.setUp') }}</button>
           </template>
-          <form v-else class="flex flex-col gap-3" novalidate data-testid="totp-setup" @submit.prevent="confirmTotp">
+          <form v-else class="flex flex-col gap-3" novalidate data-keep data-testid="totp-setup" @submit.prevent="confirmTotp">
             <p class="m-0">{{ t('twofactor.scan') }}</p>
             <img :src="setup.qr" :alt="t('twofactor.qrAlt')" width="200" height="200" class="h-auto w-full max-w-[13rem] self-center rounded-xl border border-border bg-white p-2 sm:self-start" style="image-rendering: pixelated" data-testid="totp-qr" />
             <div>

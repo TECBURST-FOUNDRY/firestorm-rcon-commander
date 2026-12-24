@@ -4,6 +4,7 @@
 package api
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -154,8 +155,33 @@ func TestMakeAndRevokeAdmin(t *testing.T) {
 		if !slices.Contains(e.rcon.Commands(), want) {
 			t.Fatalf("%s: %v", want, e.rcon.Commands())
 		}
-		if r := e.do("GET", "/api/audit?limit=50", nil, nil, c); !strings.Contains(string(r.Body), action) || !strings.Contains(string(r.Body), `"5 Anna`) {
-			t.Fatalf("%s with the player's name is not in the audit log: %s", action, r.Body)
+		var rows []struct{ Target, Detail string }
+		r := e.do("GET", "/api/audit?limit=50", nil, nil, c)
+		if err := json.Unmarshal(r.Body, &rows); err != nil || !slices.ContainsFunc(rows, func(a struct{ Target, Detail string }) bool {
+			return a.Target == action && strings.HasPrefix(a.Detail, "5 Anna")
+		}) {
+			t.Fatalf("%s with the player's name is not in the audit log: %v %s", action, err, r.Body)
+		}
+	}
+}
+
+// A ban counts as enforced only when the game removed the player.
+func TestABanTheGameRefusesIsNoHit(t *testing.T) {
+	for _, answer := range []string{"", "Error: Failed to kick"} {
+		e := setup(t)
+		c := e.login()
+		id := e.addServer(c)
+		base := e.rcon.CurrentHandler()
+		e.rcon.SetHandler(func(cmd string) ([][]string, string) {
+			if strings.HasPrefix(cmd, "ForceKick ") && answer != "" {
+				return [][]string{{answer}}, ""
+			}
+			return base(cmd)
+		})
+		r := e.do("POST", "/api/servers/"+id+"/players/5/ban", map[string]any{"playerName": "Anna", "reason": "r", "matchIp": true}, nil, c)
+		var b struct{ Hits int }
+		if err := json.Unmarshal(r.Body, &b); err != nil || r.Code != 201 || (b.Hits == 1) != (answer == "") {
+			t.Fatalf("%q: %d hits %d %v", answer, r.Code, b.Hits, err)
 		}
 	}
 }

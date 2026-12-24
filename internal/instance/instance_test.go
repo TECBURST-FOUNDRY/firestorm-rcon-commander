@@ -104,7 +104,7 @@ func eventually(t *testing.T, what string, f func() bool) {
 func (e *env) kicks() []string {
 	var out []string
 	for _, c := range e.srv.Commands() {
-		if strings.HasPrefix(c, "Kick ") {
+		if strings.HasPrefix(c, "Kick ") || strings.HasPrefix(c, "ForceKick ") {
 			out = append(out, c)
 		}
 	}
@@ -151,7 +151,7 @@ func TestBanEnforcedOnPollAndJoin(t *testing.T) {
 	// join event carries the steam id: kicked even before any poll lists the player
 	e.srv.Emit("PLAYER", "Enter;", "GDI,9,Cheater", "from", "5.5.5.5", "hwid", "", "steamid", "0xbad", "UUID", "") // as the game writes it
 	eventually(t, "kick on join", func() bool { return len(e.kicks()) >= 1 })
-	if k := e.kicks()[0]; k != "Kick pid9 Banned: cheating" {
+	if k := e.kicks()[0]; k != "ForceKick pid9 Banned: cheating" {
 		t.Fatalf("kick command %q", k)
 	}
 	for _, c := range e.srv.Commands() {
@@ -176,7 +176,7 @@ func TestBanEnforcedByPollViaIP(t *testing.T) {
 	e.setPlayers([]string{"3", "Lan", "0", "1", "0", "0", "0", "0", "0", "6.6.6.6", "None"},
 		[]string{"4", "Other", "0", "1", "0", "0", "0", "0", "0", "7.7.7.7", "None"})
 	eventually(t, "poll kick", func() bool { return len(e.kicks()) == 1 })
-	if e.kicks()[0] != "Kick pid3 Banned: r" {
+	if e.kicks()[0] != "ForceKick pid3 Banned: r" {
 		t.Fatalf("%v", e.kicks())
 	}
 }

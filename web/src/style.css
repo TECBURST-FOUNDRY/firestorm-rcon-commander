@@ -51,7 +51,7 @@ body { margin: 0; min-height: 100dvh; overflow-x: hidden; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---- Buttons ---- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: var(--ctl); min-width: var(--ctl); padding: 0 .9rem; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font-weight: 600; cursor: pointer; transition: background-color .12s, border-color .12s, transform .08s; white-space: nowrap; user-select: none; -webkit-tap-highlight-color: transparent; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: var(--ctl); min-width: var(--ctl); padding: 0 .9rem; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font-weight: 600; cursor: pointer; transition: background-color .12s, border-color .12s, transform .08s; user-select: none; -webkit-tap-highlight-color: transparent; }
 .btn:hover { background: var(--surface-3); }
 .btn:active { transform: scale(.97); }
 .btn:disabled, .btn[aria-disabled=true] { opacity: .5; cursor: not-allowed; transform: none; }
@@ -66,8 +66,10 @@ body { margin: 0; min-height: 100dvh; overflow-x: hidden; }
 .btn-outline-danger { color: var(--danger-text); }
 .btn-sm { padding: 0 .65rem; }
 .btn-icon { padding: 0; width: var(--ctl); }
-/* In a layer, so that Tailwind's `absolute` on a button still wins over `relative`. */
+/* In a layer, so that Tailwind's `absolute` on a button still wins over `relative`, and `whitespace-normal` over `nowrap`:
+   unlayered CSS beats every utility. */
 @layer components {
+  .btn, .chip, .badge { white-space: nowrap; }
   .btn, .chip, .seg > button, .tabs > a, .tabs > button { position: relative; }
 }
 @media (pointer: coarse) {
@@ -78,7 +80,7 @@ body { margin: 0; min-height: 100dvh; overflow-x: hidden; }
 }
 
 /* ---- Fields ---- */
-.input { width: 100%; min-height: var(--field); padding: .35rem .75rem; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 16px; }
+.input { width: 100%; min-height: var(--field); padding: .35rem .75rem; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 16px; text-overflow: ellipsis; }
 .input::placeholder { color: var(--text-muted); opacity: 1; }
 .input:focus-visible { outline-offset: 0; border-color: var(--focus); }
 textarea.input { padding-top: .6rem; }
@@ -115,6 +117,9 @@ select.input { padding-right: 2rem; appearance: none; background-image: url("dat
 .row-end { margin-left: auto; flex: none; color: var(--text-muted); }
 .list-head { margin: 0 0 .35rem .9rem; color: var(--text-muted); font-size: 13px; font-weight: 600; }
 
+/* the arrow of a <summary> turns when it is open */
+details[open] > summary > .fold { transform: rotate(180deg); }
+
 /* ---- Segmented control: two to four equal choices ---- */
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 2px; border-radius: 10px; background: var(--surface-2); }
 .seg > button { min-height: 32px; padding: 0 .5rem; border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); font-weight: 600; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -130,11 +135,11 @@ select.input { padding-right: 2rem; appearance: none; background-image: url("dat
 
 /* ---- Surfaces ---- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
-.chip { display: inline-flex; align-items: center; gap: .4rem; min-height: 32px; padding: 0 .8rem; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); font-weight: 600; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chip { display: inline-flex; align-items: center; gap: .4rem; min-height: 32px; padding: 0 .8rem; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .chip:hover { background: var(--surface-2); }
 .chip[aria-current=page] { background: var(--accent); border-color: var(--accent-edge); color: var(--accent-fg); }
 .chip[aria-pressed=true] { background: color-mix(in srgb, var(--ok-text) 16%, var(--surface)); border-color: var(--ok-text); color: var(--ok-text); }
-.badge { display: inline-flex; align-items: center; gap: .3rem; padding: .08rem .55rem; border-radius: 999px; font-size: 14px; font-weight: 600; line-height: 1.5; white-space: nowrap; background: var(--surface-3); color: var(--text-muted); }
+.badge { display: inline-flex; align-items: center; gap: .3rem; padding: .08rem .55rem; border-radius: 999px; font-size: 14px; font-weight: 600; line-height: 1.5; background: var(--surface-3); color: var(--text-muted); }
 .badge-ok { background: color-mix(in srgb, var(--ok-text) 16%, transparent); color: var(--ok-text); }
 .badge-warn { background: color-mix(in srgb, var(--warn-text) 18%, transparent); color: var(--warn-text); }
 .badge-danger { background: color-mix(in srgb, var(--danger-text) 16%, transparent); color: var(--danger-text); }

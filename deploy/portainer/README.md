@@ -33,7 +33,7 @@ reachable from the internet (Let's Encrypt checks them).
    | `POSTGRES_PASSWORD` | the first value |
    | `PANEL_SETUP_CODE` | the second value |
 
-   Optional: `RCON_COMMANDER_VERSION` (pin a release, for example `0.3.0`), `BIND_ADDRESS` (an address instead of
+   Optional: `RCON_COMMANDER_VERSION` (pin a release, for example `0.3.1`), `BIND_ADDRESS` (an address instead of
    every address), `EDGE_PREFIX` (when `10.190.77.0/24` collides with a network you use).
 5. **Deploy the stack.** The first start downloads three images and waits for PostgreSQL to be healthy.
 6. Open `https://rcon.example.org`, enter the setup code and make the first account. The code is dead after that; you

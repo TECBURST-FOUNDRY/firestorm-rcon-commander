@@ -13,6 +13,7 @@ import { maskText } from '../lib/masker'
 import { useAuth } from '../stores/auth'
 import { useFleet } from '../stores/fleet'
 import { usePrefs } from '../stores/prefs'
+import { ChevronDown } from 'lucide-vue-next'
 import ManagedBadge from './ManagedBadge.vue'
 
 const props = defineProps<{ mode: 'add' | 'edit'; serverId?: string; initial?: ServerConfig; serverName?: string; tagsManaged?: boolean }>()
@@ -140,7 +141,7 @@ defineExpose({ submit, busy })
       <p id="sf-password-hint" class="hint">{{ mode === 'edit' && pwRequired ? t('serverForm.passwordRequired') : passwordSet ? t('serverForm.passwordSet') : t('serverForm.passwordHint') }}</p>
     </div>
     <details class="rounded-xl border border-border" data-testid="server-help">
-      <summary class="flex min-h-11 cursor-pointer items-center px-4 font-semibold">{{ t('serverForm.helpSummary') }}</summary>
+      <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">{{ t('serverForm.helpSummary') }}<ChevronDown :size="18" class="fold flex-none text-muted" aria-hidden="true" /></summary>
       <div class="flex flex-col gap-2 border-t border-border p-4">
         <p class="m-0">{{ t('serverForm.helpHost') }}</p>
         <p class="m-0">{{ t('serverForm.helpPort') }}</p>
@@ -151,12 +152,12 @@ defineExpose({ submit, busy })
       <label class="label" for="sf-tags">{{ t('serverForm.tags') }}</label>
       <ManagedBadge v-if="tagsManaged" id="managed-tags" class="mb-1" />
       <input id="sf-tags" v-model="f.tags" :disabled="lock.tags" :aria-describedby="tagsManaged ? 'managed-tags' : undefined" class="input" autocomplete="off" autocapitalize="off" placeholder="eu, ranked" />
-      <p class="hint">{{ t('serverForm.tagsHint') }}<template v-if="fleet.all.length > 1"> {{ t('serverForm.tagsGrant') }}</template></p>
+      <p class="hint">{{ fleet.all.length > 1 ? `${t('serverForm.tagsHint')} ${t('serverForm.tagsGrant')}` : t('serverForm.tagsHint') }}</p>
       <p v-if="tagList.length" class="m-0 mt-1 flex flex-wrap gap-1"><span v-for="x in tagList" :key="x" class="badge">#{{ x }}</span></p>
     </div>
 
     <details class="rounded-xl border border-border" :open="advancedOpen" @toggle="advancedOpen = ($event.target as HTMLDetailsElement).open">
-      <summary class="flex min-h-11 cursor-pointer items-center px-4 font-semibold">{{ t('serverForm.advanced') }}</summary>
+      <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 font-semibold [&::-webkit-details-marker]:hidden">{{ t('serverForm.advanced') }}<ChevronDown :size="18" class="fold flex-none text-muted" aria-hidden="true" /></summary>
       <div class="flex flex-col gap-4 border-t border-border p-4">
         <div>
           <label class="label" for="sf-game">{{ t('serverForm.gamePort') }}</label>

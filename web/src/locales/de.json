@@ -1,5 +1,5 @@
 {
-  "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
+  "app": { "name": "Firestorm RCON Commander", "short": "FRC" },
   "boot": { "title": "Das Panel antwortet nicht", "unreachable": "Der Server ist nicht erreichbar. Prüfe deine Netzwerkverbindung.", "failed": "Der Server konnte gerade nicht antworten. Meist ist das nur vorübergehend.", "auto": "Es wird automatisch erneut versucht.", "connectionLost": "Verbindung verloren. Prüfe dein Netzwerk und versuche es erneut.", "loadFailed": "Diese Seite konnte nicht geladen werden. Versuche es erneut." },
   "common": {
     "newVersion": "Es gibt eine neue Version des Commanders.", "loadNew": "Jetzt laden",
@@ -141,9 +141,9 @@
   "chat": {
     "idleWarning": "AFK-Warnung",
     "warned": "wurde verwarnt: {text}",
-    "sendAs": "Senden als", "sendAsHint": "Admin: die Spieler sehen die Nachricht als Admin-Nachricht. Server: sie erscheint als Ansage des Servers.", "asAdmin": "Admin", "asHost": "Server", "sayAdmin": "Nachricht an alle als Admin",
+    "sendAs": "Senden als", "sendAsHint": "Admin: die Spieler sehen die Nachricht als Admin-Nachricht. Server: sie erscheint als Ansage des Servers.", "asAdmin": "Admin", "asHost": "Server",
     "show": "Anzeigen", "chatAndEvents": "Chat und Ereignisse", "chatOnly": "Nur Chat", "empty": "Noch nichts los. Neue Nachrichten erscheinen hier live.",
-    "say": "Als Server etwas sagen", "voteStarted": "Abstimmung: {what}, gestartet von {name}", "joined": "ist beigetreten", "left": "hat verlassen", "sent": "Nachricht gesendet."
+    "say": "Nachricht an alle", "voteStarted": "Abstimmung: {what}, gestartet von {name}", "joined": "ist beigetreten", "left": "hat verlassen", "sent": "Nachricht gesendet."
   },
   "log": {
     "filter": "Logzeilen filtern", "intro": "Das ist das rohe Protokoll des Spielservers, neueste Zeilen unten. Für Unterhaltungen nimm den Chat-Tab.", "types": "Zeilentypen", "pause": "Pause", "resume": "Weiter", "fullscreen": "Vollbild", "exitFullscreen": "Vollbild beenden",

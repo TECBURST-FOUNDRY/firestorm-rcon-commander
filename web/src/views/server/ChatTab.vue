@@ -101,7 +101,7 @@ async function send() {
       <label class="sr-only" for="say-as">{{ t('chat.sendAs') }}</label>
       <select id="say-as" v-model="sayAs" class="input !w-auto flex-none"><option value="admin">{{ t('chat.asAdmin') }}</option><option value="host">{{ t('chat.asHost') }}</option></select>
       <label class="sr-only" for="say">{{ t('chat.say') }}</label>
-      <input id="say" v-model="say" class="input min-w-0" maxlength="200" autocomplete="off" enterkeyhint="send" :placeholder="sayAs === 'admin' ? t('chat.sayAdmin') : t('chat.say')" />
+      <input id="say" v-model="say" class="input min-w-0" maxlength="200" autocomplete="off" enterkeyhint="send" :placeholder="t('chat.say')" />
       <button type="submit" class="btn btn-primary flex-none max-lg:!px-0" :disabled="!say.trim()" :aria-label="t('players.send')"><Send :size="18" aria-hidden="true" /><span class="max-lg:hidden">{{ t('players.send') }}</span></button>
     </form>
     <div class="mt-1 flex flex-wrap items-center gap-x-1 text-muted"><span>{{ t('chat.sendAs') }}</span><HelpTip :label="t('chat.sendAs')" :text="t('chat.sendAsHint')" /></div>

@@ -1,5 +1,5 @@
 {
-  "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
+  "app": { "name": "Firestorm RCON Commander", "short": "FRC" },
   "boot": { "title": "패널이 응답하지 않습니다", "unreachable": "서버에 연결할 수 없습니다. 네트워크 연결을 확인하세요.", "failed": "서버가 지금 응답하지 못했습니다. 대개 일시적인 문제입니다.", "auto": "자동으로 다시 시도하고 있습니다.", "connectionLost": "연결이 끊어졌습니다. 네트워크를 확인하고 다시 시도하세요.", "loadFailed": "이 페이지를 불러오지 못했습니다. 다시 시도하세요." },
   "common": {
     "newVersion": "Commander의 새 버전이 있습니다.", "loadNew": "지금 불러오기",
@@ -141,9 +141,9 @@
   "chat": {
     "idleWarning": "AFK 경고",
     "warned": "님에게 경고: {text}",
-    "sendAs": "보낼 이름", "sendAsHint": "관리자: 플레이어에게 관리자 메시지로 보입니다. 서버: 서버의 공지로 보입니다.", "asAdmin": "관리자", "asHost": "서버", "sayAdmin": "관리자로서 모두에게 메시지 보내기",
+    "sendAs": "보낼 이름", "sendAsHint": "관리자: 플레이어에게 관리자 메시지로 보입니다. 서버: 서버의 공지로 보입니다.", "asAdmin": "관리자", "asHost": "서버",
     "show": "표시", "chatAndEvents": "채팅과 이벤트", "chatOnly": "채팅만", "empty": "아직 없습니다. 새 메시지가 여기에 실시간으로 표시됩니다.",
-    "say": "서버로서 말하기", "voteStarted": "투표: {what}, {name} 님이 시작", "joined": "접속", "left": "퇴장", "sent": "메시지를 보냈습니다."
+    "say": "모두에게 메시지", "voteStarted": "투표: {what}, {name} 님이 시작", "joined": "접속", "left": "퇴장", "sent": "메시지를 보냈습니다."
   },
   "log": {
     "filter": "로그 줄 필터", "intro": "게임 서버의 원본 로그이며, 최신 줄이 맨 아래에 있습니다. 대화는 채팅 탭에서 보세요.", "types": "줄 유형", "pause": "일시정지", "resume": "재개", "fullscreen": "전체 화면", "exitFullscreen": "전체 화면 종료",

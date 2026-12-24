@@ -1,5 +1,5 @@
 {
-  "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
+  "app": { "name": "Firestorm RCON Commander", "short": "FRC" },
   "boot": { "title": "Panel nie odpowiada", "unreachable": "Nie można połączyć się z serwerem. Sprawdź połączenie sieciowe.", "failed": "Serwer nie mógł teraz odpowiedzieć. Zwykle jest to chwilowe.", "auto": "Ponawiamy próbę automatycznie.", "connectionLost": "Utracono połączenie. Sprawdź sieć i spróbuj ponownie.", "loadFailed": "Nie udało się wczytać tej strony. Spróbuj ponownie." },
   "common": {
     "newVersion": "Jest nowa wersja Commandera.", "loadNew": "Wczytaj teraz",
@@ -141,9 +141,9 @@
   "chat": {
     "idleWarning": "Ostrzeżenie AFK",
     "warned": "otrzymał ostrzeżenie: {text}",
-    "sendAs": "Wyślij jako", "sendAsHint": "Admin: gracze widzą to jako wiadomość admina. Serwer: pojawia się jako ogłoszenie serwera.", "asAdmin": "Admin", "asHost": "Serwer", "sayAdmin": "Wiadomość do wszystkich jako admin",
+    "sendAs": "Wyślij jako", "sendAsHint": "Admin: gracze widzą to jako wiadomość admina. Serwer: pojawia się jako ogłoszenie serwera.", "asAdmin": "Admin", "asHost": "Serwer",
     "show": "Pokaż", "chatAndEvents": "Czat i zdarzenia", "chatOnly": "Tylko czat", "empty": "Na razie nic. Nowe wiadomości pojawią się tu na żywo.",
-    "say": "Napisz jako serwer", "voteStarted": "Głosowanie: {what}, rozpoczęte przez {name}", "joined": "dołączył", "left": "wyszedł", "sent": "Wiadomość wysłana."
+    "say": "Wiadomość do wszystkich", "voteStarted": "Głosowanie: {what}, rozpoczęte przez {name}", "joined": "dołączył", "left": "wyszedł", "sent": "Wiadomość wysłana."
   },
   "log": {
     "filter": "Filtruj wiersze logu", "intro": "To surowy log serwera gry, najnowsze wiersze na dole. Rozmowy znajdziesz w karcie Czat.", "types": "Typy wierszy", "pause": "Wstrzymaj", "resume": "Wznów", "fullscreen": "Pełny ekran", "exitFullscreen": "Zamknij pełny ekran",

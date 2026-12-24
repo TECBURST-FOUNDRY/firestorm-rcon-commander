@@ -106,9 +106,9 @@ async function cancelPending() {
         </div>
       </div>
       <div v-else class="skeleton mb-1 h-14" aria-busy="true" />
-      <nav class="tabs sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 -mx-3 mb-3 flex-none bg-bg/95 px-1 backdrop-blur" :aria-label="t('server.sections')">
+      <nav class="tabs sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 -mx-3 mb-3 flex-none bg-bg/95 px-1 backdrop-blur max-[350px]:text-[13px]" :aria-label="t('server.sections')">
         <RouterLink v-for="x in near" :key="x.key" :to="`/servers/${id}/${x.key}`" replace :aria-current="tab.key === x.key ? 'page' : undefined"><span class="truncate">{{ t(`tabs.${x.key}`) }}</span></RouterLink>
-        <button v-if="far.length" type="button" :aria-current="inFar ? 'page' : undefined" aria-haspopup="dialog" data-testid="tabs-more" @click="moreOpen = true"><span class="truncate">{{ inFar ? t(`tabs.${tab.key}`) : t('common.more') }}</span><ChevronDown :size="15" class="flex-none" aria-hidden="true" /></button>
+        <button v-if="far.length" type="button" class="min-w-min" :aria-current="inFar ? 'page' : undefined" aria-haspopup="dialog" data-testid="tabs-more" @click="moreOpen = true"><span class="line-clamp-2 min-w-0 text-center leading-tight break-words">{{ inFar ? t(`tabs.${tab.key}`) : t('common.more') }}</span><ChevronDown :size="15" class="flex-none" aria-hidden="true" /></button>
       </nav>
       <Dialog v-model="moreOpen" :title="s?.name ?? t('server.sections')">
         <nav class="list" :aria-label="t('server.sections')">

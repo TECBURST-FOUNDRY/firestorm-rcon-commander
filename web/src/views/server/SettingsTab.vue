@@ -63,7 +63,7 @@ async function remove() {
 <template>
   <div class="grid max-w-3xl gap-4">
     <details v-if="!wide && live.length" class="list" data-testid="live-settings">
-      <summary class="row [&::-webkit-details-marker]:hidden"><Radio :size="18" class="flex-none text-accent" aria-hidden="true" /><span class="row-title">{{ t('settings.liveTitle') }}</span><ChevronDown :size="18" class="row-end" aria-hidden="true" /></summary>
+      <summary class="row [&::-webkit-details-marker]:hidden"><Radio :size="18" class="flex-none text-accent" aria-hidden="true" /><span class="row-title">{{ t('settings.liveTitle') }}</span><ChevronDown :size="18" class="fold row-end" aria-hidden="true" /></summary>
       <dl class="m-0 px-3.5 py-2">
         <div v-for="[k, v] in live" :key="k" class="flex min-w-0 items-baseline justify-between gap-3 py-1"><dt class="text-muted">{{ t(`settings.live_${k}`) }}</dt><dd class="m-0 min-w-0 break-words text-right font-semibold">{{ v }}</dd></div>
       </dl>

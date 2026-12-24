@@ -24,7 +24,8 @@ import SearchField from '../../components/SearchField.vue'
 const { t } = useI18n()
 const ctx = useServer()
 const perms = useServerPerms()
-const anyMore = computed(() => ['players.message', 'players.manage', 'players.kick', 'console.run'].some(perms.can))
+/** Is there anything in the "more" dialog for this player? Its admin entry: taking the rights back needs players.kick, giving them console.run. */
+const anyMore = (p: { bot: boolean; admin: boolean }) => perms.can('players.message') || perms.can('players.manage') || (!p.bot && perms.can(p.admin ? 'players.kick' : 'console.run'))
 const dlg = ref<InstanceType<typeof PlayerDialogs>>()
 const wide = useTableRoom()
 const q = ref('')
@@ -159,7 +160,7 @@ const tp = (p: Player) => ({ note: stats(p), bot: p.bot, id: p.id, name: p.name,
                 <button v-if="perms.can('players.kick')" type="button" class="btn btn-sm" @click="dlg?.show('kick', tp(p))"><LogOut :size="16" aria-hidden="true" />{{ t('players.kick') }}</button>
                 <button v-if="perms.can('players.ban')" type="button" class="btn btn-sm btn-outline-danger" :disabled="p.bot" @click="dlg?.show('ban', tp(p))"><BanIcon :size="16" aria-hidden="true" />{{ t('players.ban') }}</button>
                 <button v-if="perms.can('players.mute')" type="button" class="btn btn-sm" :aria-label="p.muted ? t('players.unmute') : t('players.mute')" :title="p.muted ? t('players.unmute') : t('players.mute')" :class="p.muted ? '!border-warn !text-warn' : ''" @click="dlg?.toggleMute(tp(p))"><Volume2 v-if="p.muted" :size="16" aria-hidden="true" /><VolumeX v-else :size="16" aria-hidden="true" /><span class="max-[1479px]:hidden">{{ p.muted ? t('players.unmuteShort') : t('players.muteShort') }}</span></button>
-                <button v-if="anyMore" type="button" class="btn btn-sm btn-icon" :aria-label="t('players.more')" @click="dlg?.show('more', tp(p))"><MoreHorizontal :size="18" aria-hidden="true" /></button>
+                <button v-if="anyMore(p)" type="button" class="btn btn-sm btn-icon" :aria-label="t('players.more')" @click="dlg?.show('more', tp(p))"><MoreHorizontal :size="18" aria-hidden="true" /></button>
               </div></td>
             </tr>
             <tr v-if="expanded.has(p.id)" class="bg-surface-2">

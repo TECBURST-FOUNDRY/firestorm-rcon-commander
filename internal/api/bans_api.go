@@ -577,7 +577,7 @@ func (s *Server) banPlayer(w http.ResponseWriter, r *http.Request, in *instance.
 	if isLive {
 		ctx, cancel := rconCtx(r)
 		defer cancel()
-		if _, err := in.Kick(instance.WithActor(ctx, actor), pid, "Banned: "+reason); err == nil {
+		if out, err := in.Kick(instance.WithActor(ctx, actor), pid, "Banned: "+reason); err == nil && !refused(out) {
 			s.d.Bans.RecordHit(ban.ID)
 			ban, _ = s.d.Bans.Get(ban.ID)
 		}

@@ -1,6 +1,6 @@
 # Firestorm RCON Commander — working rules
 
-The Firestorm RCON Commander is a web panel for many Firestorm dedicated servers: one Go binary
+The Firestorm RCON Commander (short name **FRC**: home screen, browser tab) is a web panel for many Firestorm dedicated servers: one Go binary
 (`cmd/rcon-commander`, `internal/...`) with an embedded Vue 3 + TypeScript UI (`web/`).
 Design: `docs/design.md`. API contract: `docs/api.md` (change it together with
 `internal/api` and `web/src/api`).

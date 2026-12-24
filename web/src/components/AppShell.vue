@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronLeft, Eye, EyeOff, X, KeyRound, LogOut, Menu, Moon, RefreshCw, Sun, TriangleAlert, Wifi, WifiOff } from 'lucide-vue-next'
+import { ChevronDown, ChevronLeft, Eye, EyeOff, X, KeyRound, LogOut, Menu, Moon, RefreshCw, Sun, TriangleAlert, Wifi, WifiOff } from 'lucide-vue-next'
 import SourceLink from './SourceLink.vue'
 import BrandLogo from './BrandLogo.vue'
 import DisplayPrefs from './DisplayPrefs.vue'
@@ -64,7 +64,7 @@ async function logout() {
 </script>
 
 <template>
-  <div class="min-h-dvh lg:grid lg:grid-cols-[15rem_1fr]">
+  <div class="min-h-dvh lg:grid lg:grid-cols-[16rem_1fr]">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-fg">{{ t('common.skipToContent') }}</a>
 
     <!-- Sidebar (desktop) -->
@@ -73,7 +73,7 @@ async function logout() {
       <nav :aria-label="t('nav.primary')" class="flex flex-col gap-0.5">
         <RouterLink v-for="n in nav" :key="n.to" :to="n.to" class="flex items-center gap-3 rounded-xl px-3 py-1.5 font-semibold no-underline hover:bg-surface-2 pointer-coarse:py-2.5"
           :class="n.match(route.path) ? 'bg-surface-3 text-text' : 'text-muted'" :aria-current="n.match(route.path) ? 'page' : undefined">
-          <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" />{{ t(n.key) }}
+          <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" /><span class="min-w-0 break-words">{{ t(n.key) }}</span>
           <span v-if="n.to === '/updates' && outdatedCount" class="badge badge-warn ml-auto num">{{ outdatedCount }}</span>
         </RouterLink>
       </nav>
@@ -81,20 +81,20 @@ async function logout() {
         <p class="m-0 px-3 text-sm font-semibold uppercase tracking-wide text-muted" aria-hidden="true">{{ t('nav.admin') }}</p>
         <RouterLink v-for="n in admin" :key="n.to" :to="n.to" class="flex items-center gap-3 rounded-xl px-3 py-1.5 font-semibold no-underline hover:bg-surface-2 pointer-coarse:py-2.5"
           :class="n.match(route.path) ? 'bg-surface-3 text-text' : 'text-muted'" :aria-current="n.match(route.path) ? 'page' : undefined">
-          <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" />{{ t(n.key) }}
+          <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" /><span class="min-w-0 break-words">{{ t(n.key) }}</span>
         </RouterLink>
       </nav>
       <nav :aria-label="t('nav.account')" class="mt-1.5 flex flex-col gap-0.5 border-t border-border pt-1.5">
         <RouterLink v-for="n in account" :key="n.to" :to="n.to" class="flex items-center gap-3 rounded-xl px-3 py-1.5 font-semibold no-underline hover:bg-surface-2 pointer-coarse:py-2.5"
           :class="n.match(route.path) ? 'bg-surface-3 text-text' : 'text-muted'" :aria-current="n.match(route.path) ? 'page' : undefined" :data-testid="`nav-${n.to.replace(/\W+/g, '-').slice(1)}`">
-          <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" />{{ t(n.key) }}
+          <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" /><span class="min-w-0 break-words">{{ t(n.key) }}</span>
         </RouterLink>
       </nav>
       <div class="mt-auto flex flex-col gap-1.5 border-t border-border pt-2">
         <p class="m-0 truncate text-muted" data-testid="signed-in-d">{{ t('menu.signedInAs', { name: auth.username }) }}</p>
         <LanguageMenu id="lang-d" placement="up" block />
         <details class="rounded-xl border border-border px-3 py-1" data-testid="display-prefs-d">
-          <summary class="flex min-h-[var(--tap)] cursor-pointer items-center font-semibold">{{ t('menu.display') }}</summary>
+          <summary class="flex min-h-[var(--tap)] cursor-pointer items-center justify-between gap-2 font-semibold [&::-webkit-details-marker]:hidden">{{ t('menu.display') }}<ChevronDown :size="18" class="fold flex-none text-muted" aria-hidden="true" /></summary>
           <div class="pb-2"><DisplayPrefs id-prefix="dp-d" /></div>
         </details>
         <div class="flex gap-2">
@@ -114,7 +114,7 @@ async function logout() {
         <div class="flex h-11 items-center gap-1 px-2 lg:h-14 lg:gap-2 lg:px-6">
           <RouterLink v-if="back && !wide" :to="back" class="btn btn-ghost btn-icon flex-none text-accent-text no-underline" :aria-label="t('common.back')" data-testid="bar-back" @click.capture.prevent="goBack"><ChevronLeft :size="26" aria-hidden="true" /></RouterLink>
           <RouterLink v-if="route.path === '/'" to="/" class="flex items-center pl-1 no-underline lg:hidden"><BrandLogo class="h-9 w-auto" /></RouterLink>
-          <p v-else class="m-0 min-w-0 flex-1 truncate text-[17px] font-bold lg:hidden" :class="back ? '' : 'pl-2'" aria-hidden="true" data-testid="bar-title">{{ barTitle }}</p>
+          <p v-else class="m-0 line-clamp-2 min-w-0 flex-1 text-[17px] leading-tight font-bold break-words lg:hidden" :class="back ? '' : 'pl-2'" aria-hidden="true" data-testid="bar-title">{{ barTitle }}</p>
           <div class="flex-1" :class="route.path === '/' ? '' : 'max-lg:hidden'" />
           <span class="hidden items-center gap-1.5 text-muted lg:inline-flex" :title="fleet.status === 'open' ? t('live.on') : t('live.reconnecting')">
             <Wifi v-if="fleet.status === 'open'" :size="16" class="text-ok" aria-hidden="true" /><WifiOff v-else :size="16" class="text-warn" aria-hidden="true" />

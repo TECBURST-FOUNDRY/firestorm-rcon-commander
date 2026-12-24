@@ -1,5 +1,5 @@
 {
-  "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
+  "app": { "name": "Firestorm RCON Commander", "short": "FRC" },
   "boot": { "title": "Panel yanıt vermiyor", "unreachable": "Sunucuya ulaşılamıyor. Ağ bağlantınızı kontrol edin.", "failed": "Sunucu şu an yanıt veremedi. Genellikle geçicidir.", "auto": "Otomatik olarak yeniden deneniyor.", "connectionLost": "Bağlantı koptu. Ağınızı kontrol edip yeniden deneyin.", "loadFailed": "Bu sayfa yüklenemedi. Yeniden deneyin." },
   "common": {
     "newVersion": "Commander'ın yeni bir sürümü var.", "loadNew": "Şimdi yükle",
@@ -141,9 +141,9 @@
   "chat": {
     "idleWarning": "AFK uyarısı",
     "warned": "uyarı aldı: {text}",
-    "sendAs": "Gönderen", "sendAsHint": "Yönetici: oyuncular bunu yönetici mesajı olarak görür. Sunucu: sunucudan bir duyuru olarak görünür.", "asAdmin": "Yönetici", "asHost": "Sunucu", "sayAdmin": "Herkese yönetici olarak mesaj gönder",
+    "sendAs": "Gönderen", "sendAsHint": "Yönetici: oyuncular bunu yönetici mesajı olarak görür. Sunucu: sunucudan bir duyuru olarak görünür.", "asAdmin": "Yönetici", "asHost": "Sunucu",
     "show": "Göster", "chatAndEvents": "Sohbet ve olaylar", "chatOnly": "Yalnızca sohbet", "empty": "Henüz bir şey yok. Yeni mesajlar burada canlı görünür.",
-    "say": "Sunucu adına bir şey söyle", "voteStarted": "Oylama: {what}, başlatan {name}", "joined": "katıldı", "left": "ayrıldı", "sent": "Mesaj gönderildi."
+    "say": "Herkese mesaj", "voteStarted": "Oylama: {what}, başlatan {name}", "joined": "katıldı", "left": "ayrıldı", "sent": "Mesaj gönderildi."
   },
   "log": {
     "filter": "Günlük satırlarını filtrele", "intro": "Bu, oyun sunucusunun ham günlüğüdür; en yeni satırlar altta. Sohbetler için Sohbet sekmesini kullanın.", "types": "Satır türleri", "pause": "Duraklat", "resume": "Sürdür", "fullscreen": "Tam ekran", "exitFullscreen": "Tam ekrandan çık",

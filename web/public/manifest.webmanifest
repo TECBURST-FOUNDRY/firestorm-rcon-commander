@@ -1,7 +1,7 @@
 {
   "id": "/",
   "name": "Firestorm RCON Commander",
-  "short_name": "RCON Commander",
+  "short_name": "FRC",
   "description": "Manage your Firestorm game servers from one panel.",
   "start_url": "/",
   "scope": "/",

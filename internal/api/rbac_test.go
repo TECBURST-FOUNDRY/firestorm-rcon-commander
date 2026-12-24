@@ -922,7 +922,7 @@ func TestTagBanIsEnforcedLive(t *testing.T) {
 	}
 	time.Sleep(400 * time.Millisecond)
 	for _, c := range w.rcon.Commands() {
-		if strings.HasPrefix(c, "Kick") {
+		if strings.Contains(c, "Kick ") {
 			t.Fatalf("kicked before the tag exists: %s", c)
 		}
 	}
@@ -930,7 +930,7 @@ func TestTagBanIsEnforcedLive(t *testing.T) {
 	w.do("PATCH", "/api/servers/"+w.us1, map[string]any{"tags": []string{"us", "vip"}}, nil, w.admin)
 	w.waitFor("kick by tag ban", func() bool {
 		for _, c := range w.rcon.Commands() {
-			if strings.HasPrefix(c, "Kick pid5") {
+			if strings.HasPrefix(c, "ForceKick pid5") {
 				return true
 			}
 		}
