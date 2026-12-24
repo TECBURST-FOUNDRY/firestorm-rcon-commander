@@ -364,8 +364,8 @@ func TestRouteTableViewerCannotWrite(t *testing.T) {
 // declared servers.view, say) answers a viewer 403 until someone decides it belongs here. A viewer of us1 only gets 404 for
 // what lies on eu1 and nothing of eu1 from the lists.
 var viewerReads = map[string]bool{
-	"GET /api/bans": true, "GET /api/events": true, "GET /api/history": true, "GET /api/servers": true, "GET /api/servers/{id}": true,
-	"GET /api/servers/{id}/history": true, "GET /api/servers/{id}/log": true, "GET /api/servers/{id}/stream": true,
+	"GET /api/bans": true, "GET /api/events": true, "GET /api/history": true, "GET /api/history/shared": true, "GET /api/servers": true, "GET /api/servers/{id}": true,
+	"GET /api/servers/{id}/history": true, "GET /api/servers/{id}/names": true, "GET /api/servers/{id}/log": true, "GET /api/servers/{id}/stream": true,
 }
 
 // nonServerID are the routes whose {id} is not a server (a user, a role, a binding).
@@ -642,7 +642,7 @@ func TestIdentifiersNeverReachAPrincipalWithoutThePermission(t *testing.T) {
 	// the unprivileged principals: moderator (tag eu) and viewer (all servers)
 	for name, c := range map[string]string{"moderator": w.mod, "viewer": w.viewer} {
 		for _, p := range []string{"/api/servers", "/api/servers/" + w.eu1, "/api/servers/" + w.eu2,
-			"/api/servers/" + w.eu1 + "/history", "/api/servers/" + w.eu1 + "/history?q=anna", "/api/history", "/api/history?q=anna", "/api/bans"} {
+			"/api/servers/" + w.eu1 + "/history", "/api/servers/" + w.eu1 + "/history?q=anna", "/api/history", "/api/history?q=anna", "/api/history/shared", "/api/history/shared?q=anna", "/api/servers/" + w.eu1 + "/names", "/api/bans"} {
 			r := w.do("GET", p, nil, nil, c)
 			if r.Code != 200 {
 				t.Errorf("%s GET %s: %d", name, p, r.Code)

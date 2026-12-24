@@ -87,6 +87,8 @@ type Server struct {
 	allowed map[string]bool
 	anyHost bool
 	decls   []routeDecl
+	// sharedGate lets one request at a time look for shared hardware (oneShared)
+	sharedGate chan struct{}
 	// public are the routes that need no session, keyed by "METHOD /path": a
 	// session route that shares a path with a public one stays protected.
 	public map[string]bool
@@ -150,7 +152,7 @@ func New(d Deps) http.Handler {
 }
 
 func newServer(d Deps) *Server {
-	s := &Server{d: d, mux: http.NewServeMux(), allowed: map[string]bool{}, public: map[string]bool{}}
+	s := &Server{d: d, mux: http.NewServeMux(), allowed: map[string]bool{}, public: map[string]bool{}, sharedGate: make(chan struct{}, 1)}
 	s.now = time.Now
 	s.inviteGuess, s.setupGuess = newFailLimiter(inviteMaxFails), newFailLimiter(setupMaxFails)
 	s.providerStarts, s.providerNew = newFailLimiter(providerStartMax), newFailLimiter(providerNewMax)

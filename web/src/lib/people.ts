@@ -35,7 +35,7 @@ export const MAX_ALIAS_SESSIONS = 20
 type Kind = 'hwid' | 'steamId' | 'uuid'
 /** An identifier's value, or its key when the viewer may not see values: both group the same way. */
 const ident = (s: Session, k: Kind | 'ip') => s[k] || s.keys?.[k] || ''
-const ids = (s: Session) => [ident(s, 'hwid') && `h:${ident(s, 'hwid')}`, ident(s, 'steamId') && `s:${ident(s, 'steamId')}`, ident(s, 'uuid') && `u:${ident(s, 'uuid')}`].filter(Boolean).map((x) => (x as string).toLowerCase())
+const ids = (s: Session) => [ident(s, 'hwid') && `h:${ident(s, 'hwid')}`, ident(s, 'steamId') && `s:${ident(s, 'steamId')}`, ident(s, 'uuid') && `u:${ident(s, 'uuid')}`, s.id && `i:${s.id}`].filter(Boolean).map((x) => (x as string).toLowerCase())
 
 export function groupPeople(sessions: readonly Session[]): Person[] {
   const sorted = [...sessions].sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
@@ -50,7 +50,9 @@ export function groupPeople(sessions: readonly Session[]): Person[] {
     }
   })
   const groups = new Map<number, Session[]>()
-  sorted.forEach((s, i) => { const r = find(i); (groups.get(r) ?? groups.set(r, []).get(r)!).push(s) })
+  // the same session twice (a search and the list of shared computers): it links the two, the first copy counts
+  const had = new Set<number>()
+  sorted.forEach((s, i) => { if (s.id && had.has(s.id)) return; had.add(s.id); const r = find(i); (groups.get(r) ?? groups.set(r, []).get(r)!).push(s) })
   const out: Person[] = []
   for (const [root, list] of groups) {
     const first = <K extends 'hwid' | 'steamId' | 'uuid' | 'ip'>(k: K) => list.find((s) => s[k])?.[k] ?? ''

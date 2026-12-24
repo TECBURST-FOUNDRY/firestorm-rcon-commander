@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 import type { Session } from '../api'
 import { aliasLeftOut, aliasSessions, groupPeople, MAX_ALIAS_SESSIONS } from './people'
 
-const s = (o: Partial<Session>): Session => ({ id: 1, serverId: 's1', playerId: '1', name: 'A', team: 'GDI', ip: '', hwid: '', uuid: '', steamId: '', joinedAt: '2026-12-01T10:00:00Z', leftAt: '2026-12-01T11:00:00Z', ...o })
+let nextId = 1_000_000 // like in the database, every session has its own id
+const s = (o: Partial<Session>): Session => ({ id: nextId++, serverId: 's1', playerId: '1', name: 'A', team: 'GDI', ip: '', hwid: '', uuid: '', steamId: '', joinedAt: '2026-12-01T10:00:00Z', leftAt: '2026-12-01T11:00:00Z', ...o })
 
 describe('groupPeople', () => {
   it('joins sessions that share an identifier, across servers, and lists aliases', () => {
@@ -19,6 +20,14 @@ describe('groupPeople', () => {
     expect(p).toHaveLength(2)
     expect(p[0]).toMatchObject({ name: 'New', aliases: ['Mid', 'Old'], serverIds: ['s3', 's2', 's1'], hwid: 'H1', steamId: 's1' })
     expect(p[1]!.name).toBe('Other')
+  })
+  it('links a computer whose shared keys match nothing else by the session both lists hold', () => {
+    const hit = s({ id: 5, name: 'Joe', hwid: 'H1' })
+    const p = groupPeople([hit, s({ id: 5, name: 'Joe', keys: { hwid: 'k_x' } }), s({ id: 6, name: 'Smurf', serverId: 's2', joinedAt: '2026-11-01T00:00:00Z', keys: { hwid: 'k_x' } })])
+    expect(p).toHaveLength(1)
+    expect(p[0]).toMatchObject({ name: 'Joe', aliases: ['Smurf'], hwid: 'H1' })
+    expect(p[0]!.sessions).toHaveLength(2)
+    expect(p[0]!.sessions[0]).toBe(hit)
   })
   it('does not join on IP or on empty identifiers', () => {
     const p = groupPeople([s({ name: 'A', ip: '1.1.1.1' }), s({ name: 'B', ip: '1.1.1.1', joinedAt: '2026-12-02T10:00:00Z' })])

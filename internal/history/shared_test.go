@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 TECBURST and contributors
+
+package history
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
+)
+
+func sharedRig(t *testing.T) (*Recorder, func(server, name, hwid string, ago time.Duration)) {
+	st, err := storetest.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _ := New(st)
+	t.Cleanup(func() { r.Close(); st.Close() })
+	return r, func(server, name, hwid string, ago time.Duration) {
+		if _, err := st.DB.Exec(`INSERT INTO player_sessions(server_id,player_id,name,team,ip,hwid,uuid,steam_id,joined_at) VALUES(?,'9',?,'','2.2.2.2',?,'','',?)`,
+			server, name, hwid, store.Time(time.Now().Add(-ago))); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func namesOf(rows []Session) string {
+	var n []string
+	for _, s := range rows {
+		n = append(n, s.ServerID+":"+s.Name)
+	}
+	return strings.Join(n, " ")
+}
+
+func TestSharedHardware(t *testing.T) {
+	r, add := sharedRig(t)
+	add("s1", "Joe", "HW-A", 5*time.Hour)
+	add("s1", "Joe", "HW-A", 4*time.Hour) // the newest visit of a name on a server is enough
+	add("s2", "Smurf", "hw-a", 3*time.Hour)
+	add("s1", "Anna", "HW-B", 2*time.Hour)
+	add("s1", "ANNA", "HW-B", 2*time.Hour) // the same name
+	add("s1", "One", "HW-C", 90*time.Minute)
+	add("s1", "Two", "HW-C", time.Hour)
+	add("s1", "NoId", "", time.Hour) // unknown hardware is not one computer
+	add("s1", "NoId2", "", time.Hour)
+	both := []string{"s1", "s2"}
+	for name, c := range map[string]struct {
+		q     SharedQuery
+		want  string
+		total int
+	}{
+		"all, last seen first":           {SharedQuery{All: true, Allowed: both}, "s1:Two s1:One s2:Smurf s1:Joe", 2},
+		"second page":                    {SharedQuery{All: true, Allowed: both, Limit: 1, Offset: 1}, "s2:Smurf s1:Joe", 2},
+		"past the end":                   {SharedQuery{All: true, Allowed: both, Offset: 9}, "", 2},
+		"a name on a server not allowed": {SharedQuery{All: true, Allowed: []string{"s1"}}, "s1:Two s1:One", 1},
+		"no server":                      {SharedQuery{All: true}, "", 0},
+		"chosen computers, any case":     {SharedQuery{HWIDs: []string{"Hw-A", "HW-B"}, Allowed: both}, "s2:Smurf s1:Joe", 1},
+		"no computer is not every":       {SharedQuery{Allowed: both}, "", 0},
+	} {
+		rows, total, err := r.SharedHardware(t.Context(), c.q)
+		if err != nil || namesOf(rows) != c.want || total != c.total {
+			t.Errorf("%s: %q %d %v, want %q %d", name, namesOf(rows), total, err, c.want, c.total)
+		}
+	}
+}
+
+// The list may read the whole history a few times, not once per computer. Measured against one plain pass over the same
+// table, not against the clock: the race detector makes the database many times slower.
+func TestSharedHardwareSpeed(t *testing.T) {
+	r, _ := sharedRig(t)
+	const n = 20_000
+	tx, err := r.db.DB.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	for lo := 0; lo < n; lo += 1000 {
+		var q strings.Builder
+		q.WriteString(`INSERT INTO player_sessions(server_id,player_id,name,team,ip,hwid,uuid,steam_id,joined_at) VALUES `)
+		var args []any
+		for i := lo; i < lo+1000; i++ {
+			if i > lo {
+				q.WriteByte(',')
+			}
+			q.WriteString(`(?,'1',?,'','1.1.1.1',?,'','',?)`)
+			args = append(args, fmt.Sprint("s", i%5), fmt.Sprint("player", i%6_000), fmt.Sprintf("HWID%033d", i%4_000), store.Time(now.Add(-time.Duration(i)*time.Second)))
+		}
+		if _, err := tx.Exec(q.String(), args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	var names int
+	if err := r.db.DB.QueryRow(`SELECT COUNT(DISTINCT lower(name)) FROM player_sessions WHERE hwid<>''`).Scan(&names); err != nil {
+		t.Fatal(err)
+	}
+	pass := time.Since(start)
+	start = time.Now()
+	rows, total, err := r.SharedHardware(t.Context(), SharedQuery{All: true, Allowed: []string{"s0", "s1", "s2", "s3", "s4"}})
+	took := time.Since(start)
+	t.Logf("%d rows, %d computers, %d shown: %v, one pass %v", n, total, len(rows), took, pass)
+	if err != nil || total == 0 || !slices.IsSortedFunc(rows, func(a, b Session) int { return b.JoinedAt.Compare(a.JoinedAt) }) {
+		t.Fatalf("%d %v", total, err)
+	}
+	if took > 60*pass { // about 10 passes; once per computer would be thousands
+		t.Fatalf("took %v, one pass takes %v", took, pass)
+	}
+}

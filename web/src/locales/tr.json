@@ -275,7 +275,7 @@
   },
   "find": {
     "truncated": "Eşleşen {total} ziyaretin en yeni {shown} tanesindeki kişiler gösteriliyor. Eskileri görmek için aramayı daraltın.",
-    "title": "Oyuncu bul", "intro": "Tüm sunucuların geçmişinde ad, IP veya kimlik bilgisiyle arayın. HWID, SteamID veya UUID paylaşan kayıtlar tek kişidir, bu yüzden tek ban tüm adları kapsar.", "search": "Ad veya kimlik ara", "start": "Tüm sunucularda aramak için en az 2 karakter yazın.", "none": "Kimse bulunamadı.", "count": "{n} kişi bulundu | {n} kişi bulundu", "lastSeen": "son görülme: {when}", "aliases": "Şu adlarla da görüldü:", "more": "+{n} daha", "sessions": "{n} ziyaret | {n} ziyaret"
+    "title": "Oyuncu bul", "intro": "Tüm sunucuların geçmişinde ad, IP veya kimlik bilgisiyle arayın. HWID, SteamID veya UUID paylaşan kayıtlar tek kişidir, bu yüzden tek ban tüm adları kapsar.", "search": "Ad veya kimlik ara", "start": "Tüm sunucularda aramak için en az 2 karakter yazın.", "none": "Kimse bulunamadı.", "count": "{n} kişi bulundu | {n} kişi bulundu", "lastSeen": "son görülme: {when}", "aliases": "Şu adlarla da görüldü:", "names": "{n} ad", "sharedTitle": "Birden çok ad, tek PC", "sharedHint": "Bu PC'lerden (aynı donanım kimliği) birden çok adla oynandı. Bir aile de olabilir.", "more": "+{n} daha", "sessions": "{n} ziyaret | {n} ziyaret"
   },
   "pager": { "label": "Sayfalar", "prev": "Önceki sayfa", "next": "Sonraki sayfa", "range": "{from}-{to} / {total}", "page": "Sayfa {n} / {m}", "size": "Sayfa başına" },
   "commands": { "title": "Komutlar", "search": "Komut ara", "failed": "Komut listesi yüklenemedi.", "none": "Eşleşen komut yok.", "count": "{n} komut | {n} komut", "risky": "Riskli", "syntax": "Sözdizimi:" },

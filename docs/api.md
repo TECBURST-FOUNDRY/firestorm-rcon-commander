@@ -745,6 +745,14 @@ The two streams below still work; the UI uses only `/api/events?server=`.
   all servers with `history.view` (`serverId` tells which), same paging and
   substring match on name, ip, hwid, uuid, steamId (`%` and `_` are literal);
   without `players.view_identifiers` on a row's server only the name matches.
+- `GET /api/history/shared?q=&limit=&offset=` -> `Session[]`: computers (hardware ids) that played under more than one
+  name, the one seen last first: the newest session of each name on each server. `limit` and `offset` count computers, and
+  so does `X-Total-Count`. With `q` only the computers of the sessions that `GET /api/history?q=` finds (its newest 1000).
+  Only sessions on servers with `history.view` count. A computer shows its identifiers only with
+  `players.view_identifiers` on every server shown for it. If only some of them allow it, `keys` holds keys that match
+  nothing outside this answer: `hwid` is the same in all rows of the computer, the others only say "known".
+- `GET /api/servers/{id}/names` -> `{[playerId]: string[]}` (`history.view`): the other names of the players on the server
+  now, newest first, by hardware id and only from servers with `servers.view` and `history.view`. Players without another name are left out.
 
 ### Bans
 A ban has a **reach**: `server` (one id), `tags` (every server that carries one

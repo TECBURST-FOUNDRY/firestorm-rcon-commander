@@ -79,7 +79,8 @@ Then, as you need it:
 - **Moderate:** kick, ban, mute, warn, send a message, move to the other team. If you like, all your servers read who was
   removed and why.
 - **Bans that hold.** They recognise the player, not only the name, and count on one server, some or all of them.
-- **History and search:** who was on which server and when, also under other names. Ban someone who has already left.
+- **History and search:** who was on which server and when. Ban someone who has already left.
+- **Several names, one PC:** see at a glance who plays under more than one name, by hardware ID, also in the player list.
 - **Live chat and log,** a console with suggestions, map change, end of the round.
 - **Updates:** see which game servers run an old version. On Linux the commander can also start, stop and update them.
 - **A team with roles:** who may do what, on which servers. Every action is in a log.
