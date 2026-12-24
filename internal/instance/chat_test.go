@@ -4,8 +4,11 @@
 package instance
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"log"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -356,5 +359,23 @@ func TestTheNameOfTheListIsNotRepeated(t *testing.T) {
 				t.Errorf("other names %v", p.Earlier)
 			}
 		}
+	}
+}
+
+// The log says once that messages are refused for want of the list of the players, not once per message.
+func TestTheLogSaysOnceThatTheNamesAreNotKnownYet(t *testing.T) {
+	f := &fakeChat{on: true, id: "x"}
+	e := chatEnv(t, f)
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+	e.in.mu.Lock()
+	e.in.players = nil
+	for n := 0; n < 3; n++ {
+		e.in.chatSnapshot(gamelog.Chat{Channel: gamelog.ChannelAll, PlayerID: "7", Name: "Anna", Text: "hi"}, time.Now())
+	}
+	e.in.mu.Unlock()
+	if n := strings.Count(buf.String(), "chat moderation takes no message in"); n != 1 {
+		t.Fatalf("%d log lines:\n%s", n, buf.String())
 	}
 }

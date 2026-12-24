@@ -222,6 +222,8 @@ type Status struct {
 	Since   time.Time
 	// Dropped counts messages lost because a queue was full.
 	Dropped int64
+	// Skipped counts messages refused because the list of the players of their server was not read yet.
+	Skipped int64
 	// Waiting are the checks not sent yet; Open the flagged ones nobody decided.
 	Waiting, Open int
 	// Pending are deletions on their way, Refused the ones the service refused (they stay in the list).
@@ -238,7 +240,7 @@ func (s *Service) Status() (Status, error) {
 	cfg, stopped, since := s.cfg, s.stopped, s.since
 	lastOK, lastFailed := s.lastOK, s.lastFailed
 	s.mu.Unlock()
-	st := Status{Enabled: cfg.settings.Enabled, URL: cfg.settings.URL, KeySet: cfg.keySet, Since: since, Dropped: s.dropped.Load()}
+	st := Status{Enabled: cfg.settings.Enabled, URL: cfg.settings.URL, KeySet: cfg.keySet, Since: since, Dropped: s.dropped.Load(), Skipped: s.skipped.Load()}
 	switch {
 	case cfg.keyLost:
 		st.State = StateKeyUnreadable

@@ -127,11 +127,13 @@ type Instance struct {
 	logLast     time.Time
 	logDropped  int
 	logDropNote time.Time
-	mapPending  bool
-	mapRunning  bool
-	help        map[string]string
-	helpMu      sync.Mutex // serialises CommandsHelp fills
-	cmds        []string
+	// namesNoted: the log said that chat moderation takes nothing in until the list of the players was read
+	namesNoted bool
+	mapPending bool
+	mapRunning bool
+	help       map[string]string
+	helpMu     sync.Mutex // serialises CommandsHelp fills
+	cmds       []string
 
 	lostAt       time.Time // when the connection was last lost while online: the end of visits that ended unseen
 	problem      string    // why the server is offline (rcon.Cause), "" while online
@@ -596,6 +598,12 @@ func (i *Instance) addLineChat(kind, text, actor string, chat *gamelog.Chat) {
 func (i *Instance) chatSnapshot(c gamelog.Chat, now time.Time) chatmod.Snapshot {
 	snap := chatmod.Snapshot{ServerID: i.cfg.ID, At: now, Channel: c.Channel, Team: c.Team, PlayerID: c.PlayerID, Name: c.Name, Text: c.Text,
 		Players: make([]chatmod.Player, 0, len(i.idents)+len(i.players)), NamesUnknown: i.players == nil}
+	if snap.NamesUnknown && !i.namesNoted {
+		i.namesNoted = true
+		log.Printf("instance %s: chat moderation takes no message in until the list of the players was read", i.cfg.ID)
+	} else if !snap.NamesUnknown {
+		i.namesNoted = false
+	}
 	listed := make(map[string]Player, len(i.players))
 	for _, p := range i.players {
 		listed[p.ID] = p

@@ -108,6 +108,7 @@ type Service struct {
 	on      atomic.Bool
 	full    atomic.Bool
 	dropped atomic.Int64
+	skipped atomic.Int64
 	in      chan item
 	// intake wakes the intake goroutine: Observe sends one (never waits) after it queued an item. Items leave `in` only under
 	// opMu, so that Hold and the other holders of opMu see every item that was observed before them.
@@ -226,6 +227,10 @@ func (s *Service) Enabled() bool { return s.on.Load() }
 // Dropped is how many messages were lost because the queue or the list of unsent checks was full.
 func (s *Service) Dropped() int64 { return s.dropped.Load() }
 
+// Skipped is how many messages were refused since the start because the names of the players were not known yet (the list of
+// the players of the server was not read once).
+func (s *Service) Skipped() int64 { return s.skipped.Load() }
+
 func newID() (string, error) {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
@@ -245,7 +250,11 @@ func (s *Service) Observe(sn Snapshot) string {
 	if !s.on.Load() {
 		return ""
 	}
-	if sn.Channel != gamelog.ChannelAll && sn.Channel != gamelog.ChannelTeam || !nonBlank(sn.Text) || sn.NamesUnknown {
+	if sn.Channel != gamelog.ChannelAll && sn.Channel != gamelog.ChannelTeam || !nonBlank(sn.Text) {
+		return ""
+	}
+	if sn.NamesUnknown {
+		s.skipped.Add(1)
 		return ""
 	}
 	p, ok := sn.author()

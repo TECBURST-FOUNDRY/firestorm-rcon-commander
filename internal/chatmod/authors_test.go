@@ -136,6 +136,12 @@ func TestAMessageIsNotTakenInBeforeTheNamesOfThePlayersAreKnown(t *testing.T) {
 	if id := e.s.Observe(sn); id != "" {
 		t.Fatalf("taken: %s", id)
 	}
+	if e.s.Skipped() != 1 {
+		t.Fatalf("skipped %d", e.s.Skipped())
+	}
+	if st, _ := e.s.Status(); st.Skipped != 1 {
+		t.Fatalf("status skipped %d", st.Skipped)
+	}
 	sn.NamesUnknown = false
 	if id := e.s.Observe(sn); id == "" {
 		t.Fatal("not taken")
