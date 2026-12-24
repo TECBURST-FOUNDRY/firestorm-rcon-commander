@@ -117,7 +117,6 @@ func TestOfflineSaysWhyWithoutTheHiddenPath(t *testing.T) {
 	if s := sharedLog(e); strings.Contains(s, "hidden-dir") || strings.Contains(s, missing) {
 		t.Errorf("shared log leaks the path:\n%s", s)
 	}
-	if p := prog.String(); !strings.Contains(p, missing) {
-		t.Errorf("program log lacks the detail:\n%s", p)
-	}
+	// the program log is written after the shared one
+	eventually(t, "the program log has the detail", func() bool { return strings.Contains(prog.String(), missing) })
 }
