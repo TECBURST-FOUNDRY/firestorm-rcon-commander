@@ -577,10 +577,7 @@ func (s *Server) banPlayer(w http.ResponseWriter, r *http.Request, in *instance.
 	if isLive {
 		ctx, cancel := rconCtx(r)
 		defer cancel()
-		if out, err := in.Kick(instance.WithActor(ctx, actor), pid, "Banned: "+reason); err == nil && !instance.Refused(out) {
-			s.d.Bans.RecordHit(ban.ID)
-			ban, _ = s.d.Bans.Get(ban.ID)
-		}
+		_, _ = in.Kick(instance.WithActor(ctx, actor), pid, "Banned: "+reason) // the ban stands; the next poll tries again
 	}
 	if !isLive || !live.Bot {
 		s.announce(r, b.announceBody, sid, announce.Ban, pick(live.Name, sess.Name), reason, b.DurationMinutes)

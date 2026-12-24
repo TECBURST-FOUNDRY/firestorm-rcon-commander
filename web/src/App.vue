@@ -29,5 +29,5 @@ watch(() => auth.me, (me) => {
     <ReauthHost />
     <Toasts />
   </div>
-  <NarrowNotice class="hidden max-[360px]:flex" />
+  <NarrowNotice />
 </template>
