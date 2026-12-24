@@ -62,7 +62,7 @@ func TestSharedHardware(t *testing.T) {
 		"chosen computers, any case":     {SharedQuery{HWIDs: []string{"Hw-A", "HW-B"}, Allowed: both}, "s2:Smurf s1:Joe", 1},
 		"no computer is not every":       {SharedQuery{Allowed: both}, "", 0},
 	} {
-		rows, total, err := r.SharedHardware(c.q)
+		rows, total, err := r.SharedHardware(t.Context(), c.q)
 		if err != nil || namesOf(rows) != c.want || total != c.total {
 			t.Errorf("%s: %q %d %v, want %q %d", name, namesOf(rows), total, err, c.want, c.total)
 		}
@@ -97,7 +97,7 @@ func TestSharedHardwareSpeed(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Now()
-	rows, total, err := r.SharedHardware(SharedQuery{All: true, Allowed: []string{"s0", "s1", "s2", "s3", "s4"}})
+	rows, total, err := r.SharedHardware(t.Context(), SharedQuery{All: true, Allowed: []string{"s0", "s1", "s2", "s3", "s4"}})
 	took := time.Since(start)
 	t.Logf("%d rows, %d computers, %d shown: %v", n, total, len(rows), took)
 	if err != nil || total == 0 || !slices.IsSortedFunc(rows, func(a, b Session) int { return b.JoinedAt.Compare(a.JoinedAt) }) {

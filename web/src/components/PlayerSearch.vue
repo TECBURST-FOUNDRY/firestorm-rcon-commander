@@ -73,24 +73,34 @@ async function load() {
       return
     }
     // the other names of the people found, which the search itself does not match
-    const others = api.historyShared(term.value, { limit: API_MAX_LIMIT, offset: 0 })
-    others.catch(() => undefined) // awaited below
+    const others = api.historyShared(term.value, { limit: API_MAX_LIMIT, offset: 0 }).then((r) => r.items, () => [] as Session[]) // an extra: the search stands without it
     const first = await api.historyAll(term.value, { limit: API_MAX_LIMIT, offset: 0 })
     const want = Math.min(first.total, SESSION_CAP)
     const rest = await Promise.all(Array.from({ length: Math.max(0, Math.ceil(want / API_MAX_LIMIT) - 1) }, (_, i) => api.historyAll(term.value, { limit: API_MAX_LIMIT, offset: (i + 1) * API_MAX_LIMIT })))
-    const more = (await others).items
     if (mine !== run) return
     const hits = [...first.items, ...rest.flatMap((x) => x.items)]
-    const known = new Set(hits.map((s) => s.id))
     start.value = false; found.value = hits.length; sessionTotal.value = first.total
-    sessions.value = [...hits, ...more.filter((s) => !known.has(s.id))]
+    sessions.value = hits
+    busy.value = false
+    const more = await others
+    if (mine !== run) return
+    if (more.length) sessions.value = [...hits, ...more] // groupPeople drops the copies
     const back = pageAfterLoad(page.value, people.value.length, size.value, shownPeople.value.length)
     if (back) void setPage(back, true)
-  } catch (e) { if (mine === run) { error.value = errorMessage(e); sessions.value ??= [] } } finally { if (mine === run) busy.value = false }
+  } catch (e) {
+    if (mine !== run) return
+    error.value = errorMessage(e)
+    if (start.value && term.value.length >= MIN) { start.value = false; sessions.value = []; sessionTotal.value = found.value = 0 } // not the list under a failed search
+    sessions.value ??= []
+  } finally { if (mine === run) busy.value = false }
 }
 // a new search starts on page 1; paging itself needs no new request (people are grouped from all fetched sessions)
-watch([q, () => prefs.privacy], () => { clearTimeout(timer); if (page.value > 1) void setPage(1, true); timer = setTimeout(load, 250) })
-watch([page, size], () => { if (start.value) void load() })
+watch([q, () => prefs.privacy], () => {
+  clearTimeout(timer)
+  if (start.value && sessions.value && !error.value && !busy.value && term.value.length < MIN) return // the list without a search stays
+  if (page.value > 1) void setPage(1, true); timer = setTimeout(load, 250)
+})
+watch([page, size], () => { if (start.value && term.value.length < MIN) void load() })
 onMounted(load)
 onBeforeUnmount(() => { clearTimeout(timer); run++ })
 

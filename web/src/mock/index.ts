@@ -516,7 +516,8 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
       if (!ROLE.perms.includes('history.view')) throw new ApiError(403, 'forbidden')
       const needle = (qp.get('q') ?? '').toLowerCase()
       const found = pageOf(sharedSessions().filter((l) => l.some((s) => histMatch(s, needle))), qp)
-      return new PagedResult((found.items as Session[][]).flat().map(viewSession), found.total)
+      const seesAll = (l: Session[]) => l.every((s) => { const row = rows.get(s.serverId); return !!row && sees(row) })
+      return new PagedResult((found.items as Session[][]).flatMap((l) => (seesAll(l) ? l : l.map(redactIds))), found.total)
     }
     if ((m = path.match(/^\/servers\/([^/]+)\/names$/))) {
       const row = get(decodeURIComponent(m[1]!)); need(row, 'history.view')

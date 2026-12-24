@@ -3,7 +3,12 @@
 
 package history
 
-import "context"
+import (
+	"context"
+	"strconv"
+
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/privacy"
+)
 
 // maxSharedRows bounds the sessions of one SharedHardware page: a page holds at most MaxLimit computers, and somebody
 // who changes the name at every visit must not make it grow without end.
@@ -23,7 +28,7 @@ type SharedQuery struct {
 // SharedHardware lists the computers (hardware ids) that played under more than one name, the one seen last first:
 // the newest session of each name on each server, newest first, and the number of all such computers. Names that
 // differ only in the case of ASCII letters are one name.
-func (r *Recorder) SharedHardware(qy SharedQuery) ([]Session, int, error) {
+func (r *Recorder) SharedHardware(ctx context.Context, qy SharedQuery) ([]Session, int, error) {
 	out := []Session{}
 	if !qy.All && len(qy.HWIDs) == 0 {
 		return out, 0, nil
@@ -33,7 +38,7 @@ func (r *Recorder) SharedHardware(qy SharedQuery) ([]Session, int, error) {
 		limit = DefaultLimit
 	}
 	limit = min(limit, MaxLimit)
-	ctx, cancel := context.WithTimeout(context.Background(), searchTimeout)
+	ctx, cancel := context.WithTimeout(ctx, searchTimeout)
 	defer cancel()
 	in := func(col string) string { return col + ` IN (SELECT value FROM ` + r.db.JSONEach(`?`) + `)` }
 	from := ` FROM player_sessions WHERE hwid<>'' AND ` + in(`server_id`)
@@ -66,6 +71,23 @@ func (r *Recorder) SharedHardware(qy SharedQuery) ([]Session, int, error) {
 		out = append(out, s)
 	}
 	return out, total, rows.Err()
+}
+
+// RedactedShared is the session as one of a computer that was also seen on a server whose identifiers the caller may not
+// read. Its keys match nothing outside this list: a normal key next to the session's value, which the caller may read
+// elsewhere, would tell the value behind the same key on the other server. The hardware key is the same for the whole
+// computer; the others only say that the identifier is known.
+func (s Session) RedactedShared(k *privacy.Keyer) Session {
+	known := func(kind, v string) string {
+		if v == "" {
+			return ""
+		}
+		return k.Key("shared/"+kind, strconv.FormatInt(s.ID, 10))
+	}
+	s.Keys = &privacy.Keys{IP: known(privacy.KindIP, s.IP), HWID: k.Key("shared/"+privacy.KindHWID, s.HWID),
+		UUID: known(privacy.KindUUID, s.UUID), SteamID: known(privacy.KindSteam, s.SteamID)}
+	s.IP, s.HWID, s.UUID, s.SteamID = "", "", "", ""
+	return s
 }
 
 func (r *Recorder) strings(ctx context.Context, q string, args ...any) ([]string, error) {

@@ -15,9 +15,24 @@ import (
 // UI reads as many (SESSION_CAP in PlayerSearch.vue).
 const sharedSearchPages = 5
 
+// oneShared waits until no other request looks for shared hardware: these queries read the whole history, and many open
+// pages must not take every database connection. False: the caller is gone. The caller frees s.sharedGate.
+func (s *Server) oneShared(r *http.Request) bool {
+	select {
+	case s.sharedGate <- struct{}{}:
+		return true
+	case <-r.Context().Done():
+		return false
+	}
+}
+
 // historyShared lists the computers (HWID) that played under more than one name; with q only those of the sessions
 // the same search finds.
 func (s *Server) historyShared(w http.ResponseWriter, r *http.Request) {
+	if !s.oneShared(r) {
+		return
+	}
+	defer func() { <-s.sharedGate }()
 	limit, offset := pageParams(r)
 	allowed, both, identSet := s.historyScope(r)
 	qy := history.SharedQuery{Allowed: allowed, Limit: limit, Offset: offset}
@@ -40,21 +55,25 @@ func (s *Server) historyShared(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	rows, total, err := s.d.History.SharedHardware(qy)
+	rows, total, err := s.d.History.SharedHardware(r.Context(), qy)
 	if err != nil {
 		writeInternal(w, err)
 		return
 	}
 	// One computer shows either values or keys, never both: the UI groups by them.
-	hidden := map[string]bool{}
+	hidden, open := map[string]bool{}, map[string]bool{}
 	for _, row := range rows {
-		if !identSet[row.ServerID] {
-			hidden[strings.ToLower(row.HWID)] = true
+		if h := strings.ToLower(row.HWID); identSet[row.ServerID] {
+			open[h] = true
+		} else {
+			hidden[h] = true
 		}
 	}
 	opened := map[string]bool{}
 	for i, row := range rows {
-		if hidden[strings.ToLower(row.HWID)] {
+		if h := strings.ToLower(row.HWID); hidden[h] && open[h] {
+			rows[i] = row.RedactedShared(s.d.Keys)
+		} else if hidden[h] {
 			rows[i] = row.Redacted(s.d.Keys)
 		} else if !opened[row.ServerID] {
 			opened[row.ServerID] = true
@@ -76,7 +95,11 @@ func (s *Server) otherNames(w http.ResponseWriter, r *http.Request, in *instance
 			qy.HWIDs = append(qy.HWIDs, p.HWID)
 		}
 	}
-	rows, _, err := s.d.History.SharedHardware(qy)
+	if !s.oneShared(r) {
+		return
+	}
+	rows, _, err := s.d.History.SharedHardware(r.Context(), qy)
+	<-s.sharedGate
 	if err != nil {
 		writeInternal(w, err)
 		return

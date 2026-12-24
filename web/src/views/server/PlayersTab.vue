@@ -3,7 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ArrowDown, ArrowUp, Ban as BanIcon, ChevronDown, ChevronRight, LogOut, X, MoreHorizontal, Search, ShieldCheck, Bot, Users, Volume2, VolumeX } from 'lucide-vue-next'
@@ -50,15 +50,27 @@ async function reveal() {
   document.getElementById(`pl-row-${id}`)?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
 }
 const all = computed(() => ctx.detail.value?.playerList ?? [])
-/** Other names of the players' computers, by player id: asked again when somebody joins or leaves or a hardware id becomes known. */
+/** Other names of the players' computers, by id and name (the game reuses ids): asked again when somebody joins or leaves or a hardware id becomes known. */
 const others = ref<Record<string, string[]>>({})
-const namesOf = (p: Player) => others.value[p.id] ?? []
+const who = (p: { id: string; name: string }) => `${p.id}/${p.name}`
+const namesOf = (p: Player) => others.value[who(p)] ?? []
 let asked = 0
-watch(() => (perms.can('history.view') ? all.value.filter((p) => p.hwid || p.keys?.hwid).map((p) => `${p.id}/${p.name}`).sort().join('|') : ''), async (who) => {
+let askTimer: ReturnType<typeof setTimeout> | undefined
+async function askNames(server: string) {
   const mine = ++asked
-  if (!who) { others.value = {}; return }
-  try { const r = await api.otherNames(ctx.id.value); if (mine === asked) others.value = r } catch { /* a hint only: the next change of the list asks again */ }
+  const names = new Map(all.value.map((p) => [p.id, who(p)]))
+  try {
+    const r = await api.otherNames(server)
+    if (mine === asked) others.value = Object.fromEntries(Object.entries(r).flatMap(([id, n]) => (names.has(id) ? [[names.get(id)!, n]] : [])))
+  } catch { /* a hint only: the next change of the list asks again */ }
+}
+watch(() => [ctx.id.value, perms.can('history.view') ? all.value.filter((p) => p.hwid || p.keys?.hwid).map(who).sort().join('|') : ''] as const, ([server, players], old) => {
+  clearTimeout(askTimer)
+  if (server !== old?.[0] || !players) { asked++; others.value = {} }
+  // a map change moves many players at once: one question for all of them
+  if (players) askTimer = setTimeout(askNames, server === old?.[0] && old[1] ? 1500 : 0, server)
 }, { immediate: true })
+onBeforeUnmount(() => { clearTimeout(askTimer); asked++ })
 const sort = ref(loadSort())
 watch(sort, (v) => saveSort(v), { deep: true })
 const ariaSort = (k: SortKey) => (sort.value.key === k ? (sort.value.dir === 'asc' ? 'ascending' : 'descending') : 'none')
