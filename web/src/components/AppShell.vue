@@ -81,7 +81,7 @@ async function logout() {
       <nav :aria-label="t('nav.primary')" class="flex flex-col gap-0.5">
         <RouterLink v-for="n in nav" :key="n.to" :to="n.to" class="flex items-center gap-3 rounded-xl px-3 py-1.5 font-semibold no-underline hover:bg-surface-2 pointer-coarse:py-2.5"
           :class="n.match(route.path) ? 'bg-surface-3 text-text' : 'text-muted'" :aria-current="n.match(route.path) ? 'page' : undefined">
-          <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" />{{ t(n.key) }}
+          <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" /><span class="min-w-0 break-words">{{ t(n.key) }}</span>
           <span v-if="n.to === '/updates' && outdatedCount" class="badge badge-warn ml-auto num">{{ outdatedCount }}</span>
           <span v-if="n.to === '/moderation' && openCount" class="badge badge-accent ml-auto num" data-testid="moderation-count"><span class="sr-only">{{ t('moderation.openCount', openCount) }}</span><span aria-hidden="true">{{ openCount }}</span></span>
         </RouterLink>
@@ -90,13 +90,13 @@ async function logout() {
         <p class="m-0 px-3 text-sm font-semibold uppercase tracking-wide text-muted" aria-hidden="true">{{ t('nav.admin') }}</p>
         <RouterLink v-for="n in admin" :key="n.to" :to="n.to" class="flex items-center gap-3 rounded-xl px-3 py-1.5 font-semibold no-underline hover:bg-surface-2 pointer-coarse:py-2.5"
           :class="n.match(route.path) ? 'bg-surface-3 text-text' : 'text-muted'" :aria-current="n.match(route.path) ? 'page' : undefined">
-          <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" />{{ t(n.key) }}
+          <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" /><span class="min-w-0 break-words">{{ t(n.key) }}</span>
         </RouterLink>
       </nav>
       <nav :aria-label="t('nav.account')" class="mt-1.5 flex flex-col gap-0.5 border-t border-border pt-1.5">
         <RouterLink v-for="n in account" :key="n.to" :to="n.to" class="flex items-center gap-3 rounded-xl px-3 py-1.5 font-semibold no-underline hover:bg-surface-2 pointer-coarse:py-2.5"
           :class="n.match(route.path) ? 'bg-surface-3 text-text' : 'text-muted'" :aria-current="n.match(route.path) ? 'page' : undefined" :data-testid="`nav-${n.to.replace(/\W+/g, '-').slice(1)}`">
-          <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" />{{ t(n.key) }}
+          <component :is="n.icon" :size="20" class="flex-none" aria-hidden="true" /><span class="min-w-0 break-words">{{ t(n.key) }}</span>
         </RouterLink>
       </nav>
       <div class="mt-auto flex flex-col gap-1.5 border-t border-border pt-2">

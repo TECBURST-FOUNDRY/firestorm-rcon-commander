@@ -51,7 +51,7 @@ body { margin: 0; min-height: 100dvh; overflow-x: hidden; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---- Buttons ---- */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: var(--ctl); min-width: var(--ctl); padding: 0 .9rem; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font-weight: 600; cursor: pointer; transition: background-color .12s, border-color .12s, transform .08s; white-space: nowrap; user-select: none; -webkit-tap-highlight-color: transparent; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: var(--ctl); min-width: var(--ctl); padding: 0 .9rem; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font-weight: 600; cursor: pointer; transition: background-color .12s, border-color .12s, transform .08s; user-select: none; -webkit-tap-highlight-color: transparent; }
 .btn:hover { background: var(--surface-3); }
 .btn:active { transform: scale(.97); }
 .btn:disabled, .btn[aria-disabled=true] { opacity: .5; cursor: not-allowed; transform: none; }
@@ -67,7 +67,10 @@ body { margin: 0; min-height: 100dvh; overflow-x: hidden; }
 .btn-sm { padding: 0 .65rem; }
 .btn-icon { padding: 0; width: var(--ctl); }
 /* In a layer, so that Tailwind's `absolute` on a button still wins over `relative`. */
+/* white-space of buttons and chips is in the layer, not on the unlayered rules above: unlayered CSS beats every layered rule and every
+   utility, so a wrapping button (.btn-decide, whitespace-normal) could never wrap */
 @layer components {
+  .btn, .chip { white-space: nowrap; }
   .btn, .chip, .seg > button, .tabs > a, .tabs > button { position: relative; }
 }
 @media (pointer: coarse) {
@@ -161,7 +164,7 @@ select.input { padding-right: 2rem; appearance: none; background-image: url("dat
 
 /* ---- Surfaces ---- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
-.chip { display: inline-flex; align-items: center; gap: .4rem; min-height: 32px; padding: 0 .8rem; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); font-weight: 600; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chip { display: inline-flex; align-items: center; gap: .4rem; min-height: 32px; padding: 0 .8rem; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .chip:hover { background: var(--surface-2); }
 .chip[aria-current=page] { background: var(--accent); border-color: var(--accent-edge); color: var(--accent-fg); }
 .chip[aria-pressed=true] { background: color-mix(in srgb, var(--ok-text) 16%, var(--surface)); border-color: var(--ok-text); color: var(--ok-text); }
