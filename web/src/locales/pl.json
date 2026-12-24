@@ -982,6 +982,7 @@
     "open": "Czeka na decyzję",
     "waiting": "Jeszcze nie wysłano",
     "dropped": "Utracone, kolejka była pełna",
+    "skipped": "Pominięte, lista graczy nieodczytana",
     "state_off": "Wyłączona",
     "state_not_ready": "Niegotowa",
     "state_connecting": "Łączenie",

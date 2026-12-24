@@ -514,6 +514,8 @@ export interface ChatModerationSettings {
   state: ChatServiceState
   stateSince: string
   dropped: number
+  /** messages refused since the start, because the player list of the server had not been read yet */
+  skipped: number
   waiting: number
   open: number
   deletions: { pending: number; refused: { at: string; status: number; code: string }[] }

@@ -159,10 +159,11 @@ const tone = computed(() => (data.value ? stateTone(data.value.state) : 'muted')
           <span class="tag" :class="{ 'tag-ok': tone === 'ok', 'tag-warn': tone === 'warn', 'tag-danger': tone === 'danger' }" data-testid="chatmod-state-badge">{{ t(`chatmod.state_${data.state}`) }}</span>
         </h2>
         <p class="m-0">{{ t(`chatmod.stateText_${data.state}`) }} <span class="text-muted">{{ t('chatmod.since', { time: fmtDateTime(data.stateSince) }) }}</span></p>
-        <dl class="m-0 grid grid-cols-3 gap-2 max-sm:grid-cols-1">
+        <dl class="m-0 grid gap-2 max-sm:grid-cols-1" :class="data.skipped ? 'grid-cols-4' : 'grid-cols-3'">
           <div class="rounded-lg bg-surface-2 px-3 py-2"><dt class="text-muted">{{ t('chatmod.open') }}</dt><dd class="num m-0 text-lg font-bold">{{ fmtNumber(data.open) }}</dd></div>
           <div class="rounded-lg bg-surface-2 px-3 py-2"><dt class="text-muted">{{ t('chatmod.waiting') }}</dt><dd class="num m-0 text-lg font-bold">{{ fmtNumber(data.waiting) }}</dd></div>
           <div class="rounded-lg bg-surface-2 px-3 py-2"><dt class="text-muted">{{ t('chatmod.dropped') }}</dt><dd class="num m-0 text-lg font-bold">{{ fmtNumber(data.dropped) }}</dd></div>
+          <div v-if="data.skipped" class="rounded-lg bg-surface-2 px-3 py-2"><dt class="text-muted">{{ t('chatmod.skipped') }}</dt><dd class="num m-0 text-lg font-bold">{{ fmtNumber(data.skipped) }}</dd></div>
         </dl>
       </div>
 

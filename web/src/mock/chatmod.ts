@@ -83,6 +83,7 @@ export function createChatMod(deps: ChatModDeps) {
   // for the browser checks and tests: the outstanding deletions are delivered (mock mode only)
   ;(globalThis as { __mockDeliverDeletions?: () => void }).__mockDeliverDeletions = () => { pendingUntil = 0 }
   let dropped = 3
+  const skipped = 2
   let storedKey = 'mock-key'
   const resent: { at: number; since: string }[] = []
 
@@ -161,7 +162,7 @@ export function createChatMod(deps: ChatModDeps) {
   }
   const openCount = (allServers: boolean) => items.filter((i) => inOpen(i) && (allServers || visible(i))).length
   const settingsBody = (): ChatModerationSettings => ({
-    enabled: settings.enabled, url: settings.url, keySet: settings.keySet, state: serviceState(), stateSince: settings.since, dropped, waiting: items.filter((i) => i.state === 'ready').length,
+    enabled: settings.enabled, url: settings.url, keySet: settings.keySet, state: serviceState(), stateSince: settings.since, dropped, skipped, waiting: items.filter((i) => i.state === 'ready').length,
     open: openCount(true), deletions: { pending: pending(), refused: refused.map((r) => ({ ...r })) },
   })
   const needSettings = () => { if (!deps.everywhere('settings.manage')) throw new ApiError(403, 'forbidden') }

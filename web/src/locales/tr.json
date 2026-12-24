@@ -982,6 +982,7 @@
     "open": "Karar bekliyor",
     "waiting": "Henüz gönderilmedi",
     "dropped": "Kayıp, kuyruk doluydu",
+    "skipped": "Atlandı, oyuncu listesi okunamadı",
     "state_off": "Kapalı",
     "state_not_ready": "Hazır değil",
     "state_connecting": "Bağlanıyor",

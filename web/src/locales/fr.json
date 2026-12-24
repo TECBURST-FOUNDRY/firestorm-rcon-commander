@@ -982,6 +982,7 @@
     "open": "En attente de décision",
     "waiting": "Pas encore envoyé",
     "dropped": "Perdus, file pleine",
+    "skipped": "Ignorés, liste des joueurs non lue",
     "state_off": "Désactivée",
     "state_not_ready": "Pas prête",
     "state_connecting": "Connexion",

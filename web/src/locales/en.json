@@ -982,6 +982,7 @@
     "open": "Waiting for a decision",
     "waiting": "Not sent yet",
     "dropped": "Lost, queue was full",
+    "skipped": "Skipped, player list not read",
     "state_off": "Off",
     "state_not_ready": "Not ready",
     "state_connecting": "Connecting",

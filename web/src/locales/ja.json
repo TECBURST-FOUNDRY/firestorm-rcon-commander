@@ -982,6 +982,7 @@
     "open": "判断待ち",
     "waiting": "未送信",
     "dropped": "キューがいっぱいで失われた",
+    "skipped": "プレイヤー一覧を読めず対象外",
     "state_off": "オフ",
     "state_not_ready": "準備未完了",
     "state_connecting": "接続中",

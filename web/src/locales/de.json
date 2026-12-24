@@ -982,6 +982,7 @@
     "open": "Wartet auf Entscheidung",
     "waiting": "Noch nicht gesendet",
     "dropped": "Verloren (Warteschlange war voll)",
+    "skipped": "Übersprungen (Spielerliste fehlte)",
     "state_off": "Aus",
     "state_not_ready": "Nicht bereit",
     "state_connecting": "Verbindung wird aufgebaut",
