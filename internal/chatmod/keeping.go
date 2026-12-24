@@ -117,6 +117,15 @@ func (s *Service) senderDown() bool {
 	return s.stopped != "" || !s.cfg.ready()
 }
 
+// checksUnsendable says whether no check can be sent now: the sender is down, or the service was not verified and the last
+// question for its name failed (a start while it does not answer: the sender never gets as far as a check). A service that
+// was not asked yet does not count, so the first run after a long outage keeps what is queued.
+func (s *Service) checksUnsendable() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.verified && s.lastFailed
+}
+
 func (s *Service) keepLoop(ctx context.Context) {
 	t := time.NewTicker(keepEvery)
 	defer t.Stop()
@@ -140,7 +149,7 @@ func (s *Service) Keep() (int, error) {
 	s.drainLocked()
 	now := s.now()
 	ret, down := s.retentionDays(), s.senderDown()
-	checksDown := down || !s.on.Load()
+	checksDown := down || !s.on.Load() || s.checksUnsendable()
 	rows, err := s.db.DB.Query(`SELECT id, ts, state, review, scored_at, expires_at, verdict, verdict_at, verdict_state FROM chat_checks`)
 	if err != nil {
 		return 0, err
