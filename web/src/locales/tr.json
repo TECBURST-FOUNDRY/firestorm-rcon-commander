@@ -1,6 +1,7 @@
 {
   "app": { "name": "Firestorm RCON Commander", "short": "FRC" },
   "boot": { "title": "Panel yanıt vermiyor", "unreachable": "Sunucuya ulaşılamıyor. Ağ bağlantınızı kontrol edin.", "failed": "Sunucu şu an yanıt veremedi. Genellikle geçicidir.", "auto": "Otomatik olarak yeniden deneniyor.", "connectionLost": "Bağlantı koptu. Ağınızı kontrol edip yeniden deneyin.", "loadFailed": "Bu sayfa yüklenemedi. Yeniden deneyin." },
+  "narrow": { "title": "Bu cihaz desteklenmiyor", "text": "Ekran çok dar: FRC en az {min} piksel ister, bu ekran {n} piksel.", "tip": "Telefonu yan çevir, ekran yakınlaştırmasını kapat veya bir PC kullan.", "issue": "Bu senin için sorun mu? GitHub'da bir issue aç:" },
   "common": {
     "newVersion": "Commander'ın yeni bir sürümü var.", "loadNew": "Şimdi yükle",
     "more": "Diğer", "showLess": "Daha az", "showMore": "Daha fazla göster", "yes": "Evet", "no": "Hayır",

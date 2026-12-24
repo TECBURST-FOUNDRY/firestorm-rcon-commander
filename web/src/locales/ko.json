@@ -1,6 +1,7 @@
 {
   "app": { "name": "Firestorm RCON Commander", "short": "FRC" },
   "boot": { "title": "패널이 응답하지 않습니다", "unreachable": "서버에 연결할 수 없습니다. 네트워크 연결을 확인하세요.", "failed": "서버가 지금 응답하지 못했습니다. 대개 일시적인 문제입니다.", "auto": "자동으로 다시 시도하고 있습니다.", "connectionLost": "연결이 끊어졌습니다. 네트워크를 확인하고 다시 시도하세요.", "loadFailed": "이 페이지를 불러오지 못했습니다. 다시 시도하세요." },
+  "narrow": { "title": "지원되지 않는 기기입니다", "text": "화면이 너무 좁습니다. FRC에는 최소 {min}픽셀이 필요하지만 이 화면은 {n}픽셀입니다.", "tip": "휴대폰을 가로로 돌리거나, 화면 확대를 끄거나, PC를 사용하세요.", "issue": "불편하신가요? GitHub에 이슈를 등록해 주세요:" },
   "common": {
     "newVersion": "Commander의 새 버전이 있습니다.", "loadNew": "지금 불러오기",
     "more": "더보기", "showLess": "접기", "showMore": "더 보기", "yes": "예", "no": "아니요",

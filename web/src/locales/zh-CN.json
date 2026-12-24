@@ -1,6 +1,7 @@
 {
   "app": { "name": "Firestorm RCON Commander", "short": "FRC" },
   "boot": { "title": "面板没有响应", "unreachable": "无法连接到服务器。请检查网络连接。", "failed": "服务器暂时无法响应，这通常只是暂时的。", "auto": "正在自动重试。", "connectionLost": "连接已断开。请检查网络后重试。", "loadFailed": "无法加载此页面，请重试。" },
+  "narrow": { "title": "不支持此设备", "text": "屏幕太窄：FRC 至少需要 {min} 像素，此屏幕只有 {n} 像素。", "tip": "请将手机横过来，关闭屏幕放大显示，或使用电脑。", "issue": "这给你带来不便？请在 GitHub 上提交 issue：" },
   "common": {
     "newVersion": "Commander 有新版本。", "loadNew": "立即加载",
     "more": "更多", "showLess": "收起", "showMore": "展开", "yes": "是", "no": "否",

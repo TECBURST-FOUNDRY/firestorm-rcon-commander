@@ -1,6 +1,7 @@
 {
   "app": { "name": "Firestorm RCON Commander", "short": "FRC" },
   "boot": { "title": "Il pannello non risponde", "unreachable": "Il server non è raggiungibile. Controlla la connessione di rete.", "failed": "Il server non ha potuto rispondere in questo momento. Di solito è temporaneo.", "auto": "Nuovo tentativo automatico.", "connectionLost": "Connessione persa. Controlla la rete e riprova.", "loadFailed": "Impossibile caricare questa pagina. Riprova." },
+  "narrow": { "title": "Questo dispositivo non è supportato", "text": "Lo schermo è troppo stretto: FRC richiede almeno {min} pixel, questo ne ha {n}.", "tip": "Ruota il telefono in orizzontale, disattiva lo zoom dello schermo o usa un PC.", "issue": "È un problema per te? Apri una issue su GitHub:" },
   "common": {
     "newVersion": "È disponibile una nuova versione del Commander.", "loadNew": "Carica ora",
     "more": "Altro", "showLess": "Meno", "showMore": "Mostra altro", "yes": "Sì", "no": "No",

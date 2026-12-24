@@ -148,11 +148,11 @@ async function logout() {
 
     <!-- Tab bar (phone/tablet) -->
     <nav :aria-label="t('nav.primary')" class="fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" :style="{ gridTemplateColumns: `repeat(${nav.length + 1}, minmax(0, 1fr))` }">
-      <RouterLink v-for="n in nav" :key="n.to" :to="n.to" class="flex h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold leading-none no-underline max-[360px]:text-[10.5px]"
+      <RouterLink v-for="n in nav" :key="n.to" :to="n.to" class="flex h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold leading-none no-underline max-[375px]:text-[11px]"
         :class="n.match(route.path) ? 'text-accent-text' : 'text-muted'" :aria-current="n.match(route.path) ? 'page' : undefined">
         <span class="relative"><component :is="n.icon" :size="22" aria-hidden="true" /><span v-if="n.to === '/updates' && outdatedCount" class="absolute -right-3.5 -top-1.5 rounded-full bg-accent px-1.5 text-[12px] font-bold leading-4 text-accent-fg num">{{ outdatedCount }}</span></span>{{ t(n.key) }}
       </RouterLink>
-      <RouterLink to="/menu" class="flex h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold leading-none no-underline max-[360px]:text-[10.5px]" :class="inMenu ? 'text-accent-text' : 'text-muted'" :aria-current="inMenu ? 'page' : undefined" data-testid="tab-menu">
+      <RouterLink to="/menu" class="flex h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold leading-none no-underline max-[375px]:text-[11px]" :class="inMenu ? 'text-accent-text' : 'text-muted'" :aria-current="inMenu ? 'page' : undefined" data-testid="tab-menu">
         <span class="relative"><Menu :size="22" aria-hidden="true" /><span v-if="showDot" class="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-accent" aria-hidden="true" /></span>{{ t('nav.menu') }}<span v-if="showDot" class="sr-only"> ({{ t('password.reminder') }})</span>
       </RouterLink>
     </nav>
