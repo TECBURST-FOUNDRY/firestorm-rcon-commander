@@ -270,16 +270,16 @@ Below 1024 px the UI is a phone app, from 1024 px a desktop app. The same views
 serve both; `useWide()` picks the branch where the structure differs.
 
 - **Shell:** one 44 px top bar (back, title, page actions; the privacy sign only
-  while the mode is on, its switch is in the menu) and a 50 px tab bar (Servers,
-  Bans, Updates, Menu). Everything else is a page under `/menu`, so back, reload
+  while the mode is on, its switch is in the menu) and a 50 px tab bar (at most three destinations
+  from Servers, Bans, Moderation and Updates, then Menu; what an account may not use is left out, the rest are rows at the top of the Menu). Everything else is a page under `/menu`, so back, reload
   and links work there too.
 - **Lists:** one card with rows of 44 px (one line) or 54 px (two lines). A row
   shows what is needed to pick it; a tap opens a sheet with the rest and the
   actions. One sheet per list (`usePicked`), not one per row.
 - **Filters:** search stays visible, all other filters sit in one sheet behind
   an icon that shows how many are active.
-- **Server page:** status in one row that opens, four tabs, the rest under
-  "More". Chat, log and console fill the screen (`usePageFill`).
+- **Server page:** status in one row that opens, up to five tabs (more than five: four and
+  "More"; a tab shows only with its permission: Players, Chat, Log, Console, Map, Service, History, Settings). Chat, log and console fill the screen (`usePageFill`).
 - **Sizes:** what is drawn and what can be hit are separate tokens in
   `web/src/style.css`: controls are drawn 36 px high (`--ctl`) and hit at 44 px
   (`--tap`) on touch screens; inputs are 40 px with 16 px text, because iOS

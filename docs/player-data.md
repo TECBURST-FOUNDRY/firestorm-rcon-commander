@@ -77,8 +77,8 @@ three before and two after it, never more than five minutes apart), and **author
 
 ## Removing one person
 
-A Super admin removes a person with two routes of the API ([api.md](api.md), *Removing a person's data*; a button in the
-history is planned): a **preview** and the **removal**. It needs the permission `players.erase` (only Super admin, from a
+A Super admin removes a person with two routes of the API ([api.md](api.md), *Removing a person's data*; the history has a
+button "Remove player data" on every entry, the offline player sheet has it too, and the page "Privacy: retention" looks a person up by one typed value): a **preview** and the **removal**. It needs the permission `players.erase` (only Super admin, from a
 scope-all binding, never an API token) and a fresh login.
 
 1. Start from a row of the history or from one typed value: a UUID, a hardware id or a SteamID (decimal SteamID64, `0x...`,
