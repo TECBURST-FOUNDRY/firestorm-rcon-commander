@@ -108,7 +108,11 @@ type Service struct {
 	on      atomic.Bool
 	full    atomic.Bool
 	dropped atomic.Int64
+	skipped atomic.Int64
 	in      chan item
+	// intake wakes the intake goroutine: Observe sends one (never waits) after it queued an item. Items leave `in` only under
+	// opMu, so that Hold and the other holders of opMu see every item that was observed before them.
+	intake chan struct{}
 
 	// opMu orders the intake: items, discard, removal of a server, erasing. convs belongs to it.
 	opMu  sync.Mutex
@@ -155,7 +159,7 @@ type backoff struct {
 // "off".
 func New(o Options) (*Service, error) {
 	s := &Service{db: o.DB, box: o.Box, keyer: o.Keyer, now: o.Clock, hc: o.HTTP, ret: o.RetentionDays,
-		in: make(chan item, QueueSize), convs: map[convKey]*conversation{}, backoff: map[string]*backoff{}, wake: make(chan struct{}, 1)}
+		in: make(chan item, QueueSize), intake: make(chan struct{}, 1), convs: map[convKey]*conversation{}, backoff: map[string]*backoff{}, wake: make(chan struct{}, 1)}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -223,6 +227,10 @@ func (s *Service) Enabled() bool { return s.on.Load() }
 // Dropped is how many messages were lost because the queue or the list of unsent checks was full.
 func (s *Service) Dropped() int64 { return s.dropped.Load() }
 
+// Skipped is how many messages were refused since the start because the names of the players were not known yet (the list of
+// the players of the server was not read once).
+func (s *Service) Skipped() int64 { return s.skipped.Load() }
+
 func newID() (string, error) {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
@@ -242,7 +250,11 @@ func (s *Service) Observe(sn Snapshot) string {
 	if !s.on.Load() {
 		return ""
 	}
-	if sn.Channel != gamelog.ChannelAll && sn.Channel != gamelog.ChannelTeam || !nonBlank(sn.Text) || sn.NamesUnknown {
+	if sn.Channel != gamelog.ChannelAll && sn.Channel != gamelog.ChannelTeam || !nonBlank(sn.Text) {
+		return ""
+	}
+	if sn.NamesUnknown {
+		s.skipped.Add(1)
 		return ""
 	}
 	p, ok := sn.author()
@@ -259,6 +271,10 @@ func (s *Service) Observe(sn Snapshot) string {
 	}
 	select {
 	case s.in <- item{id: id, sn: sn, p: p}:
+		select { // one token is enough: whoever takes it drains the queue after it
+		case s.intake <- struct{}{}:
+		default:
+		}
 		return id
 	default:
 		s.dropped.Add(1)
@@ -419,12 +435,14 @@ func (s *Service) intakeLoop(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case it := <-s.in:
+		case <-s.intake:
+			// nothing leaves the queue before opMu is held: an item in this goroutine's hand would be missed by Hold's drain
 			s.opMu.Lock()
-			s.handleItem(it)
+			s.drainLocked()
 			s.opMu.Unlock()
 		case <-tick.C:
 			s.opMu.Lock()
+			s.drainLocked()
 			s.sweep(s.now())
 			s.opMu.Unlock()
 		}

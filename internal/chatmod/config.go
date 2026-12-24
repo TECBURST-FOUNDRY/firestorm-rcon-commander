@@ -37,13 +37,13 @@ func (s *Service) outstanding() (int, error) {
 }
 
 // holdsSomething says whether the service behind the saved address holds checks or reviewed messages: a check that was
-// scored and is still counted here, a verdict still to be sent, or a verdict that was delivered (reviewed messages are
-// kept there for good).
+// scored and is still counted here, one that was tried and may be stored there, a verdict still to be sent, or a verdict
+// that was delivered (reviewed messages are kept there for good).
 func (s *Service) holdsSomething(reviewed string) (bool, error) {
 	if reviewed != "" {
 		return true, nil
 	}
-	n, err := s.countOne(`SELECT COUNT(*) FROM chat_checks WHERE state=? OR verdict<>''`, CheckScored)
+	n, err := s.countOne(`SELECT COUNT(*) FROM chat_checks WHERE state=? OR verdict<>'' OR (state=? AND first_try_at<>'')`, CheckScored, CheckReady)
 	return n > 0, err
 }
 
@@ -222,6 +222,8 @@ type Status struct {
 	Since   time.Time
 	// Dropped counts messages lost because a queue was full.
 	Dropped int64
+	// Skipped counts messages refused because the list of the players of their server was not read yet.
+	Skipped int64
 	// Waiting are the checks not sent yet; Open the flagged ones nobody decided.
 	Waiting, Open int
 	// Pending are deletions on their way, Refused the ones the service refused (they stay in the list).
@@ -238,7 +240,7 @@ func (s *Service) Status() (Status, error) {
 	cfg, stopped, since := s.cfg, s.stopped, s.since
 	lastOK, lastFailed := s.lastOK, s.lastFailed
 	s.mu.Unlock()
-	st := Status{Enabled: cfg.settings.Enabled, URL: cfg.settings.URL, KeySet: cfg.keySet, Since: since, Dropped: s.dropped.Load()}
+	st := Status{Enabled: cfg.settings.Enabled, URL: cfg.settings.URL, KeySet: cfg.keySet, Since: since, Dropped: s.dropped.Load(), Skipped: s.skipped.Load()}
 	switch {
 	case cfg.keyLost:
 		st.State = StateKeyUnreadable
@@ -483,12 +485,14 @@ func (s *Service) SetVerdict(serverID, id, verdict, who string) (Check, error) {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return Check{}, ErrNoCheck
 	}
-	res, err = tx.Exec(`UPDATE chat_checks SET state=?, first_try_at='' WHERE id=? AND state=?`, CheckReady, id, CheckFailed)
+	res, err = tx.Exec(`UPDATE chat_checks SET state=?, first_try_at=? WHERE id=? AND state=?`, CheckReady, store.Time(now), id, CheckFailed)
 	if err != nil {
 		return Check{}, err
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
-		// the deletion that was queued when it was given up must not take it away again; one that went out already
+		// the new ten minutes start now, and the row keeps the mark that it was tried (the service may hold it: leaving it
+		// off, or removing the server, must still queue a deletion). The deletion that was queued when it was given up must not
+		// take it away again; one that went out already
 		// has made the service refuse the id for a while, and the check is then dropped with the answer 410
 		if _, err = tx.Exec(`DELETE FROM chat_deletions WHERE kind=? AND payload=? AND done_at='' AND refused=''`, DeleteCheck, id); err != nil {
 			return Check{}, err

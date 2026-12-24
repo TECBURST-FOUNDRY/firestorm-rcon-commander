@@ -381,6 +381,13 @@ func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans boo
 	if anyOpen(again) {
 		return fail(ErrPlayerOnline)
 	}
+	var sids []int64
+	for _, x := range again {
+		sids = append(sids, x.id)
+	}
+	if err := checkStartRemoved(g, sids); err != nil {
+		return fail(err)
+	}
 	if pl, err = planFor(tx, again, now); err != nil {
 		return fail(err)
 	}
@@ -436,10 +443,6 @@ func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans boo
 			return fail(err)
 		}
 	}
-	var sids []int64
-	for _, x := range again {
-		sids = append(sids, x.id)
-	}
 	if res.Sessions, err = deleteIDs(tx, `DELETE FROM player_sessions WHERE id IN (`, sids); err != nil {
 		return fail(err)
 	}
@@ -468,6 +471,20 @@ func (s *Service) Erase(ctx context.Context, st Start, picks []Ref, withBans boo
 		s.o.BansDeleted(banIDs)
 	}
 	return res, nil
+}
+
+// checkStartRemoved fails when a session the start names is not among the ones that are removed.
+func checkStartRemoved(g *graph, removed []int64) error {
+	have := make(map[int64]bool, len(removed))
+	for _, id := range removed {
+		have[id] = true
+	}
+	for _, id := range g.startSessions {
+		if !have[id] {
+			return ErrStartNotRemoved
+		}
+	}
+	return nil
 }
 
 // countSessions says how many of the sessions are still in the table.

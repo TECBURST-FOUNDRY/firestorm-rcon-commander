@@ -936,6 +936,7 @@ stays while such messages exist. `false` for everybody else.
   "state": "ok",
   "stateSince": "2026-12-23T21:40:02Z",
   "dropped": 0,
+  "skipped": 0,
   "waiting": 0,
   "open": 3,
   "deletions": { "pending": 0, "refused": [ { "at": "2026-12-23T21:41:00Z", "status": 422, "code": "bad_request" } ] }
@@ -946,7 +947,9 @@ stays while such messages exist. `false` for everybody else.
   or is busy; sending goes on by itself), `unauthorized` (the key was refused), `wrong_address` (what answers is not the
   service), `other_client` (the service answers under another name than before, see below), `key_unreadable` (the sealed
   key no longer opens: the key file of the data folder was replaced; save a new key). `stateSince` is when it began.
-- `dropped`: messages lost since the start because a queue was full. `waiting`: checks not sent yet. `open`: flagged messages
+- `dropped`: messages lost since the start because a queue was full. `skipped`: messages refused since the start because the
+  list of the players of their server had not been read yet (their names are not known, so nothing is taken in; it ends by
+  itself after the first poll of that server). `waiting`: checks not sent yet. `open`: flagged messages
   nobody decided on, on all servers. `deletions.pending`: deletions at the service still to go out; `refused`: deletions the
   service refused for good (status and its error code, never its text); they stay until the person is removed another way.
 - **The key is never returned**, logged or audited: `keySet` says there is one.

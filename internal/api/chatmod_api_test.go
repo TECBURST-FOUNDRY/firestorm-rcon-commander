@@ -547,7 +547,7 @@ func TestSavingNeedsWhatTheSettingNeeds(t *testing.T) {
 	}
 	e.expect(put(m{"enabled": true, "url": "https://svc.example.org:8443/api"}), 409, "incomplete")
 	// the shape of the answer
-	for _, k := range []string{"enabled", "url", "keySet", "state", "stateSince", "dropped", "waiting", "open", "deletions"} {
+	for _, k := range []string{"enabled", "url", "keySet", "state", "stateSince", "dropped", "skipped", "waiting", "open", "deletions"} {
 		if _, ok := st[k]; !ok {
 			t.Fatalf("missing %s: %v", k, st)
 		}

@@ -15,6 +15,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -126,11 +127,13 @@ type Instance struct {
 	logLast     time.Time
 	logDropped  int
 	logDropNote time.Time
-	mapPending  bool
-	mapRunning  bool
-	help        map[string]string
-	helpMu      sync.Mutex // serialises CommandsHelp fills
-	cmds        []string
+	// namesNoted: the log said that chat moderation takes nothing in until the list of the players was read
+	namesNoted bool
+	mapPending bool
+	mapRunning bool
+	help       map[string]string
+	helpMu     sync.Mutex // serialises CommandsHelp fills
+	cmds       []string
 
 	lostAt       time.Time // when the connection was last lost while online: the end of visits that ended unseen
 	problem      string    // why the server is offline (rcon.Cause), "" while online
@@ -595,17 +598,26 @@ func (i *Instance) addLineChat(kind, text, actor string, chat *gamelog.Chat) {
 func (i *Instance) chatSnapshot(c gamelog.Chat, now time.Time) chatmod.Snapshot {
 	snap := chatmod.Snapshot{ServerID: i.cfg.ID, At: now, Channel: c.Channel, Team: c.Team, PlayerID: c.PlayerID, Name: c.Name, Text: c.Text,
 		Players: make([]chatmod.Player, 0, len(i.idents)+len(i.players)), NamesUnknown: i.players == nil}
+	if snap.NamesUnknown && !i.namesNoted {
+		i.namesNoted = true
+		log.Printf("instance %s: chat moderation takes no message in until the list of the players was read", i.cfg.ID)
+	} else if !snap.NamesUnknown {
+		i.namesNoted = false
+	}
 	listed := make(map[string]Player, len(i.players))
 	for _, p := range i.players {
 		listed[p.ID] = p
 	}
 	for id, d := range i.idents {
-		name := d.name
+		name, earlier := d.name, d.earlier
 		if name == "" {
 			name = listed[id].Name
+		} else if now := listed[id].Name; now != "" && now != name && !slices.Contains(earlier, now) {
+			// a change of name the log did not show: the list has the current one, and the others write that
+			earlier = append(slices.Clone(earlier), now)
 		}
 		snap.Players = append(snap.Players, chatmod.Player{ID: id, Name: name, Team: d.team, HWID: d.hwid, UUID: d.uuid, SteamID: d.steam,
-			Restoring: d.restore, Joined: d.joined, Earlier: d.earlier})
+			Restoring: d.restore, Joined: d.joined, Earlier: earlier})
 	}
 	for _, p := range i.players {
 		if _, ok := i.idents[p.ID]; !ok {

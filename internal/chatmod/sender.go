@@ -781,14 +781,13 @@ func (s *Service) giveUp(id string, now time.Time) (err error) {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
-		var verdict string
-		if err = tx.QueryRow(`SELECT verdict FROM chat_checks WHERE id=?`, id).Scan(&verdict); err != nil {
+		// whatever a person decided meanwhile: the service may hold the check, and the verdict never reaches it
+		if err = QueueCheckDeletion(tx, id, now); err != nil {
 			return err
 		}
-		if verdict == "" {
-			if err = QueueCheckDeletion(tx, id, now); err != nil {
-				return err
-			}
+		// a decision on a check that is no longer there is not "queued" for ever; deciding again queues it anew
+		if _, err = tx.Exec(`UPDATE chat_checks SET verdict_state=? WHERE id=? AND verdict_state=?`, VerdictGone, id, VerdictQueued); err != nil {
+			return err
 		}
 	}
 	if err = tx.Commit(); err != nil {

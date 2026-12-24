@@ -4,8 +4,11 @@
 package instance
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"log"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -311,5 +314,68 @@ func TestAnyIdentFindsAPlayerOnTheServer(t *testing.T) {
 	}
 	if e.in.AnyIdent(func(hwid, uuid, steam string) bool { return uuid == "somebody-else" }) {
 		t.Fatal("found somebody who is not there")
+	}
+}
+
+// After a change of name the log did not show, the name of the player list is the current one, and the others write that
+// one: it is handed over as one more name of the player.
+func TestTheNameOfTheListIsHandedOverWhenItDiffersFromTheLogs(t *testing.T) {
+	f := &fakeChat{on: true, id: "x"}
+	e := chatEnv(t, f)
+	e.in.mu.Lock()
+	e.in.idents["9"] = &ident{name: "Zeb", team: "GDI", uuid: "uuid-9", seen: time.Now(), earlier: []string{"Zebby"}}
+	e.in.players = []Player{{ID: "9", Name: "Zebulon", Team: "GDI"}}
+	snap := e.in.chatSnapshot(gamelog.Chat{Channel: gamelog.ChannelAll, PlayerID: "7", Name: "Anna", Text: "hi"}, time.Now())
+	e.in.mu.Unlock()
+	for _, p := range snap.Players {
+		if p.ID != "9" {
+			continue
+		}
+		if p.Name != "Zeb" {
+			t.Errorf("the name is %q", p.Name)
+		}
+		if len(p.Earlier) != 2 || p.Earlier[0] != "Zebby" || p.Earlier[1] != "Zebulon" {
+			t.Errorf("other names %v", p.Earlier)
+		}
+		return
+	}
+	t.Fatal("player 9 is not in the snapshot")
+}
+
+// The list's name that is the one already known adds nothing.
+func TestTheNameOfTheListIsNotRepeated(t *testing.T) {
+	f := &fakeChat{on: true, id: "x"}
+	e := chatEnv(t, f)
+	e.in.mu.Lock()
+	e.in.idents["9"] = &ident{name: "Zeb", team: "GDI", uuid: "uuid-9", seen: time.Now(), earlier: []string{"Zebulon"}}
+	e.in.players = []Player{{ID: "9", Name: "Zebulon", Team: "GDI"}}
+	snap := e.in.chatSnapshot(gamelog.Chat{Channel: gamelog.ChannelAll, PlayerID: "7", Name: "Anna", Text: "hi"}, time.Now())
+	e.in.players = []Player{{ID: "9", Name: "Zeb", Team: "GDI"}}
+	same := e.in.chatSnapshot(gamelog.Chat{Channel: gamelog.ChannelAll, PlayerID: "7", Name: "Anna", Text: "hi"}, time.Now())
+	e.in.mu.Unlock()
+	for _, s := range []chatmod.Snapshot{snap, same} {
+		for _, p := range s.Players {
+			if p.ID == "9" && len(p.Earlier) != 1 {
+				t.Errorf("other names %v", p.Earlier)
+			}
+		}
+	}
+}
+
+// The log says once that messages are refused for want of the list of the players, not once per message.
+func TestTheLogSaysOnceThatTheNamesAreNotKnownYet(t *testing.T) {
+	f := &fakeChat{on: true, id: "x"}
+	e := chatEnv(t, f)
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+	e.in.mu.Lock()
+	e.in.players = nil
+	for n := 0; n < 3; n++ {
+		e.in.chatSnapshot(gamelog.Chat{Channel: gamelog.ChannelAll, PlayerID: "7", Name: "Anna", Text: "hi"}, time.Now())
+	}
+	e.in.mu.Unlock()
+	if n := strings.Count(buf.String(), "chat moderation takes no message in"); n != 1 {
+		t.Fatalf("%d log lines:\n%s", n, buf.String())
 	}
 }

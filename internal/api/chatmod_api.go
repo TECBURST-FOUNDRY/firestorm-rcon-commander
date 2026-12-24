@@ -33,6 +33,7 @@ type chatSettingsBody struct {
 	State      string      `json:"state"`
 	StateSince time.Time   `json:"stateSince"`
 	Dropped    int64       `json:"dropped"`
+	Skipped    int64       `json:"skipped"`
 	Waiting    int         `json:"waiting"`
 	Open       int         `json:"open"`
 	Deletions  chatDelBody `json:"deletions"`
@@ -58,7 +59,7 @@ func (s *Server) chatSettings(w http.ResponseWriter, r *http.Request) {
 		refused = []chatmod.Refusal{}
 	}
 	writeJSON(w, 200, chatSettingsBody{Enabled: st.Enabled, Address: st.Address(), KeySet: st.KeySet, State: st.State, StateSince: st.Since.UTC(),
-		Dropped: st.Dropped, Waiting: st.Waiting, Open: st.Open, Deletions: chatDelBody{Pending: st.Pending, Refused: refused}})
+		Dropped: st.Dropped, Skipped: st.Skipped, Waiting: st.Waiting, Open: st.Open, Deletions: chatDelBody{Pending: st.Pending, Refused: refused}})
 }
 
 // noToken refuses an API token: the settings of chat moderation are for a person at a session.

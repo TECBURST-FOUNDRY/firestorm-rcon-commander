@@ -34,7 +34,9 @@ var (
 	ErrNothingPicked = errors.New("erase: nothing is picked")
 	ErrPlayerOnline  = errors.New("erase: the player is online")
 	ErrChanged       = errors.New("erase: the data changed since the preview")
-	ErrTooMany       = errors.New("erase: too many sessions to look at at once")
+	// ErrStartNotRemoved: a session the start names is not among those the erasure would remove. Nothing is changed.
+	ErrStartNotRemoved = errors.New("erase: a session of the start is not among those removed")
+	ErrTooMany         = errors.New("erase: too many sessions to look at at once")
 	// ErrNotSettled: the events the servers reported were not written in time, so the history may lack a session: nothing
 	// was looked at and nothing changed. Try again.
 	ErrNotSettled = errors.New("erase: the queued player events were not written in time")
@@ -212,10 +214,12 @@ func kindColumn(kind string) string {
 }
 
 // loadBy returns the sessions that hold one of the identities, at most limit (limit+1 rows are read, so the caller can tell
-// that there are more). Each kind is a statement of its own, in chunks, so no statement carries many values. A value with a
-// letter outside ASCII is looked for by reading the column and comparing in Go (wide): the databases fold only ASCII in
-// lower() (SQLite everywhere, PostgreSQL by the locale of the database), so a stored "HW-Ä1" is not the lower-case form
-// "hw-ä1" in any statement, and an erasure that did not find the session would report success.
+// that there are more). Each kind is a statement of its own, in chunks, so no statement carries many values. The databases
+// fold only ASCII in lower() (SQLite everywhere, PostgreSQL by the locale of the database) while Go folds more (the dotted
+// capital I and the Kelvin sign become ASCII letters): a stored "HW-Ä1" is not the lower-case form "hw-ä1" in any statement,
+// and a stored "HW-K1" (Kelvin sign) is not "hw-k1". So the rows of the kind that hold a letter outside ASCII are always
+// read and compared in Go as well (wide); a row that is all ASCII is found by the statement. An erasure that did not find
+// the session would report success.
 func loadBy(q querier, refs []idk, limit int) ([]sess, error) {
 	seen := map[int64]bool{}
 	var out []sess
@@ -225,11 +229,12 @@ func loadBy(q querier, refs []idk, limit int) ([]sess, error) {
 		for _, r := range refs {
 			switch {
 			case r.kind != kind:
-			case !isASCII(r.canon):
-				wide[r.canon] = true
 			default:
-				for _, v := range spellings(r) {
-					vals = append(vals, v)
+				wide[r.canon] = true
+				if isASCII(r.canon) {
+					for _, v := range spellings(r) {
+						vals = append(vals, v)
+					}
 				}
 			}
 		}
@@ -284,9 +289,12 @@ func isASCII(s string) bool {
 	return true
 }
 
-// loadWide returns the sessions whose value of the kind is one of want in its canonical form, comparing in Go.
+// loadWide returns the sessions whose value of the kind is one of want in its canonical form, comparing in Go. Only rows
+// that hold a letter outside ASCII are read (more bytes than characters, the same test on both databases): an all-ASCII value
+// is folded alike by the databases and by Go, and the statements of loadBy and countOf find it.
 func loadWide(q querier, kind string, want map[string]bool) ([]sess, error) {
-	rows, err := q.Query(`SELECT ` + sessionCols + ` FROM player_sessions WHERE ` + kindColumn(kind) + ` <> '' ORDER BY id`)
+	col := kindColumn(kind)
+	rows, err := q.Query(`SELECT ` + sessionCols + ` FROM player_sessions WHERE ` + col + ` <> '' AND octet_length(` + col + `) <> length(` + col + `) ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -320,28 +328,34 @@ func loadByID(q querier, id int64) (sess, bool, error) {
 	return got[0], true, nil
 }
 
-// countOf is the number of sessions that hold one identity.
+// countOf is the number of sessions that hold one identity: the rows of all-ASCII values by a statement, the others by
+// comparing in Go (see loadBy); the two sets share no row.
 func countOf(q querier, r idk) (int, error) {
+	got, err := loadWide(q, r.kind, map[string]bool{r.canon: true})
+	if err != nil {
+		return 0, err
+	}
+	n := len(got)
 	if !isASCII(r.canon) {
-		got, err := loadWide(q, r.kind, map[string]bool{r.canon: true})
-		return len(got), err
+		return n, nil
 	}
 	vals := make([]any, 0, 2)
 	for _, v := range spellings(r) {
 		vals = append(vals, v)
 	}
-	rows, err := q.Query(`SELECT COUNT(*) FROM player_sessions WHERE LOWER(TRIM(`+kindColumn(r.kind)+`)) IN (`+marks(len(vals))+`)`, vals...)
+	col := kindColumn(r.kind)
+	rows, err := q.Query(`SELECT COUNT(*) FROM player_sessions WHERE octet_length(`+col+`) = length(`+col+`) AND LOWER(TRIM(`+col+`)) IN (`+marks(len(vals))+`)`, vals...)
 	if err != nil {
 		return 0, err
 	}
 	defer rows.Close()
-	n := 0
+	c := 0
 	if rows.Next() {
-		if err := rows.Scan(&n); err != nil {
+		if err := rows.Scan(&c); err != nil {
 			return 0, err
 		}
 	}
-	return n, rows.Err()
+	return n + c, rows.Err()
 }
 
 func (g *graph) node(r idk) *node {
