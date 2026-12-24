@@ -15,6 +15,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -600,12 +601,15 @@ func (i *Instance) chatSnapshot(c gamelog.Chat, now time.Time) chatmod.Snapshot 
 		listed[p.ID] = p
 	}
 	for id, d := range i.idents {
-		name := d.name
+		name, earlier := d.name, d.earlier
 		if name == "" {
 			name = listed[id].Name
+		} else if now := listed[id].Name; now != "" && now != name && !slices.Contains(earlier, now) {
+			// a change of name the log did not show: the list has the current one, and the others write that
+			earlier = append(slices.Clone(earlier), now)
 		}
 		snap.Players = append(snap.Players, chatmod.Player{ID: id, Name: name, Team: d.team, HWID: d.hwid, UUID: d.uuid, SteamID: d.steam,
-			Restoring: d.restore, Joined: d.joined, Earlier: d.earlier})
+			Restoring: d.restore, Joined: d.joined, Earlier: earlier})
 	}
 	for _, p := range i.players {
 		if _, ok := i.idents[p.ID]; !ok {
