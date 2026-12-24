@@ -150,6 +150,7 @@ func TestBanEnforcedOnPollAndJoin(t *testing.T) {
 	e := setup(t, nil)
 	b, _ := e.bans.Create(bans.Input{Name: "x", Identity: bans.Identity{SteamID: "0xBAD"}, Reason: "cheating"})
 	eventually(t, "online", func() bool { return e.in.Summary().State == "online" })
+	time.Sleep(1100 * time.Millisecond) // the ban's time has whole seconds
 	// join event carries the steam id: kicked even before any poll lists the player
 	e.srv.Emit("PLAYER", "Enter;", "GDI,9,Cheater", "from", "5.5.5.5", "hwid", "", "steamid", "0xbad", "UUID", "") // as the game writes it
 	eventually(t, "kick on join", func() bool { return len(e.kicks()) >= 1 })
@@ -167,9 +168,7 @@ func TestBanEnforcedOnPollAndJoin(t *testing.T) {
 	if len(e.kicks()) != 1 {
 		t.Fatalf("kicked %d times", len(e.kicks()))
 	}
-	if got, _ := e.bans.Get(b.ID); got.Hits != 1 {
-		t.Fatalf("hits %d", got.Hits)
-	}
+	eventually(t, "one hit", func() bool { got, _ := e.bans.Get(b.ID); return got.Hits == 1 })
 }
 
 func TestRefusedByTheGame(t *testing.T) {
@@ -199,6 +198,34 @@ func TestRefusedBanKickIsLogged(t *testing.T) {
 		defer cancel()
 		return slices.ContainsFunc(lines, func(l LogLine) bool { return l.Text == want })
 	})
+	if got, _ := e.bans.Get(b.ID); got.Hits != 0 {
+		t.Fatalf("a refused kick is a hit (%d)", got.Hits)
+	}
+}
+
+// Every visit of a banned player counts once: a kick that has to be repeated does not, a second visit does.
+func TestEveryReturnOfABannedPlayerCountsOnce(t *testing.T) {
+	e := setup(t, nil)
+	b, _ := e.bans.Create(bans.Input{Name: "x", Identity: bans.Identity{SteamID: "0xBAD"}, Reason: "r"})
+	eventually(t, "online", func() bool { return e.in.Summary().State == "online" })
+	time.Sleep(1100 * time.Millisecond) // the ban's time has whole seconds
+	enter := func(pid string) {
+		e.srv.Emit("PLAYER", "Enter;", "GDI,"+pid+",Cheater", "from", "5.5.5.5", "hwid", "", "steamid", "0xbad", "UUID", "")
+	}
+	hits := func() int { got, _ := e.bans.Get(b.ID); return got.Hits }
+	enter("9")
+	eventually(t, "first hit", func() bool { return hits() == 1 })
+	e.in.mu.Lock()
+	delete(e.in.kicked, "9") // as if kickHold were over and the player were still there
+	e.in.mu.Unlock()
+	e.in.enforce("9")
+	eventually(t, "second kick", func() bool { return len(e.kicks()) == 2 })
+	time.Sleep(100 * time.Millisecond)
+	if hits() != 1 {
+		t.Fatalf("one visit counted %d times", hits())
+	}
+	enter("10")
+	eventually(t, "second visit", func() bool { return hits() == 2 })
 }
 
 func TestBanEnforcedByPollViaIP(t *testing.T) {

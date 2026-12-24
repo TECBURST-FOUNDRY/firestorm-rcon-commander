@@ -165,23 +165,18 @@ func TestMakeAndRevokeAdmin(t *testing.T) {
 	}
 }
 
-// Banning a player who is on the server counts a hit only when the game removed them.
-func TestABanTheGameRefusesIsNoHit(t *testing.T) {
-	for _, answer := range []string{"", "Error: Failed to kick"} {
-		e := setup(t)
-		c := e.login()
-		id := e.addServer(c)
-		base := e.rcon.CurrentHandler()
-		e.rcon.SetHandler(func(cmd string) ([][]string, string) {
-			if strings.HasPrefix(cmd, "ForceKick ") && answer != "" {
-				return [][]string{{answer}}, ""
-			}
-			return base(cmd)
-		})
-		r := e.do("POST", "/api/servers/"+id+"/players/5/ban", map[string]any{"playerName": "Anna", "reason": "r", "matchIp": true}, nil, c)
-		var b struct{ Hits int }
-		if err := json.Unmarshal(r.Body, &b); err != nil || r.Code != 201 || (b.Hits == 1) != (answer == "") {
-			t.Fatalf("%q: %d hits %d %v", answer, r.Code, b.Hits, err)
-		}
+// The counter of a ban says how often the person came back: the kick of the ban itself is no hit, and is sent once.
+func TestTheBanItselfIsNoHit(t *testing.T) {
+	e := setup(t)
+	c := e.login()
+	id := e.addServer(c)
+	r := e.do("POST", "/api/servers/"+id+"/players/5/ban", map[string]any{"playerName": "Anna", "reason": "r", "matchIp": true}, nil, c)
+	var b struct{ ID, Hits int }
+	if err := json.Unmarshal(r.Body, &b); err != nil || r.Code != 201 {
+		t.Fatalf("%d %s %v", r.Code, r.Body, err)
+	}
+	time.Sleep(500 * time.Millisecond) // some polls still list her
+	if got, _ := e.bans.Get(int64(b.ID)); got.Hits != 0 || e.countCommands("ForceKick pid5 Banned") != 1 {
+		t.Fatalf("hits %d, commands %v", got.Hits, e.rcon.Commands())
 	}
 }

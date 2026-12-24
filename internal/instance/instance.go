@@ -71,9 +71,12 @@ type ident struct {
 	name, team, ip, hwid, uuid, steam string
 	joined                            time.Time
 	seen                              time.Time
+	since                             time.Time // first in a player list, for who joined unseen (joined is empty)
 	// restore: the identifiers of a player who was here before the panel started are still to be read from the
 	// history (pollPlayers); until that worked the next poll tries again
 	restore bool
+	// hit: this visit is in the ban's counter already; a kick that has to be repeated is still one attempt
+	hit bool
 }
 
 // Instance is one server.
@@ -805,7 +808,7 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 		if d == nil {
 			// a player who joined before the panel started: the identifiers come from the history after the
 			// bans were checked with what the list says (restoreIdentities)
-			d = &ident{seen: now, restore: i.deps.History != nil}
+			d = &ident{seen: now, since: now, restore: i.deps.History != nil}
 			i.putIdent(p.ID, d)
 		}
 		d.seen = now
@@ -973,8 +976,14 @@ func (i *Instance) enforce(playerID string) {
 		}
 	}
 	name := d.name
+	// The counter says how often a banned person came back. Who was on the server already when the ban was made is
+	// only removed.
+	since := d.joined
+	if since.IsZero() {
+		since = d.since
+	}
+	cameBack := since.Truncate(time.Second).After(b.CreatedAt) // the ban's time has whole seconds
 	i.mu.Unlock()
-	i.deps.Bans.RecordHit(b.ID)
 	i.spawn(func(parent context.Context) {
 		ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 		defer cancel()
@@ -984,6 +993,14 @@ func (i *Instance) enforce(playerID string) {
 			msg += ": " + err.Error()
 		} else if Refused(out) {
 			msg = "ban #" + strconv.FormatInt(b.ID, 10) + " did not kick " + name + " (pid" + playerID + "), the game refused: " + Clean(out)
+		} else if cameBack {
+			i.mu.Lock()
+			first := !d.hit
+			d.hit = true
+			i.mu.Unlock()
+			if first {
+				i.deps.Bans.RecordHit(b.ID)
+			}
 		}
 		i.logPanel(msg)
 	})

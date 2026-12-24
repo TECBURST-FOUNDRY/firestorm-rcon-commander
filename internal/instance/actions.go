@@ -187,7 +187,11 @@ func Refused(out string) bool {
 }
 
 // Kick removes a banned player with a reason (never KickBan). ForceKick, because the game ignores a plain Kick of its admins.
+// The next polls leave the player alone for kickHold.
 func (i *Instance) Kick(ctx context.Context, playerID, reason string) (string, error) {
+	i.mu.Lock()
+	i.kicked[playerID] = time.Now()
+	i.mu.Unlock()
 	return i.Do(ctx, "forcekick", playerID, reason)
 }
 

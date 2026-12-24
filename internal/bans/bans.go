@@ -466,7 +466,7 @@ func matches(b *Ban, id Identity) bool {
 		(b.MatchIP && eq(b.IP, id.IP))
 }
 
-// RecordHit counts a kick caused by a ban.
+// RecordHit counts a banned person who came back and was removed.
 func (s *Service) RecordHit(id int64) {
 	s.mu.Lock()
 	found := false

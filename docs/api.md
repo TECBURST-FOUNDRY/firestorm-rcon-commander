@@ -168,7 +168,7 @@ interface Ban {
   expiresAt: string | null      // null = permanent
   active: boolean               // false when expired or lifted
   liftedAt: string | null
-  hits: number                  // how often it kicked someone
+  hits: number                  // how often someone came back and was kicked: once per visit, not the kick of the ban itself
   lastHitAt: string | null
 }
 

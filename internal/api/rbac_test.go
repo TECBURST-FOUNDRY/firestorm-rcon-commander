@@ -936,8 +936,9 @@ func TestTagBanIsEnforcedLive(t *testing.T) {
 		}
 		return false
 	})
-	if got, _ := w.bans.Get(b.ID); got.Hits == 0 {
-		t.Fatal("ban hit not counted")
+	time.Sleep(100 * time.Millisecond)
+	if got, _ := w.bans.Get(b.ID); got.Hits != 0 {
+		t.Fatal("she was on the server before the ban: removed, but she did not come back")
 	}
 }
 
