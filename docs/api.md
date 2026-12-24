@@ -714,7 +714,7 @@ The two streams below still work; the UI uses only `/api/events?server=`.
     has no command that takes the rights away, so `revokeadmin` force-kicks the player, who may join again without them.
     Someone on the game's own list of admins (`AdministratorSteamIDs`) gets them again.
   - A command that the game refuses is still `200`: the game's answer is in `output` and starts with `Error:`. The
-    moderation log then says that the game refused it.
+    audit log then says "refused by the game".
   - `text` is at most 500 characters (else `400 bad_request` `{field: text}`).
   - in `text` the characters `|`, `;`, `\`, `"` and the backtick reach the game as `/`, `,`, `/`, `'` and `'`: a
     console may read them as the end of a command.

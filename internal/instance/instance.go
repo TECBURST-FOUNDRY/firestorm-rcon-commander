@@ -978,10 +978,12 @@ func (i *Instance) enforce(playerID string) {
 	i.spawn(func(parent context.Context) {
 		ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 		defer cancel()
-		_, err := i.Kick(ctx, playerID, "Banned: "+b.Reason)
+		out, err := i.Kick(ctx, playerID, "Banned: "+b.Reason)
 		msg := "ban #" + strconv.FormatInt(b.ID, 10) + " kicked " + name + " (pid" + playerID + ")"
 		if err != nil {
 			msg += ": " + err.Error()
+		} else if Refused(out) {
+			msg = "ban #" + strconv.FormatInt(b.ID, 10) + " did not kick " + name + " (pid" + playerID + "), the game refused: " + Clean(out)
 		}
 		i.logPanel(msg)
 	})

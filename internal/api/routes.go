@@ -550,12 +550,12 @@ func (s *Server) actions(w http.ResponseWriter, r *http.Request, in *instance.In
 		if b.Action == "makeadmin" || b.Action == "revokeadmin" {
 			who = strings.TrimSpace(who + " " + instance.Clean(b.PlayerName)) // a number alone does not say later who had these rights
 		}
-		if err == nil && refused(out) {
+		if err == nil && instance.Refused(out) {
 			outcome = "refused by the game"
 		}
 		s.audit(r, audit.PlayerAction, id, b.Action, joinDetail(who, outcome))
 	}
-	if err == nil && tell && !refused(out) {
+	if err == nil && tell && !instance.Refused(out) {
 		s.announce(r, b.announceBody, id, kind, target.Name, b.Text, 0)
 	}
 	if err != nil {
@@ -790,12 +790,6 @@ func rconOutcome(err error) string {
 		return "game error"
 	}
 	return "failed"
-}
-
-// refused: the game answers a command it did not carry out with a line of text ("Error: Player already admin"). The UI
-// (PlayerDialogs.vue) reads it the same way.
-func refused(out string) bool {
-	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(out)), "error:")
 }
 
 func joinDetail(a, b string) string {

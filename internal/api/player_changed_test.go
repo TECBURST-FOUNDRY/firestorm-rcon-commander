@@ -165,7 +165,7 @@ func TestMakeAndRevokeAdmin(t *testing.T) {
 	}
 }
 
-// A ban counts as enforced only when the game removed the player.
+// Banning a player who is on the server counts a hit only when the game removed them.
 func TestABanTheGameRefusesIsNoHit(t *testing.T) {
 	for _, answer := range []string{"", "Error: Failed to kick"} {
 		e := setup(t)
@@ -182,14 +182,6 @@ func TestABanTheGameRefusesIsNoHit(t *testing.T) {
 		var b struct{ Hits int }
 		if err := json.Unmarshal(r.Body, &b); err != nil || r.Code != 201 || (b.Hits == 1) != (answer == "") {
 			t.Fatalf("%q: %d hits %d %v", answer, r.Code, b.Hits, err)
-		}
-	}
-}
-
-func TestRefusedByTheGame(t *testing.T) {
-	for out, want := range map[string]bool{"Error: Player already admin": true, " error: x": true, "Set player as admin": false, "": false, "No Error: here": false} {
-		if refused(out) != want {
-			t.Errorf("refused(%q) = %v", out, !want)
 		}
 	}
 }
