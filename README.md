@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/brand/logo.png" alt="Firestorm RCON Commander (FRC)" width="600"></p>
 
 <p align="center">
-  <a href="https://github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/actions/workflows/ci.yml?query=branch%3Adev"><img alt="CI" src="https://github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/actions/workflows/ci.yml/badge.svg?branch=dev"></a>
+  <a href="https://github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
   <img alt="Windows and Linux" src="https://img.shields.io/badge/runs_on-Windows_%7C_Linux_%7C_Docker_%7C_Kubernetes-2f6f4f">
   <img alt="SQLite or PostgreSQL" src="https://img.shields.io/badge/storage-SQLite_or_PostgreSQL-003B57">
