@@ -114,8 +114,8 @@ Answer `201` (new) or `200` (the same check again), with a JSON body:
 
 ### `PUT /v1/checks/{id}/review`: a person decided
 
-Body `{"verdict": "abuse" | "spam" | "neither" | "unsure"}`, answer `204`. `abuse`: an attack on a person or a group; `spam`;
-`neither`: neither of the two, even if it breaks some other rule; `unsure`: cannot tell. The verdict is about the message, not about
+Body `{"verdict": "abuse" | "spam" | "neither" | "unsure"}`, answer `204`. `abuse`: an insult, a threat or
+an attack on a person or a group; `spam`; `neither`: neither of the two, even if it breaks some other rule; `unsure`: cannot tell. The verdict is about the message, not about
 a punishment. Any check can be decided on, also one with `review` `null` (a moderator who sees a missed attack in the chat). A
 verdict may be repeated with another one (the last counts; a flagged check can be corrected for at least a day). `404` with the error
 code `not_found` means: no such check (it has expired or was deleted). The commander sends a verdict only after the check was
