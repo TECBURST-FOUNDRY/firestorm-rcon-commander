@@ -6,11 +6,11 @@ Copyright (C) 2026 TECBURST and contributors
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ArrowDown, ArrowUp, Ban as BanIcon, ChevronDown, ChevronRight, LogOut, X, MoreHorizontal, Search, ShieldCheck, Bot, Volume2, VolumeX } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, Ban as BanIcon, ChevronDown, ChevronRight, LogOut, X, MoreHorizontal, Search, ShieldCheck, Bot, Users, Volume2, VolumeX } from 'lucide-vue-next'
 import { useServer } from '../../lib/serverContext'
 import { useTableRoom } from '../../lib/useMedia'
 import { fmtNumber, fmtRelative } from '../../lib/format'
-import type { Player } from '../../api'
+import { api, type Player } from '../../api'
 import TeamBadge from '../../components/TeamBadge.vue'
 import Sensitive from '../../components/Sensitive.vue'
 import { SORT_KEYS, fmtKd, loadSort, naturalDir, nextSort, saveSort, sortPlayers, type SortKey } from '../../lib/playerSort'
@@ -50,6 +50,15 @@ async function reveal() {
   document.getElementById(`pl-row-${id}`)?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
 }
 const all = computed(() => ctx.detail.value?.playerList ?? [])
+/** Other names of the players' computers, by player id: asked again when somebody joins or leaves or a hardware id becomes known. */
+const others = ref<Record<string, string[]>>({})
+const namesOf = (p: Player) => others.value[p.id] ?? []
+let asked = 0
+watch(() => (perms.can('history.view') ? all.value.filter((p) => p.hwid || p.keys?.hwid).map((p) => `${p.id}/${p.name}`).sort().join('|') : ''), async (who) => {
+  const mine = ++asked
+  if (!who) { others.value = {}; return }
+  try { const r = await api.otherNames(ctx.id.value); if (mine === asked) others.value = r } catch { /* a hint only: the next change of the list asks again */ }
+}, { immediate: true })
 const sort = ref(loadSort())
 watch(sort, (v) => saveSort(v), { deep: true })
 const ariaSort = (k: SortKey) => (sort.value.key === k ? (sort.value.dir === 'asc' ? 'ascending' : 'descending') : 'none')
@@ -71,7 +80,7 @@ const counts = computed(() => ({ GDI: all.value.filter((p) => p.team === 'GDI').
 const toggle = (id: string) => { const s = new Set(expanded.value); s.has(id) ? s.delete(id) : s.add(id); expanded.value = s }
 const stats = (p: Player) => [p.team, `${fmtNumber(p.score)} ${t('players.pts')}`, `${fmtKd(p)} K/D (${p.kills}/${p.deaths})`, p.bot ? '' : `${p.ping} ms`].filter(Boolean).join(' · ')
 const byId = (id: string) => all.value.find((p) => p.id === id)
-const tp = (p: Player) => ({ note: stats(p), bot: p.bot, id: p.id, name: p.name, joinedAt: p.joinedAt, team: p.team, muted: p.muted, admin: p.admin, spectator: p.team === 'Spectator', hwid: p.hwid, steamId: p.steamId, uuid: p.uuid, ip: p.ip, keys: p.keys })
+const tp = (p: Player) => ({ note: namesOf(p).length ? `${stats(p)} · ${t('find.aliases')} ${namesOf(p).join(', ')}` : stats(p), bot: p.bot, id: p.id, name: p.name, joinedAt: p.joinedAt, team: p.team, muted: p.muted, admin: p.admin, spectator: p.team === 'Spectator', hwid: p.hwid, steamId: p.steamId, uuid: p.uuid, ip: p.ip, keys: p.keys })
 </script>
 
 <template>
@@ -121,7 +130,7 @@ const tp = (p: Player) => ({ note: stats(p), bot: p.bot, id: p.id, name: p.name,
         <button type="button" class="row row-2" :class="[p.team === 'GDI' ? 'row-gdi' : p.team === 'Nod' ? 'row-nod' : 'row-spec', p.id === focusId ? 'row-mark' : '']" aria-haspopup="dialog" data-testid="player-row" @click="dlg?.show('quick', tp(p))">
           <span class="min-w-0 flex-1">
             <span class="flex items-center gap-1.5"><span class="row-title truncate">{{ p.name }}</span>
-              <ShieldCheck v-if="p.admin" :size="15" class="flex-none text-accent-text" role="img" :aria-label="t('players.admin')" /><Bot v-if="p.bot" :size="15" class="flex-none text-muted" role="img" :aria-label="t('players.bot')" /><VolumeX v-if="p.muted" :size="15" class="flex-none text-warn" role="img" :aria-label="t('players.muted')" /></span>
+              <span v-if="namesOf(p).length" class="flex flex-none items-center gap-0.5 text-sm font-semibold text-warn" role="img" :aria-label="t('find.names', { n: namesOf(p).length + 1 })" data-testid="other-names"><Users :size="15" aria-hidden="true" /><span class="num">{{ namesOf(p).length + 1 }}</span></span><ShieldCheck v-if="p.admin" :size="15" class="flex-none text-accent-text" role="img" :aria-label="t('players.admin')" /><Bot v-if="p.bot" :size="15" class="flex-none text-muted" role="img" :aria-label="t('players.bot')" /><VolumeX v-if="p.muted" :size="15" class="flex-none text-warn" role="img" :aria-label="t('players.muted')" /></span>
             <span class="row-sub num block truncate"><span :class="p.team === 'GDI' ? 'text-gdi' : p.team === 'Nod' ? 'text-nod' : ''">{{ p.team }}</span> · {{ fmtKd(p) }} K/D · {{ p.bot ? '–' : `${p.ping} ms` }}</span>
           </span>
           <span class="num flex-none font-semibold">{{ fmtNumber(p.score) }}</span><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
@@ -147,6 +156,7 @@ const tp = (p: Player) => ({ note: stats(p), bot: p.bot, id: p.id, name: p.name,
                 <button type="button" class="inline-flex items-center gap-1.5 bg-transparent font-bold" :aria-expanded="expanded.has(p.id)" :aria-label="t('players.identity')" @click="toggle(p.id)">
                   <ChevronDown :size="15" class="text-muted transition-transform" :class="expanded.has(p.id) ? 'rotate-180' : ''" aria-hidden="true" />{{ p.name }}
                 </button>
+                <span v-if="namesOf(p).length" class="badge badge-warn ml-2" :title="`${t('find.aliases')} ${namesOf(p).join(', ')}`" data-testid="other-names"><Users :size="14" aria-hidden="true" />{{ t('find.names', { n: namesOf(p).length + 1 }) }}</span>
                 <span v-if="p.admin" class="badge badge-accent ml-2"><ShieldCheck :size="14" aria-hidden="true" />{{ t('players.admin') }}</span>
                 <span v-if="p.bot" class="badge ml-2"><Bot :size="14" aria-hidden="true" />{{ t('players.bot') }}</span>
                 <span v-if="p.muted" class="badge badge-warn ml-2"><VolumeX :size="14" aria-hidden="true" />{{ t('players.muted') }}</span>
@@ -164,7 +174,7 @@ const tp = (p: Player) => ({ note: stats(p), bot: p.bot, id: p.id, name: p.name,
               </div></td>
             </tr>
             <tr v-if="expanded.has(p.id)" class="bg-surface-2">
-              <td colspan="9" class="px-4 py-2"><dl class="m-0 flex flex-wrap gap-x-8 gap-y-1">
+              <td colspan="9" class="px-4 py-2"><p v-if="namesOf(p).length" class="mb-1 mt-0 break-words"><span class="text-muted">{{ t('find.aliases') }}</span> {{ namesOf(p).join(', ') }}</p><dl class="m-0 flex flex-wrap gap-x-8 gap-y-1">
                 <div><dt class="inline text-muted">HWID </dt><dd class="m-0 inline"><Sensitive :value="p.hwid" kind="hwid" :keyed="keyed(p, 'hwid')" copy /></dd></div>
                 <div><dt class="inline text-muted">UUID </dt><dd class="m-0 inline"><Sensitive :value="p.uuid" kind="uuid" :keyed="keyed(p, 'uuid')" copy /></dd></div>
                 <div><dt class="inline text-muted">Steam </dt><dd class="m-0 inline"><Sensitive :value="p.steamId" kind="steam" :keyed="keyed(p, 'steamId')" copy /></dd></div>

@@ -275,7 +275,7 @@
   },
   "find": {
     "truncated": "일치하는 접속 {total}건 중 최신 {shown}건의 사람을 표시합니다. 이전 기록을 보려면 검색 범위를 좁히세요.",
-    "title": "플레이어 찾기", "intro": "모든 서버의 기록을 이름, IP 또는 식별자로 검색합니다. HWID, SteamID, UUID가 같은 항목은 동일인으로 보며, 차단 한 번으로 모든 이름이 차단됩니다.", "search": "이름 또는 식별자 검색", "start": "모든 서버를 검색하려면 2자 이상 입력하세요.", "none": "찾은 사람이 없습니다.", "count": "{n}명 발견", "lastSeen": "마지막 접속 {when}", "aliases": "다른 이름:", "more": "+{n}개 더", "sessions": "접속 {n}회"
+    "title": "플레이어 찾기", "intro": "모든 서버의 기록을 이름, IP 또는 식별자로 검색합니다. HWID, SteamID, UUID가 같은 항목은 동일인으로 보며, 차단 한 번으로 모든 이름이 차단됩니다.", "search": "이름 또는 식별자 검색", "start": "모든 서버를 검색하려면 2자 이상 입력하세요.", "none": "찾은 사람이 없습니다.", "count": "{n}명 발견", "lastSeen": "마지막 접속 {when}", "aliases": "다른 이름:", "names": "이름 {n}개", "sharedTitle": "PC 하나, 여러 이름", "sharedHint": "이 PC들(같은 하드웨어 ID)은 여러 이름으로 플레이했습니다. 가족일 수도 있습니다.", "more": "+{n}개 더", "sessions": "접속 {n}회"
   },
   "pager": { "label": "페이지", "prev": "이전 페이지", "next": "다음 페이지", "range": "{total}건 중 {from}-{to}", "page": "{m}페이지 중 {n}페이지", "size": "페이지당" },
   "commands": { "title": "명령어", "search": "명령어 검색", "failed": "명령어 목록을 불러오지 못했습니다.", "none": "일치하는 명령어가 없습니다.", "count": "명령어 {n}개", "risky": "위험", "syntax": "구문:" },

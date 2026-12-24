@@ -275,7 +275,7 @@
   },
   "find": {
     "truncated": "显示最近 {shown} 条匹配访问中的人员，共 {total} 条。请缩小搜索范围以查看更早的记录。",
-    "title": "查找玩家", "intro": "按名称、IP 或标识符搜索所有服务器的历史。共用同一 HWID、SteamID 或 UUID 的记录视为同一个人，因此一次封禁即可覆盖其所有名称。", "search": "搜索名称或标识符", "start": "至少输入 2 个字符以搜索所有服务器。", "none": "未找到任何人。", "count": "找到 {n} 人", "lastSeen": "最后出现于 {when}", "aliases": "还曾使用：", "more": "另有 {n} 个", "sessions": "{n} 次访问"
+    "title": "查找玩家", "intro": "按名称、IP 或标识符搜索所有服务器的历史。共用同一 HWID、SteamID 或 UUID 的记录视为同一个人，因此一次封禁即可覆盖其所有名称。", "search": "搜索名称或标识符", "start": "至少输入 2 个字符以搜索所有服务器。", "none": "未找到任何人。", "count": "找到 {n} 人", "lastSeen": "最后出现于 {when}", "aliases": "还曾使用：", "names": "{n} 个名字", "sharedTitle": "同一台电脑，多个名字", "sharedHint": "这些电脑（硬件 ID 相同）曾使用多个名字游戏。也可能是一家人。", "more": "另有 {n} 个", "sessions": "{n} 次访问"
   },
   "pager": { "label": "分页", "prev": "上一页", "next": "下一页", "range": "{from}-{to} / {total}", "page": "第 {n} / {m} 页", "size": "每页" },
   "commands": { "title": "命令", "search": "搜索命令", "failed": "无法加载命令列表。", "none": "没有匹配的命令。", "count": "{n} 条命令", "risky": "高风险", "syntax": "语法：" },

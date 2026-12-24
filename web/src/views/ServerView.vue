@@ -82,7 +82,7 @@ async function cancelPending() {
       <div v-if="s" class="list mb-1 flex-none">
         <button type="button" class="row row-2" :aria-expanded="details" aria-controls="srv-details" data-testid="server-details" @click="details = !details">
           <StatePill :state="s.state" compact />
-          <span class="min-w-0 flex-1"><span class="row-title block truncate">{{ s.map || t(`state.${s.state}`) }}</span><span class="row-sub flex min-w-0 items-center gap-1.5"><span class="truncate">{{ s.versionName || t(`state.${s.state}`) }}</span><ServerBadges :s="s" hide-version /></span></span>
+          <span class="min-w-0 flex-1"><span class="row-title block truncate">{{ s.map || t(`state.${s.state}`) }}</span><span class="row-sub flex min-w-0 items-center gap-1.5"><span class="shrink-[100000] truncate">{{ s.versionName || t(`state.${s.state}`) }}</span><ServerBadges :s="s" hide-version /></span></span>
           <PlayerMeter v-if="s.state === 'online'" :players="s.players" :max="s.maxPlayers" />
           <ChevronDown :size="18" class="flex-none text-muted transition-transform" :class="details ? 'rotate-180' : ''" aria-hidden="true" />
         </button>

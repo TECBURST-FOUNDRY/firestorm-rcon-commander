@@ -98,6 +98,8 @@ func (s *Server) routes() {
 	s.route("POST /api/servers/{id}/runtime", path(rbac.ServersView, "per action: start/stop/restart/restart_when_empty server.runtime; update_when_empty server.update; cancel_pending the permission of the pending action"), s.withServer(s.runtimeAction))
 	s.route("GET /api/servers/{id}/history", path(rbac.HistoryView, "identifiers redacted; q matches names only without players.view_identifiers"), s.withServer(s.history))
 	s.route("GET /api/history", filtered(rbac.HistoryView, "only servers with history.view; identifiers redacted per server"), s.historyAll)
+	s.route("GET /api/history/shared", filtered(rbac.HistoryView, "only servers with history.view; a computer's identifiers redacted unless readable on every server shown"), s.historyShared)
+	s.route("GET /api/servers/{id}/names", path(rbac.HistoryView, "other names only from servers with history.view; no identifiers"), s.withServer(s.otherNames))
 	s.route("POST /api/servers/{id}/players/{playerId}/ban", path(rbac.PlayersBan, "players.ban on every server of the reach; announce reaches only servers with chat.send"), s.withServer(s.banPlayer))
 
 	s.route("GET /api/bans", filtered(rbac.BansView, "bans whose reach covers a server with bans.view; identifiers redacted"), s.listBans)
@@ -715,26 +717,32 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request, in *instance.In
 	writePage(w, rows, total)
 }
 
-func (s *Server) historyAll(w http.ResponseWriter, r *http.Request) {
-	limit, offset := pageParams(r)
+// historyScope: the servers whose history the caller may read, those of them where identifiers may be read and matched
+// too, and every server with that permission.
+func (s *Server) historyScope(r *http.Request) (allowed, both []string, identSet map[string]bool) {
 	p := s.pr(r).Principal
 	vis := s.visible(r) // lists show only servers with servers.view
-	allowed := []string{}
+	allowed = []string{}
 	for _, id := range s.d.RBAC.ServersWith(p, rbac.HistoryView) {
 		if vis[id] {
 			allowed = append(allowed, id)
 		}
 	}
-	identSet := map[string]bool{}
+	identSet = map[string]bool{}
 	for _, id := range s.d.RBAC.ServersWith(p, rbac.PlayersViewIdentifiers) {
 		identSet[id] = true
 	}
-	var both []string
 	for _, id := range allowed {
 		if identSet[id] {
 			both = append(both, id)
 		}
 	}
+	return allowed, both, identSet
+}
+
+func (s *Server) historyAll(w http.ResponseWriter, r *http.Request) {
+	limit, offset := pageParams(r)
+	allowed, both, identSet := s.historyScope(r)
 	rows, total, err := s.d.History.Find(history.Query{Q: r.URL.Query().Get("q"), Limit: limit, Offset: offset, Allowed: allowed, Identifiers: both})
 	if err != nil {
 		writeInternal(w, err)

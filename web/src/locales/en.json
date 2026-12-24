@@ -275,7 +275,7 @@
   },
   "find": {
     "truncated": "Showing people from the newest {shown} of {total} matching visits. Narrow the search to see older ones.",
-    "title": "Find player", "intro": "Search the history of all servers by name, IP or identifier. Entries that share a HWID, SteamID or UUID are one person, so one ban covers every name.", "search": "Search name or identifier", "start": "Type at least 2 characters to search all servers.", "none": "Nobody found.", "count": "{n} person found | {n} people found", "lastSeen": "last seen {when}", "aliases": "Also seen as:", "more": "+{n} more", "sessions": "{n} visit | {n} visits"
+    "title": "Find player", "intro": "Search the history of all servers by name, IP or identifier. Entries that share a HWID, SteamID or UUID are one person, so one ban covers every name.", "search": "Search name or identifier", "start": "Type at least 2 characters to search all servers.", "none": "Nobody found.", "count": "{n} person found | {n} people found", "lastSeen": "last seen {when}", "aliases": "Also seen as:", "names": "{n} names", "sharedTitle": "Several names, one PC", "sharedHint": "These PCs (same hardware ID) played under more than one name. It can also be a family.", "more": "+{n} more", "sessions": "{n} visit | {n} visits"
   },
   "pager": { "label": "Pages", "prev": "Previous page", "next": "Next page", "range": "{from}-{to} of {total}", "page": "Page {n} of {m}", "size": "Per page" },
   "commands": { "title": "Commands", "search": "Search commands", "failed": "The command list could not be loaded.", "none": "No command matches.", "count": "{n} command | {n} commands", "risky": "Risky", "syntax": "Syntax:" },

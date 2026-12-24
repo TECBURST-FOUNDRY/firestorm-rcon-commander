@@ -505,6 +505,24 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
     }
     // q matches names only on servers whose identifiers the role may not see
     const histMatch = (s: Session, needle: string) => { const row = rows.get(s.serverId); return !needle || (row && sees(row) ? [s.name, s.ip, s.hwid, s.uuid, s.steamId] : [s.name]).some((v) => v.toLowerCase().includes(needle)) }
+    // one computer under several names (like internal/history/shared.go): the newest session of each name on each server
+    const sharedSessions = () => {
+      const by = new Map<string, Session[]>()
+      for (const s of allHistory()) { const row = rows.get(s.serverId); if (s.hwid && row && can(row, 'history.view')) (by.get(s.hwid) ?? by.set(s.hwid, []).get(s.hwid)!).push(s) }
+      return [...by.values()].filter((l) => new Set(l.map((s) => s.name.toLowerCase())).size > 1)
+        .map((l) => l.filter((s, i) => l.findIndex((x) => x.name === s.name && x.serverId === s.serverId) === i))
+    }
+    if (path === '/history/shared') {
+      if (!ROLE.perms.includes('history.view')) throw new ApiError(403, 'forbidden')
+      const needle = (qp.get('q') ?? '').toLowerCase()
+      const found = pageOf(sharedSessions().filter((l) => l.some((s) => histMatch(s, needle))), qp)
+      return new PagedResult((found.items as Session[][]).flat().map(viewSession), found.total)
+    }
+    if ((m = path.match(/^\/servers\/([^/]+)\/names$/))) {
+      const row = get(decodeURIComponent(m[1]!)); need(row, 'history.view')
+      const all = sharedSessions()
+      return Object.fromEntries(row.players.flatMap((p) => { const l = p.hwid ? all.find((x) => x[0]!.hwid === p.hwid) : undefined, n = [...new Set(l?.map((s) => s.name))].filter((x) => x !== p.name); return n.length ? [[p.id, n]] : [] }))
+    }
     if (path === '/history') {
       if (!ROLE.perms.includes('history.view')) throw new ApiError(403, 'forbidden')
       const needle = (qp.get('q') ?? '').toLowerCase()

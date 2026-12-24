@@ -3,6 +3,8 @@
 
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createMockTransport } from './index'
+import type { Session } from '../api'
+import { groupPeople } from '../lib/people'
 import type { Player, ServerDetail, ServerSummary } from '../api/types'
 
 // the made-up world stands still: its ticker would let players come and go between two requests
@@ -26,6 +28,16 @@ beforeAll(async () => {
 })
 
 describe('mock behaves like the backend', () => {
+  it('several names on one computer: a search for one name brings the others, one name alone is not listed', async () => {
+    const all = await t.requestPaged<Session>('/history/shared?limit=200')
+    const names = new Map<string, Set<string>>()
+    for (const s of all.items) (names.get(s.hwid) ?? names.set(s.hwid, new Set()).get(s.hwid)!).add(s.name)
+    expect(all.items.length).toBeGreaterThan(0)
+    expect([...names.values()].every((n) => n.size > 1)).toBe(true)
+    const joe = await t.requestPaged<Session>('/history/shared?q=joenitro')
+    expect(joe.total).toBe(1)
+    expect(groupPeople(joe.items)[0]).toMatchObject({ name: 'Nitro_Joe', aliases: ['JoeNitro', 'xX_Joe_Xx'] })
+  })
   it('player ban: 400 no_identifier for an IP-only player, ok with matchIp', async () => {
     const path = `/servers/${online.id}/players/${ipOnly.id}/ban`
     expect(await code(t.request('POST', path, { reason: 'x', allServers: true, playerName: ipOnly.name }))).toBe('no_identifier')

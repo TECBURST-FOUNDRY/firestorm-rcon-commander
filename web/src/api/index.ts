@@ -114,6 +114,11 @@ export const api = {
 
   historyAll: (query = '', page: PageArgs = {}) =>
     transport.requestPaged<Session>(`/history${q({ q: query, limit: page.limit, offset: page.offset })}`),
+  /** Computers (hardware ids) that played under more than one name; with a query those of the sessions it finds. `total` counts computers. */
+  historyShared: (query = '', page: PageArgs = {}) =>
+    transport.requestPaged<Session>(`/history/shared${q({ q: query, limit: page.limit, offset: page.offset })}`),
+  /** The other names of the players on the server, by player id. */
+  otherNames: (id: string) => transport.request<Record<string, string[]>>('GET', `/servers/${enc(id)}/names`),
   bans: (p: { q?: string; active?: BanFilter; serverId?: string } & PageArgs = {}) =>
     transport.requestPaged<Ban>(`/bans${q({ q: p.q, active: p.active, serverId: p.serverId, limit: p.limit, offset: p.offset })}`),
   createBan: (input: BanInput) => transport.request<Ban>('POST', '/bans', input),
