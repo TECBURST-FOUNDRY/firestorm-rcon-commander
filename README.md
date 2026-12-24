@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/brand/logo.png" alt="Firestorm RCON Commander" width="600"></p>
+<p align="center"><img src="docs/brand/logo.png" alt="Firestorm RCON Commander (FRC)" width="600"></p>
 
 <p align="center">
   <a href="https://github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/actions/workflows/ci.yml?query=branch%3Adev"><img alt="CI" src="https://github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/actions/workflows/ci.yml/badge.svg?branch=dev"></a>
@@ -11,7 +11,8 @@
 **Run your Firestorm game servers from a web page, on your PC or your phone.** See who plays, read the chat, kick or
 ban in two taps, change the map. One server at home or a hundred for a community: it is the same program.
 
-It uses RCON, the remote control that every Firestorm server already has. You install nothing in the game.
+The Firestorm RCON Commander, **FRC** for short, uses RCON, the remote control that every Firestorm server already
+has. You install nothing in the game.
 
 | Players on the phone | One tap: what you can do | Ban, on one or all servers | Find a player again |
 |---|---|---|---|

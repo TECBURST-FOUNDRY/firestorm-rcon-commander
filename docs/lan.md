@@ -30,7 +30,8 @@ rcon-commander -listen 127.0.0.1:8780,192.168.1.50:8780 -data ...
 ## Add it to the home screen
 
 The commander can sit on a phone's home screen and open like an app, without
-browser bars. It needs no app store.
+browser bars. It needs no app store. Its name there is **FRC**, short for Firestorm RCON
+Commander; an icon added before version 0.3.1 keeps its old name until you add it again.
 
 - **iPhone (Safari):** open the address, tap Share, then Add to Home Screen.
   Since iOS 26 "Open as Web App" is on by default; turn it off there if you

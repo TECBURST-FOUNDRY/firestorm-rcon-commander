@@ -12,7 +12,8 @@ const { t } = useI18n()
 
 <template>
   <span v-if="s.build && !hideVersion" class="badge num" :title="s.versionName">{{ s.versionName || s.build }}</span>
-  <span v-if="s.updateAvailable" class="badge badge-warn"><ArrowUpCircle :size="14" aria-hidden="true" />{{ t('badge.update') }}</span>
-  <span v-if="s.pending" class="badge badge-info" :title="t(`pending.${s.pending.kind}Long`)"><Clock :size="14" aria-hidden="true" />{{ t(`pending.${s.pending.kind}`) }}</span>
+  <!-- compact: a waiting update says already that the server is outdated -->
+  <span v-if="s.updateAvailable && !(hideVersion && s.pending?.kind === 'update')" class="badge badge-warn min-w-0"><ArrowUpCircle :size="14" class="flex-none" aria-hidden="true" /><span :class="hideVersion && s.pending ? 'sr-only' : 'truncate'">{{ t('badge.update') }}</span></span>
+  <span v-if="s.pending" class="badge badge-info min-w-0" :title="t(`pending.${s.pending.kind}Long`)"><Clock :size="14" class="flex-none" aria-hidden="true" /><span class="truncate">{{ t(`pending.${s.pending.kind}`) }}</span></span>
   <span v-if="withAuth && s.state === 'auth_failed'" class="badge badge-danger">{{ t('state.auth_failed') }}</span>
 </template>

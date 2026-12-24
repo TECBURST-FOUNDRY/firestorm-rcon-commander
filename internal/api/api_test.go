@@ -392,7 +392,7 @@ func TestBansFlow(t *testing.T) {
 	}
 	kicked := false
 	for _, cmd := range e.rcon.Commands() {
-		kicked = kicked || cmd == "Kick pid5 Banned: grief"
+		kicked = kicked || cmd == "ForceKick pid5 Banned: grief" // a plain Kick does nothing to an admin of the game
 		if strings.Contains(strings.ToLower(cmd), "kickban") {
 			t.Fatal("KickBan used")
 		}

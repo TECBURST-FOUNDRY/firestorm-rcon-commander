@@ -143,8 +143,8 @@ defineExpose({ show, toggleMute, busy })
       <p class="m-0 text-muted">{{ mode === 'kick' ? t('players.kickHint') : askWhy ? `${t('players.muteHint')} ${t('players.muteTap')}` : t('players.muteHint') }}</p>
       <AnnounceField v-if="canAnnounce && target" v-model="announce" :kind="mode" :name="target.name" :reason="reason" />
       <div class="grid grid-cols-2 gap-2">
-        <button type="button" class="btn col-span-2 btn-danger" :disabled="busy || gone" data-autofocus data-testid="no-reason" @click="remove('')">{{ mode === 'kick' ? t('players.kickNoReason') : askWhy ? t('players.muteNoReason') : t('players.mute') }}</button>
-        <template v-if="askWhy"><button v-for="r in REASONS" :key="r" type="button" class="btn" :disabled="busy || gone" @click="remove(t(`players.reason_${r}`))">{{ t(`players.reason_${r}`) }}</button></template>
+        <button type="button" class="btn btn-danger col-span-2 py-1 leading-tight whitespace-normal" :disabled="busy || gone" data-autofocus data-testid="no-reason" @click="remove('')">{{ mode === 'kick' ? t('players.kickNoReason') : askWhy ? t('players.muteNoReason') : t('players.mute') }}</button>
+        <template v-if="askWhy"><button v-for="r in REASONS" :key="r" type="button" class="btn py-1 leading-tight whitespace-normal" :disabled="busy || gone" @click="remove(t(`players.reason_${r}`))">{{ t(`players.reason_${r}`) }}</button></template>
       </div>
       <form v-if="askWhy" class="flex gap-2" @submit.prevent="remove(reason.trim())">
         <label class="sr-only" for="kick-reason">{{ t('players.reason') }}</label>

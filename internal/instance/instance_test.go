@@ -7,6 +7,8 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -104,7 +106,7 @@ func eventually(t *testing.T, what string, f func() bool) {
 func (e *env) kicks() []string {
 	var out []string
 	for _, c := range e.srv.Commands() {
-		if strings.HasPrefix(c, "Kick ") {
+		if strings.HasPrefix(c, "Kick ") || strings.HasPrefix(c, "ForceKick ") {
 			out = append(out, c)
 		}
 	}
@@ -151,7 +153,7 @@ func TestBanEnforcedOnPollAndJoin(t *testing.T) {
 	// join event carries the steam id: kicked even before any poll lists the player
 	e.srv.Emit("PLAYER", "Enter;", "GDI,9,Cheater", "from", "5.5.5.5", "hwid", "", "steamid", "0xbad", "UUID", "") // as the game writes it
 	eventually(t, "kick on join", func() bool { return len(e.kicks()) >= 1 })
-	if k := e.kicks()[0]; k != "Kick pid9 Banned: cheating" {
+	if k := e.kicks()[0]; k != "ForceKick pid9 Banned: cheating" {
 		t.Fatalf("kick command %q", k)
 	}
 	for _, c := range e.srv.Commands() {
@@ -170,13 +172,42 @@ func TestBanEnforcedOnPollAndJoin(t *testing.T) {
 	}
 }
 
+func TestRefusedByTheGame(t *testing.T) {
+	for out, want := range map[string]bool{"Error: Player already admin": true, " error: x": true, "Set player as admin": false, "": false, "No Error: here": false} {
+		if Refused(out) != want {
+			t.Errorf("Refused(%q) = %v", out, !want)
+		}
+	}
+}
+
+// The game refuses to remove a banned player: the server's log says so instead of claiming a kick.
+func TestRefusedBanKickIsLogged(t *testing.T) {
+	e := setup(t, nil)
+	base := e.srv.CurrentHandler()
+	e.srv.SetHandler(func(cmd string) ([][]string, string) {
+		if strings.HasPrefix(cmd, "ForceKick ") {
+			return [][]string{{"Error: Failed to kick"}}, ""
+		}
+		return base(cmd)
+	})
+	b, _ := e.bans.Create(bans.Input{Name: "x", Identity: bans.Identity{SteamID: "0xBAD"}, Reason: "r"})
+	eventually(t, "online", func() bool { return e.in.Summary().State == "online" })
+	e.srv.Emit("PLAYER", "Enter;", "GDI,9,Cheater", "from", "5.5.5.5", "hwid", "", "steamid", "0xbad", "UUID", "")
+	want := "ban #" + strconv.FormatInt(b.ID, 10) + " did not kick Cheater (pid9), the game refused: Error: Failed to kick"
+	eventually(t, want, func() bool {
+		lines, _, cancel := e.in.SubscribeLog(0)
+		defer cancel()
+		return slices.ContainsFunc(lines, func(l LogLine) bool { return l.Text == want })
+	})
+}
+
 func TestBanEnforcedByPollViaIP(t *testing.T) {
 	e := setup(t, nil)
 	e.bans.Create(bans.Input{Identity: bans.Identity{IP: "6.6.6.6"}, MatchIP: true, Reason: "r"})
 	e.setPlayers([]string{"3", "Lan", "0", "1", "0", "0", "0", "0", "0", "6.6.6.6", "None"},
 		[]string{"4", "Other", "0", "1", "0", "0", "0", "0", "0", "7.7.7.7", "None"})
 	eventually(t, "poll kick", func() bool { return len(e.kicks()) == 1 })
-	if e.kicks()[0] != "Kick pid3 Banned: r" {
+	if e.kicks()[0] != "ForceKick pid3 Banned: r" {
 		t.Fatalf("%v", e.kicks())
 	}
 }

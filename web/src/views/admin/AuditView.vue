@@ -98,7 +98,7 @@ const hasFilter = () => Object.values(f).some(Boolean)
     <p v-else-if="!rows.length" class="card m-0 p-4 text-muted" role="status">{{ hasFilter() ? t('audit.emptyFiltered') : t('audit.empty') }}</p>
     <ul v-else-if="!wide" class="list" data-testid="audit-list" :aria-busy="busy">
       <li v-for="e in rows" :key="e.id" class="px-3.5 py-2">
-        <div class="flex items-baseline gap-2"><span class="min-w-0 flex-1 truncate"><span class="font-semibold">{{ e.actor || t('audit.system') }}</span><span class="text-muted"> · </span><span :title="e.action">{{ actionName(e.action) }}</span></span><time class="row-sub num flex-none" :datetime="e.ts">{{ fmtDateTime(e.ts) }}</time></div>
+        <div class="flex items-baseline gap-2"><span class="min-w-0 flex-1 break-words"><span class="font-semibold">{{ e.actor || t('audit.system') }}</span><span class="text-muted"> · </span><span :title="e.action">{{ actionName(e.action) }}</span></span><time class="row-sub num flex-none" :datetime="e.ts">{{ fmtDateTime(e.ts) }}</time></div>
         <p v-if="e.serverId || e.target || e.detail" class="row-sub m-0 break-words">{{ serverName(e.serverId) }}<template v-if="e.serverId && (e.target || e.detail)"> · </template><MaskedText :text="e.target" /><template v-if="e.detail">{{ e.target ? ' · ' : '' }}<MaskedText :text="e.detail" /></template></p>
       </li>
     </ul>

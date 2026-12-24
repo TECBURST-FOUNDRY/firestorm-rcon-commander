@@ -9,6 +9,7 @@ import ConfirmHost from './components/ConfirmHost.vue'
 import ReauthHost from './components/ReauthHost.vue'
 import Toasts from './components/Toasts.vue'
 import BootError from './components/BootError.vue'
+import NarrowNotice from './components/NarrowNotice.vue'
 import { useAuth } from './stores/auth'
 
 const auth = useAuth()
@@ -21,9 +22,12 @@ watch(() => auth.me, (me) => {
 </script>
 
 <template>
-  <RouterView />
-  <BootError v-if="auth.loadFailed" />
-  <ConfirmHost />
-  <ReauthHost />
-  <Toasts />
+  <div class="contents max-[360px]:hidden">
+    <RouterView />
+    <BootError v-if="auth.loadFailed" />
+    <ConfirmHost />
+    <ReauthHost />
+    <Toasts />
+  </div>
+  <NarrowNotice class="hidden max-[360px]:flex" />
 </template>

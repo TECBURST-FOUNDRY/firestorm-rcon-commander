@@ -1,6 +1,7 @@
 {
-  "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
+  "app": { "name": "Firestorm RCON Commander", "short": "FRC" },
   "boot": { "title": "面板没有响应", "unreachable": "无法连接到服务器。请检查网络连接。", "failed": "服务器暂时无法响应，这通常只是暂时的。", "auto": "正在自动重试。", "connectionLost": "连接已断开。请检查网络后重试。", "loadFailed": "无法加载此页面，请重试。" },
+  "narrow": { "title": "不支持此设备", "text": "屏幕太窄：FRC 至少需要 {min} 像素，此屏幕只有 {n} 像素。", "tip": "请将手机横过来，关闭屏幕放大显示，或使用电脑。", "issue": "这给你带来不便？请在 GitHub 上提交 issue：" },
   "common": {
     "newVersion": "Commander 有新版本。", "loadNew": "立即加载",
     "more": "更多", "showLess": "收起", "showMore": "展开", "yes": "是", "no": "否",
@@ -141,9 +142,9 @@
   "chat": {
     "idleWarning": "AFK 警告",
     "warned": "收到警告：{text}",
-    "sendAs": "发送身份", "sendAsHint": "管理员：玩家看到的是管理员消息。服务器：显示为服务器公告。", "asAdmin": "管理员", "asHost": "服务器", "sayAdmin": "以管理员身份向所有人发言",
+    "sendAs": "发送身份", "sendAsHint": "管理员：玩家看到的是管理员消息。服务器：显示为服务器公告。", "asAdmin": "管理员", "asHost": "服务器",
     "show": "显示", "chatAndEvents": "聊天和事件", "chatOnly": "仅聊天", "empty": "暂无内容。新消息会实时显示在这里。",
-    "say": "以服务器身份发言", "voteStarted": "投票：{what}，由 {name} 发起", "joined": "加入", "left": "离开", "sent": "消息已发送。"
+    "say": "向所有人发言", "voteStarted": "投票：{what}，由 {name} 发起", "joined": "加入", "left": "离开", "sent": "消息已发送。"
   },
   "log": {
     "filter": "筛选日志行", "intro": "这是游戏服务器的原始日志，最新的行在底部。要看对话请用“聊天”标签。", "types": "行类型", "pause": "暂停", "resume": "继续", "fullscreen": "全屏", "exitFullscreen": "退出全屏",

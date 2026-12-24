@@ -1,6 +1,7 @@
 {
-  "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
+  "app": { "name": "Firestorm RCON Commander", "short": "FRC" },
   "boot": { "title": "The panel does not answer", "unreachable": "The server cannot be reached. Check your network connection.", "failed": "The server could not answer right now. This is usually temporary.", "auto": "Trying again automatically.", "connectionLost": "Connection lost. Check your network and try again.", "loadFailed": "This page could not be loaded. Try again." },
+  "narrow": { "title": "This device is not supported", "text": "The screen is too narrow: FRC needs at least {min} pixels, this one has {n}.", "tip": "Turn the phone sideways, switch off a zoomed display, or use a PC.", "issue": "Is that a problem for you? Open an issue on GitHub:" },
   "common": {
     "newVersion": "There is a new version of the Commander.", "loadNew": "Load now",
     "more": "More", "showLess": "Less", "showMore": "Show more", "yes": "Yes", "no": "No",
@@ -141,9 +142,9 @@
   "chat": {
     "idleWarning": "AFK warning",
     "warned": "got a warning: {text}",
-    "sendAs": "Send as", "sendAsHint": "Admin: players see it as an admin message. Server: it shows as an announcement from the server.", "asAdmin": "Admin", "asHost": "Server", "sayAdmin": "Message everyone as admin",
+    "sendAs": "Send as", "sendAsHint": "Admin: players see it as an admin message. Server: it shows as an announcement from the server.", "asAdmin": "Admin", "asHost": "Server",
     "show": "Show", "chatAndEvents": "Chat and events", "chatOnly": "Chat only", "empty": "Nothing yet. New messages show up here live.",
-    "say": "Say something as the server", "voteStarted": "Vote: {what}, started by {name}", "joined": "joined", "left": "left", "sent": "Message sent."
+    "say": "Message to everyone", "voteStarted": "Vote: {what}, started by {name}", "joined": "joined", "left": "left", "sent": "Message sent."
   },
   "log": {
     "filter": "Filter log lines", "intro": "This is the game server's raw log, newest lines at the bottom. For conversations use the Chat tab.", "types": "Line types", "pause": "Pause", "resume": "Resume", "fullscreen": "Full screen", "exitFullscreen": "Exit full screen",

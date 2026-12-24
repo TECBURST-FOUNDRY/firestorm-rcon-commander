@@ -1,6 +1,7 @@
 {
-  "app": { "name": "Firestorm RCON Commander", "short": "RCON Commander" },
+  "app": { "name": "Firestorm RCON Commander", "short": "FRC" },
   "boot": { "title": "パネルが応答しません", "unreachable": "サーバーに接続できません。ネットワーク接続を確認してください。", "failed": "サーバーが今は応答できませんでした。たいていは一時的なものです。", "auto": "自動的に再試行しています。", "connectionLost": "接続が切れました。ネットワークを確認して、もう一度お試しください。", "loadFailed": "このページを読み込めませんでした。もう一度お試しください。" },
+  "narrow": { "title": "この端末には対応していません", "text": "画面の幅が足りません。FRC には {min} ピクセル以上が必要ですが、この画面は {n} ピクセルです。", "tip": "端末を横向きにするか、画面の拡大表示をオフにするか、PC をお使いください。", "issue": "お困りの場合は GitHub で issue を作成してください:" },
   "common": {
     "newVersion": "Commander の新しいバージョンがあります。", "loadNew": "今すぐ読み込む",
     "more": "その他", "showLess": "閉じる", "showMore": "もっと見る", "yes": "はい", "no": "いいえ",
@@ -141,9 +142,9 @@
   "chat": {
     "idleWarning": "AFK 警告",
     "warned": "への警告: {text}",
-    "sendAs": "送信者", "sendAsHint": "管理者: プレイヤーには管理者のメッセージとして表示されます。サーバー: サーバーからのお知らせとして表示されます。", "asAdmin": "管理者", "asHost": "サーバー", "sayAdmin": "管理者として全員にメッセージ",
+    "sendAs": "送信者", "sendAsHint": "管理者: プレイヤーには管理者のメッセージとして表示されます。サーバー: サーバーからのお知らせとして表示されます。", "asAdmin": "管理者", "asHost": "サーバー",
     "show": "表示", "chatAndEvents": "チャットとイベント", "chatOnly": "チャットのみ", "empty": "まだありません。新しいメッセージはここにライブで表示されます。",
-    "say": "サーバーとして発言", "voteStarted": "投票: {what}（{name}が開始）", "joined": "参加", "left": "退出", "sent": "メッセージを送信しました。"
+    "say": "全員にメッセージ", "voteStarted": "投票: {what}（{name}が開始）", "joined": "参加", "left": "退出", "sent": "メッセージを送信しました。"
   },
   "log": {
     "filter": "ログ行を絞り込み", "intro": "ゲームサーバーの生のログです。新しい行ほど下に表示されます。会話を見るには「チャット」タブを使ってください。", "types": "行の種類", "pause": "一時停止", "resume": "再開", "fullscreen": "全画面", "exitFullscreen": "全画面を終了",

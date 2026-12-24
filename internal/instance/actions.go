@@ -180,9 +180,15 @@ func (i *Instance) Console(ctx context.Context, command string) (string, error) 
 	return formatRows(rows), nil
 }
 
-// Kick kicks a player with a reason (never KickBan).
+// Refused: the game answers a command it did not carry out with a line of text ("Error: Player already admin"). The UI
+// (PlayerDialogs.vue) reads it the same way.
+func Refused(out string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(out)), "error:")
+}
+
+// Kick removes a banned player with a reason (never KickBan). ForceKick, because the game ignores a plain Kick of its admins.
 func (i *Instance) Kick(ctx context.Context, playerID, reason string) (string, error) {
-	return i.Do(ctx, "kick", playerID, reason)
+	return i.Do(ctx, "forcekick", playerID, reason)
 }
 
 // Announce shows a line to everyone on the server as an admin message, without waiting for it: what it announces has
