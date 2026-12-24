@@ -165,7 +165,7 @@ messages) the commander sends one check: the message and the messages around it.
 
 | Sent | How |
 |---|---|
-| The text of the message and of the up to five around it | After the program cut out IP addresses, hardware ids, UUIDs and SteamIDs (the same cutting the moderation log uses), and replaced **names** |
+| The text of the message and of the up to five around it | After the program cut out IP addresses, hardware ids, UUIDs and SteamIDs (the same cutting the moderation log uses: by their usual shape; and besides, whatever their shape, those of the players on the server that have at least eight characters and a digit), and replaced **names** |
 | Who wrote what | Only a number per request (`1`, `2`, ...) and one or two **author keys** per number |
 | Where | A random name per server (`source`) and the channel (`all` or `team`) |
 | How far apart | The distance in seconds to the marked message |

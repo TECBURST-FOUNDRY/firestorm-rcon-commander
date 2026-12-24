@@ -6,8 +6,11 @@ package chatmod
 import (
 	"encoding/json"
 	"math"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/gamelog"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/privacy"
@@ -323,7 +326,7 @@ func build(source string, list []*message, target *message, channel string) buil
 func newMessage(id string, sn Snapshot, p Player, k *privacy.Keyer) *message {
 	m := &message{
 		checkID: id, at: sn.At, name: sn.Name, team: sn.Team,
-		text: privacy.RedactText(cutRunes(sn.Text, maxText)), keys: k.AuthorKeys(p.UUID, p.HWID, p.SteamID),
+		text: privacy.RedactText(cutRunes(cutKnown(sn.Text, sn.Players), maxText)), keys: k.AuthorKeys(p.UUID, p.HWID, p.SteamID),
 		weak:  k.AuthorKey(privacy.KindUUID, p.UUID) == "" && k.AuthorKey(privacy.KindSteam, p.SteamID) == "",
 		visit: sn.PlayerID + "\x00" + sn.Name + "\x00" + strconv.FormatInt(p.Joined.UnixNano(), 10), known: !p.Joined.IsZero(),
 		earlier: p.Earlier,
@@ -333,4 +336,42 @@ func newMessage(id string, sn Snapshot, p Player, k *privacy.Keyer) *message {
 		m.players = append(m.players, append(nameGroup{q.Name}, q.Earlier...))
 	}
 	return m
+}
+
+// minKnown is the length from which a known identifier is looked for in a text.
+const minKnown = 8
+
+// cutKnown replaces the identifiers of the players on the server in a text. The patterns of privacy.RedactText find the
+// usual shapes only, and a hardware id is any text the client sends. It has to be long enough and to hold a digit: else a
+// player could choose an insult as his hardware id, and the insult would vanish from the chat the service sees.
+func cutKnown(text string, players []Player) string {
+	rs := []rune(text)
+	low := foldRunes(rs)
+	for _, p := range players {
+		for _, id := range [...]struct{ kind, value string }{{privacy.KindHWID, p.HWID}, {privacy.KindUUID, p.UUID}, {privacy.KindSteam, p.SteamID}} {
+			v := foldRunes([]rune(strings.TrimSpace(id.value)))
+			if len(v) < minKnown || len(v) > len(low) || !slices.ContainsFunc(v, unicode.IsDigit) {
+				continue
+			}
+			tag := []rune("[" + id.kind + "]")
+			for i := 0; i+len(v) <= len(low); {
+				if !slices.Equal(low[i:i+len(v)], v) {
+					i++
+					continue
+				}
+				rs, low = slices.Replace(rs, i, i+len(v), tag...), slices.Replace(low, i, i+len(v), tag...)
+				i += len(tag)
+			}
+		}
+	}
+	return string(rs)
+}
+
+// foldRunes folds rune by rune, so that a place in the result is the same place in the text.
+func foldRunes(rs []rune) []rune {
+	out := make([]rune, len(rs))
+	for i, r := range rs {
+		out[i] = fold(r)
+	}
+	return out
 }
