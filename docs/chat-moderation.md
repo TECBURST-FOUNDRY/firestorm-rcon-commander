@@ -264,8 +264,10 @@ chat part: the commander holds sending and intake, drops the person from the con
 author keys (and of the keys that stood next to them for the same author, and of every check that was on its way) in the same
 transaction in which the local rows go, and repeats it until the service confirms with `{"deleted": n}`. Checks of that person that
 wait to be sent are dropped. If only a SteamID is given, checks from the time before the SteamID was known are not found at the
-service by it. A deletion the service
-refuses is shown on the settings page. Nothing is queued when no service was ever set up.
+service by it. The same goes for checks from the time when nothing but the hardware id was known: they carry its key only, so
+pick the hardware id in the preview too (it is not picked by itself, because other people may show the same one; checks that
+carry its key go for them as well). A deletion the service refuses is shown on the settings page. Nothing is queued when no
+service was ever set up.
 
 ## Your duties
 
