@@ -7,6 +7,7 @@ import { computed } from 'vue'
 import { FileCog, Fingerprint, MessageSquareWarning, Timer, Gavel, KeyRound, KeySquare, RefreshCw, ScrollText, Server, ShieldAlert, ShieldCheck, UserCheck, Users, UsersRound } from 'lucide-vue-next'
 import { useAuth } from '../stores/auth'
 import { useModerationAccess } from '../stores/chatReview'
+import { RETENTION_PERMS } from './routeGuard'
 
 /** The phone's tab bar holds this many destinations and the Menu tab: more would not fit 375 px with a readable label. */
 export const PHONE_TABS = 3
@@ -41,7 +42,7 @@ export function useNav() {
     { to: '/audit', key: 'nav.audit', icon: ScrollText, match: under('/audit'), show: auth.canAny('audit.view') || auth.canEverywhere('audit.view') },
     { to: '/chat-moderation', key: 'nav.chatModeration', icon: ShieldAlert, match: under('/chat-moderation'), show: auth.canGlobal('settings.manage') },
     // the privacy page: the retention (auth.manage) and removing a person's data (players.erase)
-    { to: '/retention', key: 'nav.retention', icon: Timer, match: under('/retention'), show: auth.canGlobal('auth.manage') || auth.canGlobal('players.erase') },
+    { to: '/retention', key: 'nav.retention', icon: Timer, match: under('/retention'), show: RETENTION_PERMS.some((p) => auth.canGlobal(p)) },
     { to: '/config', key: 'nav.config', icon: FileCog, match: under('/config'), show: auth.canGlobal('auth.manage') },
   ].filter((n) => n.show))
   return { enrol, main, tabs, overflow, account, admin }

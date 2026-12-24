@@ -4,6 +4,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuth, PERM } from './stores/auth'
 import { t } from './i18n'
+import { accessRedirect, RETENTION_PERMS, type RouteMeta } from './lib/routeGuard'
 import { backClosesDialog } from './lib/openDialogs'
 import { isChunkError, recoverInBrowser } from './lib/staleBuild'
 
@@ -32,7 +33,7 @@ export const router = createRouter({
         { path: 'groups', component: () => import('./views/admin/GroupsView.vue'), meta: { title: 'nav.groups', back: '/menu/admin', global: PERM.rbacManage } },
         { path: 'access', component: () => import('./views/admin/AccessView.vue'), meta: { title: 'nav.access', back: '/menu/admin', global: PERM.rbacManage } },
         { path: 'audit', component: () => import('./views/admin/AuditView.vue'), meta: { title: 'nav.audit', back: '/menu/admin', any: PERM.audit } },
-        { path: 'retention', component: () => import('./views/admin/RetentionView.vue'), meta: { title: 'nav.retention', back: '/menu/admin', anyGlobal: [PERM.authManage, PERM.erase] } },
+        { path: 'retention', component: () => import('./views/admin/RetentionView.vue'), meta: { title: 'nav.retention', back: '/menu/admin', anyGlobal: RETENTION_PERMS } },
         { path: 'chat-moderation', component: () => import('./views/admin/ChatModerationView.vue'), meta: { title: 'nav.chatModeration', back: '/menu/admin', global: PERM.settingsManage } },
         { path: 'config', component: () => import('./views/admin/ConfigView.vue'), meta: { title: 'nav.config', back: '/menu/admin', global: PERM.authManage } },
         { path: 'account/security', component: () => import('./views/SecurityView.vue'), meta: { title: 'security.title', back: '/menu' } },
@@ -59,11 +60,7 @@ router.beforeEach(async (to) => {
   if (to.path === '/no-access') return auth.me ? '/' : '/login'
   if ((to.path === '/login' || to.path === '/setup') && auth.me) return '/'
   // what the account may not use is not there (the server refuses it anyway)
-  if (to.meta.global && !auth.canGlobal(to.meta.global as string)) return '/'
-  if (to.meta.anyGlobal && !(to.meta.anyGlobal as string[]).some((p) => auth.canGlobal(p))) return '/'
-  // the chat moderation page: the feature has a page for the account (switched on, or flagged messages wait) and it may review somewhere
-  if (to.meta.chatReview && !(auth.me?.chatModeration && auth.canAny(PERM.chatReview))) return '/'
-  if (to.meta.any && !auth.canAny(to.meta.any as string) && !auth.canEverywhere(to.meta.any as string)) return '/'
+  return accessRedirect(to.meta as RouteMeta, auth)
 })
 router.afterEach((to) => {
   const key = to.meta.title as string | undefined
