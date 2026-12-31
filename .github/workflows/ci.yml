@@ -344,7 +344,15 @@ jobs:
           persist-credentials: false
       - uses: $/.github/actions/setup-go
       - name: The image of this checkout
-        run: docker build -q -t rcon-commander:ci .
+        # GitHub's machines share their addresses, and the registry of the base images refuses one that asked too often
+        # (429). That passes after a moment; any other error fails at once.
+        run: |
+          for wait in 30 90 0; do
+            docker build -q -t rcon-commander:ci . 2>"$RUNNER_TEMP/build.err" && exit 0
+            cat "$RUNNER_TEMP/build.err" >&2
+            grep -qiE '429|too ?many ?requests' "$RUNNER_TEMP/build.err" && (( wait )) || exit 1
+            echo "::notice::the registry refused the download, next try in $wait s"; sleep "$wait"
+          done
       - name: Tools on the runner
         run: kind version && kubectl version --client
       - run: make k8s-test
