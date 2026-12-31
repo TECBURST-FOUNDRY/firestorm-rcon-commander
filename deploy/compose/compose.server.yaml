@@ -46,7 +46,8 @@ services:
       - postgres:/var/lib/postgresql
     networks: [db]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U rcon -d rcon"]
+      # Over TCP: the first start runs a temporary server that listens on the socket only and stops again.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U rcon -d rcon"]
       interval: 5s
       timeout: 5s
       retries: 24
