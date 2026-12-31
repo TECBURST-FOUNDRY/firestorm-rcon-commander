@@ -126,13 +126,9 @@ func (s *Service) expire(userID string) {
 // refuse is clearGroups for a definitive refusal: the identity also stops counting as able to log in
 // until the person logs in again.
 func (s *Service) refuse(userID string, i ident, dropRefresh bool) {
+	i.Refused = true // in memory together with the groups: nobody sees the try without its answer
 	s.clearGroups(userID, i, dropRefresh)
 	s.stored("mark the identity refused", userID, `UPDATE identities SET refused=1 WHERE user_id=?`, userID)
-	s.gmu.Lock()
-	cur := s.idents[userID]
-	cur.Refused = true
-	s.idents[userID] = cur
-	s.gmu.Unlock()
 }
 
 // clearGroups stores an empty group list (and, when the provider no longer

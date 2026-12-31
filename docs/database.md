@@ -212,7 +212,8 @@ counted, with one line in the log when the database works again; the closing of 
 by the next player list instead. A join whose answer was lost is looked for before it is written again. A kick is
 counted for its ban once the history could say when the visit began; the kick itself does not wait. At a shutdown the queue is written for 10 s at most
 and the ban hit counters that wait for 5 s at most. What needs the database: creating or lifting a ban,
-changing roles, users or settings, logging in, and the history (the moderation log lines of a batch the database
+changing roles, users or settings, logging in, queueing or cancelling a restart or update "when empty" and starting
+one that a person queued (it waits until the database answers, so that it cannot run twice), and the history (the moderation log lines of a batch the database
 did not take are lost and logged; the next ones are written when it answers). After a write whose outcome is unknown
 (the connection broke before the answer), the roles and bindings in memory are marked stale: a removal is treated as
 done at once, writes that could grant access wait (503), and the commander reads them again until that works. Audit

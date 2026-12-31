@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/audit"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/bans"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/history"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/rcon/rcontest"
@@ -30,6 +31,8 @@ type env struct {
 	bans *bans.Service
 	hist *history.Recorder
 	st   *store.Store
+	cfg  Config
+	deps Deps
 
 	mu      sync.Mutex
 	players [][]string
@@ -75,11 +78,15 @@ func setup(t *testing.T, mod func(*Config, *Deps)) *env {
 		return nil, ""
 	}
 	cfg := Config{ID: "s1", Name: "S1", Host: "127.0.0.1", RconPort: e.srv.Port(), Password: "pw", Runtime: "none"}
-	deps := Deps{Bans: bs, History: hs, NoJitter: true, PlayerEvery: 40 * time.Millisecond, GameEvery: 40 * time.Millisecond,
+	deps := Deps{Store: st, Audit: audit.New(st), Bans: bs, History: hs, NoJitter: true, PlayerEvery: 40 * time.Millisecond, GameEvery: 40 * time.Millisecond,
 		InfoEvery: 200 * time.Millisecond, ServiceEvery: time.Hour}
 	if mod != nil {
 		mod(&cfg, &deps)
 	}
+	if _, err := st.DB.Exec(`INSERT INTO servers(id,name,host,rcon_port,created_at) VALUES(?,?,?,?,?)`, cfg.ID, cfg.Name, cfg.Host, cfg.RconPort, store.Time(time.Now())); err != nil {
+		t.Fatal(err)
+	}
+	e.cfg, e.deps = cfg, deps
 	in, err := New(cfg, deps)
 	if err != nil {
 		t.Fatal(err)

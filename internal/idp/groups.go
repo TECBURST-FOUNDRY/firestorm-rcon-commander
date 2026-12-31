@@ -85,6 +85,31 @@ func (s *Service) Groups(userID string) []string {
 	return append([]string(nil), i.Groups...)
 }
 
+// unanswered says that the provider can be asked about this identity and has not answered since the start. It is over
+// with an answer (groups or a refusal) and at the latest Grace after the start; it is never so for an account without
+// an identity or an identity without a refresh token.
+func (s *Service) unanswered(userID string) (ident, bool) {
+	s.gmu.RLock()
+	i, ok := s.idents[userID]
+	s.gmu.RUnlock()
+	return i, ok && i.Refreshable && !i.Refused && i.LastOK.Before(s.started) &&
+		s.Now().Before(s.started.Add(Grace)) && s.Usable(i.ProviderID)
+}
+
+// RefreshDue says that a refresh of the user fell due while the commander was not running and was not tried yet: the
+// provider may have closed the account or taken a group away. A decision that can wait waits for the try.
+func (s *Service) RefreshDue(userID string) bool {
+	i, open := s.unanswered(userID)
+	return open && i.LastTry.Before(s.started) && !s.Now().Before(i.LastOK.Add(RefreshEvery))
+}
+
+// GroupsUnread says that the groups of a user ran out and the provider has not answered since the start, also not at a
+// try that failed: no groups then means "not known".
+func (s *Service) GroupsUnread(userID string) bool {
+	i, open := s.unanswered(userID)
+	return open && !s.Now().Before(i.ValidUntil)
+}
+
 // Holders returns the users that hold a group subject now.
 func (s *Service) Holders(subject string) []string {
 	s.gmu.RLock()
