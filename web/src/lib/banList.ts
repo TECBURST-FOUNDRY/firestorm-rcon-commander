@@ -2,11 +2,13 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 // The rules of the ban table: what a ban's state is, how its columns sort, which bans can be lifted.
+import type { LocationQuery } from 'vue-router'
 import type { Ban } from '../api'
 import { targetsOf } from './bulk'
 import type { Sort, SortDir } from './dataTable'
 import { maskText } from './masker'
 import type { Entry } from './tableState'
+import { one } from './urlState'
 
 export type BanStatus = 'active' | 'lifted' | 'expired'
 export const banStatus = (b: Pick<Ban, 'active' | 'liftedAt'>): BanStatus => (b.active ? 'active' : b.liftedAt ? 'lifted' : 'expired')
@@ -24,6 +26,10 @@ export const BAN_SORTS = ['name', 'reason', 'scope', 'status', 'until', 'created
 export type BanSort = (typeof BAN_SORTS)[number]
 /** Search and filters as the phone's layout has them. */
 export interface BanStart { q: string; filter: BanFilterKey; server: string }
+/** The two layouts hand it to each other (lib/crossing.ts): from the address of the table, `text` being what its search field holds, ... */
+export const banStart = (query: LocationQuery, text?: string): BanStart => ({ q: text ?? one(query.q), filter: parseBanFilter(one(query.state)), server: one(query.server) })
+/** ... and into it. The search is not in it: it may not stand in the address (useSearchText). */
+export const banPatch = (s: BanStart) => ({ state: s.filter === 'active' ? undefined : s.filter, server: s.server || undefined })
 /** The order the server sends its pages in. */
 export const BAN_ORDER: Sort<BanSort> = { key: 'created', dir: 'desc' }
 export const banDir = (k: BanSort): SortDir => (k === 'created' || k === 'hits' ? 'desc' : 'asc')

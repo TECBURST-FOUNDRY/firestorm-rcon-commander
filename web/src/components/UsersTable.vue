@@ -49,7 +49,7 @@ const menu = (u: AdminUser): MenuItem[] => [
 </script>
 
 <template>
-  <ListTable id="users" ref="list" v-model:q="q" :label="t('users.title')" :search-label="t('users.search')" :entries="entries" :known="known" :name-of="(u: AdminUser) => u.displayName" :columns="columns" :sort="sort" :menu="menu" :empty="t('users.empty')" :error="error" scope="@users" :form="KEY_FORMS.user" :write="write"
+  <ListTable id="users" ref="list" v-model:q="q" :label="t('users.title')" :search-label="t('users.search')" :entries="entries" :known="known" :name-of="(u: AdminUser) => u.displayName" :columns="columns" :sort="sort" :menu="menu" :empty="t('users.empty')" :error="error" :stale="!!error" scope="@users" :form="KEY_FORMS.user" :write="write"
     @search="onInput" @sort="(k) => { if (k !== 'access' && k !== 'twofactor') setSort(k) }" @retry="emit('retry')">
     <template #cell="{ row: u, col }">
       <RouterLink v-if="col === 'name'" :to="page(u)" tabindex="-1" class="inline-block max-w-[260px] truncate align-middle font-semibold text-text no-underline hover:underline" @click.stop>{{ u.displayName }}</RouterLink>

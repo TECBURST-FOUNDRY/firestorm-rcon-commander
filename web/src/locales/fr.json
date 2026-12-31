@@ -76,12 +76,13 @@
     "restartLong": "Redémarrage en attente : il s'exécute dès que le serveur est vide.", "updateLong": "Mise à jour en attente : elle s'exécute dès que le serveur est vide."
   },
   "service": {
+    "stopUnknown": "Le nombre de joueurs connectés est inconnu : le Commander n'a pas de connexion au serveur ou vient seulement de l'établir. Tous ceux qui y sont seront déconnectés.", "stopUnknownN": "Serveurs en marche dont le nombre de joueurs est inconnu : {n}. Là aussi, tout le monde sera déconnecté.",
     "updateNeedsCommand": "Nécessite une commande de mise à jour. Ajoutez-en une sous Réglages, Avancé.",
     "title": "Service", "active": "En marche", "inactive": "Arrêté", "failed": "En échec", "activating": "Démarrage", "unknown": "Inconnu",
     "updating": "Mise à jour",
     "start": "Démarrer", "stop": "Arrêter", "restart": "Redémarrer", "cancel": "Annuler",
     "stopTitle": "Arrêter ce serveur ?", "stopBody": "{n} joueurs sont connectés. Ils seront déconnectés.",
-    "restartTitle": "Redémarrer ce serveur ?", "restartBody": "{n} joueurs sont connectés. Ils seront déconnectés.",
+    "restartTitle": "Redémarrer ce serveur ?",
     "whenEmpty": "Quand le serveur est vide", "whenEmptyHint": "Attend le départ du dernier joueur, puis s'exécute tout seul.",
     "restartEmpty": "Redémarrer quand vide", "updateEmpty": "Mettre à jour quand vide",
     "noRuntimeTitle": "Pas de contrôle du service pour ce serveur",
@@ -92,6 +93,10 @@
   },
   "runtime": { "noneShort": "Aucun (RCON seulement)", "none": "Aucun (uniquement télécommande par RCON)", "systemd": "Service Linux (systemd)" },
   "fleet": {
+    "joined": "Des joueurs sont arrivés depuis la question. Rien n'a été envoyé.",
+    "counted": "Au moment de la question, le nombre de joueurs était inconnu. Il est maintenant de {n}. Rien n'a été envoyé.",
+    "lost": "Au moment de la question, personne n'était sur le serveur. Le nombre de joueurs est maintenant inconnu, car la connexion au serveur a été interrompue. Rien n'a été envoyé.",
+    "open": "Ouvrir le serveur", "colFill": "Rempli", "colHost": "Adresse", "cancelQueued": "Annuler l'action en attente", "changed": "L'état du serveur a changé entre-temps. Rien n'a été envoyé.",
     "add": "Ajouter un serveur", "addIntro": "Connectez votre serveur de jeu. Le Commander le pilote via RCON, la télécommande du serveur de jeu. Il vous faut l'adresse du PC, le port RCON et le mot de passe RCON.", "addSubmit": "Ajouter le serveur",
     "added": "{name} ajouté.", "totals": "Totaux du parc", "statServers": "Serveurs en ligne", "statPlayers": "Joueurs en ligne",
     "statOutdated": "Obsolètes", "search": "Chercher un serveur", "sort": "Trier par", "sortName": "Nom",

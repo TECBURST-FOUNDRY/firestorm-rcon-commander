@@ -3,18 +3,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BanDetails from '../components/BanDetails.vue'
 import BansTable from '../components/BansTable.vue'
 import FilterSheet from '../components/FilterSheet.vue'
 import PageHeader from '../components/PageHeader.vue'
 import SearchField from '../components/SearchField.vue'
-import { banStatus as status, parseBanFilter, type BanStart } from '../lib/banList'
+import { banStart, banStatus as status, type BanStart } from '../lib/banList'
 import { useCrossing } from '../lib/crossing'
 import { fillScreen, useBareMain } from '../lib/page'
 import { useWide } from '../lib/useMedia'
-import { one } from '../lib/urlState'
 import { usePicked } from '../lib/usePicked'
 import { ChevronRight, Gavel, Plus, Undo2, UserSearch } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
@@ -70,7 +69,7 @@ const blocked = computed(() => prefs.privacy && containsSensitive(q.value))
 const ACTIVE = { active: 'true', inactive: 'false', all: 'all' } as const
 const args = (f: keyof typeof ACTIVE) => ({ q: q.value.trim() || undefined, active: ACTIVE[f], serverId: scopeSel.value || undefined })
 async function load() {
-  if (wide.value) return // the table of the desktop loads for itself (BansTable.vue)
+  if (gone || wide.value) return // the table of the desktop loads for itself (BansTable.vue)
   if (blocked.value || view.value !== 'bans') return // "Find player" shares the page and the ?page= of the URL
   const mine = ++run
   error.value = ''; loading.value = true
@@ -86,11 +85,16 @@ async function load() {
     if (back) void setPage(back, true)
   } catch (e) { if (mine === run) { error.value = errorMessage(e); bans.value ??= [] } } finally { if (mine === run) loading.value = false }
 }
+// an action may end after the page was left or its layout changed
+let gone = false
+onBeforeUnmount(() => { gone = true; run++ })
+const reload = () => (table.value ?? { load }).load()
 const { start, quiet } = useCrossing<BanStart>(wide, {
   give: () => ({ q: q.value, filter: filter.value, server: scopeSel.value }),
   take: () => {
     if (view.value !== 'bans') return
-    q.value = table.value?.text() ?? one(route.query.q); filter.value = parseBanFilter(one(route.query.state)); scopeSel.value = one(route.query.server)
+    const s = banStart(route.query, table.value?.text())
+    q.value = s.q; filter.value = s.filter; scopeSel.value = s.server
     void load()
   },
 })
@@ -143,7 +147,7 @@ async function submit() {
   if (e.length) { await Promise.resolve(); summary.value?.focus(); return }
   const body: BanInput = { name: f.name.trim() || undefined, reason: gameReason(f.reason, t), ip: f.ip.trim() || undefined, hwid: f.hwid.trim() || undefined, steamId: f.steamId.trim() || undefined, uuid: f.uuid.trim() || undefined, matchIp: f.matchIp, ...br.fields(f, f.serverId), durationMinutes: f.duration || undefined, announce: (auth.canAny('chat.send') && f.announce) || undefined }
   busy.value = true
-  try { await api.createBan(body); adding.value = false; toasts.ok(t('bans.added')); await (table.value ?? { load }).load() } catch (ex) { addErrors.value = [{ id: 'b-reason', msg: errorMessage(ex) }]; await Promise.resolve(); summary.value?.focus() } finally { busy.value = false }
+  try { await api.createBan(body); adding.value = false; toasts.ok(t('bans.added')); await reload() } catch (ex) { addErrors.value = [{ id: 'b-reason', msg: errorMessage(ex) }]; await Promise.resolve(); summary.value?.focus() } finally { busy.value = false }
 }
 const FILTERS = ['active', 'inactive', 'all'] as const
 </script>
@@ -161,7 +165,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
     </div>
     <div v-if="view === 'find'" :class="wide ? 'mx-auto max-w-[1500px] px-6 pb-10 pt-4' : ''"><PlayerSearch /></div>
     <template v-else>
-    <BansTable v-if="wide" ref="table" :scope-of="scope" :start="start" />
+    <BansTable v-if="wide" ref="table" :scope-of="scope" :start="start" :reload="reload" />
     <template v-else>
     <div class="sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 -mx-3 bg-bg/95 px-3 pb-2 pt-1 backdrop-blur">
       <div class="flex items-center gap-2">

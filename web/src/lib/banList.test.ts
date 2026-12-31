@@ -2,9 +2,13 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 import { describe, expect, it } from 'vitest'
+import { effectScope, nextTick, ref, watch } from 'vue'
+import type { LocationQuery } from 'vue-router'
 import type { Ban } from '../api'
-import { BAN_ORDER, banStatus, banValue, liftable, liftTargets, onlyThisPage, parseBanFilter, type BanSort } from './banList'
+import { BAN_ORDER, banPatch, banStart, banStatus, banValue, liftable, liftTargets, onlyThisPage, parseBanFilter, type BanSort, type BanStart } from './banList'
+import { useCrossing } from './crossing'
 import { sortRows } from './dataTable'
+import { patched } from './urlState'
 
 const ban = (id: number, o: Partial<Ban> = {}): Ban => ({ id, name: `P${id}`, reason: 'Spam', active: true, canLift: true, liftedAt: null, expiresAt: null, createdAt: '2026-01-01T00:00:00Z', createdBy: 'admin', hits: 0, ...o }) as Ban
 const order = (list: Ban[], k: BanSort, dir: 'asc' | 'desc' = 'asc') => sortRows(list, (b) => banValue(b, k, ''), dir, (b) => String(b.id)).map((b) => b.id)
@@ -44,6 +48,21 @@ describe('the ban table', () => {
     expect(onlyThisPage({ key: 'created', dir: 'asc' }, BAN_ORDER, 50, 120)).toBe(true)
     expect(onlyThisPage(byName, BAN_ORDER, 26, 26)).toBe(false)
     expect(onlyThisPage(BAN_ORDER, BAN_ORDER, 50, 120)).toBe(false)
+  })
+  it('hands search and filters from one layout to the other and back', async () => {
+    const wide = ref(true)
+    let address: LocationQuery = { state: 'inactive', server: 'eu-1', page: '2' }
+    const phone = ref<BanStart>({ q: '', filter: 'active', server: '' })
+    const c = effectScope().run(() => useCrossing(wide, { take: () => { phone.value = banStart(address, 'Nova12') }, give: () => phone.value }))!
+    wide.value = false; await nextTick(); await nextTick()
+    expect(phone.value).toEqual({ q: 'Nova12', filter: 'inactive', server: 'eu-1' })
+    phone.value = { q: 'Dave', filter: 'active', server: '*' }
+    let got: BanStart | undefined
+    watch(wide, () => { got = c.start.value }, { flush: 'post' })
+    wide.value = true; await nextTick(); await nextTick()
+    address = patched(address, banPatch(got!)) as LocationQuery
+    expect(got!.q).toBe('Dave')
+    expect(address).toEqual({ server: '*', page: '2' })
   })
   it('takes only known filters from an address', () => expect(['all', 'inactive', 'x', ''].map(parseBanFilter)).toEqual(['all', 'inactive', 'active', 'active']))
 })

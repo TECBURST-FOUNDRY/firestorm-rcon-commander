@@ -133,6 +133,8 @@ export function usePagedList<T, A extends object, X = unknown>(o: { args: () => 
   onScopeDispose(() => { gone = true; run++ })
   return {
     rows, total, error, busy, load,
+    /** The rows are not what is asked for: others are on their way, that failed, or it may not be asked at all. */
+    stale: computed(() => busy.value || !!error.value || o.args() === null),
     /** for the pager: it tells which rows are shown */
     paging: computed(() => ({ ...loaded.value, total: total.value })),
     // the same page again: it failed

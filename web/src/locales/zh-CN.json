@@ -76,12 +76,13 @@
     "restartLong": "已排队重启：服务器无人时立即执行。", "updateLong": "已排队更新：服务器无人时立即执行。"
   },
   "service": {
+    "stopUnknown": "在线玩家人数未知：Commander 未连接到该服务器，或刚刚连接上。服务器上的所有人都会断开连接。", "stopUnknownN": "玩家人数未知的运行中服务器：{n}。这些服务器上的所有人也会断开连接。",
     "updateNeedsCommand": "需要更新命令。请在“设置”的“高级”中添加。",
     "title": "服务", "active": "运行中", "inactive": "已停止", "failed": "失败", "activating": "启动中", "unknown": "未知",
     "updating": "更新中",
     "start": "启动", "stop": "停止", "restart": "重启", "cancel": "取消",
     "stopTitle": "停止此服务器？", "stopBody": "当前有 {n} 名玩家在线，他们将被断开连接。",
-    "restartTitle": "重启此服务器？", "restartBody": "当前有 {n} 名玩家在线，他们将被断开连接。",
+    "restartTitle": "重启此服务器？",
     "whenEmpty": "服务器无人时", "whenEmptyHint": "等最后一名玩家离开后自动执行。",
     "restartEmpty": "无人时重启", "updateEmpty": "无人时更新",
     "noRuntimeTitle": "此服务器无法控制服务",
@@ -92,6 +93,10 @@
   },
   "runtime": { "noneShort": "无（仅 RCON）", "none": "无（仅通过 RCON 远程控制）", "systemd": "Linux 服务（systemd）" },
   "fleet": {
+    "joined": "确认之后有玩家加入，未发送任何内容。",
+    "counted": "确认时玩家人数未知，现在为 {n} 人。未发送任何内容。",
+    "lost": "确认时服务器上没有玩家。由于与服务器的连接曾中断，现在玩家人数未知。未发送任何内容。",
+    "open": "打开服务器", "colFill": "占用", "colHost": "地址", "cancelQueued": "取消排队的操作", "changed": "服务器状态已发生变化，未发送任何内容。",
     "add": "添加服务器", "addIntro": "连接你的游戏服务器。Commander 通过 RCON（游戏服务器的远程控制）来控制它。你需要电脑的地址、RCON 端口和 RCON 密码。", "addSubmit": "添加服务器",
     "added": "已添加 {name}。", "totals": "服务器总览", "statServers": "在线服务器", "statPlayers": "在线玩家",
     "statOutdated": "需更新", "search": "搜索服务器", "sort": "排序", "sortName": "名称",

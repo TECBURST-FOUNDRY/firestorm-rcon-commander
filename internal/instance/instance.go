@@ -1262,6 +1262,7 @@ func (i *Instance) summaryLocked() Summary {
 		ID: i.cfg.ID, Name: i.cfg.Name, State: string(i.state), Host: i.cfg.Host, RconPort: i.cfg.RconPort,
 		GamePort: i.cfg.GamePort, Players: len(i.players), Service: i.service, Runtime: i.cfg.Runtime,
 		Tags: i.cfg.Tags, TagsManaged: i.cfg.TagsManaged, VersionName: i.banner.VersionName,
+		PlayersKnown: i.state == rcon.StateOnline && i.players != nil, UpdateCommandSet: i.cfg.UpdateCommand != "",
 	}
 	if i.pending != nil {
 		s.Pending = &i.pending.PendingAction

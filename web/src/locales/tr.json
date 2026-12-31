@@ -76,12 +76,13 @@
     "restartLong": "Yeniden başlatma sırada: sunucu boşalır boşalmaz çalışır.", "updateLong": "Güncelleme sırada: sunucu boşalır boşalmaz çalışır."
   },
   "service": {
+    "stopUnknown": "Kaç oyuncunun bağlı olduğu bilinmiyor: Commander'ın sunucuyla bağlantısı yok veya bağlantı yeni kuruldu. Sunucudaki herkesin bağlantısı kesilecek.", "stopUnknownN": "Oyuncu sayısı bilinmeyen çalışan sunucular: {n}. Oradaki herkesin de bağlantısı kesilecek.",
     "updateNeedsCommand": "Güncelleme komutu gerekli. Ayarlar, Gelişmiş bölümünden ekleyin.",
     "title": "Servis", "active": "Çalışıyor", "inactive": "Durduruldu", "failed": "Başarısız", "activating": "Başlatılıyor", "unknown": "Bilinmiyor",
     "updating": "Güncelleniyor",
     "start": "Başlat", "stop": "Durdur", "restart": "Yeniden başlat", "cancel": "İptal",
     "stopTitle": "Bu sunucu durdurulsun mu?", "stopBody": "{n} oyuncu bağlı. Bağlantıları kesilecek.",
-    "restartTitle": "Bu sunucu yeniden başlatılsın mı?", "restartBody": "{n} oyuncu bağlı. Bağlantıları kesilecek.",
+    "restartTitle": "Bu sunucu yeniden başlatılsın mı?",
     "whenEmpty": "Sunucu boşaldığında", "whenEmptyHint": "Son oyuncu çıkana kadar bekler, sonra kendiliğinden çalışır.",
     "restartEmpty": "Boşalınca yeniden başlat", "updateEmpty": "Boşalınca güncelle",
     "noRuntimeTitle": "Bu sunucu için servis denetimi yok",
@@ -92,6 +93,10 @@
   },
   "runtime": { "noneShort": "Yok (yalnızca RCON)", "none": "Yok (yalnızca RCON ile uzaktan kontrol)", "systemd": "Linux hizmeti (systemd)" },
   "fleet": {
+    "joined": "Sorudan sonra oyuncular katıldı. Hiçbir şey gönderilmedi.",
+    "counted": "Soru sorulduğunda oyuncu sayısı bilinmiyordu. Şimdi {n}. Hiçbir şey gönderilmedi.",
+    "lost": "Soru sorulduğunda sunucuda kimse yoktu. Sunucuyla bağlantı kesildiği için şimdi oyuncu sayısı bilinmiyor. Hiçbir şey gönderilmedi.",
+    "open": "Sunucuyu aç", "colFill": "Doluluk", "colHost": "Adres", "cancelQueued": "Sıradaki işlemi iptal et", "changed": "Sunucunun durumu bu arada değişti. Hiçbir şey gönderilmedi.",
     "add": "Sunucu ekle", "addIntro": "Oyun sunucunuzu bağlayın. Commander onu, oyun sunucusunun uzaktan kumandası olan RCON ile yönetir. Bilgisayarın adresi, RCON portu ve RCON şifresi gerekir.", "addSubmit": "Sunucu ekle",
     "added": "{name} eklendi.", "totals": "Sunucu toplamları", "statServers": "Çevrimiçi sunucu", "statPlayers": "Çevrimiçi oyuncu",
     "statOutdated": "Güncel değil", "search": "Sunucu ara", "sort": "Sırala", "sortName": "Ad",

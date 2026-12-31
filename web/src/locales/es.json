@@ -76,12 +76,13 @@
     "restartLong": "Reinicio en cola: se ejecuta en cuanto el servidor esté vacío.", "updateLong": "Actualización en cola: se ejecuta en cuanto el servidor esté vacío."
   },
   "service": {
+    "stopUnknown": "No se sabe cuántos jugadores hay conectados: el Commander no tiene conexión con el servidor o acaba de establecerla. Todos los que estén en él serán desconectados.", "stopUnknownN": "Servidores en marcha cuyo número de jugadores no se conoce: {n}. También allí se desconectará a todos.",
     "updateNeedsCommand": "Necesita un comando de actualización. Añade uno en Ajustes, Avanzado.",
     "title": "Servicio", "active": "En marcha", "inactive": "Detenido", "failed": "Con fallo", "activating": "Arrancando", "unknown": "Desconocido",
     "updating": "Actualizando",
     "start": "Iniciar", "stop": "Detener", "restart": "Reiniciar", "cancel": "Cancelar",
     "stopTitle": "¿Detener este servidor?", "stopBody": "Hay {n} jugadores conectados. Se les desconectará.",
-    "restartTitle": "¿Reiniciar este servidor?", "restartBody": "Hay {n} jugadores conectados. Se les desconectará.",
+    "restartTitle": "¿Reiniciar este servidor?",
     "whenEmpty": "Cuando el servidor está vacío", "whenEmptyHint": "Espera a que salga el último jugador y se ejecuta solo.",
     "restartEmpty": "Reiniciar al quedar vacío", "updateEmpty": "Actualizar al quedar vacío",
     "noRuntimeTitle": "Este servidor no tiene control de servicio",
@@ -92,6 +93,10 @@
   },
   "runtime": { "noneShort": "Ninguno (solo RCON)", "none": "Ninguno (solo control remoto por RCON)", "systemd": "Servicio de Linux (systemd)" },
   "fleet": {
+    "joined": "Han entrado jugadores desde la pregunta. No se envió nada.",
+    "counted": "Al hacer la pregunta no se sabía el número de jugadores. Ahora es {n}. No se envió nada.",
+    "lost": "Al hacer la pregunta no había nadie en el servidor. Ahora no se sabe el número de jugadores, porque se interrumpió la conexión con el servidor. No se envió nada.",
+    "open": "Abrir servidor", "colFill": "Lleno", "colHost": "Dirección", "cancelQueued": "Cancelar la acción en cola", "changed": "El estado del servidor ha cambiado mientras tanto. No se envió nada.",
     "add": "Añadir servidor", "addIntro": "Conecta tu servidor de juego. El Commander lo controla mediante RCON, el control remoto del servidor de juego. Necesitas la dirección del PC, el puerto RCON y la contraseña RCON.", "addSubmit": "Añadir servidor",
     "added": "{name} añadido.", "totals": "Totales de la flota", "statServers": "Servidores en línea", "statPlayers": "Jugadores en línea",
     "statOutdated": "Desactualizados", "search": "Buscar servidores", "sort": "Ordenar por", "sortName": "Nombre",

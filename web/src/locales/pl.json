@@ -76,12 +76,13 @@
     "restartLong": "Restart w kolejce: uruchomi się, gdy tylko serwer będzie pusty.", "updateLong": "Aktualizacja w kolejce: uruchomi się, gdy tylko serwer będzie pusty."
   },
   "service": {
+    "stopUnknown": "Nie wiadomo, ilu graczy jest połączonych: Commander nie ma połączenia z serwerem albo dopiero je uzyskał. Wszyscy, którzy na nim są, zostaną rozłączeni.", "stopUnknownN": "Działające serwery, na których liczba graczy nie jest znana: {n}. Tam też wszyscy zostaną rozłączeni.",
     "updateNeedsCommand": "Wymagane polecenie aktualizacji. Dodaj je w Ustawieniach, sekcja Zaawansowane.",
     "title": "Usługa", "active": "Działa", "inactive": "Zatrzymana", "failed": "Błąd", "activating": "Uruchamianie", "unknown": "Nieznany",
     "updating": "Aktualizacja",
     "start": "Uruchom", "stop": "Zatrzymaj", "restart": "Restartuj", "cancel": "Anuluj",
     "stopTitle": "Zatrzymać ten serwer?", "stopBody": "Liczba połączonych graczy: {n}. Zostaną rozłączeni.",
-    "restartTitle": "Zrestartować ten serwer?", "restartBody": "Liczba połączonych graczy: {n}. Zostaną rozłączeni.",
+    "restartTitle": "Zrestartować ten serwer?",
     "whenEmpty": "Gdy serwer będzie pusty", "whenEmptyHint": "Czeka, aż ostatni gracz wyjdzie, po czym uruchamia się samo.",
     "restartEmpty": "Restart, gdy pusty", "updateEmpty": "Aktualizacja, gdy pusty",
     "noRuntimeTitle": "Brak sterowania usługą tego serwera",
@@ -92,6 +93,10 @@
   },
   "runtime": { "noneShort": "Brak (tylko RCON)", "none": "Brak (tylko zdalne sterowanie przez RCON)", "systemd": "Usługa Linuksa (systemd)" },
   "fleet": {
+    "joined": "Od czasu pytania dołączyli gracze. Nic nie wysłano.",
+    "counted": "W chwili pytania liczba graczy nie była znana. Teraz wynosi {n}. Nic nie wysłano.",
+    "lost": "W chwili pytania na serwerze nikogo nie było. Teraz liczba graczy nie jest znana, bo połączenie z serwerem zostało przerwane. Nic nie wysłano.",
+    "open": "Otwórz serwer", "colFill": "Zajęte", "colHost": "Adres", "cancelQueued": "Anuluj zaplanowaną czynność", "changed": "Stan serwera zmienił się w międzyczasie. Nic nie wysłano.",
     "add": "Dodaj serwer", "addIntro": "Połącz swój serwer gry. Commander steruje nim przez RCON, czyli zdalne sterowanie serwerem gry. Potrzebujesz adresu komputera, portu RCON i hasła RCON.", "addSubmit": "Dodaj serwer",
     "added": "Dodano {name}.", "totals": "Podsumowanie serwerów", "statServers": "Serwery online", "statPlayers": "Gracze online",
     "statOutdated": "Nieaktualne", "search": "Szukaj serwerów", "sort": "Sortuj wg", "sortName": "Nazwa",

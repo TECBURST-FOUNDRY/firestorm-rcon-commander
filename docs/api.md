@@ -75,6 +75,7 @@ interface ServerSummary {
   gamePort: number | null
   map: string
   players: number
+  playersKnown: boolean   // false: no player list since the server came online, or it is not online; players is 0 then and says nothing
   maxPlayers: number
   bots: number
   build: number | null    // from the RCON banner
@@ -84,6 +85,8 @@ interface ServerSummary {
   runtime: RuntimeKind
   pending: PendingAction | null
   tags: string[]
+  tagsManaged: boolean    // the config file owns the tags (read-only in the UI)
+  updateCommandSet: boolean // there is an update command (also in the config of the detail; not the command itself)
 }
 
 interface PendingAction { kind: 'restart' | 'update'; when: 'empty'; since: string }

@@ -76,12 +76,13 @@
     "restartLong": "Neustart geplant: läuft, sobald der Server leer ist.", "updateLong": "Update geplant: läuft, sobald der Server leer ist."
   },
   "service": {
+    "stopUnknown": "Wie viele Spieler verbunden sind, ist nicht bekannt: Der Commander hat keine Verbindung zum Server oder erst seit einem Moment. Alle, die darauf sind, werden getrennt.", "stopUnknownN": "Laufende Server, deren Spielerzahl nicht bekannt ist: {n}. Auch dort werden alle getrennt.",
     "updateNeedsCommand": "Braucht einen Update-Befehl. Trage unter Einstellungen, Erweitert einen ein.",
     "title": "Dienst", "active": "Läuft", "inactive": "Gestoppt", "failed": "Fehlgeschlagen", "activating": "Startet", "unknown": "Unbekannt",
     "updating": "Wird aktualisiert",
     "start": "Starten", "stop": "Stoppen", "restart": "Neustarten", "cancel": "Abbrechen",
     "stopTitle": "Diesen Server stoppen?", "stopBody": "{n} Spieler sind verbunden. Sie werden getrennt.",
-    "restartTitle": "Diesen Server neustarten?", "restartBody": "{n} Spieler sind verbunden. Sie werden getrennt.",
+    "restartTitle": "Diesen Server neustarten?",
     "whenEmpty": "Wenn der Server leer ist", "whenEmptyHint": "Wartet, bis der letzte Spieler gegangen ist, und läuft dann von selbst.",
     "restartEmpty": "Neustart, wenn leer", "updateEmpty": "Update, wenn leer",
     "noRuntimeTitle": "Keine Dienststeuerung für diesen Server",
@@ -92,6 +93,10 @@
   },
   "runtime": { "noneShort": "Keine (nur RCON)", "none": "Keine (nur Fernsteuerung per RCON)", "systemd": "Linux-Dienst (systemd)" },
   "fleet": {
+    "joined": "Seit der Frage sind Spieler beigetreten. Es wurde nichts gesendet.",
+    "counted": "Bei der Frage war die Spielerzahl nicht bekannt, jetzt sind {n} verbunden. Es wurde nichts gesendet.",
+    "lost": "Bei der Frage war niemand auf dem Server. Jetzt ist die Spielerzahl nicht bekannt, weil die Verbindung zum Server unterbrochen war. Es wurde nichts gesendet.",
+    "open": "Server öffnen", "colFill": "Belegt", "colHost": "Adresse", "cancelQueued": "Geplante Aktion abbrechen", "changed": "Der Zustand des Servers hat sich inzwischen geändert. Es wurde nichts gesendet.",
     "add": "Server hinzufügen", "addIntro": "Verbinde deinen Spielserver. Der Commander steuert ihn über RCON, die Fernsteuerung des Spielservers. Du brauchst die Adresse des PCs, den RCON-Port und das RCON-Passwort.", "addSubmit": "Server hinzufügen",
     "added": "{name} hinzugefügt.", "totals": "Gesamtübersicht", "statServers": "Server online", "statPlayers": "Spieler online",
     "statOutdated": "Veraltet", "search": "Server suchen", "sort": "Sortieren nach", "sortName": "Name",

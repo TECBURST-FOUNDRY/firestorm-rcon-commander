@@ -313,9 +313,8 @@ serve both; `useWide()` picks the branch where the structure differs.
 #### Desktop
 
 From 1024 px. Classes in `web/src/style.css` ("Desktop building blocks"), in
-px, because the root size is 15 px. Players, bans, users, the audit log and the
-history of a server are tables here; the list of servers still has the older
-layout inside the new shell.
+px, because the root size is 15 px. Servers, players, bans, users, the audit log
+and the history of a server are tables here.
 
 - **Shell** (`AppSidebar.vue`): no bar across the top. The sidebar is a 56 px
   icon rail below 1280 px and 224 px wide above, where Ctrl+B collapses it
@@ -347,10 +346,11 @@ layout inside the new shell.
   history): the API sends them from new to old and cannot sort. The audit log
   and the history therefore have no sortable heads and say "Newest first". The
   heads of the bans sort the page that is shown, and a line says so as soon as
-  there are more pages. "Select all" is the page. Accounts come complete, so
-  there sorting and searching cover all of them. While another page loads, or
-  when it failed, the rows are dimmed and the pager tells the page they are from.
-  In private mode a masked column sorts by the masked text.
+  there are more pages. "Select all" is the page. Accounts and servers come
+  complete, so there sorting, searching and "select all" cover all of them. While
+  another page loads, when it failed, or when the search may not be sent, the
+  rows are dimmed and the pager tells the page they are from. In private mode a
+  masked column sorts by the masked text.
 - **Crossing 1024 px** (`lib/crossing.ts`): the phone's list and the table hand
   search, filters and page to each other.
 - **Details** (`DetailPane.vue`): beside the table, not modal, 360 to 480 px.
@@ -384,8 +384,22 @@ layout inside the new shell.
   how far it came; closing it again does not wait for the request on its way, and
   a message tells the end, as when the page goes. A held Enter or a
   double click never confirms or stops one. Making admins is never offered for
-  several. Bans can be lifted together; the bar says how many of the selected
-  ones are left out because they are not active or the right is missing.
+  several. Bans can be lifted together. Servers (`lib/serverActions.ts`, the
+  rules of the server's own page) can be started, stopped, restarted and queued
+  together. The question says how many of the selected ones are left out because
+  the action does not apply, the right is missing or an update has no command;
+  restarting several never starts one that is stopped. Stopping and restarting always asks, for one server
+  too, with the number of players who are on at that moment. Without its RCON
+  connection, and until the first player list after it, the API sends 0 players
+  for a server that may well be full, and `playersKnown: false`: the question
+  calls that number unknown (`crowdLines`), and where players are shown stands a
+  dash. Right before each request the list of servers is read from the API (a
+  hidden tab has no stream; the detail would be an entry in the audit log), and
+  the server is left out by name when its state has changed, when it was confirmed
+  as empty and is not or may not be any more, when its number was unknown and is
+  not 0 now, or when an update has no command. A run stopped while that answer is
+  on its way sends nothing more. The server's own page sends through the same
+  function (`lib/serverRun.ts`).
 - **Keys** (`lib/shortcuts.ts`): Ctrl/Cmd+K opens the palette
   (`CommandPalette.vue`), `?` the list of all keys. A page adds its commands
   with `useCommands`, and the palette lists them by itself. Keys do nothing
