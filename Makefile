@@ -117,6 +117,8 @@ KUBERNETES_VERSION ?= 1.37.0
 KUBECONFORM = $(shell command -v kubeconform || echo go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0) -strict -summary -kubernetes-version $(KUBERNETES_VERSION)
 deploy-check:
 	hadolint Dockerfile
+	@bad="$$(grep -rn 'pg_isready' deploy scripts/stacktest/k8s | grep -vE 'pg_isready,? -h,? 127\.0\.0\.1' || true)"; \
+	if [ -n "$$bad" ]; then echo "pg_isready without -h also passes for the temporary server of the first start:"; echo "$$bad"; exit 1; fi
 	kubectl kustomize deploy/kubernetes | $(KUBECONFORM) -
 	@set -e; for o in postgres postgres-cnpg; do \
 		echo "overlay $$o"; \
