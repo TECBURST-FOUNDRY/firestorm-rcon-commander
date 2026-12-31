@@ -168,7 +168,7 @@ interface Ban {
   expiresAt: string | null      // null = permanent
   active: boolean               // false when expired or lifted
   liftedAt: string | null
-  hits: number                  // how often someone came back and was kicked: once per visit, not the kick of the ban itself
+  hits: number                  // how often someone came back and was kicked: once per visit, not who was on the server already when the ban began to reach it
   lastHitAt: string | null
 }
 
@@ -747,7 +747,9 @@ The two streams below still work; the UI uses only `/api/events?server=`.
   without `players.view_identifiers` on a row's server only the name matches.
 - `GET /api/history/shared?q=&limit=&offset=` -> `Session[]`: computers (hardware ids) that played under more than one
   name, the one seen last first: the newest session of each name on each server. `limit` and `offset` count computers, and
-  so does `X-Total-Count`. With `q` only the computers of the sessions that `GET /api/history?q=` finds (its newest 1000).
+  so does `X-Total-Count`. With `q` only the computers of the sessions that `GET /api/history?q=` finds (its newest 1000); an
+  `X-Total-Count` above the `limit` then says that other names of the people found may be missing, and the UI says so.
+  Computers are counted by hardware id alone: two that share a SteamID or UUID are two.
   Only sessions on servers with `history.view` count. A computer shows its identifiers only with
   `players.view_identifiers` on every server shown for it. If only some of them allow it, `keys` holds keys that match
   nothing outside this answer: `hwid` is the same in all rows of the computer, the others only say "known".

@@ -29,6 +29,18 @@ describe('groupPeople', () => {
     expect(p[0]!.sessions).toHaveLength(2)
     expect(p[0]!.sessions[0]).toBe(hit)
   })
+  it('keeps two computers of one person apart in the list of computers, by value or by key', () => {
+    const l = [
+      s({ name: 'Joe', hwid: 'H1', steamId: 'S1', uuid: 'U1' }), s({ name: 'Smurf', hwid: 'h1', steamId: 'S1' }),
+      s({ name: 'Laptop', hwid: 'H2', steamId: 'S1', uuid: 'U1' }), s({ name: 'Lap2', hwid: 'H2' }),
+    ]
+    const hidden = l.map((x) => ({ ...x, hwid: '', steamId: '', uuid: '', keys: { hwid: x.hwid.toLowerCase(), steamId: x.steamId, uuid: x.uuid } }))
+    for (const rows of [l, hidden]) {
+      expect(groupPeople(rows)).toHaveLength(1)
+      const pcs = groupPeople(rows, 'computer')
+      expect(pcs.map((p) => [p.name, ...p.aliases].sort())).toEqual([['Joe', 'Smurf'], ['Lap2', 'Laptop']])
+    }
+  })
   it('does not join on IP or on empty identifiers', () => {
     const p = groupPeople([s({ name: 'A', ip: '1.1.1.1' }), s({ name: 'B', ip: '1.1.1.1', joinedAt: '2026-12-02T10:00:00Z' })])
     expect(p).toHaveLength(2)

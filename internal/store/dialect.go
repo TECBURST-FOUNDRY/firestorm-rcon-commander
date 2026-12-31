@@ -29,6 +29,18 @@ func (s *Store) JSONEach(expr string) string {
 	return "json_each(" + expr + ")"
 }
 
+// AmongEach is the condition that expr is one of the values of the JSON array in one "?"; value is what is compared, an
+// expression over the column "value" (`value`, `lower(value)`). Use it instead of IN with JSONEach where expr has to be
+// found through an index: PostgreSQL takes a table function for 1000 rows that match half of the table, and reads the
+// whole table then. An array counts as a few values.
+func (s *Store) AmongEach(expr, value string) string {
+	list := "(SELECT " + value + " FROM " + s.JSONEach("?") + ")"
+	if s.pg != nil {
+		return expr + " = ANY(ARRAY" + list + ")"
+	}
+	return expr + " IN " + list
+}
+
 // queryRower is a database or a transaction.
 type queryRower interface {
 	QueryRow(query string, args ...any) *sql.Row

@@ -88,7 +88,16 @@ func main() {
 	enableLocal := flag.Bool("enable-local-login", false, "switch password login back on in the configured database and exit: the way back in when every provider is down")
 	acceptNewKeys := flag.Bool("accept-new-keys", false, "PostgreSQL only: start with new key files although the database holds values sealed with the old ones (they are lost: second-factor secrets, provider client secrets, identifier keys)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
+	checkHealth := flag.Bool("healthcheck", false, "ask /api/health of the commander on the -listen address and exit: status 0 when it answers 200, else 1; reads the listen address and allowed hosts only, opens no database or data directory (the health check of the container image)")
 	flag.Parse()
+	// before anything that touches the disk: finding the data folder already writes a probe file
+	if *checkHealth && !*showVersion {
+		addr, err := listenAddresses(*listen, *lan)
+		if err != nil {
+			die(err)
+		}
+		os.Exit(runHealthcheck(addr, *hosts, os.Stderr, healthcheckTimeout))
+	}
 	if *data == "" {
 		*data = defaultDataDir()
 	}
@@ -130,15 +139,8 @@ func main() {
 		}
 		return
 	}
-	listenSet := os.Getenv("PANEL_LISTEN") != ""
-	flag.Visit(func(f *flag.Flag) { listenSet = listenSet || f.Name == "listen" })
-	var lanFound []netip.Addr
-	if *lan {
-		if listenSet {
-			die(errors.New("-lan cannot be combined with -listen (or PANEL_LISTEN): -lan chooses the addresses itself"))
-		}
-		lanFound = lanAddrs(systemIfaces())
-		*listen = strings.Join(lanListen(lanFound), ",")
+	if *listen, err = listenAddresses(*listen, *lan); err != nil {
+		die(err)
 	}
 	addrs, err := parseListen(*listen)
 	if err != nil {
@@ -312,6 +314,8 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 		return err
 	}
 	defer st.Close()
+	waitRetention := func() {}
+	defer func() { waitRetention() }() // last before the database closes: the other steps of a stop run meanwhile
 	au, err := setupAuth(st, dataDir, opts.initialPassword, opts.setupCode)
 	if err != nil {
 		return err
@@ -378,10 +382,11 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 		Engine: &config.Engine{DB: st, RBAC: rb, IDP: ip, Auth: au, Fleet: fl, Audit: al, PublicURLFlag: opts.publicURLFlag}}
 	deps := api.Deps{Auth: au, Fleet: fl, Bans: bs, History: hist, Updates: upd, RBAC: rb, Audit: al, Keys: keys, IDP: ip, Config: cfg, Version: version, UI: ui, SourceURL: opts.sourceURL,
 		TrustedProxies: opts.trustedProxies, AllowedHosts: opts.allowedHosts}
-	go hist.RunRetention(ctx, 24*time.Hour, time.Now, func() int { return config.RetentionDays(st) }, func(rows, days int) {
-		al.Add(audit.Entry{Actor: "retention job", Action: audit.IdentifiersPurged,
-			Detail: fmt.Sprintf("%d history row(s) lost their identifiers (older than %d days)", rows, days)})
-	})
+	// ended before the steps above are undone, also when a listener failed. Not with stop(): that gives the signals
+	// back, and a second Ctrl+C would then kill the program in the middle of its stop.
+	cleanUp, endCleanUp := context.WithCancel(ctx)
+	defer endCleanUp()
+	waitRetention = startRetention(cleanUp, st, hist, al)
 	// Shutdown waits for every open request and an event stream (a browser tab) never ends by itself: the streams
 	// are told to end when it begins, so a stop does not wait out the full five seconds. Other requests are left
 	// to finish.
@@ -418,6 +423,45 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 		err = *lost
 	}
 	return err
+}
+
+// listenAddresses is the -listen list of this run; with -lan it is chosen here.
+func listenAddresses(listen string, lan bool) (string, error) {
+	if !lan {
+		return listen, nil
+	}
+	listenSet := os.Getenv("PANEL_LISTEN") != ""
+	flag.Visit(func(f *flag.Flag) { listenSet = listenSet || f.Name == "listen" })
+	if listenSet {
+		return "", errors.New("-lan cannot be combined with -listen (or PANEL_LISTEN): -lan chooses the addresses itself")
+	}
+	return strings.Join(lanListen(lanAddrs(systemIfaces())), ","), nil
+}
+
+// retentionStop is how long after the end of its context the program waits for the clean-up: the batch under way and
+// the audit entry, up to 10 s each on a database that hangs. The rest of a stop takes about as long and runs at the
+// same time, so the 45 s of the deployment files stay enough.
+const retentionStop = 20 * time.Second
+
+// startRetention starts the clean-up of old identifiers. The function it returns waits, once ctx ended, until the
+// clean-up has stopped and what it removed is in the audit log.
+func startRetention(ctx context.Context, st *store.Store, hist *history.Recorder, al *audit.Log) (wait func()) {
+	ended, late := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		hist.RunRetention(ctx, 24*time.Hour, time.Now, func() int { return config.RetentionDays(st) }, func(rows, days int) {
+			al.Add(audit.Entry{Actor: "retention job", Action: audit.IdentifiersPurged,
+				Detail: fmt.Sprintf("%d history row(s) lost their identifiers (older than %d days)", rows, days)})
+		})
+	}()
+	context.AfterFunc(ctx, func() { time.AfterFunc(retentionStop, func() { close(late) }) })
+	return func() {
+		select {
+		case <-ended:
+		case <-late:
+			log.Printf("the database does not answer: the program stops without waiting for the identifier clean-up")
+		}
+	}
 }
 
 // parseListen splits -listen into host:port addresses: spaces are trimmed,

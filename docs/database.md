@@ -91,6 +91,10 @@ CREATE DATABASE rcon OWNER rcon;
    version 12); later migrations carry a text for both databases. A database that is **newer** than the program (its stored
    version is higher than the last migration the program knows) is refused, on both databases, with a sentence that
    names both versions; an older program never writes into it. Start the newer program, or restore a backup.
+   A database that goes away during the migration is tried again for as long as connecting left of the wait for the
+   database; the wait for the lock does not count (the migration is one transaction). Before each new try the
+   commander takes its lock again, and it ends without touching anything if another commander has it by then. Any
+   other error of a migration ends the start at once.
 
 ### The data directory is still needed
 
@@ -166,7 +170,9 @@ players kicked** without the database, and a person who is logged in keeps their
 it: a join is checked against the bans first and written to the history afterwards, through a queue of 4096 events,
 in order with the leaves and with the closing of the sessions of players who are gone. While the database is away the
 writer keeps the event it is at and waits; the queue behind it stays bounded, and what does not fit is dropped and
-counted, with one line in the log when the database works again. At a shutdown the queue is written for 10 s at most
+counted, with one line in the log when the database works again; the closing of absent sessions is asked for again
+by the next player list instead. A join whose answer was lost is looked for before it is written again. A kick is
+counted for its ban once the history could say when the visit began; the kick itself does not wait. At a shutdown the queue is written for 10 s at most
 and the ban hit counters that wait for 5 s at most. What needs the database: creating or lifting a ban,
 changing roles, users or settings, logging in, and the history (the moderation log lines of a batch the database
 did not take are lost and logged; the next ones are written when it answers). After a write whose outcome is unknown
@@ -176,6 +182,9 @@ entries that could not be written are kept (up to 1000) and written when the dat
 logged in full. A row whose data the database refuses for good (SQLSTATE class 22 or 23, on SQLite a constraint) is
 logged and dropped, so it cannot block the ones behind it; any other failure (a full or read-only database, a
 failover, a deadlock) keeps the row.
+
+A stop during the clean-up of old identifiers ends it after the batch it is at and writes its audit entry. The program
+waits for that for 20 s at most, while the other steps of the stop run.
 
 Text from players is cleaned once, where a game log line or the player list is read (NUL removed, invalid UTF-8
 replaced), so the list, the log, the history and the bans see the same name and the same identifiers; bans made
