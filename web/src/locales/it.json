@@ -9,7 +9,7 @@
     "done": "Fatto", "fixErrors": "Correggi prima questi punti:", "skipToContent": "Vai al contenuto",
     "remove": "Rimuovi"
   },
-  "nav": { "primary": "Navigazione principale", "config": "File di configurazione", "retention": "Privacy: conservazione", "providers": "Provider di accesso", "groups": "Gruppi del provider","fleet": "Server", "bans": "Ban", "updates": "Aggiornamenti", "menu": "Menu", "admin": "Amministrazione", "users": "Utenti", "roles": "Ruoli", "access": "Verifica diritti", "audit": "Registro di audit", "account": "Account", "security": "Sicurezza", "tokens": "Token API"},
+  "nav": { "collapse": "Comprimi la barra laterale", "expand": "Espandi la barra laterale", "primary": "Navigazione principale", "config": "File di configurazione", "retention": "Privacy: conservazione", "providers": "Provider di accesso", "groups": "Gruppi del provider","fleet": "Server", "bans": "Ban", "updates": "Aggiornamenti", "menu": "Menu", "admin": "Amministrazione", "users": "Utenti", "roles": "Ruoli", "access": "Verifica diritti", "audit": "Registro di audit", "account": "Account", "security": "Sicurezza", "tokens": "Token API"},
   "menu": {
     "displayAndLanguage": "Schermo e lingua", "phoneHelp": "Sul telefono: scrivi nel browser l'indirizzo del tuo PC nella rete di casa, ad esempio http://192.168.1.20:8790. Il Commander deve essere avviato in modo da servire la rete di casa.", "phoneHelpLabel": "Aprire sul telefono", "language": "Lingua", "theme": "Tema", "themeAuto": "Automatico (come il dispositivo)", "themeNameLight": "Chiaro", "themeNameDark": "Scuro", "themeLight": "Passa al tema chiaro", "themeDark": "Passa al tema scuro",
     "password": "Cambia password", "logout": "Esci", "logoutFailed": "Sei ancora connesso. Riprova.",
@@ -104,6 +104,7 @@
     "noAccess": "Il tuo account non dà ancora accesso a nessun server. Chiedi a un amministratore."
   },
   "server": {
+    "details": "Dettagli del server",
     "map": "Mappa", "players": "Giocatori", "bots": "bot", "version": "Versione", "service": "Servizio", "sections": "Sezioni del server",
     "notFound": "Questo server non esiste.",
     "hint_connecting": "Connessione RCON in corso. Le azioni sui giocatori non sono disponibili finché non è attiva.",
@@ -113,6 +114,7 @@
   "tabs": { "players": "Giocatori", "chat": "Chat", "log": "Log", "console": "Console", "map": "Mappa e round", "service": "Avvio e arresto", "history": "Cronologia", "settings": "Impostazioni" },
   "kind": { "chat": "Chat", "player": "Giocatori", "admin": "Admin", "vote": "Voti", "map": "Mappa", "game": "Gioco", "rcon": "RCON", "panel": "Pannello", "other": "Altro" },
   "players": {
+    "details": "Apri i dettagli",
     "makeAdmin": "Rendi admin", "makeAdminTitle": "Rendere {name} admin?", "makeAdminBody": "{name} potrà usare ogni comando del server dentro il gioco: espellere giocatori, cambiare mappa, nominare altri admin. I permessi e il registro del Commander lì non valgono. Il gioco non lo salva: finisce quando il giocatore esce.", "makeAdminSureTitle": "Vuoi davvero farlo?", "makeAdminSure": "{name} avrà il pieno controllo di questo server di gioco.", "makeAdminYes": "Sì, rendi admin",
     "done_makeadmin": "{name} ora è admin.", "revokeAdmin": "Togli i diritti di admin", "revokeAdminTitle": "Togliere i diritti di admin a {name}?", "revokeAdminBody": "Il gioco può farlo solo espellendo il giocatore. {name} può rientrare subito, senza diritti di admin. Chi è nella lista degli admin del gioco li riottiene.", "revokeAdminYes": "Togli ed espelli", "done_revokeadmin": "{name} è stato espulso per togliergli i diritti di admin.",
     "targetChanged": "Questo giocatore ha lasciato il server, oppure il numero ora appartiene a qualcun altro. Chiudi e scegli di nuovo il giocatore.",
@@ -276,6 +278,25 @@
   "find": {
     "truncated": "Persone ricavate dalle {shown} visite più recenti su {total} corrispondenti. Restringi la ricerca per vedere le più vecchie.",
     "title": "Trova giocatore", "intro": "Cerca nella cronologia di tutti i server per nome, IP o identificatore. Le voci con lo stesso HWID, SteamID o UUID sono una sola persona: un ban copre tutti i nomi.", "search": "Cerca nome o identificatore", "start": "Digita almeno 2 caratteri per cercare su tutti i server.", "none": "Nessuno trovato.", "count": "{n} persona trovata | {n} persone trovate", "lastSeen": "visto {when}", "aliases": "Visto anche come:", "names": "{n} nomi", "sharedTitle": "Più nomi, un solo PC", "sharedHint": "Questi PC (stesso ID hardware) hanno giocato con più nomi. Può anche trattarsi di una famiglia.", "more": "+{n} altri", "sessions": "{n} visita | {n} visite"
+  },
+  "keys": {
+    "ctrl": "Ctrl", "shift": "Maiusc", "space": "Spazio", "enter": "Invio"
+  },
+  "palette": {
+    "title": "Comandi", "hint": "Cerca pagine, server e azioni", "none": "Nessun risultato.", "keys": "Scorciatoie da tastiera",
+    "group_nav": "Vai a", "group_server": "Server", "group_actions": "Azioni", "lettersOff": "Disattiva le scorciatoie a tasto singolo",
+    "lettersOn": "Attiva le scorciatoie a tasto singolo"
+  },
+  "table": {
+    "select": "Seleziona {name}", "selectAll": "Seleziona tutte le righe di questa pagina", "menu": "Azioni per {name}", "move": "Spostarsi tra le righe di una tabella",
+    "range": "Selezionare più righe di una tabella", "toggle": "Selezionare la riga", "all": "Selezionare tutte le righe della pagina", "open": "Aprire la riga",
+    "openMenu": "Aprire il menu della riga", "esc": "Chiudere i dettagli, poi annullare la selezione"
+  },
+  "bulk": {
+    "selected": "{n} selezionati", "clear": "Annulla selezione", "title": "{action}: {n} giocatore | {action}: {n} giocatori", "noUndo": "Non si può annullare.",
+    "botsOut": "{n} bot viene escluso. | {n} bot vengono esclusi.", "kickNote": "I giocatori vengono rimossi e possono rientrare subito. Per tenerli fuori, usa Banna.", "banNote": "I giocatori vengono espulsi subito. Potrai revocare ogni ban in Ban.", "banBy": "Ogni giocatore viene bannato tramite tutti gli HWID, SteamID e UUID noti. L'indirizzo IP non viene usato.",
+    "noId": "È noto solo l'indirizzo IP. Banna questo giocatore da solo per bannare l'IP.", "progress": "{done} di {n}", "stop": "Ferma", "done": "Fatto per {n} di {total}.",
+    "failed": "Non riuscito per {n} giocatore: | Non riuscito per {n} giocatori:", "notSent": "Fermato: non è stato inviato nulla per {n} giocatore. | Fermato: non è stato inviato nulla per {n} giocatori."
   },
   "pager": { "label": "Pagine", "prev": "Pagina precedente", "next": "Pagina successiva", "range": "{from}-{to} di {total}", "page": "Pagina {n} di {m}", "size": "Per pagina" },
   "commands": { "title": "Comandi", "search": "Cerca comandi", "failed": "Impossibile caricare l'elenco dei comandi.", "none": "Nessun comando corrisponde.", "count": "{n} comando | {n} comandi", "risky": "Rischioso", "syntax": "Sintassi:" },

@@ -17,3 +17,6 @@ export const useWide = () => useMedia('(min-width: 1024px)')
 
 /** Room for the two widest tables (servers, players) beside the sidebar, in every language. Between `useWide` and this: rows, so that no column or button is cut off. */
 export const useTableRoom = () => useMedia('(min-width: 1240px)')
+
+/** Room for the sidebar with its texts; below it is a rail of icons. */
+export const useSidebarRoom = () => useMedia('(min-width: 1280px)')
