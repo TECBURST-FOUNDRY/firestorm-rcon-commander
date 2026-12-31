@@ -10,7 +10,7 @@ ready-made one for a Firestorm server that runs under Wine on Linux. The files a
 
 What it does: it copies the installation, patches the copy with the official patcher, checks it, takes over what your
 server wrote meanwhile and swaps the two folders. The installation in use is never changed, and the version before
-stays as `<game folder>.previous`. Copying and patching can happen while the server is still up, so that it is only
+stays as `<game folder>.previous`. The script deletes only folders it made itself. Copying and patching can happen while the server is still up, so that it is only
 offline for the last part.
 
 > The method was used once by hand, from build 18775 to 18847 with patcher `v1.1.0-beta3`: about 90 seconds offline.
@@ -28,20 +28,30 @@ offline for the last part.
   deleted only after the next update succeeded), plus room for the patches. On btrfs or XFS with reflinks a copy
   takes almost no room at first.
 
-It does **not** fit a commander in a container (it cannot reach the systemd of the host), Windows, a game folder that
-is a mount point or a btrfs subvolume itself, or an installation with folders replaced by links (except
-`UDKGame/Logs` and `UDKGame/Stats`).
+It does **not** fit, and the script refuses it where it can see it:
+
+- a commander in a container (it cannot reach the systemd of the host), or Windows;
+- a game folder that is a mount point or a btrfs subvolume itself, or that has **anything mounted below it**, bind
+  mounts of a file or folder included;
+- folders of the game replaced by links, except `UDKGame/Logs` and `UDKGame/Stats`;
+- a file system that does not record when a folder was made. ext4, XFS and btrfs do.
+
+**A folder `<game folder>.previous` or `<game folder>.update` that you or another script made** is refused, too: an
+update would delete it. Move it away or give it another name. The script knows its own folders by their inode and the
+moment they were made, so a copy of them (a restored backup, a move to another disk) counts as somebody else's.
 
 ## Set it up
 
-From a checkout of this repository, as the user the game runs as:
+Every game server has a short name of yours (letters, digits, `_` and `-`); here it is `home`. A second server on the
+same machine gets a second name with settings of its own. From a checkout of this repository, as the user the game
+runs as:
 
 ```sh
-mkdir -p ~/.local/lib/firestorm-wine-update/commands ~/.config/systemd/user
+mkdir -p ~/.local/lib/firestorm-wine-update/commands ~/.config/firestorm-wine-update ~/.config/systemd/user
 cp deploy/wine-update/firestorm-wine-update ~/.local/lib/firestorm-wine-update/
 cp deploy/wine-update/run-firestorm-wine-update ~/.local/lib/firestorm-wine-update/commands/
 cp deploy/wine-update/*.service deploy/wine-update/*.timer ~/.config/systemd/user/
-cp -n deploy/wine-update/firestorm-wine-update.conf ~/.config/
+cp -n deploy/wine-update/firestorm-wine-update.conf ~/.config/firestorm-wine-update/home.conf
 systemctl --user daemon-reload
 ```
 
@@ -53,23 +63,25 @@ sha256sum -c --ignore-missing CHECKSUMS
 install -m 755 tapatcher-linux-amd64 ~/.local/lib/firestorm-wine-update/tapatcher
 ```
 
-**The settings** are in `~/.config/firestorm-wine-update.conf`, with an explanation of each. Set `GAME_DIR` (the
+**The settings** are in `~/.config/firestorm-wine-update/home.conf`, with an explanation of each. Set `GAME_DIR` (the
 folder that holds `Binaries`, `Engine` and `UDKGame`) and `GAME_UNIT`, and `PATCHER_SHA256` when you took another
-release than the one in the file. Then let it look, which changes nothing:
+release than the one in the file. The file is not a shell script: one `KEY=value` per line, the value as it is, without
+quotes. A line that does not fit stops the script and is named. Then let it look, which changes nothing:
 
 ```sh
-~/.local/lib/firestorm-wine-update/firestorm-wine-update check
+~/.local/lib/firestorm-wine-update/firestorm-wine-update check home
 ```
 
-**The commander.** Open the server's settings and set *Update command* to the full path, without `~`:
+**The commander.** Open the server's settings and set *Update command* to the full path, without `~`, and the name:
 
 ```
-/home/<you>/.local/lib/firestorm-wine-update/commands/run-firestorm-wine-update
+/home/<you>/.local/lib/firestorm-wine-update/commands/run-firestorm-wine-update home
 ```
 
-The commander splits the command at spaces, so this path must not contain any (the game folder may). If the commander
-runs with `-update-command-dir`, that folder must be `.../firestorm-wine-update/commands`, or copy the file into the
-one you have; a link to it does not count.
+The commander splits the command at spaces, so this path must not contain any (the game folder may). With two servers,
+check that each has its own name here: the name decides which game is updated. If the commander runs with
+`-update-command-dir`, that folder must be `.../firestorm-wine-update/commands`, or copy the file into the one you
+have; a link to it does not count.
 
 **After logout.** User units end with your last session unless lingering is on: `loginctl enable-linger "$USER"`.
 
@@ -78,14 +90,19 @@ Now *update when empty* in the commander does the whole thing.
 ## Prepare while the server is up (optional)
 
 ```sh
-systemctl --user start firestorm-wine-update-prepare            # once, by hand
-systemctl --user enable --now firestorm-wine-update-prepare.timer   # or look every ten minutes
+systemctl --user start firestorm-wine-update-prepare@home                # once, by hand
+systemctl --user enable --now firestorm-wine-update-prepare@home.timer   # or look every ten minutes
 ```
 
 This copies and patches with low priority. An update then takes the prepared copy if it is still right, that is, if it
 has the newest build and was made from the installation that is there now; otherwise it goes on with the copy or
-starts again. If a preparation is under way when the update starts, the update waits for it for up to 20 minutes
+starts again (also when a folder of yours became a link since, or the other way round). If a preparation is under way when the update starts, the update waits for it for up to 20 minutes
 (`LOCK_WAIT`).
+
+**Disk space under a running server.** While the copy is patched, the patches and the new files lie beside it: at worst
+as much as the game itself, 20 GB for the client. `SPARE_GB` is only what must be free at the start. If the disk fills
+up, your server cannot write its logs either, so on a small disk set it to the size of the game. After a failure the
+patches are deleted; the next run downloads them again.
 
 With *update automatically when empty* the commander may see a new version before the timer does. On an empty server
 the update then does the copying and patching itself, with the server offline. To avoid that, leave the automatic
@@ -95,13 +112,15 @@ update off and press *update when empty* once the copy is prepared.
 
 | Files | After the update |
 |---|---|
-| Files of the game: all that the patcher lists in `ta-manifest.json`, among them `UDKGame/Config/Default*.ini` and `CQ-*.ini` | the version of the update |
-| Everything else, as it is when the server has stopped: your settings (`UDKGame/Config/UDK*.ini`), logs (`UDKGame/Logs`), match records (`UDKGame/Stats`), maps you added | yours |
+| Files of the game: all that the patcher lists in `ta-manifest.json`, among them `UDKGame/Config/Default*.ini`, `CQ-*.ini` and, in the server package, everything in `UDKGame/Config/PCServer/` (also `Cooked/UDK*.ini`) | the version of the update |
+| Everything else, as it is when the server has stopped: your settings (`UDK*.ini` directly in `UDKGame/Config`), logs (`UDKGame/Logs`), match records (`UDKGame/Stats`), maps you added | yours |
 
-So a setting you made in a `UDK*.ini` stays, and one you made in a file of the game is replaced. The update names such
-settings files, and your version of them is in `<game folder>.previous`. Two lists in the settings change the rule:
+So a setting you made in a `UDK*.ini` directly in `UDKGame/Config` stays, and one you made in a file of the game is
+replaced. `check` and the update name such files, and your version of them is in `<game folder>.previous`. Without
+`ta-manifest.json` (the patcher never ran there) they cannot be told apart, and both say so. Two settings change the
+rule; each takes one pattern and may be there several times:
 
-- `KEEP_MINE`: files of the game where yours wins, for example `'UDKGame/Config/CQ-*.ini'`. You then miss what the
+- `KEEP_MINE`: files of the game where yours wins, for example `KEEP_MINE=UDKGame/Config/CQ-*.ini`. You then miss what the
   update changed in them.
 - `LEAVE_BEHIND`: files that are not taken over from your installation since the copy.
 
@@ -113,20 +132,20 @@ The commander's log shows `update command failed (exit code N)` and starts the s
 in place. The reason is in the commander's own log and in the journal:
 
 ```sh
-journalctl --user -u firestorm-wine-update -n 50
+journalctl --user -u firestorm-wine-update@home -n 50
 ```
 
 | Code | Meaning | What to do |
 |---|---|---|
 | 1 | unexpected, for example copying failed | read the journal |
-| 2 | a setting, a missing tool or a refused path | fix it, run `check` |
+| 2 | a setting, a missing tool, or a folder that is refused | the message names it; fix it, run `check` |
 | 3 | the game still runs | see whether the unit really stops the game |
 | 4 | another run is busy | try again later |
 | 5 | not enough space | make room |
 | 6 | the newest version could not be read | network, or `PRODUCT` |
-| 7 | the patcher failed | read the journal; the next run goes on with the same copy and patches |
+| 7 | the patcher failed | read the journal; the next run goes on with the same copy |
 | 8 | the result is incomplete or has another build | try again: a version may have come out in between |
-| 9 | the swap failed, the old version is back | read the journal |
+| 9 | the swap or the rollback failed, the version from before is back | read the journal |
 | 10 | systemd could not be reached, or the unit is not installed | see "Set it up"; lingering |
 | 11 | the unit was stopped or ran out of time | see below |
 
@@ -137,25 +156,26 @@ journalctl --user -u firestorm-wine-update -n 50
 - **A crash or a power cut in the middle.** The swap is a single step where the file system can exchange two folders
   (ext4, XFS, btrfs). Elsewhere it is two renames, and a cut exactly between them leaves no folder with the game's
   name. The next run puts that right. After a power cut you can do it at once:
-  `~/.local/lib/firestorm-wine-update/firestorm-wine-update recover`.
+  `~/.local/lib/firestorm-wine-update/firestorm-wine-update recover home`.
 - **Nothing to do.** The commander and the patcher ask different addresses for the newest version. If the commander
   offers an update and the script says that the newest is installed, the patcher does not have it yet.
 
 ## Go back to the version before
 
-Only one version back is kept. First switch *update automatically when empty* off and stop the preparing, or the
-update comes right back. Then, with your game folder in the first line:
+Only one version back is kept. First switch *update automatically when empty* off, or the update comes right back.
+Then:
 
 ```sh
-game="$HOME/firestorm-server/prefix/drive_c/users/$USER/AppData/Local/firestorm"
-systemctl --user stop firestorm-wine-update-prepare.timer firestorm-wine-update-prepare.service
+systemctl --user stop firestorm-wine-update-prepare@home.timer firestorm-wine-update-prepare@home.service
 systemctl --user stop firestorm-server
-mv -T "$game" "$game.newer" && mv -T "$game.previous" "$game"
-systemctl --user start firestorm-server
+~/.local/lib/firestorm-wine-update/firestorm-wine-update rollback home && systemctl --user start firestorm-server
 ```
 
-What the server wrote since the update (settings, logs, match records) is in `$game.newer`; copy over what you want to
-keep, then delete that folder. Players with the newer version of the game cannot be expected to join an older server.
+`rollback` makes the same checks as an update and swaps only when there is a previous version from this script. If it
+refuses, nothing has changed and the server stays off: start it again yourself. The version you leave becomes
+`<game folder>.newer`, with everything the server wrote since the update (settings, logs, match records). Take what you
+need from it and delete it yourself; the script never does, and refuses another rollback while it is there. Players
+with the newer version of the game cannot be expected to join an older server.
 
 ## What is known about the patcher
 
@@ -166,8 +186,8 @@ Read in its source at `v1.1.0` and on its release page on 2026-12-31:
   There is a Linux build and a `CHECKSUMS` file in every release; its own checks run on Linux.
 - It reads which product is installed from `ta-manifest.json` and refuses another one. `products.json` has two
   Firestorm entries, `firestorm` (the game, which can also run as a server) and `tsserver` ("Firestorm Server").
-- It replaces files whose checksum is not the expected one, keeps downloaded patches after a failure and goes on with
-  them ([`lib/patcher`](https://github.com/TotemArts/totemarts-patcher-cli/tree/v1.1.0/lib/patcher)).
+- It replaces files whose checksum is not the expected one, keeps downloaded patches after a failure (the script
+  deletes them, see "Disk space") ([`lib/patcher`](https://github.com/TotemArts/totemarts-patcher-cli/tree/v1.1.0/lib/patcher)).
 - It ends with 0 after an interruption, too. That is why the script also checks that it cleaned up, wrote its list, and
   that `GameVersionNumber` in `UDKGame/Config/DefaultRenegadeX.ini` is the expected build.
 
@@ -176,6 +196,6 @@ Check this yourself, nobody has confirmed it:
 - that `v1.1.0`, the release in the example settings, updates a real installation (the one real update used
   `v1.1.0-beta3`);
 - an update of the `tsserver` product with these scripts;
-- how much room the patches need: `SPARE_GB=10` is a guess;
+- how much room the patches of a usual update need: `SPARE_GB=10` is a guess;
 - an installation that the patcher never touched before (made by the launcher): set `PRODUCT` by hand, and expect the
   first run to read every file.

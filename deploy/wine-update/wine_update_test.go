@@ -536,6 +536,14 @@ func TestFoldersOfOthersAreRefused(t *testing.T) {
 		letter(e, e.game+".previous")
 		refused(e, e.game+".previous")
 	})
+	t.Run("another folder with the inode of our previous version", func(t *testing.T) {
+		e := setup(t)
+		e.want(0, "updated", "apply")
+		e.newest("300")
+		letter(e, e.game+".previous")
+		e.stub("stat", "#!/usr/bin/env bash\nPATH=$REAL_PATH stat \"$@\" | if [[ ${*: -1} == *.previous ]]; then sed 's/:.*/:1.000000000/'; else cat; fi\n")
+		refused(e, e.game+".previous")
+	})
 	t.Run("a copy of our update folder", func(t *testing.T) {
 		e := setup(t)
 		e.want(0, "is prepared", "prepare")
