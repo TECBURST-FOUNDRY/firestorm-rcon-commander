@@ -28,7 +28,7 @@
 #   product    the product that was copied
 #   patching   the patcher is at work, or was cut off
 #   ready      work is patched and checked: its build and the number of its files
-#   failed     the build that could not be patched last
+#   failed     the build that could not be prepared last
 #   previous   the version before the last update
 #   older      the version before that one, until the swap is complete
 #   newer      the version a rollback took out; never deleted by the script
@@ -321,9 +321,12 @@ check_live() {
   fi
   is_game "$live" || die 2 "$live is not a Firestorm installation (no $VERSION_FILE or no Binaries/Win64/UDK.exe)"
   [[ -n $(build_of "$live") ]] || die 2 "no GameVersionNumber in $live/$VERSION_FILE"
-  local link
+  local link folder
   # patching the copy through such a link would change files outside it, perhaps those of the running game
-  link=$(cd -- "$live" && find . -type l -xtype d -not -path ./UDKGame/Logs -not -path ./UDKGame/Stats -print -quit)
+  link=$(cd -- "$live" && find . -type l -xtype d -not -path ./UDKGame/Logs -not -path ./UDKGame/Stats -print -quit) || {
+    folder=$(find "$live" -type d ! \( -readable -executable \) -print -quit 2>/dev/null) || true
+    die 1 "$(id -un) cannot read the folder ${folder:-$live}: give this account the right to read it (as its owner: chmod u+rwx) or move it out of the game"
+  }
   [[ -z $link ]] || die 2 "$live/${link#./} is a link to a folder: that is not supported"
 }
 
@@ -358,7 +361,7 @@ check_patcher() {
 
 check_product() {
   local installed
-  installed=$(py product "$live") || die 2 "cannot read $live/ta-manifest.json"
+  installed=$(py product "$live") || die 2 "$live/ta-manifest.json is damaged: move it out of the game folder and set PRODUCT; the patcher then checks every file and writes a new one"
   PRODUCT=${PRODUCT:-$installed}
   [[ -n $PRODUCT ]] || die 2 "set PRODUCT: this installation does not say which product it is"
   [[ -z $installed || $installed == "$PRODUCT" ]] || die 2 "PRODUCT is '$PRODUCT', but the installation is '$installed'"
@@ -434,9 +437,20 @@ $names"
 is_new_version() { is_game "$own/work" && [[ $(build_of "$own/work") == "$target" && $(py product "$own/work") == "$PRODUCT" ]]; }
 write_ready() { write_state ready "$target $(find "$own/work" | wc -l)"; }
 
-patch_failed() {
+prepare_failed() {
   write_state failed "$target" || true
   die "$1" "$2; the installation is unchanged"
+}
+
+# Whether the last try for this build failed or was cut off less than six hours ago. An empty note (disk full) counts for
+# any build, one dated in the future for none.
+failed_lately() {
+  local note
+  for note in failed patching; do
+    [[ -n $(find "$own/$note" -mmin -360 ! -newermt now 2>/dev/null) ]] || continue
+    case $(read_state "$note") in "$target" | '') return 0 ;; esac
+  done
+  return 1
 }
 
 prepare() {
@@ -446,6 +460,8 @@ prepare() {
     in_list=$(py product "$own/work" 2>/dev/null) || in_list=unreadable
     if [[ -f $own/patching ]]; then
       why="the patcher was cut off"
+    elif [[ $in_list == unreadable ]]; then
+      why="its ta-manifest.json is damaged"
     elif [[ $(read_state product) != "$PRODUCT" || (-n $in_list && $in_list != "$PRODUCT") ]]; then
       why="it is another product than $PRODUCT"
     elif [[ -f $own/ready && $(find "$own/work" | wc -l) != "$count" ]]; then
@@ -472,7 +488,7 @@ prepare() {
     py files "$live" "$own/files.new"   # before the copy: what changes during it counts as changed
     if ! cp -a --reflink=auto -T -- "$live" "$own/work"; then
       remove work
-      die 1 "copying failed; the installation is unchanged"
+      prepare_failed 1 "copying failed"
     fi
     write_state product "$PRODUCT"
     commit files
@@ -491,9 +507,9 @@ prepare() {
   fi
   sync -f "$own"
   rm -f -- "$own/patching"
-  [[ $code -eq 0 ]] || patch_failed 7 "the patcher failed (exit code $code)"
-  [[ $after != none && $after != "$before" ]] || patch_failed 8 "the patcher did not finish"
-  is_new_version || patch_failed 8 "the patched copy is not complete, or not $PRODUCT build $target (it is build $(build_of "$own/work"))"
+  [[ $code -eq 0 ]] || prepare_failed 7 "the patcher failed (exit code $code)"
+  [[ $after != none && $after != "$before" ]] || prepare_failed 8 "the patcher did not finish"
+  is_new_version || prepare_failed 8 "the patched copy is not complete, or not $PRODUCT build $target (it is build $(build_of "$own/work"))"
   write_ready
   rm -f -- "$own/failed"
   say "build $target is prepared"
@@ -548,7 +564,10 @@ swap() {
 # Also for a GAME that is damaged or gone.
 rollback() {
   local from to
-  is_game "$own/previous" || die 2 "there is no previous version in $own"
+  if ! is_game "$own/previous"; then
+    ! is_game "$live" || die 2 "there is no previous version in $own; build $(build_of "$live") is in place and the server can be started"
+    die 2 "there is no previous version in $own"
+  fi
   if exists "$own/newer"; then die 2 "$own/newer is there from an earlier rollback: move it away or delete it first"; fi
   require_stopped 20
   from=$(build_of "$live") || true
@@ -633,8 +652,8 @@ if [[ $(read_state left) == "$target" && $option != --again ]]; then
   say "$message"
   exit 0
 fi
-if [[ $option == --timer && $(read_state failed) == "$target" && -n $(find "$own/failed" -mmin -360) ]]; then
-  say "build $target could not be patched less than six hours ago, so the timer waits; to try now: $0 prepare $name"
+if [[ $option == --timer ]] && failed_lately; then
+  say "build $target could not be prepared less than six hours ago, so the timer waits; to try now: $0 prepare $name"
   exit 0
 fi
 name_edited

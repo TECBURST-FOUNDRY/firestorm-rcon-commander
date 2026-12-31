@@ -943,6 +943,19 @@ func TestAnotherProductIsPutInPlace(t *testing.T) {
 			e.has(e.game, "Binaries/Win64/Server.dll", "only in the server package")
 		})
 	}
+	t.Run("without a list", func(t *testing.T) { // only the script's own note says what was copied
+		e := setup(t)
+		if err := os.Remove(filepath.Join(e.game, "ta-manifest.json")); err != nil {
+			t.Fatal(err)
+		}
+		e.config("PRODUCT=firestorm")
+		e.patcher("fail", "200")
+		e.want(7, "the patcher failed", "prepare")
+		e.patcher("ok", "200")
+		e.config("PRODUCT=tsserver")
+		e.want(0, "another product than tsserver", "apply")
+		e.has(e.game, "ta-manifest.json", "tsserver")
+	})
 	t.Run("while the update runs", func(t *testing.T) {
 		e := setup(t)
 		e.want(0, "is prepared", "prepare")
@@ -1085,10 +1098,87 @@ func TestTimerWaitsAfterAFailure(t *testing.T) {
 	e.patcher("ok", "300")
 	e.newest("300")
 	e.want(0, "build 300 is prepared", "prepare", "--timer") // another build does not wait
+	e.has(e.own, "failed", "")
 	unit, err := os.ReadFile("firestorm-wine-update-prepare@.service")
 	if err != nil || !strings.Contains(string(unit), "prepare %i --timer\n") {
 		t.Fatalf("the unit does not say that it is the timer: %v", err)
 	}
+}
+
+func TestTimerAfterOtherFailures(t *testing.T) {
+	t.Run("killed", func(t *testing.T) {
+		e := setup(t)
+		e.patcher("killed", "200")
+		if code, out := e.run(script, "prepare", "--timer"); code != -1 {
+			t.Fatalf("%d\n%s", code, out)
+		}
+		e.patcher("ok", "200")
+		e.want(0, "the timer waits", "prepare", "--timer")
+		e.want(0, "is prepared", "prepare")
+	})
+	t.Run("copying", func(t *testing.T) {
+		e := setup(t)
+		e.stub("cp", "#!/bin/sh\nexit 1\n")
+		e.want(1, "copying failed", "prepare", "--timer")
+		e.want(0, "the timer waits", "prepare", "--timer")
+	})
+	t.Run("notes", func(t *testing.T) {
+		e := setup(t)
+		e.patcher("fail", "200")
+		e.want(7, "the patcher failed", "prepare")
+		write(t, e.own+"/failed", "", 0o644)
+		e.want(0, "the timer waits", "prepare", "--timer")
+		future := time.Now().Add(48 * time.Hour)
+		if err := os.Chtimes(e.own+"/failed", future, future); err != nil {
+			t.Fatal(err)
+		}
+		e.want(7, "the patcher failed", "prepare", "--timer")
+	})
+}
+
+func TestRollbackMessages(t *testing.T) {
+	e := setup(t)
+	e.want(0, "updated", "apply")
+	// a rollback was cut off before its first rename, and the game is damaged: it is not enough to undo it
+	if err := os.Remove(filepath.Join(e.game, "Binaries/Win64/UDK.exe")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, e.own+"/swap", "rollback 200\n", 0o644)
+	e.want(0, "went back from build 200 to 100", "rollback")
+	e.want(2, "build 100 is in place and the server can be started", "rollback")
+}
+
+func TestMarkerIsWrittenOnce(t *testing.T) {
+	e := setup(t)
+	e.want(0, "is prepared", "prepare")
+	e.has(e.own, marker, "belongs to the update script")
+	write(t, filepath.Join(e.own, marker), "a remark of the owner", 0o644)
+	e.want(0, "is prepared", "prepare")
+	e.has(e.own, marker, "a remark of the owner")
+}
+
+func TestDamagedLists(t *testing.T) {
+	e := setup(t)
+	e.want(0, "is prepared", "prepare")
+	write(t, e.own+"/work/ta-manifest.json", "{", 0o644)
+	e.want(0, "its ta-manifest.json is damaged", "prepare")
+	e.write("ta-manifest.json", "{")
+	e.want(2, "move it out of the game folder and set PRODUCT", "apply")
+	if err := os.Remove(filepath.Join(e.game, "ta-manifest.json")); err != nil {
+		t.Fatal(err)
+	}
+	e.config("PRODUCT=firestorm")
+	e.want(0, "updated", "apply") // the way out works
+}
+
+func TestFolderWithoutReadPermission(t *testing.T) {
+	e := setup(t)
+	closed := filepath.Join(e.game, "UDKGame/closed")
+	if err := os.Mkdir(closed, 0o300); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(closed, 0o700) })
+	e.want(1, "cannot read the folder "+closed+":", "check")
 }
 
 // The old version is gone after a cut: the one before it is not deleted then.

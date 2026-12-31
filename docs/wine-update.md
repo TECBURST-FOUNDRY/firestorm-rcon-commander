@@ -109,7 +109,8 @@ round). What you changed otherwise is carried over. A copy of an older build is 
 or one the patcher was cut off in, is made again. The output says which.
 
 If a preparation is under way when the update starts, the update waits for it for up to 20 minutes (`LOCK_WAIT`).
-After a failure the timer leaves that build alone for six hours, so that it does not download the same again and again.
+After a failed or cut-off preparation the timer leaves that build alone for six hours, so that it does not copy and
+download the same again and again.
 To try at once: `~/.local/lib/firestorm-wine-update/firestorm-wine-update prepare home`.
 
 **Disk space under a running server.** While the copy is patched, the patches and the new files lie beside it: at worst
@@ -137,7 +138,7 @@ rule; each takes one pattern and may be there several times:
   removes them. You then miss what the update changed in them.
 - `LEAVE_BEHIND`: files that are not taken over from your installation since the copy.
 
-The output names every file of yours that changed since the copy and is not taken over.
+The output names every file of yours that changed since the copy and is not taken over, except those of `LEAVE_BEHIND`.
 
 Files that the server package keeps elsewhere (outside the game folder, such as the Wine prefix) are not touched.
 
@@ -188,7 +189,8 @@ systemctl --user stop firestorm-wine-update-prepare@home.service firestorm-serve
 ```
 
 This also works when the game folder is damaged or gone. After an update or rollback that was cut off, it only
-finishes or undoes that, says so and ends well; run it again if you want to go back one version further. If it
+finishes or undoes that, says so and ends well. **After an interruption run `check home` first**: it says which build is
+in place, or that `recover home` is needed. Another `rollback` may go back one version further than you want. If it
 refuses, nothing has changed and the server stays off: start it again yourself. The version you leave becomes `newer`
 in the script's folder, with everything the server wrote since the update (settings, logs, match records). Take what
 you need from it and delete it; another rollback is refused while it is there.
