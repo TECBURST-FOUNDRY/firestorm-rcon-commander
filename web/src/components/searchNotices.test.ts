@@ -38,4 +38,16 @@ describe('what a player search left out', () => {
     expect(src).toContain('computers.value = more.total')
     expect(src).toContain("groupPeople(sessions.value ?? [], start.value ? 'computer' : 'person')")
   })
+  // An entry of the start list is one PC, one of a search is a person with every linked PC: the text about a ban follows the list.
+  it('says what a ban covers above the list it is true for', () => {
+    const src = readFileSync(new URL('./PlayerSearch.vue', import.meta.url), 'utf8')
+    const lines = src.split('\n')
+    const only = (key: string) => {
+      const found = lines.filter((l) => l.includes(`t('${key}')`))
+      expect(found).toHaveLength(1)
+      return found[0]!.trim()
+    }
+    expect(only('find.intro')).toMatch(/^<p v-if="wide && !start"/)
+    expect(only('find.sharedBan')).toMatch(/^<template v-if="start">/) // on wide and narrow screens
+  })
 })

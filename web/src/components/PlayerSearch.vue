@@ -112,7 +112,7 @@ const ban = (p: Person) => dlg.value?.show({ name: p.name, hwid: p.hwid, steamId
 
 <template>
   <div>
-    <p v-if="wide" class="mb-3 mt-0 text-muted">{{ t('find.intro') }}</p>
+    <p v-if="wide && !start" class="mb-3 mt-0 text-muted">{{ t('find.intro') }}</p>
     <div v-if="!wide" class="mb-2 flex"><SearchField id="find-q" v-model="q" :label="t('find.search')" /></div>
     <div v-else class="relative mb-3">
       <Search :size="18" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
@@ -127,7 +127,7 @@ const ban = (p: Person) => dlg.value?.show({ name: p.name, hwid: p.hwid, steamId
     <div v-else-if="!sessions && !error" class="grid gap-2 lg:grid-cols-2" aria-busy="true"><div v-for="i in 4" :key="i" class="skeleton h-40" /></div>
     <div v-else-if="!people.length" class="card p-8 text-center text-muted">{{ t('find.none') }}</div>
     <template v-else-if="sessions">
-      <template v-if="start"><h2 class="mb-1 mt-0 flex items-center gap-2 text-lg font-bold"><Users :size="18" class="flex-none text-accent-text" aria-hidden="true" />{{ t('find.sharedTitle') }} <span class="badge num">{{ sessionTotal }}</span></h2><p class="mb-3 mt-0 text-muted">{{ t('find.sharedHint') }}</p></template>
+      <template v-if="start"><h2 class="mb-1 mt-0 flex items-center gap-2 text-lg font-bold"><Users :size="18" class="flex-none text-accent-text" aria-hidden="true" />{{ t('find.sharedTitle') }} <span class="badge num">{{ sessionTotal }}</span></h2><p class="mb-3 mt-0 text-muted">{{ t('find.sharedHint') }} {{ t('find.sharedBan') }}</p></template>
       <SearchNotices v-if="!start" :shown="found" :total="sessionTotal" :computers="computers" />
       <Pager v-if="wide" class="mb-3" id-prefix="find" :page="page" :size="size" :total="total" :shown="shownPeople.length" :busy="busy" @update:page="setPage" @update:size="setSize" />
       <p class="sr-only" aria-live="polite">{{ t('find.count', { n: total }, total) }}</p>
