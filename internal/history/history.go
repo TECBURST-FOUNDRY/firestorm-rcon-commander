@@ -577,12 +577,12 @@ type Query struct {
 // id), filtered by a substring of name, ip, hwid, uuid or steam id, and the
 // number of all matches. It is unrestricted: callers with accounts use Find.
 func (r *Recorder) Search(serverID, q string, limit, offset int) ([]Session, int, error) {
-	return r.Find(Query{Server: serverID, Q: q, Limit: limit, Offset: offset, Unrestricted: true})
+	return r.Find(context.Background(), Query{Server: serverID, Q: q, Limit: limit, Offset: offset, Unrestricted: true})
 }
 
 // SearchAll is Search across every server.
 func (r *Recorder) SearchAll(q string, limit, offset int) ([]Session, int, error) {
-	return r.Find(Query{Q: q, Limit: limit, Offset: offset, Unrestricted: true})
+	return r.Find(context.Background(), Query{Q: q, Limit: limit, Offset: offset, Unrestricted: true})
 }
 
 func jsonList(v []string) string {
@@ -594,7 +594,7 @@ func jsonList(v []string) string {
 }
 
 // Find runs a Query.
-func (r *Recorder) Find(qy Query) ([]Session, int, error) {
+func (r *Recorder) Find(ctx context.Context, qy Query) ([]Session, int, error) {
 	limit, offset := qy.Limit, qy.Offset
 	if limit <= 0 {
 		limit = DefaultLimit
@@ -609,7 +609,7 @@ func (r *Recorder) Find(qy Query) ([]Session, int, error) {
 	if !store.Storable(qy.Q) || !store.Storable(qy.Server) { // the raw text: ToLower would turn invalid bytes into valid ones
 		return []Session{}, 0, nil // stored text is cleaned: nothing holds such a value, and the database is not asked
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), searchTimeout)
+	ctx, cancel := context.WithTimeout(ctx, searchTimeout)
 	defer cancel()
 	inList := `server_id IN (SELECT value FROM ` + r.db.JSONEach(`?`) + `)`
 	if !isASCII(q.Text) {
@@ -663,7 +663,8 @@ func isASCII(s string) bool {
 // hiddenMatches returns the ids of the sessions that hold an ASCII text only for the eye: characters that nobody sees
 // stand between its letters, so that lower(name) LIKE misses them. The database picks the few rows that can be meant
 // (something else than visible ASCII is in it, the letters come in this order, and LIKE does not find the text itself)
-// and textsafe decides. In the identifiers a control character of ASCII is not looked for: the test costs as much as the
+// and textsafe decides. Two letters outside ASCII become one of ASCII in small letters, the Turkish İ and the Kelvin
+// sign, so "istanbul" and "İstanbul" find each other. In the identifiers a control character of ASCII is not looked for: the test costs as much as the
 // rest of the search on texts of that length. This is a scan more for a search of ASCII text (numbers: docs/database.md).
 func (r *Recorder) hiddenMatches(ctx context.Context, qy Query, q textsafe.Needle, inList string) ([]string, error) {
 	if q.Text == "" {
@@ -678,7 +679,7 @@ func (r *Recorder) hiddenMatches(ctx context.Context, qy Query, q textsafe.Needl
 			THEN name||' '||ip||' '||hwid||' '||uuid||' '||steam_id ELSE name END) AS hay
 			FROM player_sessions WHERE (?=0 OR server_id=?) AND (?=1 OR `+inList+`)
 			AND (`+r.db.BeyondASCII(`name`)+` OR octet_length(ip||hwid||uuid||steam_id)<>length(ip||hwid||uuid||steam_id))) AS s
-		WHERE hay LIKE ? ESCAPE '\' AND hay NOT LIKE ? ESCAPE '\'`,
+		WHERE replace(replace(hay, 'İ', 'i'), 'K', 'k') LIKE ? ESCAPE '\' AND hay NOT LIKE ? ESCAPE '\'`,
 		qy.Unrestricted, jsonList(qy.Identifiers), qy.Server != "", qy.Server, qy.Unrestricted, jsonList(qy.Allowed),
 		apart.String(), "%"+likeEscaper.Replace(q.Text)+"%")
 	if err != nil {

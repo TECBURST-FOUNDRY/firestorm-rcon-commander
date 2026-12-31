@@ -41,7 +41,7 @@ func (s *Server) historyShared(w http.ResponseWriter, r *http.Request) {
 		qy.All = true
 	} else {
 		for page := range sharedSearchPages {
-			rows, total, err := s.d.History.Find(history.Query{Q: q, Limit: history.MaxLimit, Offset: page * history.MaxLimit, Allowed: allowed, Identifiers: both})
+			rows, total, err := s.d.History.Find(r.Context(), history.Query{Q: q, Limit: history.MaxLimit, Offset: page * history.MaxLimit, Allowed: allowed, Identifiers: both})
 			if err != nil {
 				writeInternal(w, err)
 				return

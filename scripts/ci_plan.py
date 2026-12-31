@@ -31,6 +31,7 @@ READ_BY_GO = {
     "docs/options.md": "cmd/rcon-commander",
     "docs/config.schema.json": "internal/config",
     "docs/player-data.md": "internal/store",
+    "internal/textsafe/testdata/seen.json": "internal/history",
     "docs/getting-started.md": "scripts/dist",
     "deploy/systemd/rcon-commander.service": "scripts/dist",
     "deploy/wine-update/*": "deploy/wine-update",

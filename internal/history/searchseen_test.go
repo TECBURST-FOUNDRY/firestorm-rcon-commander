@@ -4,6 +4,7 @@
 package history
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -54,7 +55,7 @@ func TestSearchByTheVisibleName(t *testing.T) {
 	r := newSeen(t, "s1", names...)
 	for i, c := range f.Search {
 		for _, unrestricted := range []bool{true, false} {
-			rows, total, err := r.Find(Query{Q: c.Typed, Limit: MaxLimit, Allowed: []string{"s1"}, Unrestricted: unrestricted})
+			rows, total, err := r.Find(context.Background(), Query{Q: c.Typed, Limit: MaxLimit, Allowed: []string{"s1"}, Unrestricted: unrestricted})
 			if err != nil {
 				t.Fatalf("%s: %v", c.What, err)
 			}
@@ -80,7 +81,7 @@ func TestVisibleNamePagesAndKeepsTheRights(t *testing.T) {
 	r.Track("s2", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "9", Name: "Ka\u2069ne", IP: "10.0.0.9"}, time.Now())
 	var got []string
 	for offset := 0; offset < 6; offset += 2 {
-		rows, total, err := r.Find(Query{Q: "kane", Limit: 2, Offset: offset, Allowed: []string{"s1"}})
+		rows, total, err := r.Find(context.Background(), Query{Q: "kane", Limit: 2, Offset: offset, Allowed: []string{"s1"}})
 		if err != nil || total != 4 {
 			t.Fatalf("total %d, %v", total, err)
 		}
@@ -97,7 +98,7 @@ func TestVisibleNamePagesAndKeepsTheRights(t *testing.T) {
 	// name and address together, only where addresses may be read
 	for q, want := range map[string][2]int{"kane 10.0.0.1": {0, 1}, "10.0.0.1": {0, 1}, "10.0.\u20690.1": {0, 1}} {
 		for i, ids := range [][]string{nil, {"s1"}} {
-			if _, n, err := r.Find(Query{Q: q, Allowed: []string{"s1"}, Identifiers: ids}); err != nil || n != want[i] {
+			if _, n, err := r.Find(context.Background(), Query{Q: q, Allowed: []string{"s1"}, Identifiers: ids}); err != nil || n != want[i] {
 				t.Errorf("%q with identifiers of %v: %d, want %d (%v)", q, ids, n, want[i], err)
 			}
 		}
@@ -109,11 +110,21 @@ func TestSearchByAnIdentifierWithUnseenCharacters(t *testing.T) {
 	r := newSeen(t, "s1", "Kane")
 	r.Track("s1", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "0", HWID: "HW\u2069-77"}, time.Now())
 	for _, q := range []string{"HW\u2069-77", "hw-77"} {
-		if _, n, err := r.Find(Query{Q: q, Allowed: []string{"s1"}, Identifiers: []string{"s1"}}); err != nil || n != 1 {
+		if _, n, err := r.Find(context.Background(), Query{Q: q, Allowed: []string{"s1"}, Identifiers: []string{"s1"}}); err != nil || n != 1 {
 			t.Errorf("%q: %d, %v", q, n, err)
 		}
-		if _, n, err := r.Find(Query{Q: q, Allowed: []string{"s1"}}); err != nil || n != 0 {
+		if _, n, err := r.Find(context.Background(), Query{Q: q, Allowed: []string{"s1"}}); err != nil || n != 0 {
 			t.Errorf("%q without the right: %d, %v", q, n, err)
+		}
+	}
+}
+
+// Two letters outside ASCII have a small letter in ASCII.
+func TestSearchWithALetterThatBecomesASCII(t *testing.T) {
+	r := newSeen(t, "s1", "\u0130stanbul", "Istanbul", "\u212aane", "Izmir")
+	for q, want := range map[string]int{"\u0130stanbul": 2, "istanbul": 2, "ISTANBUL": 2, "kane": 1, "\u212aane": 1, "izmir": 1} {
+		if _, n, err := r.Find(context.Background(), Query{Q: q, Allowed: []string{"s1"}}); err != nil || n != want {
+			t.Errorf("%q: %d, want %d (%v)", q, n, want, err)
 		}
 	}
 }
@@ -167,7 +178,7 @@ func BenchmarkSearchLargeHistory(b *testing.B) {
 		for _, c := range [][2]string{{"player", "Player12345"}, {"nobody", "Nobody"}, {"address", "10.0.4.7"}, {"apart", "p1"}} {
 			b.Run(names+"/"+c[0], func(b *testing.B) {
 				for b.Loop() {
-					if _, _, err := r.Find(Query{Q: c[1], Unrestricted: true}); err != nil {
+					if _, _, err := r.Find(context.Background(), Query{Q: c[1], Unrestricted: true}); err != nil {
 						b.Fatal(err)
 					}
 				}

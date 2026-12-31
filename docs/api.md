@@ -754,7 +754,8 @@ The two streams below still work; the UI uses only `/api/events?server=`.
   substring match on name, ip, hwid, uuid, steamId (`%` and `_` are literal);
   without `players.view_identifiers` on a row's server only the name matches.
   Characters that take no room on the screen (U+2069, U+200D, ...) are left out of `q` and of the text it is compared
-  with, so a player is found by the name as it is shown; the answer holds the stored name. A `q` of nothing but
+  with, so a player is found by the name as it is shown; the answer holds the stored name. (Only a control character of
+  ASCII inside an identifier is not looked for: `HW<U+0001>7` is not found with `HW7`, nor as it is.) A `q` of nothing but
   such characters is compared as it is.
 - `GET /api/history/shared?q=&limit=&offset=` -> `Session[]`: computers (hardware ids) that played under more than one
   name, the one seen last first: the newest session of each name on each server. `limit` and `offset` count computers, and
