@@ -25,6 +25,7 @@ export async function runServer(a: ServerRun, id: string, o: { bulk: boolean; se
     now = (await api.servers()).find((s) => s.id === id)
     if (!now) throw new ApiError(404, 'not_found')
     fleet.upsert(now, asked)
+    now = fleet.byId(id) ?? now // the stream may have told something newer than this answer
   } catch (e) { if (o.stopped?.()) throw new NotSent(); throw e }
   if (o.stopped?.()) throw new NotSent()
   const why = refusalOf(a, now, auth.can, o)

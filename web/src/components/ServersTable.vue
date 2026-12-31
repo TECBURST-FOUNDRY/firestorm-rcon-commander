@@ -109,7 +109,8 @@ const leftOut = ref(0)
 const single = ref(false)
 const title = computed(() => { const label = t(LOOK[action.value].label); return single.value || targets.value.length + leftOut.value === 1 ? label : t('bulk.titleN', { action: label, n: targets.value.length }) })
 /** Who is on them at this moment, not when the question was opened. */
-const crowd = computed(() => crowdLines(targets.value.map((s) => fleet.byId(s.id)), targets.value.length === 1))
+const onThem = computed(() => targets.value.map((s) => fleet.byId(s.id)))
+const crowd = computed(() => crowdLines(onThem.value, targets.value.length === 1))
 /** `one`: that server, else the selected ones. */
 function ask(a: ServerRun, one?: ServerSummary) {
   if (bulk.value?.running()) return
@@ -126,7 +127,8 @@ function onSettled(ok: ServerSummary[]) {
 }
 const sender = () => {
   const a = action.value, bulk = !single.value
-  const seen = new Map(targets.value.map((s) => { const now = fleet.byId(s.id); return [s.id, now ? playersOn(now) : null] }))
+  // what the question showed: the store may know more already and tell it a moment later (stores/fleet.ts, schedule)
+  const seen = new Map(targets.value.map((s, i) => { const then = onThem.value[i]; return [s.id, then ? playersOn(then) : null] }))
   return (s: ServerSummary, stopped: () => boolean) => runServer(a, s.id, { bulk, seen: seen.get(s.id), stopped })
 }
 
