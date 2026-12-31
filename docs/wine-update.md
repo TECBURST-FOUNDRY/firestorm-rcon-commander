@@ -143,12 +143,12 @@ journalctl --user -u firestorm-wine-update -n 50
 
 ## Go back to the version before
 
-Only one version back is kept. First switch *update automatically when empty* off and stop the preparing timer, or the
+Only one version back is kept. First switch *update automatically when empty* off and stop the preparing, or the
 update comes right back. Then, with your game folder in the first line:
 
 ```sh
 game="$HOME/firestorm-server/prefix/drive_c/users/$USER/AppData/Local/firestorm"
-systemctl --user stop firestorm-wine-update-prepare.timer
+systemctl --user stop firestorm-wine-update-prepare.timer firestorm-wine-update-prepare.service
 systemctl --user stop firestorm-server
 mv -T "$game" "$game.newer" && mv -T "$game.previous" "$game"
 systemctl --user start firestorm-server
