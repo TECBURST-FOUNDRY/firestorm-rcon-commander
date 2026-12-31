@@ -147,6 +147,18 @@ game cannot unban over RCON and its format is unknown.
   reached the server (ban made, or server tagged) is not counted. When a server
   got a tag is kept in memory only, and a repeated join line begins a new row
   in the history, so after a restart the visit seems to begin with that line.
+- After a restart the identifiers of who is on the server come from the open visit
+  in the history with the same number, name and address, and the bans are checked
+  with them at once: a ban that is there already kicks at the first player list,
+  also in the rare case that somebody else with that name, number and address came
+  while the commander was away. They are lent until the log gives identifiers. If
+  one agrees, they are hers. If none does, she loses all that was lent and keeps
+  what the log said of her; the session in the history ends as it is and she gets
+  one of her own. An HWID or SteamID that differs proves somebody else, who begins
+  a new visit for the hit counter too. A UUID decides only when there is neither to
+  compare. The price: two people on one computer with the same name, address and
+  number, of whom only the UUID differs, count as one, so a ban on the SteamID of
+  the first can hit the second. The same holds for a visit taken over after a lost connection.
 - IP matching is opt-in per ban: behind NAT many players share one IP (on the
   home server every LAN player shows as the router).
 - Unban takes effect at once. Expired bans stop matching by themselves.

@@ -550,10 +550,12 @@ func (s *Server) banPlayer(w http.ResponseWriter, r *http.Request, in *instance.
 		}
 		return b
 	}
-	if isLive && !(inHistory && sess.LeftAt == nil && strings.EqualFold(textsafe.Clean(sess.Name), live.Name) && instance.SameIP(sess.IP, live.IP)) {
+	if isLive && !(inHistory && sess.LeftAt == nil && strings.EqualFold(textsafe.Clean(sess.Name), live.Name) && instance.SameIP(sess.IP, live.IP) &&
+		sess.IDs().MayBe(history.IDs{HWID: live.HWID, UUID: live.UUID, SteamID: live.SteamID})) {
 		// the game reuses player IDs: an old or other person's session must
 		// not lend its identifiers to the player who is on now; the same name and number from another address is
-		// somebody else too (the game was restarted)
+		// somebody else too (the game was restarted), and so may be one with which none of her identifiers
+		// agrees (she came while the commander was away, and the history has not ended the session of before yet)
 		sess = history.Session{}
 	}
 	idn := bans.Identity{HWID: pick(live.HWID, sess.HWID), SteamID: pick(live.SteamID, sess.SteamID),

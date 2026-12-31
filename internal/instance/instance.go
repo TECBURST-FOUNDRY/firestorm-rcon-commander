@@ -89,8 +89,10 @@ type ident struct {
 	read bool
 	// renamed: the player has a new name since the last lookup, which the history may not have yet (fillIdentity)
 	renamed bool
-	// taken is the entry whose visit this one took over, until the log says who this is: with another hardware id or
-	// UUID it is another person with that name and address, and a visit of her own (trackPlayer)
+	// taken is what is known of the person whose visit this entry took over, from an entry before it or from the history,
+	// by number, name and address: until the log gives an identifier of her that agrees. With another one this is
+	// somebody else with that name and address, and a visit of her own (trackPlayer). An identifier of the entry that
+	// taken has too was lent from there (own); it goes as soon as the log gives identifiers and none agrees.
 	taken *ident
 	// visit outlives the entry: an Enter line for the same stay, or a reconnect, makes a new entry with the same visit
 	visit *visit
@@ -736,45 +738,97 @@ func (i *Instance) putIdent(id string, d *ident) {
 	i.idents[id] = d
 }
 
-// sameIDs compares the identifiers two entries of one player number both have; known: there is one.
-func (d *ident) sameIDs(o *ident) (same, known bool) {
-	for _, v := range [][2]string{{d.hwid, o.hwid}, {d.uuid, o.uuid}, {d.steam, o.steam}} {
-		if v[0] == "" || v[1] == "" {
-			continue
+func (d *ident) ids() history.IDs { return history.IDs{HWID: d.hwid, UUID: d.uuid, SteamID: d.steam} }
+
+func (d *ident) setIDs(v history.IDs) { d.hwid, d.uuid, d.steam = v.HWID, v.UUID, v.SteamID }
+
+// fillIDs gives d the identifiers it does not have yet.
+func (d *ident) fillIDs(v history.IDs) { d.setIDs(d.ids().Or(v)) }
+
+// own is the identifiers the log gave for this entry, without those lent from taken.
+func (d *ident) own() history.IDs {
+	v := d.ids()
+	if t := d.taken; t != nil { // the log never gave one that is the same: taken would be gone
+		for _, f := range []struct {
+			v    *string
+			lent string
+		}{{&v.HWID, t.hwid}, {&v.UUID, t.uuid}, {&v.SteamID, t.steam}} {
+			if strings.EqualFold(*f.v, f.lent) {
+				*f.v = ""
+			}
 		}
-		if !strings.EqualFold(v[0], v[1]) {
-			return false, true
-		}
-		same, known = true, true
 	}
-	return same, known
+	return v
+}
+
+// known is an entry with all that tells who has the visit: what it lacks itself is known of who had it before.
+func (d *ident) known() *ident {
+	k := &ident{name: d.name, ip: d.ip}
+	k.setIDs(d.ids())
+	if d.taken != nil {
+		k.fillIDs(d.taken.ids())
+	}
+	return k
+}
+
+// show puts the identity of a player into the list; i.mu is held.
+func (p *Player) show(d *ident) {
+	if d.ip != "" { // a hardware id line has no address
+		p.IP = d.ip
+	}
+	p.HWID, p.UUID, p.SteamID, p.JoinedAt = d.hwid, d.uuid, d.steam, nil
+	if !d.joined.IsZero() {
+		j := d.joined.UTC()
+		p.JoinedAt = &j
+	}
+}
+
+// showPlayer does that for a player of the list there is; i.mu is held.
+func (i *Instance) showPlayer(pid string, d *ident) {
+	for k := range i.players {
+		if p := &i.players[k]; p.ID == pid {
+			p.show(d)
+		}
+	}
 }
 
 // samePerson says whether two entries of one player number are the same person: an identifier both have decides,
 // else the name and the address do (history.SamePerson).
 func (d *ident) samePerson(o *ident) bool {
-	if same, known := d.sameIDs(o); known {
+	if same, known := d.ids().Same(o.ids()); known {
 		return same
 	}
 	return history.SamePerson(d.name, d.ip, o.name, o.ip)
 }
 
-// takeOver gives d the visit of an older entry. One that never got identifiers cannot tell who had the visit: then
-// the entry before it still does.
-func (d *ident) takeOver(old *ident) {
-	d.visit, d.taken = old.visit, old
-	if old.taken != nil && old.hwid == "" && old.uuid == "" && old.steam == "" {
-		d.taken = old.taken
+// takeOver gives d the visit of an older entry, if that is of the same person (as far as is known); taken stays until
+// an identifier says that it is her.
+func (d *ident) takeOver(old *ident) bool {
+	k := old.known()
+	if !k.samePerson(d) {
+		return false
 	}
-	old.taken = nil
+	d.visit = old.visit
+	if _, known := k.ids().Same(d.ids()); !known {
+		d.taken = k
+	}
+	return true
+}
+
+// somebodyElse is what the log says when it contradicts taken: she came while nobody looked, the visit is not hers, and
+// neither is what was lent her or is about to be lent her. What the log gave for her stays. i.mu is held.
+func (i *Instance) somebodyElse(pid string, d *ident, now time.Time) {
+	d.setIDs(d.own())
+	d.taken = nil
+	d.visit, d.joined = &visit{seen: now, start: now}, now
+	d.restore, d.read, d.renamed = false, false, false
+	delete(i.kicked, pid) // the kick was meant for the other one: a ban of her own does not wait for it
 }
 
 // unseenVisit gives a player whose join was not seen her visit: the one of before the connection was lost if it is
 // the same person (the connection was away, the player was not), else one whose start is not known. i.mu is held.
 func (i *Instance) unseenVisit(pid string, d *ident, now time.Time) {
-	if old := i.before[pid]; old != nil && old.samePerson(d) {
-		d.takeOver(old)
-	} else {
+	if old := i.before[pid]; old == nil || !d.takeOver(old) {
 		d.visit = &visit{seen: now}
 	}
 }
@@ -782,14 +836,14 @@ func (i *Instance) unseenVisit(pid string, d *ident, now time.Time) {
 // trackPlayer follows who is on the server and enforces bans. Enforcing never waits for the database: the identity
 // is kept in memory and checked against the bans first, the history is written afterwards, through a queue.
 func (i *Instance) trackPlayer(ev gamelog.Event, now time.Time) {
+	other := false // the list shows identifiers that may be somebody else's
 	i.mu.Lock()
 	switch ev.Kind {
 	case gamelog.KindEnter:
 		d := &ident{name: ev.Name, team: ev.Team, ip: ev.IP, hwid: ev.HWID, uuid: ev.UUID, steam: ev.SteamID, joined: now, seen: now}
 		// The line can come again during a visit, or after a poll saw the player: without an Exit line the same person
 		// is still on the same visit. Only that is kept; the identifiers are the ones of the new line.
-		if old := i.idents[ev.PlayerID]; old != nil && old.samePerson(d) {
-			d.takeOver(old)
+		if old := i.idents[ev.PlayerID]; old != nil && d.takeOver(old) {
 			if !old.joined.IsZero() {
 				d.joined = old.joined
 			}
@@ -799,11 +853,26 @@ func (i *Instance) trackPlayer(ev gamelog.Event, now time.Time) {
 		i.putIdent(ev.PlayerID, d)
 	case gamelog.KindHWID:
 		d := i.idents[ev.PlayerID]
+		line := history.IDs{HWID: ev.HWID, UUID: ev.UUID, SteamID: ev.SteamID}
 		if d == nil {
-			// with the identifiers: they tell her from somebody else with the name and number of before
-			d = &ident{name: ev.Name, team: ev.Team, hwid: ev.HWID, uuid: ev.UUID, steam: ev.SteamID, joined: now, seen: now}
+			// with the identifiers: they tell her from somebody else with the name and number of before. Her join was not
+			// seen: what it said (the SteamID) the history may have
+			d = &ident{name: ev.Name, team: ev.Team, hwid: ev.HWID, uuid: ev.UUID, steam: ev.SteamID, joined: now, seen: now, restore: i.deps.History != nil}
 			i.unseenVisit(ev.PlayerID, d, now)
 			i.putIdent(ev.PlayerID, d)
+		}
+		if d.taken != nil { // compared with the line alone: the entry may have what was lent
+			switch lent := d.taken.ids(); {
+			case line == history.IDs{}: // says nothing
+			case lent.MayBe(line):
+				d.taken = nil
+			case lent.Contradicts(line):
+				i.somebodyElse(ev.PlayerID, d, now)
+				other = true
+			default: // nothing in common: not proven to be somebody else, but nothing says that what was lent is hers
+				d.setIDs(d.own())
+				other = true
+			}
 		}
 		if ev.HWID != "" {
 			d.hwid = ev.HWID
@@ -814,16 +883,8 @@ func (i *Instance) trackPlayer(ev gamelog.Event, now time.Time) {
 		if ev.SteamID != "" {
 			d.steam = ev.SteamID
 		}
-		if d.taken != nil {
-			if same, known := d.taken.sameIDs(d); known {
-				if !same { // somebody else with the name and address: she came while nobody looked
-					d.visit, d.joined = &visit{seen: now, start: now}, now
-					// and nothing the history lent her, or is about to lend her, is hers
-					d.hwid, d.uuid, d.steam = ev.HWID, ev.UUID, ev.SteamID
-					d.restore, d.read, d.renamed = false, false, false
-				}
-				d.taken = nil
-			}
+		if other { // not at the next poll: a ban made from the list takes what it shows
+			i.showPlayer(ev.PlayerID, d)
 		}
 	case gamelog.KindExit:
 		delete(i.idents, ev.PlayerID)
@@ -843,6 +904,9 @@ func (i *Instance) trackPlayer(ev gamelog.Event, now time.Time) {
 	}
 	if i.deps.History != nil {
 		i.deps.History.TrackAsync(i.Config().ID, ev, now)
+	}
+	if other {
+		i.notify()
 	}
 }
 
@@ -966,11 +1030,6 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 		if p.IP != "" {
 			d.ip = p.IP
 		}
-		p.IP, p.HWID, p.UUID, p.SteamID = d.ip, d.hwid, d.uuid, d.steam
-		if !d.joined.IsZero() {
-			j := d.joined.UTC()
-			p.JoinedAt = &j
-		}
 	}
 	i.before = nil
 	present := map[string]bool{}
@@ -990,6 +1049,12 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 		list[k].Muted = i.mutes.Is(list[k].ID)
 	}
 	i.mu.Lock()
+	for k := range list { // as they are now: the log may have said meanwhile that somebody is another person
+		// not if she left and somebody else has the number: that is for the next list
+		if d := i.idents[list[k].ID]; d != nil && history.SamePerson(d.name, "", list[k].Name, "") {
+			list[k].show(d)
+		}
+	}
 	i.players = list
 	if len(list) == 0 {
 		i.emptyPolls++
@@ -1012,14 +1077,22 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 		i.restoreIdentities(id, list)
 		if doSync {
 			// players that left while the log was not readable: close their sessions
+			i.mu.Lock()
+			// With what the log said of them since the connection is up: those lines are not in their sessions (Fence). In
+			// one step with the queueing, which waits for nothing: a line after this comes after it in the queue too.
+			for pid, w := range who {
+				if d := i.idents[pid]; d != nil && history.SamePerson(d.name, "", w.Name, "") {
+					w.IDs = d.own()
+					who[pid] = w
+				}
+			}
 			if !i.deps.History.CloseAbsent(id, who, asked, lostAt) { // the queue is full: the next poll asks again
-				i.mu.Lock()
 				i.syncSessions = true
 				if !lostAt.IsZero() {
 					i.lostAt = lostAt
 				}
-				i.mu.Unlock()
 			}
+			i.mu.Unlock()
 		}
 	}
 	i.checkPending()
@@ -1033,7 +1106,8 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 // next poll asks again (a failed read is not "no history"). The session must also have the address the player list
 // shows: after a restart of the game the same name and number can be another person. While events of the server still
 // wait to be written (after an outage of the database), the history may not have the join or the hardware id yet: what
-// is there is taken, and it is read once more when they are written.
+// is there is taken, and it is read once more when they are written. Name, number and address can still be somebody
+// else's, who came while the panel was away: what was taken is given back when the log says so (ident.taken).
 func (i *Instance) restoreIdentities(id string, list []Player) {
 	settled := i.deps.History.Settled(id)
 	i.mu.Lock()
@@ -1101,31 +1175,37 @@ func (i *Instance) fillIdentity(pid string, asked *ident, s history.Session, ok,
 	}
 	// after a new name the history may still have the old one: once more
 	d.restore, d.read, d.renamed = !settled || d.renamed, true, false
-	if !ok || s.LeftAt != nil || !strings.EqualFold(textsafe.Clean(s.Name), d.name) || !SameIP(s.IP, d.ip) {
+	if !ok || s.LeftAt != nil || !history.SamePerson(s.Name, s.IP, d.name, d.ip) || !SameIP(s.IP, d.ip) {
 		return false
 	}
-	if same, known := d.sameIDs(&ident{hwid: s.HWID, uuid: s.UUID, steam: s.SteamID}); known && !same {
-		return false // the log named somebody else with this name and address meanwhile
+	said, has := d.own(), s.IDs()
+	if !has.MayBe(said) {
+		return false // the log gave identifiers with this name and address, and none is that of the session
 	}
-	fill := func(dst *string, v string) {
-		if *dst == "" {
-			*dst = v
+	agrees, _ := has.Same(said)
+	switch before := d.taken != nil && d.taken.ids().Contradicts(has); {
+	case before && !agrees:
+		return false // the log named somebody else before the connection was lost: the session is not of now
+	case before: // the session is hers, so the visit that was taken over is not
+		i.somebodyElse(pid, d, s.JoinedAt)
+	case agrees:
+		d.taken = nil
+	case said == history.IDs{}: // hers by name and address only: what is lent now is remembered
+		k := &ident{name: d.name, ip: d.ip}
+		if d.taken != nil {
+			k = d.taken.known()
 		}
+		k.fillIDs(has)
+		d.taken = k
 	}
-	fill(&d.team, s.Team)
-	fill(&d.hwid, s.HWID)
-	fill(&d.uuid, s.UUID)
-	fill(&d.steam, s.SteamID)
+	if d.team == "" {
+		d.team = s.Team
+	}
+	d.fillIDs(s.IDs())
 	if d.joined.IsZero() {
 		d.joined = s.JoinedAt
 	}
-	for k := range i.players {
-		if p := &i.players[k]; p.ID == pid {
-			p.HWID, p.UUID, p.SteamID = d.hwid, d.uuid, d.steam
-			j := d.joined.UTC()
-			p.JoinedAt = &j
-		}
-	}
+	i.showPlayer(pid, d)
 	return true
 }
 
@@ -1140,7 +1220,8 @@ func (i *Instance) enforce(playerID string) {
 		i.mu.Unlock()
 		return
 	}
-	idn := bans.Identity{HWID: d.hwid, SteamID: d.steam, UUID: d.uuid, IP: d.ip}
+	who := *d // as she is matched: the log may say meanwhile that she is somebody else
+	idn := bans.Identity{HWID: who.hwid, SteamID: who.steam, UUID: who.uuid, IP: who.ip}
 	sid := i.cfg.ID
 	cfg := i.cfg // live: tag bans follow the server's current tags (a change replaces the slice)
 	i.mu.Unlock()
@@ -1149,6 +1230,10 @@ func (i *Instance) enforce(playerID string) {
 		return
 	}
 	i.mu.Lock()
+	if now := i.idents[playerID]; now != d || d.visit != who.visit || d.ids() != who.ids() {
+		i.mu.Unlock()
+		return // who changed the entry checks it, or the next poll does
+	}
 	if t, ok := i.kicked[playerID]; ok && time.Since(t) < kickHold {
 		i.mu.Unlock()
 		return
@@ -1161,7 +1246,7 @@ func (i *Instance) enforce(playerID string) {
 			}
 		}
 	}
-	name, ip, v := d.name, d.ip, d.visit
+	name := who.name
 	i.mu.Unlock()
 	i.spawn(func(parent context.Context) {
 		ctx, cancel := context.WithTimeout(parent, 10*time.Second)
@@ -1178,7 +1263,7 @@ func (i *Instance) enforce(playerID string) {
 		}
 		i.logPanel(msg)
 		if kicked {
-			i.countReturn(parent, playerID, name, ip, v, b, cfg.reachedSince(b))
+			i.countReturn(parent, playerID, d, &who, b, cfg.reachedSince(b))
 		}
 	})
 }
@@ -1189,8 +1274,10 @@ var countRetry = time.Second
 // countReturn puts a kick into the counter of its ban if the player came back: the counter says how often a banned
 // person did, once per visit. Who was on the server already when the ban began to reach it (since) is only removed.
 // A visit whose join was not seen has its start in the history. That may take as long as the database does, so this
-// runs after the kick, in the goroutine of the kick, and ends with the instance.
-func (i *Instance) countReturn(ctx context.Context, playerID, name, ip string, v *visit, b *bans.Ban, since time.Time) {
+// runs after the kick, in the goroutine of the kick, and ends with the instance. who is the entry d as it was kicked:
+// when the log has said since that d is somebody else, the banned person did not come back.
+func (i *Instance) countReturn(ctx context.Context, playerID string, d, who *ident, b *bans.Ban, since time.Time) {
+	v := who.visit
 	i.mu.Lock()
 	if v.hit || v.asking {
 		i.mu.Unlock()
@@ -1202,7 +1289,7 @@ func (i *Instance) countReturn(ctx context.Context, playerID, name, ip string, v
 	counted := false // before this entry existed, by an earlier run of the commander
 	if start.IsZero() {
 		start = seen
-		s, ok, err := i.visitAt(ctx, sid, playerID, name, ip, seen)
+		s, ok, err := i.visitAt(ctx, sid, playerID, who, seen)
 		if err != nil {
 			i.mu.Lock()
 			v.asking = false
@@ -1218,6 +1305,7 @@ func (i *Instance) countReturn(ctx context.Context, playerID, name, ip string, v
 	}
 	hit := !counted && start.Truncate(time.Second).After(since) // the ban's time has whole seconds
 	i.mu.Lock()
+	hit = hit && d.visit == v
 	v.asking, v.start = false, start
 	v.hit = hit || counted
 	i.mu.Unlock()
@@ -1228,7 +1316,7 @@ func (i *Instance) countReturn(ctx context.Context, playerID, name, ip string, v
 
 // visitAt finds the session of a person that was open at a time. It waits until the history answers and has written
 // what was queued; the error is only that ctx ended.
-func (i *Instance) visitAt(ctx context.Context, sid, playerID, name, ip string, at time.Time) (history.Session, bool, error) {
+func (i *Instance) visitAt(ctx context.Context, sid, playerID string, who *ident, at time.Time) (history.Session, bool, error) {
 	if i.deps.History == nil {
 		return history.Session{}, false, nil
 	}
@@ -1236,7 +1324,7 @@ func (i *Instance) visitAt(ctx context.Context, sid, playerID, name, ip string, 
 		settled := i.deps.History.Settled(sid)
 		s, ok, err := i.deps.History.VisitAt(ctx, sid, playerID, at)
 		if err == nil {
-			if ok = ok && history.SamePerson(s.Name, s.IP, name, ip); ok || settled {
+			if ok = ok && history.SamePerson(s.Name, s.IP, who.name, who.ip) && !s.IDs().Contradicts(who.ids()); ok || settled {
 				return s, ok, nil
 			}
 		}
