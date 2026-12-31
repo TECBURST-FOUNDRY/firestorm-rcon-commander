@@ -14,15 +14,18 @@ import (
 )
 
 // oldPasswords is the settings key that says that the database files may still hold clear RCON passwords in places no
-// query sees (free space, the write-ahead log). Migration 14 sets it, EraseOldPasswords removes it when it is done.
+// query sees (free space, the write-ahead log). Migration 14 sets it in a database that was in use, EraseOldPasswords removes it when it is done.
 const oldPasswords = "erase-clear-passwords"
 
-// eraseTimeout bounds the clean-up: it runs in the start, and a cluster kills a commander that does not answer within
-// about a minute.
-const eraseTimeout = 20 * time.Second
+// eraseTimeout bounds the clean-up as a whole: it runs in the start, and a cluster kills a commander that does not
+// answer within about a minute. checkpointTime of it is kept for the write-ahead log when VACUUM takes too long.
+const (
+	eraseTimeout   = 20 * time.Second
+	checkpointTime = 5 * time.Second
+)
 
-// eraseInMemory is the size of a SQLite file up to which VACUUM keeps its copy in memory: a container has a read-only
-// root and often no folder for temporary files, but only little memory.
+// eraseInMemory is the size of a SQLite file up to which VACUUM keeps its copy in memory. A larger one goes to the
+// folder for temporary files, in our container image (read-only root) the data folder: a container has little memory.
 const eraseInMemory = 64 << 20
 
 // MarkOldPasswords records, in the transaction that sealed clear passwords, that the files have to be cleaned.
@@ -51,16 +54,17 @@ func (s *Store) eraseFree(ctx context.Context) error {
 	defer cancel()
 	if s.pg != nil {
 		// FULL: a plain VACUUM leaves the bytes of the old rows in the page. ANALYZE: the statistics of the table hold
-		// sample values of the column (pg_stats).
+		// sample values of the column (pg_stats). Rows that a transaction older than the sealing can still see are
+		// kept, and nothing says so reliably (the snapshots of other roles are hidden from us): docs/database.md.
 		_, err := s.DB.ExecContext(ctx, `VACUUM (FULL, ANALYZE) servers`)
 		return err
 	}
-	verr := s.vacuum(ctx)
+	vctx, vcancel := context.WithTimeout(ctx, eraseTimeout-checkpointTime)
+	verr := s.vacuum(vctx)
+	vcancel()
 	// also after a failed VACUUM: the log holds the pages as they were before the passwords were sealed
 	var busy, frames, done int
-	cctx, ccancel := context.WithTimeout(context.WithoutCancel(ctx), eraseTimeout)
-	defer ccancel()
-	cerr := s.DB.QueryRowContext(cctx, `PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &frames, &done)
+	cerr := s.DB.QueryRowContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &frames, &done)
 	if cerr == nil && busy != 0 {
 		cerr = errors.New("another program uses the database: its write-ahead log could not be emptied")
 	}

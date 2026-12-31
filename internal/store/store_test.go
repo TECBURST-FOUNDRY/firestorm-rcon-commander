@@ -421,3 +421,33 @@ func TestMigration14KeepsTheClearPasswordsForTheSealing(t *testing.T) {
 		t.Fatal("a program without migration 14 opened the database")
 	}
 }
+
+// A new database has no clear passwords to clean up; one that was in use may hold those of deleted servers.
+func TestTheCleanUpIsDueOnlyInAUsedDatabase(t *testing.T) {
+	later := laterMigrations
+	defer func() { laterMigrations = later }()
+	for q, want := range map[string]bool{
+		``: false,
+		`INSERT INTO users(id,username,created_at) VALUES('u','admin','t')`:                                 true,
+		`INSERT INTO servers(id,name,host,rcon_port,password,created_at) VALUES('a','A','h',1,'clear','t')`: true,
+	} {
+		path := filepath.Join(t.TempDir(), "panel.db")
+		laterMigrations = later[:1]
+		s, err := OpenFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.DB.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+		s.Close()
+		laterMigrations = later
+		if s, err = OpenFile(path); err != nil {
+			t.Fatal(err)
+		}
+		if _, pending, err := s.SettingErr(oldPasswords); err != nil || pending != want {
+			t.Errorf("after %q: pending %v, want %v (%v)", q, pending, want, err)
+		}
+		s.Close()
+	}
+}

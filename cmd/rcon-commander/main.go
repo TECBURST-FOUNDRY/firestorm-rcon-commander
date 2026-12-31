@@ -86,7 +86,7 @@ func main() {
 	copyToPG := flag.Bool("copy-sqlite-to-postgres", false, "copy <data>/panel.db into the EMPTY PostgreSQL database named by -database-url-file or PANEL_DATABASE_URL in one transaction, compare the row counts, print them and exit; the SQLite file is brought to the current version (RCON passwords sealed), else only read")
 	restoreAdmin := flag.Bool("restore-admin", false, "give the local account admin its Super admin binding back and enable it, in the configured database, and exit: the way back in after the binding was removed")
 	enableLocal := flag.Bool("enable-local-login", false, "switch password login back on in the configured database and exit: the way back in when every provider is down")
-	acceptNewKeys := flag.Bool("accept-new-keys", false, "PostgreSQL only: start with new key files although the database holds values sealed with the old ones (they are lost: second-factor secrets, provider client secrets, RCON passwords, identifier keys)")
+	acceptNewKeys := flag.Bool("accept-new-keys", false, "start with new key files although the database holds values sealed with the old ones (they are lost: second-factor secrets, provider client secrets, RCON passwords, identifier keys); on SQLite only the key file of the RCON passwords is checked")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	checkHealth := flag.Bool("healthcheck", false, "ask /api/health of the commander on the -listen address and exit: status 0 when it answers 200, else 1; reads the listen address and allowed hosts only, opens no database or data directory (the health check of the container image)")
 	flag.Parse()
@@ -348,7 +348,7 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 	defer hist.Close()
 
 	upd := updates.New(manifestURL, nil)
-	pwBox, err := fleet.NewBox(dataDir)
+	pwBox, err := serverPasswordBox(st, dataDir, opts.acceptNewKeys)
 	if err != nil {
 		return err
 	}

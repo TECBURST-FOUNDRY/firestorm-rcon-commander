@@ -295,11 +295,13 @@ var laterMigrations = []struct{ sqlite, postgres string }{
 	// 14: password_enc holds the RCON password sealed (internal/secretbox, key file server-password-key). Sealing the
 	// values of the column password needs the key, so the start does it (fleet.SealPasswords); the number of this
 	// migration keeps an older commander, which would read an empty password, away from the database.
+	// The clean-up is due in a database that was in use (it has an account or a server): clear passwords of servers
+	// that were deleted long ago may be in its free space. A new one has nothing to clean.
 	{
 		sqlite: `ALTER TABLE servers ADD COLUMN password_enc TEXT NOT NULL DEFAULT '';
-	INSERT INTO settings(key,value) VALUES('` + oldPasswords + `','pending') ON CONFLICT(key) DO NOTHING;`,
+	INSERT INTO settings(key,value) SELECT '` + oldPasswords + `','pending' WHERE EXISTS (SELECT 1 FROM users) OR EXISTS (SELECT 1 FROM servers);`,
 		postgres: `ALTER TABLE servers ADD COLUMN password_enc TEXT COLLATE "C" NOT NULL DEFAULT '';
-	INSERT INTO settings(key,value) VALUES('` + oldPasswords + `','pending') ON CONFLICT(key) DO NOTHING;`,
+	INSERT INTO settings(key,value) SELECT '` + oldPasswords + `','pending' WHERE EXISTS (SELECT 1 FROM users) OR EXISTS (SELECT 1 FROM servers);`,
 	},
 }
 

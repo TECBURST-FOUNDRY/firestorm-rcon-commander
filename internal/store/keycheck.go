@@ -7,7 +7,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
+	"os"
+	"path/filepath"
 )
 
 // KeyMismatchError is a key file that does not fit the database: the values sealed with the key stay unreadable.
@@ -56,6 +59,22 @@ func hasSealed(q interface {
 		return false, err
 	}
 	return n != 0, nil
+}
+
+// MissingKey refuses (KeyMismatchError) a data directory without the key file while the database holds values sealed
+// with it. It is asked before the file is loaded, so no new key is made. It works on both databases.
+func (s *Store) MissingKey(dir, file string, k KeyInfo) error {
+	if _, err := os.Lstat(filepath.Join(dir, file)); !errors.Is(err, fs.ErrNotExist) {
+		return nil // loading the file reports what is wrong with it
+	}
+	sealed, err := hasSealed(s.DB, k)
+	if err != nil {
+		return fmt.Errorf("%w (%s): %w", ErrKeyUnchecked, file, err)
+	}
+	if sealed {
+		return &KeyMismatchError{File: file, Missing: true, Lost: k.Lost}
+	}
+	return nil
 }
 
 // KeyGuard returns the check that runs whenever a key file is loaded (keyfile.Guard) on PostgreSQL. The first time a

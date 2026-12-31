@@ -111,16 +111,21 @@ that file but no check value yet. `-accept-new-keys` starts anyway with a new ke
 `-reset-two-factor` and enrol again), the provider client secrets and refresh tokens, the RCON passwords (enter
 them again for every server), or the opaque player keys are lost.
 
-On SQLite there is no such check, for none of the key files: they lie next to `panel.db`, and a missing one is made
-anew. The RCON passwords sealed with the lost one then cannot be opened.
+On SQLite the key files lie next to `panel.db` and have no check value: a missing one is made anew. The exception is
+`server-password-key`: when it is missing while the database holds RCON passwords sealed with it, the start is refused
+there too, with the same message and the same way out (`-accept-new-keys`), and no new file is made. A
+`server-password-key` that is there but belongs to another database is not noticed at the start on SQLite: the servers
+stay offline and say why.
 
 ### RCON passwords
 
 The RCON password of a server is stored sealed (AES-256-GCM) in `servers.password_enc` with the key file
 `server-password-key`, bound to the id of its server. The column `servers.password` is empty; it is what older versions
-used. A server with a `passwordFile` has neither. A password that cannot be opened (another key file, a damaged value)
+used. A server with a `passwordFile` uses the
+file; a password that was given together with it is stored sealed all the same. A password that cannot be opened (another key file, a damaged value)
 is never sent: that server stays offline, its log says why, and every other server works. Put the right key file back
-and restart, or enter the password again in the settings of the server.
+(it must belong to the user the commander runs as, mode 0600; in the container image that is 65532:65532, so after a copy
+made as root: `chown 65532:65532 server-password-key`) and restart, or enter the password again in the settings of the server.
 
 **Updating from a version that stored them in clear text** (schema 13 and older):
 
@@ -131,7 +136,10 @@ and restart, or enter the password again in the settings of the server.
    key file belongs in the backup.
 3. The start then cleans the files of the database: on SQLite it rewrites `panel.db` (`VACUUM`) and empties the
    write-ahead log, on PostgreSQL it rewrites the table and its statistics (`VACUUM (FULL, ANALYZE) servers`). It gives up after 20 s, logs that and
-   tries again at the next start. For a very large SQLite file do it by hand, with the commander stopped:
+   tries again at the next start. A database that was never used is left alone. SQLite needs free space of about twice
+   the size of `panel.db` in the data directory for it. On PostgreSQL the rewriting keeps old rows that a transaction
+   begun before the update can still see (a running `pg_dump`, a replication slot), and the commander cannot tell:
+   update while none runs, or run the statement below once more afterwards. For a very large SQLite file do it by hand, with the commander stopped:
    `sqlite3 <data>/panel.db "VACUUM; DELETE FROM settings WHERE key='erase-clear-passwords';"`.
    On PostgreSQL: `VACUUM (FULL, ANALYZE) servers;` and `DELETE FROM settings WHERE key='erase-clear-passwords';`, while
    no `pg_dump` or other long transaction runs (it holds the rewriting up, or keeps old rows alive).
@@ -146,8 +154,8 @@ and restart, or enter the password again in the settings of the server.
 2. Back up the data directory.
 3. `rcon-commander -data DIR -database-url-file FILE -copy-sqlite-to-postgres`
 
-It opens `DIR/panel.db` (migrated to the current version, with the RCON passwords sealed, otherwise only read; read in one transaction, so a commander
-that still runs on it gives a consistent copy), takes the instance lock of the target (a commander that runs on it
+It opens `DIR/panel.db` (migrated to the current version, with the RCON passwords sealed, otherwise only read; it takes the lock of the
+data folder, so a commander that still runs on it makes the copy refuse), takes the instance lock of the target (a commander that runs on it
 makes the copy refuse), copies every table into the **empty** PostgreSQL database in one transaction, sets the id
 sequences after every id SQLite ever gave (also deleted ones), compares the row counts of both sides, prints them and
 exits. It refuses a target that holds a user or a server. The list of tables comes from the schema, so a new table is

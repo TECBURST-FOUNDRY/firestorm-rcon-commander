@@ -87,6 +87,18 @@ var keyFiles = map[string]store.KeyInfo{
 	},
 }
 
+// serverPasswordBox loads the key of the RCON passwords. A missing file is refused on both databases while passwords
+// are sealed with it (SQLite has no key guard); acceptNew makes a new one.
+func serverPasswordBox(st *store.Store, dataDir string, acceptNew bool) (*secretbox.Box, error) {
+	if err := st.MissingKey(dataDir, fleet.KeyFile, keyFiles[fleet.KeyFile]); err != nil {
+		if km := (*store.KeyMismatchError)(nil); !acceptNew || !errors.As(err, &km) {
+			return nil, err
+		}
+		log.Printf("key file %s: a new key is made (-accept-new-keys); %s", fleet.KeyFile, keyFiles[fleet.KeyFile].Lost)
+	}
+	return fleet.NewBox(dataDir)
+}
+
 type openOptions struct {
 	// lock takes the one-commander-per-database lock (the data folder on SQLite, the database on PostgreSQL); the recovery commands do not.
 	lock          bool
@@ -148,14 +160,16 @@ func copySQLiteToPostgres(dataDir, dbURL string, out io.Writer) error {
 	if fi, err := os.Stat(path); err != nil || fi.IsDir() {
 		return fmt.Errorf("%s holds no panel.db: pass the data directory of the commander with -data", dataDir)
 	}
-	src, err := store.OpenFile(path) // brings the file to the current schema first (the normal migration)
+	// brings the file to the current schema first (the normal migration). With the lock of the data folder: a commander
+	// that runs there would go on writing to a database that is being left, and make the same key file
+	src, err := store.OpenLocked(dataDir)
 	if err != nil {
 		return err
 	}
 	defer src.Close()
 	ctx := context.Background()
 	// clear passwords of an older version are sealed here, so that none reaches the target
-	if err := fleet.SealPasswords(ctx, src, func() (*secretbox.Box, error) { return fleet.NewBox(dataDir) }); err != nil {
+	if err := fleet.SealPasswords(ctx, src, func() (*secretbox.Box, error) { return serverPasswordBox(src, dataDir, false) }); err != nil {
 		return err
 	}
 	// the instance lock: a commander that runs on the target would write while the copy checks it is empty
