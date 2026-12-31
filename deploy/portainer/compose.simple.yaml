@@ -25,6 +25,12 @@ services:
     pids_limit: 256
     mem_limit: 512m
     stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "/rcon-commander", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     environment:
       # Go collects garbage harder before the memory limit is reached, instead of being killed at it (about 80 %).
       GOMEMLIMIT: 400MiB

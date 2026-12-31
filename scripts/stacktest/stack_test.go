@@ -370,12 +370,12 @@ func TestServerStack(t *testing.T) {
 		for _, e := range ps {
 			got[e.Service] = e.State + "/" + e.Health
 		}
-		for svc, want := range map[string]string{"postgres": "running/healthy", "caddy": "running/healthy", "commander": "running/"} {
+		for svc, want := range map[string]string{"postgres": "running/healthy", "caddy": "running/healthy", "commander": "running/healthy"} {
 			if got[svc] != want {
 				return "", fmt.Errorf("%s is %q, want %q (all: %v)", svc, got[svc], want, got)
 			}
 		}
-		return fmt.Sprintf("postgres healthy, caddy healthy, commander running, up in %s", time.Since(start).Round(time.Second)), nil
+		return fmt.Sprintf("postgres, caddy and commander healthy, up in %s", time.Since(start).Round(time.Second)), nil
 	})
 
 	rep.check("only the proxy publishes ports", func() (string, error) {
