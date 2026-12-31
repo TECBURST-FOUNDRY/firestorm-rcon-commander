@@ -50,37 +50,48 @@ export function isIPv6(s: string): boolean {
   return ok(g) && g.length === 8 // without "::" it must be the full form; "12:30:45" is a time
 }
 
-/** Replace every sensitive token in free text. Pure and idempotent. */
-export function maskText(text: string, mask: string = MASK): string {
+function hideIn(text: string, hide: (piece: string) => string): string {
   if (!text) return text
   let out = text.replace(KEYED, (m, key: string, val: string) =>
-    NO_MASK_TOKENS.has(val.toLowerCase()) ? m : key + mask,
+    NO_MASK_TOKENS.has(val.toLowerCase()) ? m : key + hide(val),
   )
-  out = out.replace(DASHED_ID, mask)
-  out = out.replace(STEAM_HEX, mask).replace(STEAM_DEC, mask)
+  out = out.replace(DASHED_ID, hide)
+  out = out.replace(STEAM_HEX, hide).replace(STEAM_DEC, hide)
   out = out.replace(IPV6_CANDIDATE, (m) => {
     const trimmed = m.replace(/[.:]+$/, (t) => (t.startsWith('::') ? '' : t)) // keep "::" ending
-    return isIPv6(trimmed) || isIPv6(m) ? (isIPv6(m) ? mask : mask + m.slice(trimmed.length)) : m
+    return isIPv6(m) ? hide(m) : isIPv6(trimmed) ? hide(trimmed) + m.slice(trimmed.length) : m
   })
-  out = out.replace(IPV4, mask)
-  out = out.replace(UUID_GAME, mask).replace(HWID, mask)
+  out = out.replace(IPV4, (m) => hide(m))
+  out = out.replace(UUID_GAME, hide).replace(HWID, hide)
   return out
 }
 
+/** Replace every sensitive token in free text. Pure and idempotent. */
+export const maskText = (text: string, mask: string = MASK): string => hideIn(text, () => mask)
+
+/** Which characters are hidden: the text at the same length, with this one (of no meaning, private use) in their place. */
+const HIDDEN = '\ue000'
+const marked = (text: string) => hideIn(text, (piece) => HIDDEN.repeat(piece.length))
+
 /**
- * maskText for a text as the screen shows it: a character nobody sees must not split an address so that it stays readable.
- * So the text without such characters is masked too. Where both find the same, the first is shown: it keeps the isolates of
- * our own messages.
+ * maskText for a text as the screen shows it. A character nobody sees must neither split an address so that it stays
+ * readable, nor glue it to its neighbour so that it is not found: so the text is looked at with and without such characters,
+ * and what either way finds is hidden.
  */
 export function maskShown(text: string): string {
-  const safe = bidiSafe(text), masked = maskText(safe)
-  const seen = seenText(safe)
-  if (seen === safe) return masked
-  const full = maskText(seen)
-  if (full === seen || full === seenText(masked)) return masked
-  // a piece that only the first one hid ("abc" and an address behind an unseen character) would come back: hide it all
-  const first = new Set(seenText(masked).split(/\s+/)), second = new Set(full.split(/\s+/))
-  return seen.split(/\s+/).some((x) => second.has(x) && !first.has(x)) ? MASK : full
+  const safe = bidiSafe(text), seen = seenText(safe)
+  if (seen === safe) return maskText(safe)
+  const a = marked(safe), b = marked(seen)
+  let out = '', unseen = '', at = 0, hidden = false
+  for (let i = 0; i < safe.length; i++) {
+    // the same characters in the same order, so what `seen` does not have here is an unseen one
+    if (safe[i] !== seen[at] || !seenText(safe.slice(i, i + (safe.codePointAt(i)! > 0xffff ? 2 : 1)))) { unseen += safe[i]; continue }
+    const hide = a[i] === HIDDEN || b[at] === HIDDEN
+    if (!hide) out += unseen + safe[i]
+    else if (!hidden) out += unseen + MASK
+    unseen = ''; hidden = hide; at++
+  }
+  return bidiSafe(out + unseen) // an isolate may have lost its partner inside an address
 }
 
 export function containsSensitive(text: string): boolean {

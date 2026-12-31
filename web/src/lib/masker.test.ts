@@ -76,8 +76,17 @@ describe('maskText formats', () => {
     const ids = ['203.0.113.77', '2001:db8::dead:beef:1:2', '0a1b2c3d-4e5f-6789-abcd-ef0123456789', '76561198000000001', '0x0110000100ABCDEF', 'A1B2C3D4E5F60718']
     for (const c of ['\u202e', '\u2068\u2069', '\u200e', '\u200b', '\u2069', '\ufe0f', '\u034f', '\u3164', '\u0001']) for (const id of ids) for (let i = 1; i < id.length; i++) expect(maskShown(`from ${id.slice(0, i)}${c}${id.slice(i)} x`), `${id} at ${i}`).toBe(`from ${MASK} x`)
     expect(maskShown('hwid |\u200b short99')).not.toContain('short99')
-    expect(maskShown('abc\u200b1.2.3.4 and 5.6.\u200b7.8')).toBe(MASK) // each of the two ways misses one of them
+    expect(maskShown('abc\u200b1.2.3.4 and 5.6.\u200b7.8')).toBe(`abc\u200b${MASK} and ${MASK}`) // each of the two ways misses one of them
     expect(maskShown('abc\u200b1.2.3.4')).toBe(`abc\u200b${MASK}`)
+  })
+  it('two identifiers glued by an unseen character are both hidden, and a neighbour stays', () => {
+    const ids = ['203.0.113.77', '2001:db8::dead:beef:1:2', '0a1b2c3d-4e5f-6789-abcd-ef0123456789', '76561198000000001', '0x0110000100ABCDEF', 'A1B2C3D4E5F60718']
+    for (const x of ids) {
+      for (const y of ids) expect(maskShown(`${x}\u200b${y}`), `${x} ${y}`).toBe(MASK)
+      expect(maskShown(`${x}\u200bx, x\u200b${x}`), x).toBe(`${MASK}\u200bx, x\u200b${MASK}`)
+    }
+    expect(maskShown('\ud83d\ude80\u200b\u{e0001}1.2.3.4\ud83d\ude80')).toBe(`\ud83d\ude80\u200b\u{e0001}${MASK}\ud83d\ude80`)
+    expect(maskShown('1.\u20682.3.4\u2069 x')).toBe(`${MASK} x`)
   })
   it('leaves the rest as it is', () => {
     expect(maskShown('\u20681.2.3.4\u2069 (3) \u2068Kane\u2069')).toBe(`\u2068${MASK}\u2069 (3) \u2068Kane\u2069`) // our own isolates
