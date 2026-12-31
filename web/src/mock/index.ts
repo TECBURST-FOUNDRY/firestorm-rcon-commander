@@ -15,6 +15,16 @@ import { configMode, createConfig, type ConfigMode } from './config'
 import { createRbac, NO_MATCH, PagedResult, SCOPABLE as ALL_SCOPABLE, GLOBALS as ALL_GLOBALS } from './rbac'
 import { CHAT, LATEST, TAGS, MAPS, makeBans, makeHistory, makePlayer, makeServers, rng, slug, type Row } from './data'
 
+/** The players of the demo joined at the same moment after a reload, as on a real server; for an hour, then it starts anew. */
+function startOf(): number {
+  const now = Date.now()
+  try {
+    const was = Number(sessionStorage.getItem('panel.mock.start'))
+    if (was && now - was < 3_600_000 && was <= now) return was
+    sessionStorage.setItem('panel.mock.start', String(now))
+  } catch { /* no storage: a new start each time */ }
+  return now
+}
 const iso = (t = Date.now()) => new Date(t).toISOString()
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const SESSION_KEY = 'panel.mock.session'
@@ -103,8 +113,8 @@ const sessionId = (x: { serverId: string; playerId: string; joinedAt: string }) 
 
 export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opts: { config?: ConfigMode } = {}): Transport {
   const DEMO_USER = demoUser(role)
-  const now = Date.now()
-  const r = rng(now % 100000)
+  const now = startOf()
+  const r = rng(Date.now() % 100000)
   const rows = new Map<string, Row>(makeServers(130, now).map((x) => [x.summary.id, x]))
   // players who spoke in the chat are in the history even after they left (like the real recorder)
   const spoke = new Map<string, Map<string, Player>>()

@@ -133,6 +133,67 @@ details[open] > summary > .fold { transform: rotate(180deg); }
 .tabs > [aria-current=page] { color: var(--accent-text); box-shadow: inset 0 -2px 0 var(--accent-text); }
 }
 
+/* ---- Desktop building blocks (from 1024 px, docs/design.md "Desktop"). Sizes in px: the root size is 15 px, so rem would
+   miss them. Navigation is underlined or tinted, a filter is a segmented control, an action has a border. ---- */
+@layer components {
+.ctl { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 32px; min-width: 32px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color .12s; user-select: none; }
+.ctl:hover { background: var(--surface-3); }
+.ctl:disabled, .ctl[aria-disabled=true] { opacity: .5; cursor: not-allowed; }
+.ctl-icon { width: 32px; padding: 0; }
+.ctl-ghost { border-color: transparent; background: transparent; }
+.ctl-danger { background: var(--danger); border-color: var(--danger); color: var(--danger-fg); }
+.ctl-danger:hover { background: var(--danger); filter: brightness(1.12); }
+.ctl-risk { color: var(--danger-text); }
+.ctl-on { background: color-mix(in srgb, var(--ok-text) 16%, var(--surface)); border-color: var(--ok-text); color: var(--ok-text); }
+.fld { height: 32px; min-width: 0; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 14px; }
+.fld::placeholder { color: var(--text-muted); opacity: 1; }
+.fld:focus-visible { outline-offset: 0; border-color: var(--focus); }
+.dseg { display: inline-flex; flex: none; height: 32px; padding: 2px; gap: 2px; border-radius: 8px; background: var(--surface-3); }
+.dseg > button { position: relative; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-muted); font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.dseg > button:hover { color: var(--text); }
+.dseg > button[aria-pressed=true] { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.dtabs { display: flex; height: 33px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.dtabs > a { position: relative; display: flex; flex: none; align-items: center; gap: 6px; padding: 0 12px; color: var(--text-muted); font-size: 14px; font-weight: 600; white-space: nowrap; text-decoration: none; }
+.dtabs > a:hover { color: var(--text); }
+.dtabs > a:focus-visible { outline-offset: -3px; }
+.dtabs > [aria-current=page] { color: var(--accent-text); box-shadow: inset 0 -2px 0 var(--accent-text); }
+.side { position: relative; display: flex; flex: none; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-muted); font-size: 14px; font-weight: 600; text-align: start; text-decoration: none; cursor: pointer; }
+.side:hover { background: var(--surface-2); color: var(--text); }
+.side:focus-visible { outline-offset: -3px; }
+.side[aria-pressed=true] { background: color-mix(in srgb, var(--ok-text) 16%, var(--surface)); color: var(--ok-text); box-shadow: inset 0 0 0 1px var(--ok-text); }
+.side[aria-current=page] { background: var(--surface-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+/* top layer: a popover, a menu and a tooltip are never cut off by a scrolling box (place: lib/place.ts) */
+.pop { position: fixed; inset: auto; margin: 0; padding: 12px; overflow: visible; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 14px; box-shadow: var(--shadow); }
+.menu { min-width: 208px; padding: 4px; }
+.menu > button { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; font-size: 14px; text-align: start; white-space: nowrap; cursor: pointer; }
+.menu > button:hover, .menu > button:focus { background: var(--surface-3); }
+.menu > button:focus-visible { outline-offset: -3px; }
+.menu > button[aria-disabled=true] { opacity: .5; cursor: not-allowed; }
+.menu > hr { margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
+.tip { max-width: 320px; padding: 4px 8px; border-color: var(--text); background: var(--text); color: var(--bg); font-weight: 600; }
+.kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 5px; background: var(--surface-2); font-family: var(--font-sans); font-size: 14px; line-height: 1; }
+
+/* the table (components/DataTable.vue) */
+.dt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.dt thead th { position: sticky; top: 0; z-index: 1; height: 28px; padding: 0; border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted); font-weight: 600; text-align: start; white-space: nowrap; }
+.dt tbody :is(td, th) { height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border); font-weight: 400; text-align: start; white-space: nowrap; }
+.dt tbody tr { cursor: pointer; }
+.dt tbody tr:hover > * { background: var(--surface-2); }
+.dt tbody tr[aria-selected=true] > * { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.dt tbody tr[aria-current=true] > * { background: var(--surface-3); }
+.dt tbody tr[aria-current=true] > :first-child { box-shadow: inset 3px 0 0 var(--accent-text); }
+[dir=rtl] .dt tbody tr[aria-current=true] > :first-child { box-shadow: inset -3px 0 0 var(--accent-text); }
+.dt tbody tr:focus-visible { outline-offset: -3px; }
+.dt input[type=checkbox] { display: block; width: 18px; height: 18px; margin: 0 auto; accent-color: var(--accent); cursor: pointer; }
+}
+/* A finger on a touch laptop: what is hit grows, what is drawn stays (the first pointer is the trackpad, so not `pointer`). */
+@media (any-pointer: coarse) {
+  .ctl::after, .dseg > button::after { content: ""; position: absolute; inset: -6px 0; }
+  .ctl-icon::after { inset: -6px; }
+  .side, .menu > button { height: 44px; }
+}
+@media (min-width: 1024px) { *:focus-visible { outline-width: 2px; } }
+
 /* ---- Surfaces ---- */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
 .chip { display: inline-flex; align-items: center; gap: .4rem; min-height: 32px; padding: 0 .8rem; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }

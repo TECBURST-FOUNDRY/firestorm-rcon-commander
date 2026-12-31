@@ -134,8 +134,8 @@ async function saved(s: ServerSummary) {
       </button>
     </div>
 
-    <!-- Search + filters (sticky under the top bar) -->
-    <div class="sticky top-14 z-20 -mx-6 mb-3 flex flex-col gap-2 bg-bg/95 px-6 pb-2 pt-1 backdrop-blur">
+    <!-- Search + filters (sticky at the top) -->
+    <div class="sticky top-0 z-20 -mx-6 mb-3 flex flex-col gap-2 bg-bg/95 px-6 pb-2 pt-1 backdrop-blur">
       <div class="flex gap-2">
         <div class="relative flex-1">
           <Search :size="18" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />

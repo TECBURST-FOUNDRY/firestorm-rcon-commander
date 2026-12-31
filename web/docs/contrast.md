@@ -104,3 +104,80 @@ D nod
 D nod on bg
   #ff8076 on #0c0f13  →  7.87:1  PASS (needs 4.5:1)
 ```
+
+Desktop shell and table (from 1024 px):
+
+```
+L text on selected row
+  #12161b on #feefdb  →  16.07:1  PASS (needs 4.5:1)
+L gdi on selected row
+  #7a5800 on #feefdb  →  5.77:1  PASS (needs 4.5:1)
+L nod on selected row
+  #b42318 on #feefdb  →  5.82:1  PASS (needs 4.5:1)
+L muted on selected row
+  #48515c on #feefdb  →  7.13:1  PASS (needs 4.5:1)
+L text on open row
+  #12161b on #e2e5ea  →  14.38:1  PASS (needs 4.5:1)
+L gdi on open row
+  #7a5800 on #e2e5ea  →  5.16:1  PASS (needs 4.5:1)
+L nod on open row
+  #b42318 on #e2e5ea  →  5.21:1  PASS (needs 4.5:1)
+L warn on open row
+  #7f5200 on #e2e5ea  →  5.35:1  PASS (needs 4.5:1)
+[ui] L mark of the open row
+  #8f4200 on #e2e5ea  →  5.64:1  PASS (needs 3.0:1)
+[ui] L focus on open row
+  #8f4200 on #e2e5ea  →  5.64:1  PASS (needs 3.0:1)
+[ui] L focus on selected row
+  #8f4200 on #feefdb  →  6.31:1  PASS (needs 3.0:1)
+L danger text in a menu row under the pointer
+  #b42318 on #e2e5ea  →  5.21:1  PASS (needs 4.5:1)
+L active tab
+  #8f4200 on #f4f5f7  →  6.53:1  PASS (needs 4.5:1)
+L tab, not active
+  #48515c on #f4f5f7  →  7.38:1  PASS (needs 4.5:1)
+[ui] L outline of the chosen filter
+  #6b7480 on #e2e5ea  →  3.75:1  PASS (needs 3.0:1)
+L tooltip
+  #f4f5f7 on #12161b  →  16.65:1  PASS (needs 4.5:1)
+L notice at the lower edge
+  #7f5200 on #dfd8cb  →  4.77:1  PASS (needs 4.5:1)
+L table head
+  #48515c on #edeff2  →  6.99:1  PASS (needs 4.5:1)
+D text on selected row
+  #e8ecf1 on #352b20  →  11.66:1  PASS (needs 4.5:1)
+D gdi on selected row
+  #f4c54a on #352b20  →  8.52:1  PASS (needs 4.5:1)
+D nod on selected row
+  #ff8076 on #352b20  →  5.67:1  PASS (needs 4.5:1)
+D muted on selected row
+  #a4aeba on #352b20  →  6.15:1  PASS (needs 4.5:1)
+D text on open row
+  #e8ecf1 on #242b36  →  12.01:1  PASS (needs 4.5:1)
+D gdi on open row
+  #f4c54a on #242b36  →  8.77:1  PASS (needs 4.5:1)
+D nod on open row
+  #ff8076 on #242b36  →  5.84:1  PASS (needs 4.5:1)
+D warn on open row
+  #f2c14e on #242b36  →  8.49:1  PASS (needs 4.5:1)
+[ui] D mark of the open row
+  #ffa766 on #242b36  →  7.44:1  PASS (needs 3.0:1)
+[ui] D focus on open row
+  #ffa766 on #242b36  →  7.44:1  PASS (needs 3.0:1)
+[ui] D focus on selected row
+  #ffa766 on #352b20  →  7.23:1  PASS (needs 3.0:1)
+D danger text in a menu row under the pointer
+  #ff8f8a on #242b36  →  6.48:1  PASS (needs 4.5:1)
+D active tab
+  #ffa766 on #0c0f13  →  10.03:1  PASS (needs 4.5:1)
+D tab, not active
+  #a4aeba on #0c0f13  →  8.54:1  PASS (needs 4.5:1)
+[ui] D outline of the chosen filter
+  #7b8696 on #242b36  →  3.86:1  PASS (needs 3.0:1)
+D tooltip
+  #0c0f13 on #e8ecf1  →  16.19:1  PASS (needs 4.5:1)
+D notice at the lower edge
+  #f2c14e on #352f1e  →  7.94:1  PASS (needs 4.5:1)
+D table head
+  #a4aeba on #1b212a  →  7.20:1  PASS (needs 4.5:1)
+```
