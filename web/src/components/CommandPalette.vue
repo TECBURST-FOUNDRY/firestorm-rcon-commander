@@ -5,6 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 // Ctrl/Cmd+K: every page, server and action by name, with its shortcut beside it; "?" shows the shortcuts alone. The list
 // is what lib/shortcuts.ts knows at the moment, so a shortcut can not be missing here.
+import { bidiSafe } from '../i18n/bidi'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Search } from 'lucide-vue-next'
@@ -70,7 +71,7 @@ defineExpose({ show })
           <div v-for="g in groups" :key="g.g" role="group" :aria-label="t(`palette.group_${g.g}`)">
             <p class="m-0 px-2 pb-1 pt-2 font-semibold text-muted" aria-hidden="true">{{ t(`palette.group_${g.g}`) }}</p>
             <div v-for="{ c, i } in g.items" :id="`cmd-${i}`" :key="c.id" role="option" :aria-selected="i === active" class="flex min-h-[32px] cursor-pointer items-center gap-[10px] rounded-md px-2" :class="i === active ? 'bg-surface-3' : ''" @pointermove="active = i" @click="run(c)">
-              <component :is="c.icon" v-if="c.icon" :size="18" class="flex-none text-muted" aria-hidden="true" /><span class="min-w-0 flex-1 truncate" dir="auto">{{ c.label }}</span>
+              <component :is="c.icon" v-if="c.icon" :size="18" class="flex-none text-muted" aria-hidden="true" /><span class="min-w-0 flex-1 truncate" dir="auto">{{ bidiSafe(c.label) }}</span>
               <span v-if="c.keys" class="flex flex-none gap-1" dir="ltr"><kbd v-for="k in keysOf(c)" :key="k" class="kbd">{{ k }}</kbd></span>
             </div>
           </div>
@@ -79,7 +80,7 @@ defineExpose({ show })
         <template v-if="listed.length">
           <h2 class="px-2 pb-1 pt-3 text-[14px] font-semibold text-muted">{{ t('palette.keys') }}</h2>
           <dl class="m-0">
-            <div v-for="c in listed" :key="c.id" class="flex min-h-[30px] items-center gap-3 px-2"><dt class="min-w-0 flex-1">{{ c.label }}</dt><dd class="m-0 flex flex-none gap-1" dir="ltr"><kbd v-for="k in keysOf(c)" :key="k" class="kbd">{{ k }}</kbd></dd></div>
+            <div v-for="c in listed" :key="c.id" class="flex min-h-[30px] items-center gap-3 px-2"><dt class="min-w-0 flex-1">{{ bidiSafe(c.label) }}</dt><dd class="m-0 flex flex-none gap-1" dir="ltr"><kbd v-for="k in keysOf(c)" :key="k" class="kbd">{{ k }}</kbd></dd></div>
           </dl>
         </template>
       </div>

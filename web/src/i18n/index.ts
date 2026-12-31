@@ -3,7 +3,7 @@
 
 import { createI18n } from 'vue-i18n'
 import en from '../locales/en.json'
-import { FSI, isolateParams, PDI } from './bidi'
+import { bidiSafe, FSI, isolateParams, PDI, safeParams } from './bidi'
 import languages from './languages.json'
 import { pluralRules } from './plural'
 
@@ -62,6 +62,9 @@ export const i18n = createI18n({
   missingWarn: false,
   fallbackWarn: false,
 })
+// Every name in a message comes in as a parameter, so this is the one place for all of them. useI18n() gives out this same object.
+const translate = i18n.global.t as (...args: unknown[]) => string
+i18n.global.t = ((...args: unknown[]) => translate(...args.map(safeParams))) as typeof i18n.global.t
 
 // Every locale except English (bundled as the fallback) is its own chunk, fetched on first use.
 const loaders = import.meta.glob(['../locales/*.json', '!../locales/en.json'], { import: 'default' }) as Record<string, () => Promise<Record<string, unknown>>>
@@ -91,8 +94,8 @@ export async function setLocale(l: Locale, opts: { load?: Parameters<typeof load
 }
 
 export const currentLocale = () => i18n.global.locale.value as Locale
-/** A name or value for a text that is put together in a script (a title, "a · b"): kept apart in a right-to-left language, unchanged otherwise. */
-export const iso = (s: string) => (s && localeDir(currentLocale()) === 'rtl' ? `${FSI}${s}${PDI}` : s)
+/** A name or value for a text that is put together in a script (a title, "a · b"): safe to show, and kept apart in a right-to-left language. */
+export const iso = (s: string) => (s && localeDir(currentLocale()) === 'rtl' ? `${FSI}${bidiSafe(s)}${PDI}` : bidiSafe(s))
 /** Several names or values as one text for reading. */
 export const isoList = (parts: readonly string[], separator = meta(currentLocale()).comma ?? ', ') => parts.map(iso).join(separator)
 export const t = (key: string, named?: Record<string, unknown>) =>

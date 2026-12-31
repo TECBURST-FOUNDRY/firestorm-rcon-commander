@@ -5,6 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 // Searchable list of the game's commands. Descriptions are shown as text when `describe` is set
 // (phone: no hover) and always as tooltip and for screen readers.
+import { bidiSafe } from '../i18n/bidi'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Search, ShieldAlert, X } from 'lucide-vue-next'
@@ -35,10 +36,10 @@ const shown = computed(() => filterCommands(props.commands ?? [], q.value))
         <li v-for="c in shown" :key="c.name">
           <button type="button" class="flex min-h-11 w-full flex-col items-start justify-center gap-0.5 rounded-lg bg-transparent px-2 py-1.5 text-start hover:bg-surface-2" :title="c.help ? (c.syntax ? `${c.help}\n${c.syntax}` : c.help) : undefined" :data-risky="isRiskyName(c.name) || undefined" @click="emit('pick', c)">
             <span class="flex w-full items-center gap-1.5">
-              <span class="mono font-bold">{{ c.name }}</span>
+              <span class="mono font-bold">{{ bidiSafe(c.name) }}</span>
               <span v-if="isRiskyName(c.name)" class="badge badge-warn"><ShieldAlert :size="14" aria-hidden="true" />{{ t('commands.risky') }}</span>
             </span>
-            <span v-if="c.help" :class="describe ? 'text-muted' : 'sr-only'" dir="auto">{{ c.help }}</span>
+            <span v-if="c.help" :class="describe ? 'text-muted' : 'sr-only'" dir="auto">{{ bidiSafe(c.help) }}</span>
             <span v-if="describe && c.syntax" class="mono break-words text-muted">{{ c.syntax }}</span>
           </button>
         </li>

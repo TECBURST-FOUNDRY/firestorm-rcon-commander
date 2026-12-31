@@ -27,5 +27,32 @@ function isolateMessage(s: string): string {
   })
 }
 
-/** Without isolates: for a translated text that becomes a value (typed into a field, sent, copied). */
-export const plainText = (s: string) => s.replace(/[\u2066-\u2069]/g, '')
+/** Without any character that turns text: for a translated text that becomes a value (typed into a field, sent, copied), and
+ * for both sides of a search, so that a player is found by what the screen shows. */
+export const plainText = (s: string) => s.replace(/[\u202a-\u202e\u2066-\u2069]/g, '')
+/** What a search compares: `searchText(name).includes(searchText(typed))`. */
+export const searchText = (s: string) => plainText(s).toLowerCase()
+
+/** A name, a reason, a line of the game as it is shown. Whoever chose it may have put characters into it that turn the text
+ * behind it: a PDI ends even the isolate of a <bdi>, and an override (RLO) then writes the rest of the line backwards. So
+ * overrides, embeddings and every isolate without its partner go; closed isolates stay, which is what our own messages have,
+ * so that this may be used on a finished text too. The marks LRM, RLM and ALM stay: Arabic and Hebrew need them, and they
+ * turn nothing. Only for showing: what is sent, copied or compared stays as it is. */
+export function bidiSafe<T extends string | number | null | undefined>(s: T): T
+export function bidiSafe(s: string | number | null | undefined) {
+  if (typeof s !== 'string' || !/[\u202a-\u202e\u2066-\u2069]/.test(s)) return s
+  const out: string[] = []
+  let open: number[] = []
+  const drop = () => { for (const i of open) out[i] = ''; open = [] }
+  for (const c of s) {
+    if (c >= '\u202a' && c <= '\u202e') continue
+    if (c === '\n' || c === '\r' || c === '\u2029') drop() // the end of a paragraph ends its isolates
+    if (c === PDI) { if (open.pop() === undefined) continue } else if (c >= '\u2066' && c <= '\u2068') open.push(out.length)
+    out.push(c)
+  }
+  drop()
+  return out.join('')
+}
+/** The parameters of a message, safe to stand in it. */
+export const safeParams = <T>(p: T): T => (!p || typeof p !== 'object' ? p
+  : Array.isArray(p) ? p.map((v) => (typeof v === 'string' ? bidiSafe(v) : v)) : Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === 'string' ? bidiSafe(v) : v]))) as T

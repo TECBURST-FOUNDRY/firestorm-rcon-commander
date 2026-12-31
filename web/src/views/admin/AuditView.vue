@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../../i18n/bidi'
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -80,7 +81,7 @@ const hasFilter = () => Object.values(f).some(Boolean)
       <SearchField id="af-actor" v-model="f.actor" :label="t('audit.actor')" />
       <FilterSheet :count="[f.server, f.action, f.from, f.to].filter(Boolean).length" @clear="reset">
         <div><label class="label" for="af-server">{{ t('audit.server') }}</label>
-          <select id="af-server" v-model="f.server" class="input" @change="apply"><option value="">{{ t('audit.anyServer') }}</option><option v-for="s in fleet.all" :key="s.id" :value="s.id">{{ s.name }}</option></select></div>
+          <select id="af-server" v-model="f.server" class="input" @change="apply"><option value="">{{ t('audit.anyServer') }}</option><option v-for="s in fleet.all" :key="s.id" :value="s.id">{{ bidiSafe(s.name) }}</option></select></div>
         <div><label class="label" for="af-action">{{ t('audit.action') }}</label>
           <select id="af-action" v-model="f.action" class="input" @change="apply"><option value="">{{ t('audit.anyAction') }}</option><option v-for="a in AUDIT_ACTIONS" :key="a" :value="a">{{ actionName(a) }}</option></select></div>
         <div><label class="label" for="af-from">{{ t('audit.from') }}</label><input id="af-from" v-model="f.from" class="input" type="datetime-local" @change="apply" /></div>
@@ -93,8 +94,8 @@ const hasFilter = () => Object.values(f).some(Boolean)
     <p v-else-if="!rows.length" class="card m-0 p-4 text-muted" role="status">{{ hasFilter() ? t('audit.emptyFiltered') : t('audit.empty') }}</p>
     <ul v-else class="list" data-testid="audit-list" :aria-busy="busy">
       <li v-for="e in rows" :key="e.id" class="px-3.5 py-2">
-        <div class="flex items-baseline gap-2"><span class="min-w-0 flex-1 break-words"><span class="font-semibold" dir="auto">{{ e.actor || t('audit.system') }}</span><span class="text-muted"> · </span><span :title="e.action">{{ actionName(e.action) }}</span></span><time class="row-sub num flex-none" :datetime="e.ts">{{ fmtDateTime(e.ts) }}</time></div>
-        <p v-if="e.serverId || e.target || e.detail" class="row-sub m-0 break-words"><bdi>{{ serverName(e.serverId) }}</bdi><template v-if="e.serverId && (e.target || e.detail)"> · </template><MaskedText :text="e.target" /><template v-if="e.detail">{{ e.target ? ' · ' : '' }}<MaskedText :text="e.detail" /></template></p>
+        <div class="flex items-baseline gap-2"><span class="min-w-0 flex-1 break-words"><span class="font-semibold" dir="auto">{{ bidiSafe(e.actor || t('audit.system')) }}</span><span class="text-muted"> · </span><span :title="e.action">{{ actionName(e.action) }}</span></span><time class="row-sub num flex-none" :datetime="e.ts">{{ fmtDateTime(e.ts) }}</time></div>
+        <p v-if="e.serverId || e.target || e.detail" class="row-sub m-0 break-words"><bdi>{{ bidiSafe(serverName(e.serverId)) }}</bdi><template v-if="e.serverId && (e.target || e.detail)"> · </template><MaskedText :text="e.target" /><template v-if="e.detail">{{ e.target ? ' · ' : '' }}<MaskedText :text="e.detail" /></template></p>
       </li>
     </ul>
     <Pager v-if="rows && total > 0" class="mt-4" :page="page" :size="size" :total="total" :shown="rows.length" :busy="busy" id-prefix="audit" @update:page="setPage($event)" @update:size="setSize($event)" />

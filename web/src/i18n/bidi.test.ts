@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 TECBURST and contributors
 
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { copyText } from '../lib/copyText'
 import { maskText } from '../lib/masker'
 import { fmtDateTime, fmtDay, fmtDuration, fmtNumber } from '../lib/format'
 import { announceLine, gameReason } from '../lib/announce'
-import { FSI, isolateParams, LRI, PDI, plainText } from './bidi'
+import { filterPlayers } from '../lib/playerList'
+import { filterUsers } from '../lib/adminLists'
+import { useI18n } from 'vue-i18n'
+import { createSSRApp } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import { bidiSafe, FSI, isolateParams, LRI, PDI, plainText } from './bidi'
 import languages from './languages.json'
 import { errorMessage, i18n, intlTag, iso, isoList, loadLocale, localeDir, LOCALES, setLocale, t } from './index'
 
@@ -48,6 +53,59 @@ describe('isolateParams', () => {
   it('every isolate of ar.json is closed', () => {
     const text = JSON.stringify(JSON.parse(readFileSync(new URL('../locales/ar.json', import.meta.url), 'utf8')))
     expect(text.match(/[\u2066-\u2068]/g)?.length).toBe(text.match(/\u2069/g)?.length)
+  })
+})
+
+const RLO = '\u202e'
+const NASTY = `X${PDI}${RLO}abc`
+describe('a name with characters that turn text', () => {
+  afterAll(async () => { await setLocale('en', { remember: false }) })
+  /** Nothing is left open or closed too often, and no override. */
+  const tight = (s: string) => {
+    let depth = 0
+    for (const c of s) { if (/[\u202a-\u202e]/.test(c)) return false; if (/[\u2066-\u2068]/.test(c)) depth++; if (c === PDI && --depth < 0) return false }
+    return depth === 0
+  }
+  it('is shown without them', () => {
+    expect(bidiSafe(NASTY)).toBe('Xabc')
+    expect(bidiSafe(`${LRI}open`)).toBe('open')
+    expect(bidiSafe(`${FSI}a${PDI}${PDI} b${LRI}`)).toBe(`${FSI}a${PDI} b`)
+    expect(bidiSafe(`${FSI}a\nb${PDI}`)).toBe('a\nb') // a new line ends an isolate
+    expect(bidiSafe(undefined)).toBeUndefined()
+    expect(bidiSafe(1250)).toBe(1250)
+  })
+  it('all other names stay as they are, the marks that Arabic and Hebrew need too', () => {
+    for (const s of ['Kane', 'خادم عربي #1 (EU)', 'שלום\u200f!', 'a\u200eb\u061c', '[ABC] Ünï-名前 :)', '', '👩‍🚀']) expect(bidiSafe(s)).toBe(s)
+  })
+  it('cannot leave its place in a message, a list or a title, in no language', async () => {
+    for (const l of ['en', 'ar'] as const) {
+      await setLocale(l, { remember: false })
+      const i = l === 'ar' ? (s: string) => `${FSI}${s}${PDI}` : (s: string) => s
+      for (const s of [t('players.done_kick', { name: NASTY }), i18n.global.t('find.count', { n: NASTY }, 5), t('bans.unnamed'), iso(NASTY), isoList([NASTY, 'b']), t('players.done_kick', { name: isoList([NASTY, 'b']) }), errorMessage({ code: 'rcon_error', params: { message: NASTY } })]) expect(tight(s), `${l}: ${s}`).toBe(true)
+      expect(t('players.done_kick', { name: NASTY })).toContain(i('Xabc'))
+      expect(iso(NASTY)).toBe(i('Xabc'))
+    }
+  })
+  it('useI18n() in a component gives the same safe t', async () => {
+    const got = await renderToString(createSSRApp({ setup: () => { const { t: own } = useI18n(); return () => own('players.done_kick', { name: NASTY }) } }).use(i18n))
+    expect(got).toContain('Xabc')
+    expect(got).not.toMatch(/\u202e/)
+  })
+  it('is still found, by what is shown and by what it is', () => {
+    const p = [{ name: NASTY, team: 'GDI' }, { name: 'Kane', team: 'GDI' }] as never
+    for (const q of ['xabc', 'Xab', NASTY]) expect(filterPlayers(p, q, 'all')).toHaveLength(1)
+    expect(filterUsers([{ username: 'u', displayName: NASTY }] as never, 'xabc')).toHaveLength(1)
+  })
+  it('every template shows a name through bidiSafe(), t(), iso() or <MaskedText>', () => {
+    const src = new URL('..', import.meta.url)
+    const bad: string[] = []
+    for (const f of readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((x) => x.endsWith('.vue') && !x.endsWith('MaskedText.vue'))) {
+      for (const m of readFileSync(new URL(f, src), 'utf8').matchAll(/<[\w-]+\b(?:"[^"]*"|[^>"])*(?:dir="auto"|<bdi)(?:"[^"]*"|[^>"])*>[^<{]*\{\{((?:(?!\}\}).)*)\}\}|<bdi>\{\{((?:(?!\}\}).)*)\}\}/g)) {
+        const x = (m[1] ?? m[2])!
+        if (!/\b(?:bidiSafe|iso|isoList|t|fmtKd)\(/.test(x) && !x.includes(' ms`')) bad.push(`${f}: ${x}`)
+      }
+    }
+    expect(bad).toEqual([])
   })
 })
 

@@ -5,6 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 // The accounts on the desktop. The API sends all of them, so searching and sorting cover the whole list. Everything that
 // changes an account is on its own page; only "Grant access" to somebody who waits is done from here, as on the phone.
+import { bidiSafe } from '../i18n/bidi'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -53,8 +54,8 @@ const menu = (u: AdminUser): MenuItem[] => [
   <ListTable id="users" ref="list" v-model:q="q" :label="t('users.title')" :search-label="t('users.search')" :entries="entries" :known="known" :name-of="(u: AdminUser) => u.displayName" :columns="columns" :sort="sort" :menu="menu" :empty="t('users.empty')" :error="error" :stale="!!error" scope="@users" :form="KEY_FORMS.user" :write="write"
     @search="onInput" @sort="(k) => { if (k !== 'access' && k !== 'twofactor') setSort(k) }" @retry="emit('retry')">
     <template #cell="{ row: u, col }">
-      <RouterLink v-if="col === 'name'" :to="page(u)" tabindex="-1" class="inline-block max-w-[260px] truncate align-middle font-semibold text-text no-underline hover:underline" @click.stop dir="auto">{{ u.displayName }}</RouterLink>
-      <span v-else-if="col === 'username'" class="mono block max-w-[220px] truncate">{{ u.username }}</span>
+      <RouterLink v-if="col === 'name'" :to="page(u)" tabindex="-1" class="inline-block max-w-[260px] truncate align-middle font-semibold text-text no-underline hover:underline" @click.stop dir="auto">{{ bidiSafe(u.displayName) }}</RouterLink>
+      <span v-else-if="col === 'username'" class="mono block max-w-[220px] truncate">{{ bidiSafe(u.username) }}</span>
       <UserStatus v-else-if="col === 'status'" :status="u.status" />
       <span v-else-if="col === 'access'" class="block max-w-[clamp(180px,24vw,560px)] truncate" :class="accessOf(u).length ? '' : 'text-warn'" dir="auto">{{ isoList(accessOf(u)) || t('users.noAccess') }}</span>
       <template v-else-if="col === 'login'">{{ u.lastLoginAt ? fmtRelative(u.lastLoginAt) : t('users.neverLoggedIn') }}</template>
@@ -63,7 +64,7 @@ const menu = (u: AdminUser): MenuItem[] => [
     </template>
     <template v-if="canBind" #action="{ row: u }"><button v-if="grants(u)" type="button" tabindex="-1" class="ctl" :data-testid="`grant-${u.username}`" @click="emit('grant', u)">{{ t('users.grantAccess') }}</button></template>
     <template #pane="{ row: u }">
-      <p class="m-0 flex flex-wrap items-center gap-[8px]"><UserStatus :status="u.status" /><span class="mono text-muted [overflow-wrap:anywhere]">{{ u.username }}</span></p>
+      <p class="m-0 flex flex-wrap items-center gap-[8px]"><UserStatus :status="u.status" /><span class="mono text-muted [overflow-wrap:anywhere]">{{ bidiSafe(u.username) }}</span></p>
       <div class="flex flex-wrap gap-[8px]">
         <RouterLink :to="page(u)" class="ctl" data-testid="pane-page"><UserCog :size="16" aria-hidden="true" />{{ t('users.open') }}</RouterLink>
         <button v-if="grants(u)" type="button" class="ctl" @click="emit('grant', u)"><ShieldCheck :size="16" aria-hidden="true" />{{ t('users.grantAccess') }}</button>
@@ -76,7 +77,7 @@ const menu = (u: AdminUser): MenuItem[] => [
       </dl>
       <p v-if="u.pendingInvite" class="m-0">{{ t('users.inviteUntil', { when: fmtDateTime(u.pendingInvite.expiresAt) }) }}</p>
       <section><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('user.access') }}</h3>
-        <ul v-if="accessOf(u).length" class="m-0 flex list-none flex-wrap gap-[4px] p-0"><li v-for="s in accessOf(u)" :key="s" class="badge [overflow-wrap:anywhere]" dir="auto">{{ s }}</li></ul>
+        <ul v-if="accessOf(u).length" class="m-0 flex list-none flex-wrap gap-[4px] p-0"><li v-for="s in accessOf(u)" :key="s" class="badge [overflow-wrap:anywhere]" dir="auto">{{ bidiSafe(s) }}</li></ul>
         <p v-else class="m-0 text-warn">{{ t('users.noAccess') }}</p>
       </section>
     </template>

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 // The rules of the account table and of the audit table.
+import { searchText } from '../i18n/bidi'
 import type { AdminUser, AuditEntry } from '../api'
 import type { Sort, SortDir } from './dataTable'
 import { shareable } from './urlState'
@@ -21,8 +22,8 @@ export function userValue(u: AdminUser, k: UserSort): string | number {
   }
 }
 export function filterUsers(list: readonly AdminUser[], q: string): AdminUser[] {
-  const f = q.trim().toLowerCase()
-  return list.filter((u) => !f || u.username.toLowerCase().includes(f) || u.displayName.toLowerCase().includes(f))
+  const f = searchText(q.trim())
+  return list.filter((u) => !f || searchText(u.username).includes(f) || searchText(u.displayName).includes(f))
 }
 
 /**

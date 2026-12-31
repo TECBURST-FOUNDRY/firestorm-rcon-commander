@@ -6,6 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 // Fleet-wide player search over the history of every server, with a ban per person.
 // Sessions that share a HWID, SteamID or UUID are one person; one ban covers the aliases. Without a search it lists the
 // computers that played under more than one name, one entry per computer (the server counts and pages them).
+import { bidiSafe } from '../i18n/bidi'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Dialog from './Dialog.vue'
@@ -134,7 +135,7 @@ const ban = (p: Person) => dlg.value?.show({ name: p.name, hwid: p.hwid, steamId
       <ul v-if="!wide" class="list" :aria-busy="busy">
         <li v-for="p in shownPeople" :key="p.key" class="[content-visibility:auto] [contain-intrinsic-size:auto_54px]">
           <button type="button" class="row row-2" aria-haspopup="dialog" data-testid="person-row" @click="picked = p">
-            <span class="min-w-0 flex-1"><span class="row-title block truncate" dir="auto">{{ p.name }}</span><span v-if="p.aliases.length" class="row-sub block truncate">{{ t('find.aliases') }} {{ isoList(p.aliases) }}</span><span v-else class="row-sub block truncate">{{ p.online ? t('history.online') : t('find.lastSeen', { when: fmtRelative(p.lastSeen) }) }} · {{ isoList(p.serverIds.map(serverName)) }}</span></span>
+            <span class="min-w-0 flex-1"><span class="row-title block truncate" dir="auto">{{ bidiSafe(p.name) }}</span><span v-if="p.aliases.length" class="row-sub block truncate">{{ t('find.aliases') }} {{ isoList(p.aliases) }}</span><span v-else class="row-sub block truncate">{{ p.online ? t('history.online') : t('find.lastSeen', { when: fmtRelative(p.lastSeen) }) }} · {{ isoList(p.serverIds.map(serverName)) }}</span></span>
             <span v-if="p.aliases.length" class="badge badge-warn flex-none" :aria-label="t('find.names', { n: p.aliases.length + 1 })"><Users :size="14" aria-hidden="true" /><span class="num">{{ p.aliases.length + 1 }}</span></span><span v-if="p.online" class="dot dot-online" aria-hidden="true" /><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
           </button>
         </li>
@@ -142,14 +143,14 @@ const ban = (p: Person) => dlg.value?.show({ name: p.name, hwid: p.hwid, steamId
       <ul v-else class="m-0 grid list-none grid-cols-1 gap-2 p-0 lg:grid-cols-2 2xl:grid-cols-3" :aria-busy="busy">
         <li v-for="p in shownPeople" :key="p.key" class="card flex flex-col gap-2 p-3.5 [content-visibility:auto] [contain-intrinsic-size:auto_220px]">
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span class="min-w-0 flex-1 truncate text-base font-bold" dir="auto">{{ p.name }}</span>
+            <span class="min-w-0 flex-1 truncate text-base font-bold" dir="auto">{{ bidiSafe(p.name) }}</span>
             <span v-if="p.aliases.length" class="badge badge-warn"><Users :size="14" aria-hidden="true" />{{ t('find.names', { n: p.aliases.length + 1 }) }}</span>
             <span v-if="p.online" class="badge badge-ok">{{ t('history.online') }}</span>
             <span v-else class="text-muted">{{ t('find.lastSeen', { when: fmtRelative(p.lastSeen) }) }}</span>
           </div>
           <p v-if="p.aliases.length" class="m-0 break-words text-muted">{{ t('find.aliases') }} <span class="text-text">{{ isoList(p.aliases.slice(0, 6)) }}</span><span v-if="p.aliases.length > 6"> {{ t('find.more', { n: p.aliases.length - 6 }) }}</span></p>
           <div class="flex flex-wrap items-center gap-1.5">
-            <span v-for="id in p.serverIds.slice(0, SHOW_SERVERS)" :key="id" class="badge" dir="auto">{{ serverName(id) }}</span>
+            <span v-for="id in p.serverIds.slice(0, SHOW_SERVERS)" :key="id" class="badge" dir="auto">{{ bidiSafe(serverName(id)) }}</span>
             <span v-if="p.serverIds.length > SHOW_SERVERS" class="badge">{{ t('find.more', { n: p.serverIds.length - SHOW_SERVERS }) }}</span>
             <span v-if="!start" class="text-muted">{{ t('find.sessions', { n: p.sessions.length }, p.sessions.length) }}</span>
           </div>
@@ -159,7 +160,7 @@ const ban = (p: Person) => dlg.value?.show({ name: p.name, hwid: p.hwid, steamId
             <dt class="text-muted">UUID</dt><dd class="m-0"><Sensitive :value="p.uuid" kind="uuid" :keyed="keyed(p, 'uuid')" copy /></dd>
             <dt class="text-muted">Steam</dt><dd class="m-0"><Sensitive :value="p.steamId" kind="steam" :keyed="keyed(p, 'steamId')" copy /></dd>
           </dl>
-          <button type="button" class="btn btn-outline-danger mt-auto w-full sm:w-auto sm:self-start" @click="ban(p)"><BanIcon :size="17" aria-hidden="true" />{{ t('players.ban') }}<span class="sr-only"> {{ p.name }}</span></button>
+          <button type="button" class="btn btn-outline-danger mt-auto w-full sm:w-auto sm:self-start" @click="ban(p)"><BanIcon :size="17" aria-hidden="true" />{{ t('players.ban') }}<span class="sr-only"> {{ bidiSafe(p.name) }}</span></button>
         </li>
       </ul>
       <Pager class="mt-3" id-prefix="find-b" :page="page" :size="size" :total="total" :shown="shownPeople.length" :busy="busy" @update:page="setPage" @update:size="setSize" />
@@ -168,7 +169,7 @@ const ban = (p: Person) => dlg.value?.show({ name: p.name, hwid: p.hwid, steamId
       <div v-if="picked" class="grid gap-3">
         <p v-if="picked.aliases.length" class="m-0 break-words"><span class="text-muted">{{ t('find.aliases') }}</span> {{ isoList(picked.aliases) }}</p>
         <IdList :o="picked" />
-        <p class="m-0 flex flex-wrap items-center gap-1.5"><span v-for="id in picked.serverIds" :key="id" class="badge" dir="auto">{{ serverName(id) }}</span><span v-if="!start" class="text-muted">{{ t('find.sessions', { n: picked.sessions.length }, picked.sessions.length) }}</span></p>
+        <p class="m-0 flex flex-wrap items-center gap-1.5"><span v-for="id in picked.serverIds" :key="id" class="badge" dir="auto">{{ bidiSafe(serverName(id)) }}</span><span v-if="!start" class="text-muted">{{ t('find.sessions', { n: picked.sessions.length }, picked.sessions.length) }}</span></p>
         <div class="list"><button type="button" class="row row-danger" @click="then(ban)"><BanIcon :size="20" class="flex-none" aria-hidden="true" /><span class="row-title">{{ t('players.ban') }}</span><ChevronRight :size="18" class="row-end" aria-hidden="true" /></button></div>
       </div>
     </Dialog>

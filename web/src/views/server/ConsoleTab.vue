@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../../i18n/bidi'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Dialog from '../../components/Dialog.vue'
@@ -83,7 +84,7 @@ const pick = (c: string) => { input.value = commandLine(c); panelOpen.value = fa
 
     <div class="flex min-w-0 flex-col gap-2 lg:gap-3" :class="fill ? 'min-h-0 flex-auto' : ''">
       <div ref="out" class="logbox card overflow-y-auto overscroll-contain p-3" :class="fill ? 'min-h-0 flex-auto' : 'h-[44dvh] lg:h-[54dvh]'" role="log" :aria-label="t('tabs.console')" tabindex="0">
-        <p v-if="!entries.length" class="m-0 font-sans text-muted" dir="auto">{{ t('console.empty') }}</p>
+        <p v-if="!entries.length" class="m-0 text-start font-sans text-muted" dir="auto">{{ t('console.empty') }}</p>
         <div v-for="(e, i) in entries" :key="i" class="mb-3" data-keep>
           <div class="font-bold text-accent-text">&gt; <MaskedText dir="ltr" :text="e.cmd" /></div>
           <pre class="m-0 whitespace-pre-wrap break-words font-[inherit]" :class="e.err ? 'text-danger-text' : ''"><MaskedText :dir="e.err || !e.out ? undefined : 'ltr'" :text="e.out || t('console.noOutput')" /></pre>
@@ -91,7 +92,7 @@ const pick = (c: string) => { input.value = commandLine(c); panelOpen.value = fa
       </div>
 
       <div v-if="current && (current.help || current.syntax)" class="m-0 flex flex-col gap-0.5 rounded-xl bg-surface-2 px-3 py-2" aria-live="polite" data-testid="command-hint">
-        <span v-if="current.help" class="text-muted" dir="auto">{{ current.help }}</span>
+        <span v-if="current.help" class="text-muted" dir="auto">{{ bidiSafe(current.help) }}</span>
         <span v-if="current.syntax" class="mono break-words rtl:![direction:rtl]"><span class="font-sans text-muted">{{ t('commands.syntax') }}</span> <bdi dir="ltr">{{ current.syntax }}</bdi></span>
       </div>
       <p v-if="isRisky(input)" class="m-0 flex items-center gap-2 text-warn" role="status"><ShieldAlert :size="18" aria-hidden="true" />{{ t('console.riskyHint') }}</p>

@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../../i18n/bidi'
 import { computed, onMounted, ref, watch } from 'vue'
 import ManagedBadge from '../../components/ManagedBadge.vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -92,7 +93,7 @@ async function removeBinding(b: Binding) {
   <section v-if="user">
     <RouterLink to="/users" class="mb-2 hidden lg:inline-block">{{ t('user.back') }}</RouterLink>
     <div class="mb-4 flex flex-wrap items-center gap-3">
-      <h1 class="m-0 min-w-0 flex-1 text-xl font-extrabold sm:text-2xl"><span class="max-lg:sr-only" dir="auto">{{ user.displayName }}</span> <span class="mono text-base font-normal text-muted">{{ user.username }}</span></h1>
+      <h1 class="m-0 min-w-0 flex-1 text-xl font-extrabold sm:text-2xl"><span class="max-lg:sr-only" dir="auto">{{ bidiSafe(user.displayName) }}</span> <span class="mono text-base font-normal text-muted">{{ bidiSafe(user.username) }}</span></h1>
       <UserStatus :status="user.status" />
     </div>
 
@@ -139,8 +140,8 @@ async function removeBinding(b: Binding) {
         <ul v-else class="m-0 flex list-none flex-col gap-2 p-0" data-testid="binding-list">
           <li v-for="b in user.bindings" :key="b.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border p-3" :class="b.inert ? 'border-warn' : 'border-border'" :data-testid="`binding-${b.id}`">
             <div class="min-w-0 flex-1 basis-48">
-              <p class="m-0 flex flex-wrap items-center gap-x-2 font-bold"><bdi>{{ b.roleName }}</bdi><ManagedBadge v-if="b.managed" :id="`managed-binding-${b.id}`" /></p>
-              <p class="m-0 text-muted">{{ where(b) }}</p>
+              <p class="m-0 flex flex-wrap items-center gap-x-2 font-bold"><bdi>{{ bidiSafe(b.roleName) }}</bdi><ManagedBadge v-if="b.managed" :id="`managed-binding-${b.id}`" /></p>
+              <p class="m-0 text-muted">{{ bidiSafe(where(b)) }}</p>
               <p v-if="b.inert" class="m-0 flex items-start gap-1 text-warn" role="note"><TriangleAlert :size="16" class="mt-1 flex-none" aria-hidden="true" />{{ t('user.inert', { what: isoList(b.unknown) }) }}</p>
               <p v-else-if="b.scope.kind !== 'all' && canBind" class="m-0 text-muted">{{ t('scope.preview', { n: b.appliesTo }, b.appliesTo) }}</p>
               <p v-else-if="b.scope.kind === 'all'" class="m-0 text-muted">{{ t('scope.previewAll') }}</p>

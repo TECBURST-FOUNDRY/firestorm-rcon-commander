@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../../i18n/bidi'
 import { broadcastAction, sayAs } from '../../lib/sayAs'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -77,16 +78,16 @@ async function send() {
             <template v-if="x.server"><span class="badge badge-accent me-1.5">{{ x.server.admin ? t('chat.asAdmin') : t('chat.asHost') }}</span><MaskedText :text="x.server.message" /></template>
             <template v-else-if="x.warn && x.p">
               <span class="badge me-1.5">{{ x.warn.idle ? t('chat.idleWarning') : t('chat.asAdmin') }}</span>
-              <button type="button" class="-my-1 inline-flex min-h-9 items-center bg-transparent px-0 font-semibold hover:underline" :class="teamCls(x.p.team)" data-testid="chat-name" @click="open(x.p.playerId, x.p.name)" dir="auto">{{ x.p.name }}</button>
+              <button type="button" class="-my-1 inline-flex min-h-9 items-center bg-transparent px-0 font-semibold hover:underline" :class="teamCls(x.p.team)" data-testid="chat-name" @click="open(x.p.playerId, x.p.name)" dir="auto">{{ bidiSafe(x.p.name) }}</button>
               <span v-if="!x.warn.idle" class="ms-1 text-muted"><MaskedText :text="t('chat.warned', { text: x.warn.message })" /></span>
             </template>
             <template v-else-if="x.l.kind === 'chat' && x.p">
-              <button type="button" class="-my-1 inline-flex min-h-9 items-center bg-transparent px-0 font-bold hover:underline" :class="teamCls(x.p.team)" data-testid="chat-name" @click="open(x.p.playerId, x.p.name)" dir="auto">{{ x.p.name }}</button>
+              <button type="button" class="-my-1 inline-flex min-h-9 items-center bg-transparent px-0 font-bold hover:underline" :class="teamCls(x.p.team)" data-testid="chat-name" @click="open(x.p.playerId, x.p.name)" dir="auto">{{ bidiSafe(x.p.name) }}</button>
               <span class="text-muted">: </span><MaskedText :text="x.p.message" />
             </template>
             <template v-else-if="x.p">
               <span v-if="x.l.kind !== 'player'" class="badge me-1.5">{{ t(`kind.${x.l.kind}`) }}</span>
-              <button type="button" class="-my-1 inline-flex min-h-9 items-center bg-transparent px-0 font-semibold hover:underline" :class="teamCls(x.p.team)" data-testid="chat-name" @click="open(x.p.playerId, x.p.name)" dir="auto">{{ x.p.name }}</button>
+              <button type="button" class="-my-1 inline-flex min-h-9 items-center bg-transparent px-0 font-semibold hover:underline" :class="teamCls(x.p.team)" data-testid="chat-name" @click="open(x.p.playerId, x.p.name)" dir="auto">{{ bidiSafe(x.p.name) }}</button>
               <span v-if="isJoin(x.p)" class="ms-1 text-ok">{{ t('chat.joined') }}</span>
               <span v-else-if="isLeave(x.p)" class="ms-1 text-muted">{{ t('chat.left') }}</span>
               <span v-else class="ms-1 text-muted"><MaskedText :text="x.p.message || x.l.text" /></span>

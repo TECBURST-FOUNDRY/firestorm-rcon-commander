@@ -2,6 +2,7 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 // The live player list of a server, as the phone's rows and the desktop's table both show it.
+import { searchText } from '../i18n/bidi'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, type Player } from '../api'
@@ -51,6 +52,6 @@ export function usePlayerList() {
 export type PlayerList = ReturnType<typeof usePlayerList>
 
 export const filterPlayers = (list: readonly Player[], q: string, team: TeamFilter) => {
-  const n = q.trim().toLowerCase()
-  return list.filter((p) => (team === 'all' || p.team === team) && (!n || p.name.toLowerCase().includes(n)))
+  const n = searchText(q.trim())
+  return list.filter((p) => (team === 'all' || p.team === team) && (!n || searchText(p.name).includes(n)))
 }

@@ -5,6 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 // The sidebar from 1024 px: a rail of icons below 1280 px, above that with texts and collapsible to the rail. The
 // destinations scroll when the window is low; the footer always stays in sight.
+import { bidiSafe } from '../i18n/bidi'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -74,7 +75,7 @@ const badge = (to: string) => (to === '/updates' ? fleet.totals.outdated : 0)
         <EyeOff v-if="prefs.privacy" :size="18" class="flex-none" aria-hidden="true" /><Eye v-else :size="18" class="flex-none" aria-hidden="true" /><span v-if="!rail" class="truncate">{{ prefs.privacy ? t('privacy.on') : t('privacy.off') }}</span>
       </button>
       <Popover :label="t('menu.displayAndLanguage')" side="end" class="side" :class="rail ? 'justify-center !px-0' : ''" :plain="!rail" data-testid="display-prefs-d">
-        <template #button><CircleUserRound :size="18" class="flex-none" aria-hidden="true" /><span v-if="!rail" class="min-w-0 truncate" data-testid="signed-in-d" dir="auto">{{ auth.username }}</span></template>
+        <template #button><CircleUserRound :size="18" class="flex-none" aria-hidden="true" /><span v-if="!rail" class="min-w-0 truncate" data-testid="signed-in-d" dir="auto">{{ bidiSafe(auth.username) }}</span></template>
         <div class="flex w-[280px] flex-col gap-3">
           <p class="m-0 text-muted [overflow-wrap:anywhere]">{{ t('menu.signedInAs', { name: auth.username }) }}</p>
           <DisplayPrefs id-prefix="dp-d" />

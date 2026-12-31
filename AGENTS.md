@@ -21,7 +21,7 @@ Design: `docs/design.md`. API contract: `docs/api.md` (change it together with
   of the language; `npm run i18n:check` fails on missing keys). Only `en` is in
   the initial bundle, the others load on demand.
 - Direction: start and end, never left and right (`src/lib/direction.test.ts` fails on them); names and game text
-  stand in `dir="auto"` or `<bdi>`, in a text put together in a script in `iso()`. `docs/design.md`, "Direction".
+  stand in `dir="auto"` or `<bdi>` and go through `bidiSafe()`, in a text put together in a script in `iso()`. `docs/design.md`, "Direction".
 - The API returns error codes, never sentences (see `docs/api.md`).
 - Sensitive player data (IP, HWID, UUID, SteamID) is rendered only through
   the `Sensitive` component or the text masker, so privacy mode covers it.

@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../../i18n/bidi'
 import { computed, onMounted, ref, watch } from 'vue'
 import ManagedBadge from '../../components/ManagedBadge.vue'
 import { RouterLink, useRoute } from 'vue-router'
@@ -133,8 +134,8 @@ async function remove(id: number, subj: string) {
     <ul v-else-if="!wide" class="list" data-testid="group-list">
       <li v-for="b in data.bindings" :key="b.id" class="flex min-h-[54px] items-center gap-2 py-1.5 ps-3.5 pe-1.5">
         <span class="min-w-0 flex-1">
-          <span class="block break-words font-semibold"><bdi>{{ readable(b.subject).provider }}</bdi> · <span :class="{ mono: readable(b.subject).id }" dir="auto">{{ readable(b.subject).label }}</span></span>
-          <span class="row-sub block"><bdi>{{ b.roleName }}</bdi> · {{ where(b.scope) }}</span>
+          <span class="block break-words font-semibold"><bdi>{{ bidiSafe(readable(b.subject).provider) }}</bdi> · <span :class="{ mono: readable(b.subject).id }" dir="auto">{{ bidiSafe(readable(b.subject).label) }}</span></span>
+          <span class="row-sub block"><bdi>{{ bidiSafe(b.roleName) }}</bdi> · {{ bidiSafe(where(b.scope)) }}</span>
           <span class="row-sub mono block break-all text-[12px]" data-testid="group-raw">{{ b.subject }}</span>
         </span>
         <ManagedBadge v-if="b.managed" :id="`managed-binding-${b.id}`" compact class="me-2 flex-none" />
@@ -144,8 +145,8 @@ async function remove(id: number, subj: string) {
     <ul v-else class="m-0 flex list-none flex-col gap-2 p-0" data-testid="group-list">
       <li v-for="b in data.bindings" :key="b.id" class="card flex flex-wrap items-center gap-x-4 gap-y-2 p-3">
         <div class="min-w-0 flex-1 basis-56">
-          <p class="m-0 flex flex-wrap items-center gap-x-2 font-bold"><span class="break-words"><bdi>{{ readable(b.subject).provider }}</bdi> · <span :class="{ mono: readable(b.subject).id }" dir="auto">{{ readable(b.subject).label }}</span></span><ManagedBadge v-if="b.managed" :id="`managed-binding-${b.id}`" /></p>
-          <p class="m-0 text-muted"><bdi>{{ b.roleName }}</bdi> · {{ where(b.scope) }}</p>
+          <p class="m-0 flex flex-wrap items-center gap-x-2 font-bold"><span class="break-words"><bdi>{{ bidiSafe(readable(b.subject).provider) }}</bdi> · <span :class="{ mono: readable(b.subject).id }" dir="auto">{{ bidiSafe(readable(b.subject).label) }}</span></span><ManagedBadge v-if="b.managed" :id="`managed-binding-${b.id}`" /></p>
+          <p class="m-0 text-muted"><bdi>{{ bidiSafe(b.roleName) }}</bdi> · {{ bidiSafe(where(b.scope)) }}</p>
           <p class="mono m-0 break-all text-[12px] text-muted" data-testid="group-raw">{{ b.subject }}</p>
         </div>
         <button type="button" class="btn btn-icon" :aria-label="t('groups.remove')" :disabled="b.managed" :aria-describedby="b.managed ? `managed-binding-${b.id}` : undefined" @click="remove(b.id, b.subject)"><Trash2 :size="18" aria-hidden="true" /></button>
@@ -164,14 +165,14 @@ async function remove(id: number, subj: string) {
           <label class="label" for="g-source">{{ t('groups.source') }}</label>
           <select id="g-source" v-model="source" class="input" data-testid="group-source">
             <option v-if="known.length" :value="KNOWN">{{ t('groups.sourceKnown') }}</option>
-            <option v-for="p in providers" :key="p.id" :value="p.id">{{ p.name }}</option>
+            <option v-for="p in providers" :key="p.id" :value="p.id">{{ bidiSafe(p.name) }}</option>
           </select>
         </div>
         <div v-if="source === KNOWN">
           <label class="label" for="g-known">{{ t('groups.known') }}</label>
           <select id="g-known" v-model="knownPick" class="input" :aria-invalid="!!pickProblem" data-testid="group-known">
             <option value="">–</option>
-            <option v-for="k in known" :key="k.subject" :value="k.subject">{{ readable(k.subject).provider }} · {{ readable(k.subject).label }} ({{ t('groups.holders', { n: k.holders }) }})</option>
+            <option v-for="k in known" :key="k.subject" :value="k.subject">{{ bidiSafe(readable(k.subject).provider) }} · {{ bidiSafe(readable(k.subject).label) }} ({{ t('groups.holders', { n: k.holders }) }})</option>
           </select>
           <p v-if="pickProblem" class="field-error" role="alert">{{ pickProblem }}</p>
         </div>

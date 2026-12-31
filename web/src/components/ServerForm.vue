@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../i18n/bidi'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, ApiError, type ServerConfig, type ServerInput, type ServerSummary } from '../api'
@@ -120,7 +121,7 @@ defineExpose({ submit, busy })
       <input id="sf-name" v-model="f.name" class="input" autocomplete="off" :disabled="lock.settings" :aria-invalid="!!err('sf-name')" />
       <p class="hint">{{ t('serverForm.nameHint') }}</p>
       <p v-if="serverName && serverName !== f.name" class="hint flex flex-wrap items-center gap-2">
-        <span>{{ t('serverForm.listName') }} <b class="text-text" dir="auto">{{ serverName }}</b></span>
+        <span>{{ t('serverForm.listName') }} <b class="text-text" dir="auto">{{ bidiSafe(serverName) }}</b></span>
         <button type="button" class="btn btn-sm" @click="f.name = serverName">{{ t('serverForm.useListName') }}</button>
       </p>
     </div>
@@ -153,7 +154,7 @@ defineExpose({ submit, busy })
       <ManagedBadge v-if="tagsManaged" id="managed-tags" class="mb-1" />
       <input id="sf-tags" v-model="f.tags" :disabled="lock.tags" :aria-describedby="tagsManaged ? 'managed-tags' : undefined" class="input" autocomplete="off" autocapitalize="off" placeholder="eu, ranked" />
       <p class="hint">{{ fleet.all.length > 1 ? `${t('serverForm.tagsHint')} ${t('serverForm.tagsGrant')}` : t('serverForm.tagsHint') }}</p>
-      <p v-if="tagList.length" class="m-0 mt-1 flex flex-wrap gap-1"><span v-for="x in tagList" :key="x" class="badge" dir="auto">#{{ x }}</span></p>
+      <p v-if="tagList.length" class="m-0 mt-1 flex flex-wrap gap-1"><span v-for="x in tagList" :key="x" class="badge" dir="auto">#{{ bidiSafe(x) }}</span></p>
     </div>
 
     <details class="rounded-xl border border-border" :open="advancedOpen" @toggle="advancedOpen = ($event.target as HTMLDetailsElement).open">

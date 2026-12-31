@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../i18n/bidi'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BanDetails from '../components/BanDetails.vue'
@@ -175,7 +176,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
             <button v-for="x in FILTERS" :key="x" type="button" class="row" :class="filter === x ? 'row-on' : ''" :aria-pressed="filter === x" @click="filter = x"><span :class="filter === x ? 'row-title' : ''">{{ t(`bans.f_${x}`) }}</span><span class="num row-end">{{ fmtNumber(counts[x]) }}</span></button>
           </div>
           <div><label class="label" for="ban-scope">{{ t('bans.scopeFilter') }}</label>
-            <select id="ban-scope" v-model="scopeSel" class="input"><option value="">{{ t('bans.scopeAny') }}</option><option value="*">{{ t('bans.allServers') }}</option><option v-for="s in fleet.all" :key="s.id" :value="s.id">{{ s.name }}</option></select></div>
+            <select id="ban-scope" v-model="scopeSel" class="input"><option value="">{{ t('bans.scopeAny') }}</option><option value="*">{{ t('bans.allServers') }}</option><option v-for="s in fleet.all" :key="s.id" :value="s.id">{{ bidiSafe(s.name) }}</option></select></div>
         </FilterSheet>
       </div>
       <p v-if="blocked" class="row-sub m-0 mt-1" role="status">{{ t('privacy.searchBlocked') }}</p>
@@ -188,8 +189,8 @@ const FILTERS = ['active', 'inactive', 'all'] as const
     <ul class="list">
       <li v-for="b in list" :key="b.id" class="[content-visibility:auto] [contain-intrinsic-size:auto_54px]">
         <button type="button" class="row row-2" aria-haspopup="dialog" data-testid="ban-row" @click="picked = b">
-          <span class="min-w-0 flex-1"><span class="flex items-center gap-2"><span class="row-title truncate" :class="b.active ? '' : 'text-muted'" dir="auto">{{ b.name || t('bans.unnamed') }}</span><span v-if="!b.active" class="badge flex-none">{{ t(`bans.s_${status(b)}`) }}</span></span>
-            <span class="row-sub block truncate" dir="auto"><MaskedText plain :text="b.reason" /> · <bdi>{{ scope(b) }}</bdi></span></span>
+          <span class="min-w-0 flex-1"><span class="flex items-center gap-2"><span class="row-title truncate" :class="b.active ? '' : 'text-muted'" dir="auto">{{ bidiSafe(b.name || t('bans.unnamed')) }}</span><span v-if="!b.active" class="badge flex-none">{{ t(`bans.s_${status(b)}`) }}</span></span>
+            <span class="row-sub block truncate" dir="auto"><MaskedText plain :text="b.reason" /> · <bdi>{{ bidiSafe(scope(b)) }}</bdi></span></span>
           <span class="row-sub num flex-none">{{ b.expiresAt ? fmtDay(b.expiresAt) : t('duration.perm') }}</span><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
         </button>
       </li>
@@ -225,7 +226,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
         <label v-if="typedOk" class="check"><input v-model="f.matchIp" type="checkbox" />{{ t('players.matchIp') }}</label>
         <ReachPicker :options="f" :scope-count="addCount">
           <div v-if="f.reach === 'server'"><label class="label" for="b-scope">{{ t('reach.server') }}</label>
-            <select id="b-scope" v-model="f.serverId" class="input"><option v-for="s in banServers" :key="s.id" :value="s.id">{{ s.name }}</option></select></div>
+            <select id="b-scope" v-model="f.serverId" class="input"><option v-for="s in banServers" :key="s.id" :value="s.id">{{ bidiSafe(s.name) }}</option></select></div>
         </ReachPicker>
         <fieldset class="m-0 border-0 p-0"><legend class="label">{{ t('players.duration') }}</legend>
           <div class="flex flex-wrap gap-2"><button v-for="d in DUR" :key="d.k" type="button" class="chip" :aria-pressed="f.duration === d.v" @click="f.duration = d.v">{{ t(`duration.${d.k}`) }}</button></div></fieldset>

@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n'
 import Dialog from './Dialog.vue'
 import MaskedText from './MaskedText.vue'
 import { errorMessage, isoList } from '../i18n'
+import { bidiSafe } from '../i18n/bidi'
 import { heldEnter, secondClick } from '../lib/bulk'
 import { useBulkRun } from '../lib/bulkRun'
 import { Refused } from '../lib/playerActions'
@@ -76,14 +77,14 @@ defineExpose({ ask, running: () => phase.value === 'run' })
         <p v-if="result.unsent.length" class="m-0">{{ unsent(result.unsent.length) }}</p>
         <div v-if="result.failed.length" role="alert">
           <p class="m-0 font-semibold text-danger-text">{{ failed(result.failed.length) }}</p>
-          <ul class="m-0 mt-1 list-none p-0"><li v-for="(f, i) in result.failed" :key="i" class="border-t border-border py-1.5 [overflow-wrap:anywhere]"><strong dir="auto">{{ nameOf(f.target) }}</strong><span class="block text-muted"><MaskedText :text="why(f.error)" /></span><span v-if="output(f.error)" class="mono mt-1 block max-h-[9em] overflow-y-auto whitespace-pre-wrap text-muted" data-testid="bulk-output"><MaskedText :text="output(f.error)" /></span></li></ul>
+          <ul class="m-0 mt-1 list-none p-0"><li v-for="(f, i) in result.failed" :key="i" class="border-t border-border py-1.5 [overflow-wrap:anywhere]"><strong dir="auto">{{ bidiSafe(nameOf(f.target)) }}</strong><span class="block text-muted"><MaskedText :text="why(f.error)" /></span><span v-if="output(f.error)" class="mono mt-1 block max-h-[9em] overflow-y-auto whitespace-pre-wrap text-muted" data-testid="bulk-output"><MaskedText :text="output(f.error)" /></span></li></ul>
         </div>
       </div>
     </div>
     <template #footer>
       <template v-if="phase === 'ask'">
         <button type="button" class="btn" @click="open = false">{{ t('common.cancel') }}</button>
-        <button type="submit" form="bulk-form" class="btn" :class="danger ? 'btn-danger' : 'btn-primary'" :disabled="!can" data-testid="bulk-go">{{ title }}</button>
+        <button type="submit" form="bulk-form" class="btn" :class="danger ? 'btn-danger' : 'btn-primary'" :disabled="!can" data-testid="bulk-go">{{ bidiSafe(title) }}</button>
       </template>
       <!-- at the other end than the button that started it -->
       <button v-else-if="phase === 'run'" type="button" class="btn me-auto" :disabled="stopped" data-testid="bulk-stop" @click="stop">{{ t('bulk.stop') }}</button>

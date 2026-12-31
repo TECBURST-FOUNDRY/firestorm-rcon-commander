@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../../i18n/bidi'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -88,7 +89,7 @@ usePageTitle(heading)
 <template>
   <section v-if="loaded" class="mx-auto max-w-3xl">
     <RouterLink to="/roles" class="mb-2 hidden lg:inline-block">{{ t('roles.back') }}</RouterLink>
-    <h1 class="mb-1 text-2xl font-extrabold max-lg:sr-only">{{ heading }}</h1>
+    <h1 class="mb-1 text-2xl font-extrabold max-lg:sr-only">{{ bidiSafe(heading) }}</h1>
     <p v-if="managed" class="mb-2 mt-0"><ManagedBadge :id="`managed-role-${id}`" /></p>
     <p v-if="readOnly" class="mb-4 mt-0 text-muted" role="note">{{ managed ? t('managed.roleFixed') : role?.id === 'super_admin' ? t('roles.superAdminFixed') : t('roles.templateFixed') }}</p>
     <form class="flex flex-col gap-5" novalidate @submit.prevent="save">
@@ -112,7 +113,7 @@ usePageTitle(heading)
                 @change="(ev) => { if (locked.has(e.permission)) { (ev.target as HTMLInputElement).checked = true; return } tick(e.permission, (ev.target as HTMLInputElement).checked) }"
               />
               <span class="min-w-0 flex-1">
-                <span class="mono font-semibold">{{ nameOf(e.permission) }}</span>
+                <span class="mono font-semibold">{{ bidiSafe(nameOf(e.permission)) }}</span>
                 <span v-if="e.global" class="badge badge-accent ms-2 align-middle"><Globe :size="14" aria-hidden="true" />{{ t('perm.globalOnly') }}</span>
                 <span :id="`d-${permKey(e.permission)}`" class="block text-muted">{{ t(`perm.${permKey(e.permission)}`) }}</span>
                 <span v-if="e.requires" class="flex items-center gap-1 text-muted"><Link2 :size="14" aria-hidden="true" />{{ t('perm.needs', { perm: e.requires }) }}</span>

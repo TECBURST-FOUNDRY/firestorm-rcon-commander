@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe, searchText } from '../../i18n/bidi'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePageFill } from '../../lib/page'
@@ -34,14 +35,14 @@ const RENDER_MAX = 1000
 
 const source = computed(() => (paused.value ? frozen.value : ctx.lines.value))
 const lines = computed(() => {
-  const needle = q.value.trim().toLowerCase()
+  const needle = searchText(q.value.trim())
   const out: LogLine[] = []
   const src = source.value
   for (let i = src.length - 1; i >= 0 && out.length < RENDER_MAX; i--) {
     const l = src[i]!
     if (kinds.value.size && !kinds.value.has(viewKind(l))) continue
     // match against what is displayed, so privacy mode cannot be probed by searching
-    if (needle && !(prefs.privacy ? maskText(l.text) : l.text).toLowerCase().includes(needle)) continue
+    if (needle && !searchText(prefs.privacy ? maskText(bidiSafe(l.text)) : l.text).includes(needle)) continue
     out.push(l)
   }
   return out.reverse()

@@ -440,6 +440,11 @@ thing drawn already has them, on the login and setup pages too.
   parameters are isolated in one place, when an rtl locale is loaded
   (`i18n/bidi.ts`); a text joined in a script uses `iso()` and `isoList()`.
   All of this does nothing in the other languages.
+- **Characters that turn text** (overrides, embeddings, an isolate without its
+  partner) are taken out of a name, a reason, chat and log lines where they are
+  shown, in every language: `bidiSafe()`, which `t()` does for its parameters and
+  `iso()` and `<MaskedText>` do by themselves. The marks LRM, RLM and ALM stay. The
+  value itself is not changed; a search in the browser compares with `searchText()`.
 - **A value that is copied, saved or sent holds no isolating characters.**
   When a message becomes a value (the name of a copied role), it goes through
   `plainText()`.

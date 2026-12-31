@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe, searchText } from '../i18n/bidi'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -55,9 +56,9 @@ watch([online, hasPlayers, sort], () => { try { localStorage.setItem(LS + 'onlin
 const prefs = usePrefs()
 const ORDER: Record<string, number> = { online: 0, connecting: 1, auth_failed: 2, offline: 3 }
 const list = computed(() => {
-  const needle = q.value.trim().toLowerCase()
+  const needle = searchText(q.value.trim())
   let out = fleet.all.filter((s) => {
-    if (needle && ![s.name, s.map, prefs.privacy ? '' : s.host, s.serverName, ...s.tags].some((v) => v.toLowerCase().includes(needle))) return false
+    if (needle && ![s.name, s.map, prefs.privacy ? '' : s.host, s.serverName, ...s.tags].some((v) => searchText(v).includes(needle))) return false
     if (online.value && s.state !== 'online') return false
     if (offline.value && s.state === 'online') return false
     if (hasPlayers.value && s.players < 1) return false
@@ -116,7 +117,7 @@ async function saved(s: ServerSummary) {
           </div>
           <div v-if="fleet.tags.length">
             <label class="label" for="fleet-tag">{{ t('fleet.tag') }}</label>
-            <select id="fleet-tag" v-model="tag" class="input"><option value="">{{ t('fleet.allTags') }}</option><option v-for="x in fleet.tags" :key="x" :value="x">#{{ x }}</option></select>
+            <select id="fleet-tag" v-model="tag" class="input"><option value="">{{ t('fleet.allTags') }}</option><option v-for="x in fleet.tags" :key="x" :value="x">#{{ bidiSafe(x) }}</option></select>
           </div>
           <div>
             <p id="fleet-sort-l" class="list-head">{{ t('fleet.sort') }}</p>
@@ -160,8 +161,8 @@ async function saved(s: ServerSummary) {
         <RouterLink :to="`/servers/${s.id}`" class="row row-2 min-w-0">
           <StatePill :state="s.state" compact />
           <span class="min-w-0 flex-1">
-            <span class="row-title block truncate" :class="s.state === 'offline' ? 'text-muted' : ''" dir="auto">{{ s.name }}</span>
-            <span class="row-sub flex min-w-0 items-center gap-1.5"><span class="shrink-[100000] truncate" dir="auto"><template v-if="s.state === 'online'">{{ s.map }}<MaskedText v-if="!s.map" plain :text="s.host" /></template><template v-else>{{ t(`state.${s.state}`) }}</template><template v-if="s.tags.length"> · {{ isoList(s.tags.map((x) => `#${x}`), ' ') }}</template></span><ServerBadges :s="s" hide-version /></span>
+            <span class="row-title block truncate" :class="s.state === 'offline' ? 'text-muted' : ''" dir="auto">{{ bidiSafe(s.name) }}</span>
+            <span class="row-sub flex min-w-0 items-center gap-1.5"><span class="shrink-[100000] truncate" dir="auto"><template v-if="s.state === 'online'">{{ bidiSafe(s.map) }}<MaskedText v-if="!s.map" plain :text="s.host" /></template><template v-else>{{ t(`state.${s.state}`) }}</template><template v-if="s.tags.length"> · {{ isoList(s.tags.map((x) => `#${x}`), ' ') }}</template></span><ServerBadges :s="s" hide-version /></span>
           </span>
           <PlayerMeter v-if="s.state === 'online'" :players="playersIn(s)" :max="s.maxPlayers" />
         </RouterLink>

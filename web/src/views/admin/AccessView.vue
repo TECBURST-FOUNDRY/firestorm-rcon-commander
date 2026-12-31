@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../../i18n/bidi'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -60,7 +61,7 @@ const why = (c: AccessCheck) => (c.reason ? t(`access.reason_${c.reason}`) : '')
         <label class="label" for="ac-user">{{ t('access.user') }}</label>
         <select id="ac-user" v-model="user" class="input" data-testid="check-user">
           <option value="" disabled>{{ t('access.pickUser') }}</option>
-          <option v-for="u in targets.users" :key="u.id" :value="u.id">{{ u.displayName }} ({{ u.username }})</option>
+          <option v-for="u in targets.users" :key="u.id" :value="u.id">{{ bidiSafe(u.displayName) }} ({{ bidiSafe(u.username) }})</option>
         </select>
       </div>
       <div>
@@ -76,7 +77,7 @@ const why = (c: AccessCheck) => (c.reason ? t(`access.reason_${c.reason}`) : '')
         <label class="label" for="ac-server">{{ t('access.server') }}</label>
         <select id="ac-server" v-model="server" class="input" :disabled="isGlobalPerm" data-testid="check-server">
           <option value="" :disabled="needServer">{{ isGlobalPerm ? t('access.noServerNeeded') : t('access.pickServer') }}</option>
-          <option v-for="s in targets.servers" :key="s.id" :value="s.id">{{ s.name }}</option>
+          <option v-for="s in targets.servers" :key="s.id" :value="s.id">{{ bidiSafe(s.name) }}</option>
         </select>
       </div>
       <div class="flex items-end"><button type="submit" class="btn btn-primary w-full" :disabled="busy" data-testid="check-run"><UserCheck :size="18" aria-hidden="true" />{{ t('access.check') }}</button></div>

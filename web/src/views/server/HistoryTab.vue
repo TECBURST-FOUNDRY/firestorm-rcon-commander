@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../../i18n/bidi'
 import { onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -81,7 +82,7 @@ const ban = (s: Session) => dlg.value?.show(banTargetOf(s))
     <ul class="list">
       <li v-for="(s, i) in rows" :key="s.playerId + s.joinedAt + i" class="[content-visibility:auto] [contain-intrinsic-size:auto_54px]">
         <button type="button" class="row row-2" :class="s.team === 'GDI' ? 'row-gdi' : s.team === 'Nod' ? 'row-nod' : 'row-spec'" aria-haspopup="dialog" data-testid="history-row" @click="picked = s">
-          <span class="min-w-0 flex-1"><span class="row-title block truncate" dir="auto">{{ s.name }}</span><span class="row-sub num block truncate">{{ fmtDateTime(s.joinedAt) }} · {{ t('history.played', { d: fmtDuration(s.joinedAt, s.leftAt) }) }}</span></span>
+          <span class="min-w-0 flex-1"><span class="row-title block truncate" dir="auto">{{ bidiSafe(s.name) }}</span><span class="row-sub num block truncate">{{ fmtDateTime(s.joinedAt) }} · {{ t('history.played', { d: fmtDuration(s.joinedAt, s.leftAt) }) }}</span></span>
           <span v-if="!s.leftAt" class="dot dot-online" role="img" :aria-label="t('history.online')" /><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
         </button>
       </li>

@@ -6,6 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 // The players of a server on the desktop: table, details beside it, one action for several. What is shown (search, team,
 // order, page, selection, the open player) stands in the address, without any identifier (lib/urlState.ts).
 // The other tables share the same for their lists in lib/tableState.ts and ListTable.vue; change both together.
+import { bidiSafe } from '../i18n/bidi'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -215,7 +216,7 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
           @sort="onSort" @update:selection="setSelection" @open="(id, focus) => { const p = byId(id); if (p) open(p, focus) }">
           <template #cell="{ row: p, col }">
             <span v-if="col === 'name'" class="flex min-w-0 items-center gap-[6px]">
-              <a :href="href(p)" tabindex="-1" class="max-w-[260px] truncate font-semibold text-text no-underline hover:underline" dir="auto">{{ p.name }}</a>
+              <a :href="href(p)" tabindex="-1" class="max-w-[260px] truncate font-semibold text-text no-underline hover:underline" dir="auto">{{ bidiSafe(p.name) }}</a>
               <span v-if="namesOf(p).length" class="flex flex-none items-center gap-[2px] font-semibold text-warn" role="img" :aria-label="t('find.names', { n: namesOf(p).length + 1 })" :title="`${t('find.aliases')} ${isoList(namesOf(p))}`" data-testid="other-names"><Users :size="15" aria-hidden="true" /><span class="num">{{ namesOf(p).length + 1 }}</span></span>
               <span v-if="p.admin" class="flex-none text-accent-text" role="img" :aria-label="t('players.admin')" :title="t('players.admin')"><ShieldCheck :size="16" aria-hidden="true" /></span>
               <span v-if="p.bot" class="flex-none text-muted" role="img" :aria-label="t('players.bot')" :title="t('players.bot')"><Bot :size="16" aria-hidden="true" /></span>
@@ -249,7 +250,7 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
               <IdList :o="opened" class="[&>dd:first-of-type]:overflow-x-auto [&>dd:first-of-type_.mono]:!break-normal [&>dd:first-of-type_.mono]:whitespace-nowrap [&>dd:first-of-type_button]:!-outline-offset-2" />
             </section>
             <section v-if="actions(opened).length"><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.actions') }}</h3>
-              <div class="flex flex-wrap gap-[8px]" @keydown="heldEnter($event) && $event.preventDefault()"><button v-for="m in actions(opened)" :key="m.key" type="button" class="ctl" :class="m.danger ? 'ctl-risk' : ''" :disabled="m.disabled" :aria-disabled="dlg?.busyWith(opened.id) || undefined" :data-testid="`pane-${m.key}`" @click="paneRun($event, m)"><component :is="m.icon" :size="16" aria-hidden="true" />{{ m.label }}</button></div>
+              <div class="flex flex-wrap gap-[8px]" @keydown="heldEnter($event) && $event.preventDefault()"><button v-for="m in actions(opened)" :key="m.key" type="button" class="ctl" :class="m.danger ? 'ctl-risk' : ''" :disabled="m.disabled" :aria-disabled="dlg?.busyWith(opened.id) || undefined" :data-testid="`pane-${m.key}`" @click="paneRun($event, m)"><component :is="m.icon" :size="16" aria-hidden="true" />{{ bidiSafe(m.label) }}</button></div>
             </section>
           </template>
           <p v-else class="m-0 text-muted" role="status" data-testid="player-gone">{{ t('players.highlightGone') }}</p>
