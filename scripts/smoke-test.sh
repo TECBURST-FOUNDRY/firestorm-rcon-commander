@@ -17,7 +17,18 @@ wait_health() {
 }
 code() { docker cp rc:/data/setup-code - | tar -xO; }
 
+# the image's own health check (HEALTHCHECK, the binary asks /api/health); the first probe runs after 10 s
+wait_healthy() {
+  for _ in $(seq 1 60); do
+    if [[ $(docker inspect -f '{{.State.Health.Status}}' rc) == healthy ]]; then return 0; fi
+    sleep 1
+  done
+  docker inspect -f '{{json .State.Health}}' rc
+  fail "the health check of the image did not turn healthy"
+}
+
 wait_health
+wait_healthy
 [[ $(docker inspect -f '{{.Config.User}}' rc) == 65532:65532 ]] || fail "image does not run as 65532"
 # a fresh install writes a one-time setup code; the data volume keeps it across a restart
 first=$(code)

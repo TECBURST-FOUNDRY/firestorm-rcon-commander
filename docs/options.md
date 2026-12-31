@@ -55,6 +55,7 @@ These do their work and end. The commander may keep running meanwhile.
 | `-restore-admin` | Gives the account `admin` all rights back and switches it on |
 | `-enable-local-login` | Switches login with a password on again, when no login provider works |
 | `-check-config FILE` | Checks a configuration file and says in which line a mistake is |
+| `-healthcheck` | Asks `/api/health` of the commander that runs on the `-listen` address: ends with 0 when it answers, else with 1 and one line why. Reads `-listen`, `-lan` and `-allowed-hosts` (and their variables) only. The container image checks itself with it |
 | `-copy-sqlite-to-postgres` | Copies the data into an empty PostgreSQL database. See [database.md](database.md#moving-from-sqlite-to-postgresql) |
 | `-version` | Prints the version |
 

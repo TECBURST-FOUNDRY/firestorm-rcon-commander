@@ -66,6 +66,12 @@ services:
     mem_limit: 512m
     # A commander on a hanging database needs up to 45 s to stop.
     stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "/rcon-commander", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     # PostgreSQL has to be healthy first; the commander also waits up to 60 s by itself.
     depends_on:
       postgres: {condition: service_healthy}

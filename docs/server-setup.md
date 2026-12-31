@@ -223,6 +223,7 @@ PostgreSQL itself stays on `18-alpine`; a new major version of PostgreSQL is a d
 - **`GET /api/health`** answers `200 {"ok":true,...}` as long as the commander runs. It does **not** check the
   database (a restart would not bring it back). Use it as the liveness check (Kubernetes
   probes it with `Host: localhost`; the proxy's health check does the same).
+  The image asks it itself (`-healthcheck`), so `docker compose ps` shows the commander as healthy.
 - **When the database is gone** the commander stays up and waits for it. People who are signed in stay signed in; every
   request that needs the database answers **503 `internal`** (the UI says so and does not log anybody out), bans are
   still enforced and players still kicked, creating bans and logging in are not possible. A database that hangs
