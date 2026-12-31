@@ -4,7 +4,6 @@
 package store
 
 import (
-	"database/sql"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,7 +16,7 @@ func TestMigration11MarksExistingObjectsAsUIOwned(t *testing.T) {
 		t.Fatalf("%d migrations", len(migrations))
 	}
 	path := filepath.Join(t.TempDir(), "panel.db")
-	db, err := sql.Open("sqlite", "file:"+path)
+	db, err := rawSQLite(path)
 	if err != nil {
 		t.Fatal(err)
 	}

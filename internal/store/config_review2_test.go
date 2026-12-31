@@ -4,7 +4,6 @@
 package store
 
 import (
-	"database/sql"
 	"fmt"
 	"path/filepath"
 	"testing"
@@ -14,7 +13,7 @@ import (
 func TestMigration12OnPopulatedV11(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "panel.db")
-	db, err := sql.Open("sqlite", "file:"+path)
+	db, err := rawSQLite(path)
 	if err != nil {
 		t.Fatal(err)
 	}
