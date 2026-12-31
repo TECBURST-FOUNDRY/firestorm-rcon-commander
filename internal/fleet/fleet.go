@@ -571,6 +571,7 @@ func (f *Fleet) Update(id string, p Patch) (instance.Summary, error) {
 		f.mu.Lock()
 		delete(f.inst, id)
 		f.mu.Unlock()
+		c.TagSince = instance.TagsSince(old, c.Tags, time.Now())
 		if err := f.start(c); err != nil {
 			return instance.Summary{}, err
 		}
@@ -646,10 +647,39 @@ func (f *Fleet) Remove(id string) error {
 	if h := f.deps.History; h != nil {
 		// the players of a removed server never leave: close their sessions, or their addresses and hardware ids
 		// would stay open for ever and escape the retention
-		h.CloseAbsent(id, map[string]history.Who{}, time.Now(), time.Time{})
+		f.closeSessions(h, id, time.Now())
 	}
 	f.publish(Event{Name: "removed", Data: map[string]string{"id": id}})
 	return nil
+}
+
+// closeRetry is the wait before the sessions of a removed server are tried again (a variable for tests).
+var closeRetry = 5 * time.Second
+
+// closeSessions ends the open sessions of a removed server. No poll of it comes that would repeat a call the full
+// queue did not take, so it is repeated here until it is taken or the fleet's context ends.
+func (f *Fleet) closeSessions(h *history.Recorder, id string, now time.Time) {
+	if h.CloseAbsent(id, map[string]history.Who{}, now, time.Time{}) {
+		return
+	}
+	ctx := f.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	t := time.NewTicker(closeRetry)
+	go func() {
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if h.CloseAbsent(id, map[string]history.Who{}, now, time.Time{}) {
+					return
+				}
+			}
+		}
+	}()
 }
 
 // Get returns an instance.
