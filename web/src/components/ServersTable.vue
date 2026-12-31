@@ -22,8 +22,8 @@ import { NOTHING, selectionOf, sortAfterClick, sortRows, type Column, type MenuI
 import { store } from '../lib/format'
 import { ONE_FOR_ALL, usePickedPlayers } from '../lib/pickedPlayers'
 import { Refused, useInFlight } from '../lib/playerActions'
-import { controllable, endsGames, mayRun, playersOn, SERVER_ACTIONS, type ServerRun } from '../lib/serverActions'
-import { ALL_SERVERS, fillOf, filterServers, fmtServerFilter, isFiltered, parseServerFilter, savedServerSort, SERVER_SORTS, serverDir, serverValue, type ServerFilter, type ServerSort } from '../lib/serverList'
+import { controllable, endsGames, mayRun, playersOn, runTargets, SERVER_ACTIONS, type ServerRun } from '../lib/serverActions'
+import { ALL_SERVERS, fillOf, filterServers, fmtServerFilter, isFiltered, parseServerFilter, savedServerSort, SERVER_SORTS, serverDir, serverValue, type ServerFilter, type ServerSort, type ServerStart } from '../lib/serverList'
 import { useSearchText, type Entry } from '../lib/tableState'
 import { vTip } from '../lib/tip'
 import { fmtSort, KEY_FORMS, one, parseSort, useQueryWriter } from '../lib/urlState'
@@ -32,6 +32,7 @@ import { useFleet } from '../stores/fleet'
 import { usePrefs } from '../stores/prefs'
 import { useToasts } from '../stores/toast'
 
+const props = defineProps<{ /** what the phone's layout showed until now (lib/crossing.ts) */ start?: ServerStart }>()
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
@@ -47,11 +48,13 @@ const more = ref<InstanceType<typeof RowMenu>>()
 /* ---- What is shown ---- */
 // "online" and "has players" are remembered, for the phone too (FleetView.vue); the address wins over it
 const ONLINE = 'panel.fleet.online', PLAYERS = 'panel.fleet.hasPlayers', SORT = 'panel.fleet.tableSort'
-if (!['q', 'state', 'players', 'update', 'tag', 'sort', 'sel', 'open'].some((k) => k in route.query)) {
+if (props.start) write(fmtServerFilter(props.start.filter))
+else if (!['q', 'state', 'players', 'update', 'tag', 'sort', 'sel', 'open'].some((k) => k in route.query)) {
   const was: ServerFilter = { ...ALL_SERVERS, state: store.get(ONLINE) === '1' ? 'online' : 'all', players: store.get(PLAYERS) === '1' }
   if (isFiltered(was)) write(fmtServerFilter(was))
 }
-const { q, onInput, clear: clearText } = useSearchText(write, { wait: 200, reset: {} })
+const { q, onInput, clear: clearText } = useSearchText(write, { wait: 200, reset: {}, start: props.start?.q })
+defineExpose({ text: () => q.value })
 const filter = computed(() => parseServerFilter(route.query))
 function setFilter(p: Partial<ServerFilter>) {
   const f = { ...filter.value, ...p }
@@ -72,7 +75,7 @@ const entries = computed(() => (fleet.loaded ? sortRows(filterServers(fleet.all,
 const columns = computed<Column<ServerSort | 'tags' | 'host'>[]>(() => [
   { key: 'name', label: t('fleet.colName'), sortable: true, head: true }, { key: 'state', label: t('fleet.colStatus'), sortable: true },
   { key: 'map', label: t('fleet.colMap'), sortable: true, from: 640 }, { key: 'players', label: t('fleet.colPlayers'), sortable: true }, { key: 'fill', label: t('fleet.colFill'), sortable: true, end: true, from: 800 },
-  { key: 'version', label: t('fleet.colVersion'), sortable: true, from: 860 }, { key: 'tags', label: t('fleet.colTags'), from: 1140 },
+  { key: 'version', label: t('fleet.colVersion'), sortable: true, from: 960 }, { key: 'tags', label: t('fleet.colTags'), from: 1140 },
   { key: 'service', label: t('server.service'), sortable: true, from: 1300 }, { key: 'host', label: t('fleet.colHost'), from: 1500 },
 ])
 
@@ -98,7 +101,7 @@ async function send(a: ServerRun, s: ServerSummary) {
 }
 /** What throws nobody out runs at once for one server, as on its own page. */
 async function runOne(a: ServerRun, s: ServerSummary) {
-  if (endsGames(a)) return ask(a, [s])
+  if (endsGames(a)) return ask(a, s)
   try { if (await flight.once('servers', s.id, a, () => send(a, s))) toasts.ok(t(`service.done_${a}`), s.name) } catch (e) { toasts.error(e instanceof Refused ? e.message : errorMessage(e), (e as { params?: { output?: string } }).params?.output) }
   list.value?.refocus()
 }
@@ -108,11 +111,13 @@ const leftOut = ref(0)
 const title = computed(() => { const label = t(LOOK[action.value].label); return targets.value.length + leftOut.value === 1 ? label : t('bulk.titleN', { action: label, n: targets.value.length }) })
 /** Who is on them at this moment, not when the question was opened. */
 const players = computed(() => playersOn(targets.value.map((s) => fleet.byId(s.id))))
-function ask(a: ServerRun, on: ServerSummary[]) {
+/** `one`: that server, else the selected ones. */
+function ask(a: ServerRun, one?: ServerSummary) {
   if (bulk.value?.running()) return
   action.value = a
-  targets.value = on.filter((s) => mayRun(a, s, auth.can))
-  leftOut.value = on.length - targets.value.length
+  const pick = one ? runTargets(a, [entry(one)], () => true, auth.can) : runTargets(a, entries.value ?? [], isPicked, auth.can)
+  targets.value = pick.targets
+  leftOut.value = pick.leftOut
   bulk.value?.ask()
 }
 function onSettled(ok: ServerSummary[]) {
@@ -133,7 +138,7 @@ const BAR = ['start', 'stop', 'restart'] as const
 const QUEUE = ['restart_when_empty', 'update_when_empty', 'cancel_pending'] as const
 function openMore(e: MouseEvent) {
   const b = e.currentTarget as HTMLElement
-  void more.value?.show(QUEUE.map((a) => item(a, !forChosen(a), () => ask(a, chosen.value))), t('common.more'), t('bulk.selected', { n: chosen.value.length }), b.getBoundingClientRect(), b)
+  void more.value?.show(QUEUE.map((a) => item(a, !forChosen(a), () => ask(a))), t('common.more'), t('bulk.selected', { n: chosen.value.length }), b.getBoundingClientRect(), b)
 }
 </script>
 
@@ -157,12 +162,12 @@ function openMore(e: MouseEvent) {
       <button v-if="filtered" type="button" class="ctl ctl-ghost" data-testid="fleet-clear" @click="clearAll"><X :size="16" aria-hidden="true" />{{ t('fleet.clearFilters') }}</button>
     </template>
     <template #bulk>
-      <button v-for="a in BAR" :key="a" type="button" class="ctl" :disabled="!forChosen(a)" :data-testid="`bulk-${a}`" @click="ask(a, chosen)"><component :is="LOOK[a].icon" :size="16" aria-hidden="true" />{{ t(LOOK[a].label) }}</button>
+      <button v-for="a in BAR" :key="a" type="button" class="ctl" :disabled="!forChosen(a)" :data-testid="`bulk-${a}`" @click="ask(a)"><component :is="LOOK[a].icon" :size="16" aria-hidden="true" />{{ t(LOOK[a].label) }}</button>
       <button type="button" class="ctl ctl-icon" aria-haspopup="menu" :aria-label="t('players.more')" data-testid="bulk-more" @click="openMore"><MoreHorizontal :size="18" aria-hidden="true" /></button>
     </template>
     <template #cell="{ row: s, col }">
-      <RouterLink v-if="col === 'name'" :to="page(s)" tabindex="-1" class="inline-block max-w-[clamp(170px,16vw,420px)] truncate align-middle font-semibold text-text no-underline hover:underline" @click.stop>{{ s.name }}</RouterLink>
-      <span v-else-if="col === 'state'" class="flex max-w-[clamp(140px,12vw,260px)] items-center font-semibold"><StatePill :state="s.state" compact /><span class="ms-[2px] truncate" aria-hidden="true">{{ t(`state.${s.state}`) }}</span></span>
+      <RouterLink v-if="col === 'name'" :to="page(s)" tabindex="-1" class="inline-block max-w-[clamp(210px,18vw,420px)] truncate align-middle font-semibold text-text no-underline hover:underline" @click.stop>{{ s.name }}</RouterLink>
+      <span v-else-if="col === 'state'" class="flex max-w-[clamp(112px,11vw,260px)] items-center font-semibold"><StatePill :state="s.state" compact /><span class="ms-[8px] truncate" aria-hidden="true">{{ t(`state.${s.state}`) }}</span></span>
       <span v-else-if="col === 'map'" class="block max-w-[200px] truncate">{{ s.map || '–' }}</span>
       <template v-else-if="col === 'players'"><PlayerMeter v-if="s.state === 'online'" :players="s.players" :max="s.maxPlayers" /><span v-else class="text-muted">–</span></template>
       <template v-else-if="col === 'fill'">{{ s.state === 'online' ? `${fillOf(s)} %` : '–' }}</template>

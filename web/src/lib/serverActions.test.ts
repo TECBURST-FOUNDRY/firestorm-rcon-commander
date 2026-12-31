@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ServerSummary } from '../api'
-import { controllable, endsGames, mayRun, permOf, playersOn, SERVER_ACTIONS } from './serverActions'
+import { controllable, endsGames, mayRun, permOf, playersOn, runTargets, SERVER_ACTIONS } from './serverActions'
 
 const server = (o: Partial<ServerSummary> = {}) => ({ id: 'eu-1', runtime: 'systemd', service: 'active', pending: null, state: 'online', players: 5, ...o }) as ServerSummary
 const queued = (kind: 'restart' | 'update') => ({ kind, when: 'empty' as const, since: '' })
@@ -30,6 +30,12 @@ describe('what can be done with a server', () => {
     expect(offered(server({ pending: queued('update') }), only('server.runtime', 'eu-1'))).toEqual(['stop', 'restart'])
     expect(permOf('cancel_pending', { pending: queued('restart') })).toBe('server.runtime')
     expect(controllable(server(), only('server.runtime', 'us-1'))).toBe(false)
+  })
+  it('is sent, for a selection, only for picked servers it applies to and with the right on them', () => {
+    const shown = [server(), server({ id: 'eu-2', service: 'inactive' }), server({ id: 'eu-3', runtime: 'none' }), server({ id: 'us-1' }), server({ id: 'eu-4' })].map((of) => ({ id: of.id, joinedAt: '', of }))
+    const r = runTargets('stop', shown, (e) => e.id !== 'eu-4', (_p, id) => id.startsWith('eu'))
+    expect(r.targets.map((s) => s.id)).toEqual(['eu-1'])
+    expect(r.leftOut).toBe(3)
   })
   it('asks before players are thrown out', () => expect(SERVER_ACTIONS.filter(endsGames)).toEqual(['stop', 'restart']))
   it('counts the players of servers that are online, and forgets a deleted one', () => {

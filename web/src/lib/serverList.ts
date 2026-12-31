@@ -9,6 +9,8 @@ import { one, parseSort } from './urlState'
 
 export type StateFilter = 'all' | 'online' | 'offline'
 export interface ServerFilter { state: StateFilter; players: boolean; update: boolean; tag: string }
+/** Search and filters as the phone's layout has them. */
+export interface ServerStart { q: string; filter: ServerFilter }
 export const ALL_SERVERS: ServerFilter = { state: 'all', players: false, update: false, tag: '' }
 
 export function parseServerFilter(q: LocationQuery): ServerFilter {

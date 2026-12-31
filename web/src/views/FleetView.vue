@@ -8,6 +8,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Check, Plus, Search, Server } from 'lucide-vue-next'
 import { useFleet } from '../stores/fleet'
+import { useCrossing } from '../lib/crossing'
+import { parseServerFilter, type ServerStart } from '../lib/serverList'
 import { fillScreen, useBareMain } from '../lib/page'
 import { useWide } from '../lib/useMedia'
 import { fmtNumber } from '../lib/format'
@@ -69,6 +71,12 @@ const list = computed(() => {
     : byName)
   return out
 })
+// the table and this list hand their search and filters to each other
+const table = ref<InstanceType<typeof ServersTable>>()
+const { start } = useCrossing<ServerStart>(wide, {
+  give: () => ({ q: q.value, filter: { state: online.value ? 'online' : offline.value ? 'offline' : 'all', players: hasPlayers.value, update: outdated.value, tag: tag.value } }),
+  take: () => { const f = parseServerFilter(route.query); q.value = table.value?.text() ?? q.value; online.value = f.state === 'online'; offline.value = f.state === 'offline'; hasPlayers.value = f.players; outdated.value = f.update; tag.value = f.tag },
+})
 const filtered = computed(() => !!(q.value || online.value || offline.value || hasPlayers.value || outdated.value || tag.value))
 function clear() { q.value = ''; online.value = offline.value = hasPlayers.value = outdated.value = false; tag.value = '' }
 const narrowed = computed(() => [online.value || offline.value, hasPlayers.value, outdated.value, !!tag.value].filter(Boolean).length)
@@ -89,7 +97,7 @@ async function saved(s: ServerSummary) {
       <p v-if="fleet.loaded && fleet.totals.servers" class="num m-0 truncate text-muted" data-testid="fleet-totals"><strong class="text-text">{{ fleet.totals.online }}/{{ fleet.totals.servers }}</strong> {{ t('fleet.fOnline') }} · <strong class="text-text">{{ fmtNumber(fleet.totals.players) }}</strong> {{ t('fleet.colPlayers') }}<template v-if="fleet.totals.outdated"> · <strong class="text-warn">{{ fleet.totals.outdated }}</strong> {{ t('fleet.statOutdated') }}</template></p>
     </PageHeader>
 
-    <ServersTable v-if="wide && (!fleet.loaded || fleet.totals.servers)" />
+    <ServersTable v-if="wide && (!fleet.loaded || fleet.totals.servers)" ref="table" :start="start" />
 
     <!-- Phone: search and filters in one line, the totals as one line of text -->
     <template v-if="!wide">

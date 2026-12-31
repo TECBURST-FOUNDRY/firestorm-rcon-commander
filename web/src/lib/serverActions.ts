@@ -4,6 +4,8 @@
 // Start, stop and the queue of a server, for the table of servers: when an action applies and which right it needs. The
 // same rules as on the server's own page (views/server/ServiceTab.vue); change both together. The API checks again.
 import type { RuntimeAction, ServerSummary } from '../api'
+import { targetsOf } from './bulk'
+import type { Entry } from './tableState'
 
 export const SERVER_ACTIONS = ['start', 'stop', 'restart', 'restart_when_empty', 'update_when_empty', 'cancel_pending'] as const satisfies readonly RuntimeAction[]
 export type ServerRun = (typeof SERVER_ACTIONS)[number]
@@ -27,6 +29,8 @@ export function applies(a: ServerRun, s: State): boolean {
   }
 }
 export const mayRun = (a: ServerRun, s: State, can: Can) => applies(a, s) && can(permOf(a, s), s.id)
+/** Whom an action for the selection is sent for: still the servers that were picked, and of those the ones it applies to and the user may do it on. */
+export const runTargets = (a: ServerRun, shown: readonly Entry<ServerSummary>[], isPicked: (e: Entry<ServerSummary>) => boolean, can: Can) => targetsOf(shown, isPicked, (s) => mayRun(a, s, can))
 /** Is there anything to select this server for? */
 export const controllable = (s: State, can: Can) => s.runtime === 'systemd' && (can('server.runtime', s.id) || can('server.update', s.id))
 
