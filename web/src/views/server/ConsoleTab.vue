@@ -92,7 +92,7 @@ const pick = (c: string) => { input.value = commandLine(c); panelOpen.value = fa
 
       <div v-if="current && (current.help || current.syntax)" class="m-0 flex flex-col gap-0.5 rounded-xl bg-surface-2 px-3 py-2" aria-live="polite" data-testid="command-hint">
         <span v-if="current.help" class="text-muted" dir="auto">{{ current.help }}</span>
-        <span v-if="current.syntax" class="mono break-words"><span class="font-sans text-muted">{{ t('commands.syntax') }}</span> <bdi>{{ current.syntax }}</bdi></span>
+        <span v-if="current.syntax" class="mono break-words rtl:![direction:rtl]"><span class="font-sans text-muted">{{ t('commands.syntax') }}</span> <bdi dir="ltr">{{ current.syntax }}</bdi></span>
       </div>
       <p v-if="isRisky(input)" class="m-0 flex items-center gap-2 text-warn" role="status"><ShieldAlert :size="18" aria-hidden="true" />{{ t('console.riskyHint') }}</p>
       <div v-if="suggestions.length" class="scroll-x flex gap-2" role="group" :aria-label="t('console.suggestions')">
