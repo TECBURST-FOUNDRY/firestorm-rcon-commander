@@ -63,7 +63,7 @@ function hideIn(text: string, hide: (piece: string) => string): string {
     let end = m.length
     while (end && (m[end - 1] === '.' || m[end - 1] === ':')) end--
     // the end of a sentence is not part of it, a "::" at the end may be
-    const it = [m, ...(m.startsWith('::', end) ? [m.slice(0, end + 2)] : []), m.slice(0, end)].find(isIPv6)
+    const it = [m, ...(end && m.startsWith('::', end) ? [m.slice(0, end + 2)] : []), m.slice(0, end)].find(isIPv6)
     return it ? hide(it) + m.slice(it.length) : m
   })
   out = out.replace(IPV4, (m) => hide(m))
@@ -71,12 +71,30 @@ function hideIn(text: string, hide: (piece: string) => string): string {
   return out
 }
 
-/** Replace every sensitive token in free text. Pure and idempotent. */
-export const maskText = (text: string, mask: string = MASK): string => hideIn(text, () => mask)
-
-/** Which characters are hidden: the text at the same length, with this one (of no meaning, private use) in their place. */
+/** Stands for a hidden character while the patterns run one after the other, so that the length stays. */
 const HIDDEN = '\ue000'
-const marked = (text: string) => hideIn(text, (piece) => HIDDEN.repeat(piece.length))
+/** Which characters are hidden. */
+function hiddenIn(text: string): boolean[] {
+  const one = hideIn(text, (piece) => HIDDEN.repeat(piece.length))
+  const hidden = Array.from({ length: text.length }, (_, i) => one[i] === HIDDEN && text[i] !== HIDDEN)
+  // an earlier pattern may have taken a part of these ("a076c4156-3071::1"), which then are not found any more
+  for (const re of [UUID_GAME, HWID]) for (const m of text.matchAll(re)) hidden.fill(true, m.index, m.index + m[0].length)
+  return hidden
+}
+
+/** Replace every sensitive token in free text. Pure and idempotent. */
+export function maskText(text: string, mask: string = MASK): string {
+  if (!text) return text
+  const hidden = hiddenIn(text)
+  let out = '', from = 0
+  for (let i = 0; i < text.length; i++) {
+    if (!hidden[i]) continue
+    out += text.slice(from, i) + mask
+    while (hidden[i]) i++
+    from = i
+  }
+  return from ? out + text.slice(from) : text
+}
 
 /**
  * maskText for a text as the screen shows it. A character nobody sees must neither split an address so that it stays
@@ -96,12 +114,12 @@ export function maskShown(text: string): string {
 function maskOnce(text: string): string {
   const safe = bidiSafe(text), seen = seenText(safe)
   if (seen === safe) return maskText(safe)
-  const a = marked(safe), b = marked(seen)
+  const a = hiddenIn(safe), b = hiddenIn(seen)
   let out = '', unseen = '', at = 0, hidden = false
   for (let i = 0; i < safe.length; i++) {
     // the same characters in the same order, so what `seen` does not have here is an unseen one
     if (safe[i] !== seen[at] || !seenText(safe.slice(i, i + (safe.codePointAt(i)! > 0xffff ? 2 : 1)))) { unseen += safe[i]; continue }
-    const hide = safe[i] !== HIDDEN && (a[i] === HIDDEN || b[at] === HIDDEN)
+    const hide = a[i] || b[at]
     if (!hide) out += unseen + safe[i]
     else if (!hidden) out += unseen + MASK
     unseen = ''; hidden = hide; at++

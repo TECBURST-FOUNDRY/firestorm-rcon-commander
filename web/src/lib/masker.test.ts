@@ -92,6 +92,12 @@ describe('maskText formats', () => {
     expect(maskText('from fe80::1. And 2001:db8::... or fe80::1:')).toBe(`from ${MASK}. And ${MASK}... or ${MASK}:`)
     expect(maskText('at 12:30:45. ok: yes')).toBe('at 12:30:45. ok: yes')
   })
+  it('an identifier stays hidden when an address begins in its end', () => {
+    for (const s of ['player a076c4156-3071::1. left', 'player a076c4156-3071::1 left', 'a076c4156-255.10.0.9 x']) expect(maskText(s), s).not.toMatch(/a076|\d{2}/)
+  })
+  it('colons alone are no address', () => {
+    for (const s of ['a ::: b', `gg ${':'.repeat(60)} wp`, 'Name::x', 'a:b']) { expect(maskText(s)).toBe(s); expect(maskShown(`${s}\u200b`)).toBe(`${s}\u200b`) }
+  })
   it('finds the next address when the one before it is hidden', () => {
     expect(maskShown('1.2.3.4\u200b5.6.\u200b7.8')).not.toMatch(/\d/)
   })
