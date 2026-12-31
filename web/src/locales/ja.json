@@ -92,6 +92,7 @@
   },
   "runtime": { "noneShort": "なし（RCONのみ）", "none": "なし（RCONでの遠隔操作のみ）", "systemd": "Linuxサービス（systemd）" },
   "fleet": {
+    "open": "サーバーを開く", "colFill": "埋まり具合", "colHost": "アドレス", "cancelQueued": "待機中の操作を取り消す", "changed": "その間にサーバーの状態が変わりました。何も送信していません。",
     "add": "サーバーを追加", "addIntro": "ゲームサーバーを接続します。CommanderはRCON（ゲームサーバーのリモコン）で操作します。PCのアドレス、RCONポート、RCONパスワードが必要です。", "addSubmit": "サーバーを追加",
     "added": "{name}を追加しました。", "totals": "全サーバーの合計", "statServers": "オンラインのサーバー", "statPlayers": "オンラインのプレイヤー",
     "statOutdated": "未更新", "search": "サーバーを検索", "sort": "並べ替え", "sortName": "名前",

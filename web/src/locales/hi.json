@@ -92,6 +92,7 @@
   },
   "runtime": { "noneShort": "कोई नहीं (सिर्फ RCON)", "none": "कोई नहीं (सिर्फ़ RCON से रिमोट कंट्रोल)", "systemd": "Linux सेवा (systemd)" },
   "fleet": {
+    "open": "सर्वर खोलें", "colFill": "भरा", "colHost": "पता", "cancelQueued": "कतार में लगी कार्रवाई रद्द करें", "changed": "इस बीच सर्वर की स्थिति बदल गई। कुछ भी नहीं भेजा गया।",
     "add": "सर्वर जोड़ें", "addIntro": "अपना गेम सर्वर जोड़ें। Commander इसे RCON से चलाता है, जो गेम सर्वर का रिमोट कंट्रोल है। आपको PC का पता, RCON पोर्ट और RCON पासवर्ड चाहिए।", "addSubmit": "सर्वर जोड़ें",
     "added": "{name} जोड़ा गया।", "totals": "कुल सर्वर आँकड़े", "statServers": "ऑनलाइन सर्वर", "statPlayers": "ऑनलाइन खिलाड़ी",
     "statOutdated": "पुराने", "search": "सर्वर खोजें", "sort": "क्रमबद्ध करें", "sortName": "नाम",

@@ -92,6 +92,7 @@
   },
   "runtime": { "noneShort": "Yok (yalnızca RCON)", "none": "Yok (yalnızca RCON ile uzaktan kontrol)", "systemd": "Linux hizmeti (systemd)" },
   "fleet": {
+    "open": "Sunucuyu aç", "colFill": "Doluluk", "colHost": "Adres", "cancelQueued": "Sıradaki işlemi iptal et", "changed": "Sunucunun durumu bu arada değişti. Hiçbir şey gönderilmedi.",
     "add": "Sunucu ekle", "addIntro": "Oyun sunucunuzu bağlayın. Commander onu, oyun sunucusunun uzaktan kumandası olan RCON ile yönetir. Bilgisayarın adresi, RCON portu ve RCON şifresi gerekir.", "addSubmit": "Sunucu ekle",
     "added": "{name} eklendi.", "totals": "Sunucu toplamları", "statServers": "Çevrimiçi sunucu", "statPlayers": "Çevrimiçi oyuncu",
     "statOutdated": "Güncel değil", "search": "Sunucu ara", "sort": "Sırala", "sortName": "Ad",

@@ -92,6 +92,7 @@
   },
   "runtime": { "noneShort": "Aucun (RCON seulement)", "none": "Aucun (uniquement télécommande par RCON)", "systemd": "Service Linux (systemd)" },
   "fleet": {
+    "open": "Ouvrir le serveur", "colFill": "Rempli", "colHost": "Adresse", "cancelQueued": "Annuler l'action en attente", "changed": "L'état du serveur a changé entre-temps. Rien n'a été envoyé.",
     "add": "Ajouter un serveur", "addIntro": "Connectez votre serveur de jeu. Le Commander le pilote via RCON, la télécommande du serveur de jeu. Il vous faut l'adresse du PC, le port RCON et le mot de passe RCON.", "addSubmit": "Ajouter le serveur",
     "added": "{name} ajouté.", "totals": "Totaux du parc", "statServers": "Serveurs en ligne", "statPlayers": "Joueurs en ligne",
     "statOutdated": "Obsolètes", "search": "Chercher un serveur", "sort": "Trier par", "sortName": "Nom",

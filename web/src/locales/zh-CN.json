@@ -92,6 +92,7 @@
   },
   "runtime": { "noneShort": "无（仅 RCON）", "none": "无（仅通过 RCON 远程控制）", "systemd": "Linux 服务（systemd）" },
   "fleet": {
+    "open": "打开服务器", "colFill": "占用", "colHost": "地址", "cancelQueued": "取消排队的操作", "changed": "服务器状态已发生变化，未发送任何内容。",
     "add": "添加服务器", "addIntro": "连接你的游戏服务器。Commander 通过 RCON（游戏服务器的远程控制）来控制它。你需要电脑的地址、RCON 端口和 RCON 密码。", "addSubmit": "添加服务器",
     "added": "已添加 {name}。", "totals": "服务器总览", "statServers": "在线服务器", "statPlayers": "在线玩家",
     "statOutdated": "需更新", "search": "搜索服务器", "sort": "排序", "sortName": "名称",

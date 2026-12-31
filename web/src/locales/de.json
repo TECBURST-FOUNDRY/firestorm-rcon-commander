@@ -92,6 +92,7 @@
   },
   "runtime": { "noneShort": "Keine (nur RCON)", "none": "Keine (nur Fernsteuerung per RCON)", "systemd": "Linux-Dienst (systemd)" },
   "fleet": {
+    "open": "Server öffnen", "colFill": "Belegt", "colHost": "Adresse", "cancelQueued": "Geplante Aktion abbrechen", "changed": "Der Zustand des Servers hat sich inzwischen geändert. Es wurde nichts gesendet.",
     "add": "Server hinzufügen", "addIntro": "Verbinde deinen Spielserver. Der Commander steuert ihn über RCON, die Fernsteuerung des Spielservers. Du brauchst die Adresse des PCs, den RCON-Port und das RCON-Passwort.", "addSubmit": "Server hinzufügen",
     "added": "{name} hinzugefügt.", "totals": "Gesamtübersicht", "statServers": "Server online", "statPlayers": "Spieler online",
     "statOutdated": "Veraltet", "search": "Server suchen", "sort": "Sortieren nach", "sortName": "Name",

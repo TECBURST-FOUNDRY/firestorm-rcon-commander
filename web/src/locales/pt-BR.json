@@ -92,6 +92,7 @@
   },
   "runtime": { "noneShort": "Nenhum (somente RCON)", "none": "Nenhum (apenas controle remoto por RCON)", "systemd": "Serviço Linux (systemd)" },
   "fleet": {
+    "open": "Abrir servidor", "colFill": "Cheio", "colHost": "Endereço", "cancelQueued": "Cancelar a ação na fila", "changed": "O estado do servidor mudou nesse meio-tempo. Nada foi enviado.",
     "add": "Adicionar servidor", "addIntro": "Conecte seu servidor de jogo. O Commander o controla por RCON, o controle remoto do servidor de jogo. Você precisa do endereço do PC, da porta RCON e da senha RCON.", "addSubmit": "Adicionar servidor",
     "added": "{name} adicionado.", "totals": "Totais da frota", "statServers": "Servidores online", "statPlayers": "Jogadores online",
     "statOutdated": "Desatualizados", "search": "Buscar servidores", "sort": "Ordenar por", "sortName": "Nome",

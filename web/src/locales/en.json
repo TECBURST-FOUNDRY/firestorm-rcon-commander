@@ -92,6 +92,7 @@
   },
   "runtime": { "noneShort": "None (RCON only)", "none": "None (remote control over RCON only)", "systemd": "Linux service (systemd)" },
   "fleet": {
+    "open": "Open server", "colFill": "Full", "colHost": "Address", "cancelQueued": "Cancel the queued action", "changed": "The server's state has changed meanwhile. Nothing was sent.",
     "add": "Add server", "addIntro": "Connect your game server. The Commander controls it through RCON, the game server's remote control. You need the PC's address, the RCON port and the RCON password.", "addSubmit": "Add server",
     "added": "{name} added.", "totals": "Fleet totals", "statServers": "Servers online", "statPlayers": "Players online",
     "statOutdated": "Outdated", "search": "Search servers", "sort": "Sort by", "sortName": "Name",

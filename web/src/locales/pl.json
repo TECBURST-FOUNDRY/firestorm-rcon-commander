@@ -92,6 +92,7 @@
   },
   "runtime": { "noneShort": "Brak (tylko RCON)", "none": "Brak (tylko zdalne sterowanie przez RCON)", "systemd": "Usługa Linuksa (systemd)" },
   "fleet": {
+    "open": "Otwórz serwer", "colFill": "Zajęte", "colHost": "Adres", "cancelQueued": "Anuluj zaplanowaną czynność", "changed": "Stan serwera zmienił się w międzyczasie. Nic nie wysłano.",
     "add": "Dodaj serwer", "addIntro": "Połącz swój serwer gry. Commander steruje nim przez RCON, czyli zdalne sterowanie serwerem gry. Potrzebujesz adresu komputera, portu RCON i hasła RCON.", "addSubmit": "Dodaj serwer",
     "added": "Dodano {name}.", "totals": "Podsumowanie serwerów", "statServers": "Serwery online", "statPlayers": "Gracze online",
     "statOutdated": "Nieaktualne", "search": "Szukaj serwerów", "sort": "Sortuj wg", "sortName": "Nazwa",
