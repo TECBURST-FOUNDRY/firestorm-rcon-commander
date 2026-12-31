@@ -3,13 +3,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
-// The head of a page. Desktop: heading, intro and the main action as a button with text. Phone: the heading stands in the
+// The head of a page. Desktop: heading, intro and the main action as a button with text; `dense` is one line of 40 px above
+// a table (docs/design.md "Desktop"), with the intro behind a button. Phone: the heading stands in the
 // top bar (AppShell), the main action is an icon there, the intro is two lines that open on a tap.
 import { nextTick, onMounted, ref, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Info } from 'lucide-vue-next'
+import Popover from './Popover.vue'
 import { useWide } from '../lib/useMedia'
 
-const props = defineProps<{ title: string; intro?: string; /** no margin below: the page spaces its parts itself */ flush?: boolean; action?: string; icon?: Component; busy?: boolean; testid?: string }>()
+const props = defineProps<{ title: string; intro?: string; /** no margin below: the page spaces its parts itself */ flush?: boolean; dense?: boolean; action?: string; icon?: Component; busy?: boolean; testid?: string }>()
 const emit = defineEmits<{ action: [] }>()
 const wide = useWide()
 const open = ref(false)
@@ -23,7 +26,13 @@ watch(() => [props.intro, locale.value, wide.value], measure)
 </script>
 
 <template>
-  <header v-if="wide" :class="flush ? '' : 'mb-4'">
+  <header v-if="wide && dense" class="flex h-[40px] flex-none items-center gap-[12px] px-4 text-[14px]">
+    <h1 class="flex-none text-[18px] font-bold">{{ title }}</h1>
+    <Popover v-if="intro" :label="t('common.showMore')" class="ctl ctl-icon ctl-ghost -ms-[8px]"><template #button><Info :size="18" aria-hidden="true" /></template><p class="m-0 max-w-[420px]">{{ intro }}</p></Popover>
+    <slot />
+    <button v-if="action" type="button" class="ctl ctl-primary ms-auto" :disabled="busy" :data-testid="testid" @click="emit('action')"><component :is="icon" v-if="icon" :size="16" aria-hidden="true" />{{ action }}</button>
+  </header>
+  <header v-else-if="wide" :class="flush ? '' : 'mb-4'">
     <div class="flex items-center gap-3">
       <h1 class="flex-1 text-2xl font-extrabold">{{ title }}</h1>
       <button v-if="action" type="button" class="btn btn-primary" :disabled="busy" :data-testid="testid" @click="emit('action')"><component :is="icon" v-if="icon" :size="18" :class="busy ? 'animate-spin' : ''" aria-hidden="true" />{{ action }}</button>

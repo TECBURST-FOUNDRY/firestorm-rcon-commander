@@ -645,18 +645,20 @@ func (s *Server) runtimeAction(w http.ResponseWriter, r *http.Request, in *insta
 		return
 	}
 	actor := s.actor(r)
+	by := instance.Queuer{ID: s.pr(r).User.ID, Name: actor}
 	var err error
+	done := true
 	switch b.Action {
 	case "start", "stop", "restart":
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
 		defer cancel()
 		_, err = in.Runtime(instance.WithActor(ctx, actor), b.Action)
 	case "restart_when_empty":
-		err = in.SetPendingBy(actor, "restart")
+		err = in.SetPendingBy(by, "restart")
 	case "update_when_empty":
-		err = in.SetPendingBy(actor, "update")
+		err = in.SetPendingBy(by, "update")
 	case "cancel_pending":
-		in.CancelPendingBy(actor)
+		done, err = in.CancelPendingBy(by)
 	default:
 		err = instance.ErrUnknownAction
 	}
@@ -668,9 +670,56 @@ func (s *Server) runtimeAction(w http.ResponseWriter, r *http.Request, in *insta
 		fail(w, err)
 		return
 	}
-	s.audit(r, audit.Runtime, id, b.Action, "")
+	if done { // nothing waited: nothing was cancelled
+		s.audit(r, audit.Runtime, id, b.Action, "")
+	}
+	in.Recheck() // an empty server starts a queued action now, after the row that says who queued it
 	writeJSON(w, 200, in.Summary())
 }
+
+// mayRunQueued says whether the account that queued a restart or update may still do it now: it is not deleted or
+// disabled (a token: not revoked or expired, its owner usable) and holds the permission on the server.
+func (s *Server) mayRunQueued(serverID, kind, actorID string) (bool, error) {
+	if s.d.RBAC.Stale() { // the bindings in memory may miss one or hold one too many: not known
+		return false, rbac.ErrStale
+	}
+	need := rbac.ServerRuntime
+	if kind == "update" {
+		need = rbac.ServerUpdate
+	}
+	// what the provider still owes is read before the rights: an answer that comes in between is then seen by them
+	owed := func(string) bool { return false }
+	if s.d.IDP != nil {
+		owed = s.d.IDP.RefreshDue
+	}
+	var p *rbac.Principal
+	var due, unread bool
+	if tid, isToken := strings.CutPrefix(actorID, "token:"); isToken {
+		t, ok, err := s.d.Auth.TokenByID(tid)
+		if err != nil || !ok || !t.Live(s.now()) {
+			return false, err
+		}
+		due = owed(t.OwnerID)
+		if ok, err := s.d.Auth.TokenUsable(t); err != nil || !ok {
+			return false, err
+		}
+		p = s.d.RBAC.TokenPrincipal(t.ID, "", t.OwnerID) // no groups: the owner's own bindings limit it
+	} else {
+		due, unread = owed(actorID), s.d.IDP != nil && s.d.IDP.GroupsUnread(actorID)
+		// the rule for the owner of a token is the rule of a session: it could log in, with a second factor if required
+		if ok, err := s.d.Auth.TokenUsable(auth.Token{OwnerID: actorID}); err != nil || !ok {
+			return false, err
+		}
+		p = s.d.RBAC.Principal(actorID, "")
+	}
+	may := s.d.RBAC.Can(p, rbac.ServersView, serverID) && s.d.RBAC.Can(p, need, serverID)
+	if due || !may && unread { // due: also when the right is there, the account may be closed by now
+		return false, errGroupsUnread
+	}
+	return may, nil
+}
+
+var errGroupsUnread = errors.New("api: the login provider has not answered for the account since the start")
 
 // pageParams reads limit (default 50, max 200) and offset (default 0).
 func pageParams(r *http.Request) (limit, offset int) {

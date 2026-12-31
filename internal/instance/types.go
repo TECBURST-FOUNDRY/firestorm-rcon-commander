@@ -20,6 +20,7 @@ type Config struct {
 	RconPort            int
 	GamePort            *int
 	Password            string
+	PasswordUnreadable  bool // a password is stored, but it cannot be opened (Password is "")
 	PasswordFile        string
 	Runtime             string
 	Unit                string
@@ -90,15 +91,17 @@ type PendingAction struct {
 
 // Summary is the cached list entry (api.md ServerSummary).
 type Summary struct {
-	ID              string         `json:"id"`
-	Name            string         `json:"name"`
-	ServerName      string         `json:"serverName"`
-	State           string         `json:"state"`
-	Host            string         `json:"host"`
-	RconPort        int            `json:"rconPort"`
-	GamePort        *int           `json:"gamePort"`
-	Map             string         `json:"map"`
-	Players         int            `json:"players"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	ServerName string `json:"serverName"`
+	State      string `json:"state"`
+	Host       string `json:"host"`
+	RconPort   int    `json:"rconPort"`
+	GamePort   *int   `json:"gamePort"`
+	Map        string `json:"map"`
+	Players    int    `json:"players"`
+	// PlayersKnown: the game has sent its player list since it came online. Without it Players is 0 and says nothing.
+	PlayersKnown    bool           `json:"playersKnown"`
 	MaxPlayers      int            `json:"maxPlayers"`
 	Bots            int            `json:"bots"`
 	Build           *int           `json:"build"`
@@ -110,6 +113,8 @@ type Summary struct {
 	Tags            []string       `json:"tags"`
 	// TagsManaged: the config file owns the tags (read-only in the UI).
 	TagsManaged bool `json:"tagsManaged"`
+	// UpdateCommandSet: there is an update command. The command itself is only in the detail, for who may see it.
+	UpdateCommandSet bool `json:"updateCommandSet"`
 }
 
 // Player is one row of the player list (api.md Player).

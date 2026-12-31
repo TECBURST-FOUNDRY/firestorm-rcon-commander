@@ -186,6 +186,7 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
   const emit = (ev: string, data: unknown) => subs.forEach((f) => f(ev, data))
   const touch = (row: Row) => {
     row.summary.players = row.players.filter((p) => !p.bot).length
+    row.summary.playersKnown = row.summary.state === 'online' && row.summary.service !== 'activating' // like after a reconnect: online, and no list yet
     row.summary.bots = row.players.filter((p) => p.bot).length
     emit('server', { ...row.summary })
   }
@@ -370,6 +371,7 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
     if (password) row.config.passwordSet = true
     const s = row.summary
     s.name = row.config.name; s.host = row.config.host; s.rconPort = row.config.rconPort; s.gamePort = row.config.gamePort
+    s.updateCommandSet = !!row.config.updateCommand
     s.tags = row.config.tags; s.runtime = row.config.runtime
     if (s.runtime === 'none') { s.service = 'unknown'; s.pending = null }
   }
@@ -462,7 +464,7 @@ export function createMockTransport(role?: 'admin' | 'moderator' | 'viewer', opt
       if (!input.name || !input.host || !input.rconPort) throw new ApiError(400, 'invalid_server')
       if (rows.has(id)) throw new ApiError(409, 'server_name_taken')
       const config: ServerConfig = { ...input, passwordSet: !!input.password }
-      const summary: ServerSummary = { id, name: input.name, serverName: '', state: 'connecting', host: input.host, rconPort: input.rconPort, gamePort: input.gamePort, map: '', players: 0, maxPlayers: 0, bots: 0, build: null, versionName: '', updateAvailable: false, service: input.runtime === 'none' ? 'unknown' : 'inactive', runtime: input.runtime, pending: null, tags: input.tags ?? [] }
+      const summary: ServerSummary = { id, name: input.name, serverName: '', state: 'connecting', host: input.host, rconPort: input.rconPort, gamePort: input.gamePort, map: '', players: 0, maxPlayers: 0, bots: 0, build: null, versionName: '', updateAvailable: false, service: input.runtime === 'none' ? 'unknown' : 'inactive', runtime: input.runtime, pending: null, tags: input.tags ?? [], playersKnown: false, updateCommandSet: !!input.updateCommand }
       const row: Row = { summary, config, players: [], rotation: [], nextPlayerId: 100 }
       rows.set(id, row); emit('server', { ...summary })
       setTimeout(() => { summary.state = 'online'; summary.serverName = input.name; summary.maxPlayers = 32; summary.map = MAPS[0]; summary.build = LATEST.build; summary.versionName = LATEST.name; row.rotation = [...MAPS].slice(0, 5); touch(row) }, 1800)

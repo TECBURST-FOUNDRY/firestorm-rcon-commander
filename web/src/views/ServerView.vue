@@ -8,8 +8,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ChevronDown, ChevronLeft, ChevronRight, History, Info, Map as MapIcon, MessagesSquare, Power, ScrollText, Settings, Terminal, Users, TriangleAlert, X } from 'lucide-vue-next'
 import { provideServer } from '../lib/serverContext'
+import { playersIn } from '../lib/serverList'
 import { lazyView } from '../lib/lazyView'
-import { api } from '../api'
+import { Refused } from '../lib/playerActions'
+import { runServer } from '../lib/serverRun'
 import { errorMessage } from '../i18n'
 import { useFleet } from '../stores/fleet'
 import { useAuth } from '../stores/auth'
@@ -69,7 +71,7 @@ watch(() => [s.value?.name, tab.value.key], () => {
 watch(() => fleet.loaded && !fleet.byId(id.value) && !ctx.detail.value, (gone) => { if (gone && notFound.value) void router.replace('/') })
 
 async function cancelPending() {
-  try { await api.runtime(id.value, 'cancel_pending'); await ctx.reload() } catch (e) { toasts.error(errorMessage(e)) }
+  try { await runServer('cancel_pending', id.value, { bulk: false }); await ctx.reload() } catch (e) { toasts.error(e instanceof Refused ? e.message : errorMessage(e)) }
 }
 </script>
 
@@ -86,7 +88,7 @@ async function cancelPending() {
         <button type="button" class="row row-2" :aria-expanded="details" aria-controls="srv-details" data-testid="server-details" @click="details = !details">
           <StatePill :state="s.state" compact />
           <span class="min-w-0 flex-1"><span class="row-title block truncate">{{ s.map || t(`state.${s.state}`) }}</span><span class="row-sub flex min-w-0 items-center gap-1.5"><span class="shrink-[100000] truncate">{{ s.versionName || t(`state.${s.state}`) }}</span><ServerBadges :s="s" hide-version /></span></span>
-          <PlayerMeter v-if="s.state === 'online'" :players="s.players" :max="s.maxPlayers" />
+          <PlayerMeter v-if="s.state === 'online'" :players="playersIn(s)" :max="s.maxPlayers" />
           <ChevronDown :size="18" class="flex-none text-muted transition-transform" :class="details ? 'rotate-180' : ''" aria-hidden="true" />
         </button>
         <div v-if="details" id="srv-details" class="px-3.5 py-2.5">
@@ -129,7 +131,7 @@ async function cancelPending() {
             <h1 class="min-w-[80px] truncate text-[18px] font-bold" :title="s.name">{{ s.name }}</h1>
             <StatePill :state="s.state" class="flex-none" />
             <span v-if="s.map" class="hidden min-w-0 truncate text-muted @[760px]:block" :title="s.map"><span class="sr-only">{{ t('server.map') }}: </span>{{ s.map }}</span>
-            <span v-if="s.state === 'online'" class="flex-none"><PlayerMeter :players="s.players" :max="s.maxPlayers" /><span v-if="s.bots" class="num ms-[6px] hidden text-muted @[900px]:inline">+{{ s.bots }} {{ t('server.bots') }}</span></span>
+            <span v-if="s.state === 'online'" class="flex-none"><PlayerMeter :players="playersIn(s)" :max="s.maxPlayers" /><span v-if="s.bots" class="num ms-[6px] hidden text-muted @[900px]:inline">+{{ s.bots }} {{ t('server.bots') }}</span></span>
             <span class="flex min-w-0 items-center gap-[6px]"><ServerBadges :s="{ ...s, pending: null }" hide-version /></span>
             <span class="ms-auto flex min-w-0 items-center gap-[8px]">
               <template v-if="s.pending"><span class="truncate text-muted" :title="t(`pending.${s.pending.kind}Long`)">{{ t(`pending.${s.pending.kind}Long`) }}</span>
@@ -139,7 +141,7 @@ async function cancelPending() {
                 <dl class="m-0 grid max-w-[420px] grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[6px]">
                   <template v-if="s.serverName && s.serverName !== s.name"><dt class="text-muted">{{ t('fleet.colName') }}</dt><dd class="m-0 [overflow-wrap:anywhere]">{{ s.serverName }}</dd></template>
                   <dt class="text-muted">{{ t('server.map') }}</dt><dd class="m-0">{{ s.map || '–' }}</dd>
-                  <dt class="text-muted">{{ t('server.players') }}</dt><dd class="num m-0">{{ s.state === 'online' ? `${s.players}/${s.maxPlayers}` : '–' }}<template v-if="s.bots"> +{{ s.bots }} {{ t('server.bots') }}</template></dd>
+                  <dt class="text-muted">{{ t('server.players') }}</dt><dd class="num m-0">{{ s.playersKnown ? `${s.players}/${s.maxPlayers}` : '–' }}<template v-if="s.bots"> +{{ s.bots }} {{ t('server.bots') }}</template></dd>
                   <dt class="text-muted">{{ t('server.version') }}</dt><dd class="num m-0">{{ s.versionName || '–' }}<span v-if="s.build" class="text-muted"> ({{ s.build }})</span></dd>
                   <dt class="text-muted">{{ t('server.service') }}</dt><dd class="m-0">{{ s.runtime === 'none' ? t('runtime.noneShort') : t(`service.${s.service}`) }}</dd>
                   <template v-if="s.tags.length"><dt class="text-muted">{{ t('fleet.colTags') }}</dt><dd class="m-0 flex flex-wrap gap-[4px]"><RouterLink v-for="x in s.tags" :key="x" :to="{ path: '/', query: { tag: x } }" class="badge no-underline hover:underline">#{{ x }}</RouterLink></dd></template>
@@ -159,8 +161,8 @@ async function cancelPending() {
       </div>
     </template>
 
-    <!-- the players' table runs from side to side, the other sections keep a readable width -->
-    <component :is="tab.comp" v-if="!wide || tab.key === 'players'" :key="tab.key" />
+    <!-- the tables run from side to side, the other sections keep a readable width -->
+    <component :is="tab.comp" v-if="!wide || tab.key === 'players' || tab.key === 'history'" :key="tab.key" />
     <div v-else class="max-w-[1500px] px-6 pb-10 pt-4"><component :is="tab.comp" :key="tab.key" /></div>
   </section>
 </template>

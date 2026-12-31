@@ -10,8 +10,8 @@ is kept and are responsible for it** (in the EU: the controller under the GDPR).
 anywhere; everything stays in your database and your backups.
 
 Everything below is in the database: `<data>/panel.db` on SQLite, or the PostgreSQL database. It is **not
-encrypted**; protect it and every copy of it like the RCON passwords, which are in it in plain text too
-([database.md](database.md)).
+encrypted**; protect it and every copy of it like a password. Only the secrets in it are sealed (the RCON
+passwords, second factors, login providers: [database.md](database.md)).
 
 ## What is stored
 
@@ -22,7 +22,7 @@ encrypted**; protect it and every copy of it like the RCON passwords, which are 
 | `bans` | Name, hardware id, SteamID, UUID, IP address (if the ban matches it), reason, who banned, when, hits | Until you delete the ban. Lifting a ban keeps the row. **The retention does not touch bans** |
 | `audit` | One row per action of a person or the program: who (account name), what, target, detail. A `login` row has the **IP address** the person logged in from as its target. Rows about admin rights in the game name the player; rows about a kick or ban hold the player's number on the server | For ever (no age limit) |
 | `users`, `identities`, `passkeys`, `totp`, `recovery_codes`, `api_tokens`, `auth_sessions` | The accounts of the people who use the commander: user name, display name, password hash, the id and groups from a login provider, passkeys, sealed second-factor secrets, hashes of tokens and sessions, last login time | While the account exists; deleting the account removes its user row, identity, passkeys, second-factor secrets and invites (not its entries in `audit`) |
-| `servers` | The servers, with the **RCON password in plain text** | Until you delete the server |
+| `servers` | The servers, with the RCON password sealed (`password_enc`; key file `server-password-key`) | Until you delete the server |
 
 The log file of the program (standard output, `journalctl`) is not part of this: it holds start and error lines, not
 the player history.
@@ -46,7 +46,8 @@ stay there until the backup itself is deleted: delete old backups on a schedule 
 ## Backups and other copies
 
 A backup of `panel.db`, a PostgreSQL dump, and the file `panel.db.pre-rbac` (a copy of the database made once, before
-the update that introduced accounts and roles) hold everything above as it was then. The retention and any removal
+the update that introduced accounts and roles) hold everything above as it was then; one made before
+the RCON passwords were sealed holds them in clear text. The retention and any removal
 you do below do not reach them. Make backups readable by their owner only (database.md, *Backup and restore*), keep
 them as short a time as you can, and delete `panel.db.pre-rbac` when you no longer need to go back that far.
 

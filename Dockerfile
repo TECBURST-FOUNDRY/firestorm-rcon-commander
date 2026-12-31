@@ -54,7 +54,7 @@ WORKDIR /data
 USER 65532:65532
 VOLUME /data
 EXPOSE 8780
-# No HEALTHCHECK: the image has no shell, curl or wget, and the binary has no
-# probe command. Kubernetes probes /api/health itself; Docker and Podman show
-# the container as running only.
+# The image has no shell, curl or wget: the program asks its own /api/health. It reads PANEL_LISTEN, not the
+# arguments of the container. Kubernetes ignores this and probes over HTTP. The same values are in deploy/.
+HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 CMD ["/rcon-commander", "-healthcheck"]
 ENTRYPOINT ["/rcon-commander"]

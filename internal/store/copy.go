@@ -140,7 +140,7 @@ func copyKeyChecks(src lister, o CopyOptions) (map[string]string, error) {
 
 // CopyTo copies every table of the SQLite database s into the empty PostgreSQL database dst, in one transaction,
 // sets the identity sequences and compares the row counts of both sides (an error when any differ). The source is
-// read in one transaction too, so a commander that still runs on it gives a consistent copy, not a mixed one. It
+// read in one transaction too, so a program that writes to it meanwhile gives a consistent copy, not a mixed one. It
 // refuses a target that holds a user or a server, and a source that is not SQLite. The source is only read.
 // Text PostgreSQL cannot store is cleaned (TableCount.Cleaned); the check values of the key files in o go in
 // with the data.
@@ -157,7 +157,7 @@ func (s *Store) CopyTo(ctx context.Context, dst *Store, o CopyOptions) ([]TableC
 	if n > 0 {
 		return nil, ErrTargetNotEmpty
 	}
-	src, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true}) // one snapshot of the source; no lock, so a commander that runs on it goes on writing
+	src, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true}) // one snapshot of the source, without the writer lock
 	if err != nil {
 		return nil, err
 	}

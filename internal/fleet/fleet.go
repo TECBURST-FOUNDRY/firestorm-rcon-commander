@@ -23,6 +23,7 @@ import (
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/instance"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/rbac"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/runtime"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/secretbox"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/updates"
 )
@@ -163,6 +164,7 @@ type Patch struct {
 // Fleet manages the instances.
 type Fleet struct {
 	db   *store.Store
+	box  *secretbox.Box // seals the RCON passwords
 	deps instance.Deps
 	// Policy is set before the API starts.
 	Policy Policy
@@ -170,31 +172,49 @@ type Fleet struct {
 	// access and ban reach: sessions that depend on tags must end).
 	OnTagsChange func()
 
-	mu   sync.RWMutex
-	inst map[string]*instance.Instance
-	ctx  context.Context
+	mu     sync.RWMutex
+	mayRun func(serverID, kind, actorID string) (bool, error)
+	inst   map[string]*instance.Instance
+	ctx    context.Context
 
 	opMu  sync.Mutex // serialises Add/Update/Remove
 	subMu sync.Mutex
 	subs  map[chan Event]struct{}
 }
 
-// New creates a fleet; deps is the template for every instance (OnChange is
-// set by the fleet).
-func New(db *store.Store, deps instance.Deps) *Fleet {
-	f := &Fleet{db: db, deps: deps, inst: map[string]*instance.Instance{}, subs: map[chan Event]struct{}{}}
+// New creates a fleet; box seals the RCON passwords (NewBox), deps is the
+// template for every instance (OnChange is set by the fleet).
+func New(db *store.Store, box *secretbox.Box, deps instance.Deps) *Fleet {
+	f := &Fleet{db: db, box: box, deps: deps, inst: map[string]*instance.Instance{}, subs: map[chan Event]struct{}{}}
 	f.deps.OnChange = func(s instance.Summary) { f.publish(Event{Name: "server", Data: s}) }
+	f.deps.Store = db
+	f.deps.MayRun = func(serverID, kind, actorID string) (bool, error) {
+		f.mu.RLock()
+		ask := f.mayRun
+		f.mu.RUnlock()
+		if ask == nil { // Load comes before the rights are wired: a restored action waits
+			return false, errors.New("fleet: the rights cannot be checked yet")
+		}
+		return ask(serverID, kind, actorID)
+	}
 	return f
 }
 
-const cols = `id,name,host,rcon_port,game_port,password,password_file,runtime,unit,user_unit,update_command,auto_update_when_empty,tags,tags_managed`
+// SetMayRun sets what decides whether an account may still restart or update a server (instance.Deps.MayRun).
+func (f *Fleet) SetMayRun(ask func(serverID, kind, actorID string) (bool, error)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.mayRun = ask
+}
 
-func scanCfg(r interface{ Scan(...any) error }) (instance.Config, error) {
+const cols = `id,name,host,rcon_port,game_port,password_enc,password_file,runtime,unit,user_unit,update_command,auto_update_when_empty,tags,tags_managed`
+
+func (f *Fleet) scanCfg(r interface{ Scan(...any) error }) (instance.Config, error) {
 	var c instance.Config
 	var gp sql.NullInt64
 	var uu, au, tm int
-	var tags string
-	if err := r.Scan(&c.ID, &c.Name, &c.Host, &c.RconPort, &gp, &c.Password, &c.PasswordFile, &c.Runtime, &c.Unit, &uu, &c.UpdateCommand, &au, &tags, &tm); err != nil {
+	var tags, sealed string
+	if err := r.Scan(&c.ID, &c.Name, &c.Host, &c.RconPort, &gp, &sealed, &c.PasswordFile, &c.Runtime, &c.Unit, &uu, &c.UpdateCommand, &au, &tags, &tm); err != nil {
 		return c, err
 	}
 	if gp.Valid {
@@ -203,19 +223,26 @@ func scanCfg(r interface{ Scan(...any) error }) (instance.Config, error) {
 	}
 	c.UserUnit, c.AutoUpdateWhenEmpty, c.TagsManaged = uu != 0, au != 0, tm != 0
 	json.Unmarshal([]byte(tags), &c.Tags)
+	if sealed != "" {
+		pw, err := f.box.Open(sealed, passwordAAD(c.ID))
+		c.Password, c.PasswordUnreadable = pw, err != nil // the server is shown and says why, the others work
+	}
 	return c, nil
 }
 
 // Load starts an instance for every stored server.
 func (f *Fleet) Load(ctx context.Context) error {
 	f.ctx = ctx
+	if err := SealPasswords(ctx, f.db, func() (*secretbox.Box, error) { return f.box, nil }); err != nil {
+		return err
+	}
 	rows, err := f.db.DB.Query(`SELECT ` + cols + ` FROM servers`)
 	if err != nil {
 		return err
 	}
 	var cfgs []instance.Config
 	for rows.Next() {
-		c, err := scanCfg(rows)
+		c, err := f.scanCfg(rows)
 		if err != nil {
 			rows.Close()
 			return err
@@ -227,19 +254,27 @@ func (f *Fleet) Load(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	queued := map[string]*instance.Queued{}
+	for _, c := range cfgs { // before any server starts, see above; not read is not "nothing waits"
+		if queued[c.ID], err = instance.LoadPending(f.db, c.ID); err != nil {
+			return err
+		}
+	}
 	for _, c := range cfgs {
-		if err := f.start(c); err != nil {
+		if err := f.start(c, queued[c.ID], true); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (f *Fleet) start(c instance.Config) error {
+// start runs an instance with the when-empty action q that waits for it (nil: none; stored: see instance.Restore).
+func (f *Fleet) start(c instance.Config, q *instance.Queued, stored bool) error {
 	in, err := instance.New(c, f.deps)
 	if err != nil {
 		return err
 	}
+	in.Restore(q, stored)
 	f.mu.Lock()
 	f.inst[c.ID] = in
 	f.mu.Unlock()
@@ -289,7 +324,7 @@ func validate(c instance.Config) error {
 	if c.GamePort != nil && (*c.GamePort < 1 || *c.GamePort > 65535) {
 		return &InvalidError{"gamePort"}
 	}
-	if c.Password == "" && c.PasswordFile == "" {
+	if c.Password == "" && c.PasswordFile == "" && !c.PasswordUnreadable {
 		return &InvalidError{"password"}
 	}
 	// the password is written as one line of the RCON protocol: a line break would send a second command to whatever
@@ -450,8 +485,12 @@ func (f *Fleet) add(in Input, trusted bool) (instance.Summary, error) {
 	if c.GamePort != nil {
 		gp = *c.GamePort
 	}
+	sealed, err := sealPassword(f.box, c.ID, c.Password)
+	if err != nil {
+		return instance.Summary{}, err
+	}
 	_, err = f.db.DB.Exec(`INSERT INTO servers(`+cols+`,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)`,
-		c.ID, c.Name, c.Host, c.RconPort, gp, c.Password, c.PasswordFile, c.Runtime, c.Unit, boolInt(c.UserUnit),
+		c.ID, c.Name, c.Host, c.RconPort, gp, sealed, c.PasswordFile, c.Runtime, c.Unit, boolInt(c.UserUnit),
 		c.UpdateCommand, boolInt(c.AutoUpdateWhenEmpty), string(tags), store.Time(time.Now()))
 	if err != nil {
 		if store.IsUnique(err) {
@@ -459,7 +498,7 @@ func (f *Fleet) add(in Input, trusted bool) (instance.Summary, error) {
 		}
 		return instance.Summary{}, err
 	}
-	if err := f.start(c); err != nil {
+	if err := f.start(c, nil, true); err != nil {
 		return instance.Summary{}, err
 	}
 	s, _ := f.Get(c.ID)
@@ -524,6 +563,9 @@ func (f *Fleet) Update(id string, p Patch) (instance.Summary, error) {
 		c.PasswordFile, c.Password = strings.TrimSpace(*p.PasswordFile), ""
 		newPassword = true
 	}
+	if newPassword {
+		c.PasswordUnreadable = false
+	}
 	if c.Runtime == "" {
 		c.Runtime = runtime.KindNone
 	}
@@ -553,8 +595,16 @@ func (f *Fleet) Update(id string, p Patch) (instance.Summary, error) {
 	if c.GamePort != nil {
 		gp = *c.GamePort
 	}
-	_, err := f.db.DB.Exec(`UPDATE servers SET name=?,host=?,rcon_port=?,game_port=?,password=?,password_file=?,runtime=?,unit=?,user_unit=?,update_command=?,auto_update_when_empty=?,tags=? WHERE id=?`,
-		c.Name, c.Host, c.RconPort, gp, c.Password, c.PasswordFile, c.Runtime, c.Unit, boolInt(c.UserUnit),
+	var sealed any // nil keeps the stored value, also one that cannot be opened: the right key file may come back
+	if newPassword {
+		s, err := sealPassword(f.box, id, c.Password)
+		if err != nil {
+			return instance.Summary{}, err
+		}
+		sealed = s
+	}
+	_, err := f.db.DB.Exec(`UPDATE servers SET name=?,host=?,rcon_port=?,game_port=?,password_enc=COALESCE(?,password_enc),password_file=?,runtime=?,unit=?,user_unit=?,update_command=?,auto_update_when_empty=?,tags=? WHERE id=?`,
+		c.Name, c.Host, c.RconPort, gp, sealed, c.PasswordFile, c.Runtime, c.Unit, boolInt(c.UserUnit),
 		c.UpdateCommand, boolInt(c.AutoUpdateWhenEmpty), string(tags), id)
 	if err != nil {
 		if store.IsUnique(err) {
@@ -567,12 +617,13 @@ func (f *Fleet) Update(id string, p Patch) (instance.Summary, error) {
 			return instance.Summary{}, err
 		}
 	} else {
+		q := in.HandOver()
 		in.Stop()
 		f.mu.Lock()
 		delete(f.inst, id)
 		f.mu.Unlock()
 		c.TagSince = instance.TagsSince(old, c.Tags, time.Now())
-		if err := f.start(c); err != nil {
+		if err := f.start(c, q, false); err != nil {
 			return instance.Summary{}, err
 		}
 	}
@@ -632,6 +683,9 @@ func (f *Fleet) Remove(id string) error {
 	}
 	defer tx.Rollback()
 	if _, err := tx.Exec(`DELETE FROM servers WHERE id=?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM settings WHERE key=?`, instance.PendingKey(id)); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`INSERT INTO retired_servers(id,retired_at) VALUES(?,?) ON CONFLICT DO NOTHING`, id, store.Time(time.Now())); err != nil {

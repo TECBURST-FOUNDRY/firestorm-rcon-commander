@@ -50,7 +50,8 @@ async function onClose() {
 }
 // closes only when the press began and ended on the backdrop (a text selection that ends there must not)
 const gesture = backdropGesture()
-const onBackdrop = (e: MouseEvent) => { if (gesture.click(e.target === el.value)) emit('update:modelValue', false) }
+// nor the second click of the double click that opened it: the backdrop may lie where the button was
+const onBackdrop = (e: MouseEvent) => { if (gesture.click(e.target === el.value) && e.detail < 2) emit('update:modelValue', false) }
 </script>
 
 <template>

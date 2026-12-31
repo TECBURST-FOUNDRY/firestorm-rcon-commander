@@ -98,18 +98,56 @@ CREATE DATABASE rcon OWNER rcon;
 
 ### The data directory is still needed
 
-`mfa-secret-key`, `provider-secret-key`, `identifier-key` and `config.yaml` stay in the data directory, also on
-PostgreSQL. The keys seal the second-factor secrets and the provider client secrets, so **back them up with the
-database**; without them those secrets cannot be opened. They do **not** make the database unreadable: the RCON
-passwords of the game servers (`servers.password`) and the player data (see [player-data.md](player-data.md)) are
-stored in it in plain text. Anyone who gets a copy of `panel.db`, a PostgreSQL dump or a backup can read them, so
-protect every copy like the passwords themselves. To keep an empty or wrong directory from silently
+`mfa-secret-key`, `provider-secret-key`, `server-password-key`, `identifier-key` and `config.yaml` stay in the data directory, also on
+PostgreSQL. The keys seal the second-factor secrets, the provider client secrets and the RCON
+passwords of the game servers, so **back them up with the
+database**; without them those secrets cannot be opened. They do **not** make the database unreadable: the
+player data (see [player-data.md](player-data.md)) is stored in it in plain text. Anyone who gets a copy of `panel.db`, a PostgreSQL dump or a backup can read it, and
+with the key files the secrets too, so protect every copy like a password. To keep an empty or wrong directory from silently
 replacing a key, the commander stores a check value of each key (a short HMAC) in the `settings` table when the key
 is first used, and refuses to start when a key does not fit. The message names the file and says to restore it.
 A key the commander has just made (the file was missing) is refused too when the database holds values sealed with
 that file but no check value yet. `-accept-new-keys` starts anyway with a new key; then the second-factor secrets (those accounts must be reset with
-`-reset-two-factor` and enrol again), the provider client secrets and refresh tokens, or the opaque player keys are
-lost. SQLite behaves as before.
+`-reset-two-factor` and enrol again), the provider client secrets and refresh tokens, the RCON passwords (enter
+them again for every server), or the opaque player keys are lost.
+
+On SQLite the key files lie next to `panel.db` and have no check value: a missing one is made anew. The exception is
+`server-password-key`: when it is missing while the database holds RCON passwords sealed with it, the start is refused
+there too, with the same message and the same way out (`-accept-new-keys`). The message also names the other missing
+key files that sealed something, and no new key file is made. A
+`server-password-key` that is there but belongs to another database is not noticed at the start on SQLite: the servers
+stay offline and say why.
+
+### RCON passwords
+
+The RCON password of a server is stored sealed (AES-256-GCM) in `servers.password_enc` with the key file
+`server-password-key`, bound to the id of its server. The column `servers.password` is empty; it is what older versions
+used. A server with a `passwordFile` uses the
+file; a password that was given together with it is stored sealed all the same. A password that cannot be opened (another key file, a damaged value)
+is never sent: that server stays offline, its log says why, and every other server works. Put the right key file back
+(it must belong to the user the commander runs as, mode 0600; in the container image that is 65532:65532, so after a copy
+made as root: `chown 65532:65532 server-password-key`) and restart, or enter the password again in the settings of the server.
+
+**Updating from a version that stored them in clear text** (schema 13 and older):
+
+1. Back up first, database and data directory. There is no way back to the older version without that backup: it
+   refuses the changed database.
+2. The first start makes `server-password-key` in the data directory (which must be writable) and seals all passwords
+   in one transaction. An interrupted start leaves all of them as they were, and the next one does it. From now on the
+   key file belongs in the backup.
+3. The start then cleans the files of the database: on SQLite it rewrites `panel.db` (`VACUUM`) and empties the
+   write-ahead log, on PostgreSQL it rewrites the table and its statistics (`VACUUM (FULL, ANALYZE) servers`). It gives up after 20 s, logs that and
+   tries again at the next start. A database that was never used is left alone. SQLite needs free space of about twice
+   the size of `panel.db` in the data directory for it. On PostgreSQL the rewriting keeps old rows that a transaction
+   begun before the update can still see (a running `pg_dump`, a replication slot), and the commander cannot tell:
+   update while none runs, or run the statement below once more afterwards. For a very large SQLite file do it by hand, with the commander stopped:
+   `sqlite3 <data>/panel.db "VACUUM; DELETE FROM settings WHERE key='erase-clear-passwords';"`.
+   On PostgreSQL: `VACUUM (FULL, ANALYZE) servers;` and `DELETE FROM settings WHERE key='erase-clear-passwords';`, while
+   no `pg_dump` or other long transaction runs (it holds the rewriting up, or keeps old rows alive).
+4. **Older copies still hold the clear passwords**: backups, dumps, volume snapshots, the write-ahead log archive of
+   PostgreSQL, blocks of the disk that were not overwritten yet, and `panel.db.pre-rbac` if there is one (delete it).
+   The commander makes no copy of its own before this step, because it would be one more. The only cure for those is to
+   **change the RCON passwords** on the game servers and enter the new ones.
 
 ## Moving from SQLite to PostgreSQL
 
@@ -117,8 +155,8 @@ lost. SQLite behaves as before.
 2. Back up the data directory.
 3. `rcon-commander -data DIR -database-url-file FILE -copy-sqlite-to-postgres`
 
-It opens `DIR/panel.db` (migrated to the current version, otherwise only read; read in one transaction, so a commander
-that still runs on it gives a consistent copy), takes the instance lock of the target (a commander that runs on it
+It opens `DIR/panel.db` (migrated to the current version, with the RCON passwords sealed, otherwise only read; it takes the lock of the
+data folder, so a commander that still runs on it makes the copy refuse), takes the instance lock of the target (a commander that runs on it
 makes the copy refuse), copies every table into the **empty** PostgreSQL database in one transaction, sets the id
 sequences after every id SQLite ever gave (also deleted ones), compares the row counts of both sides, prints them and
 exits. It refuses a target that holds a user or a server. The list of tables comes from the schema, so a new table is
@@ -133,7 +171,7 @@ used.
 
 **SQLite.** The file is in WAL mode: do not copy it while the commander runs. Stop it, or make a consistent copy with
 `(umask 077; sqlite3 <data>/panel.db ".backup backup.db")`. The `umask` keeps the copy readable by you alone; it holds
-the RCON passwords in plain text. Restore by putting the file back (with its key files) and starting.
+the player data in plain text. Restore by putting the file back (with its key files) and starting.
 The commander itself writes `panel.db.pre-rbac` once, before the one-way migration 2.
 
 **PostgreSQL.** `pg_dump -Fc -f rcon.dump rcon` and `pg_restore -d rcon_new rcon.dump` (a running commander is fine;
@@ -174,7 +212,8 @@ counted, with one line in the log when the database works again; the closing of 
 by the next player list instead. A join whose answer was lost is looked for before it is written again. A kick is
 counted for its ban once the history could say when the visit began; the kick itself does not wait. At a shutdown the queue is written for 10 s at most
 and the ban hit counters that wait for 5 s at most. What needs the database: creating or lifting a ban,
-changing roles, users or settings, logging in, and the history (the moderation log lines of a batch the database
+changing roles, users or settings, logging in, queueing or cancelling a restart or update "when empty" and starting
+one that a person queued (it waits until the database answers, so that it cannot run twice), and the history (the moderation log lines of a batch the database
 did not take are lost and logged; the next ones are written when it answers). After a write whose outcome is unknown
 (the connection broke before the answer), the roles and bindings in memory are marked stale: a removal is treated as
 done at once, writes that could grant access wait (503), and the commander reads them again until that works. Audit

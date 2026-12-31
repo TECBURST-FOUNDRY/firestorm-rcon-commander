@@ -23,6 +23,14 @@ services:
       - no-new-privileges:true
     pids_limit: 256
     mem_limit: 256m
+    # A commander on a hanging database needs up to 45 s to stop.
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "/rcon-commander", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     ports:
       # Localhost only. Put a TLS reverse proxy in front for remote access, or
       # publish on a LAN address and list its name in PANEL_ALLOWED_HOSTS.

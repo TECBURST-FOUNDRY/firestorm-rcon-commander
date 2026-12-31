@@ -264,6 +264,8 @@ func (s *Server) wire() {
 		}
 	}
 	s.d.RBAC.OnGrow = s.revokeInvitesOf
+	// last: the instances run already and ask as soon as it is set
+	defer s.d.Fleet.SetMayRun(s.mayRunQueued)
 	s.d.RBAC.OnDeadTokenBindings = func(role rbac.Role, removed []rbac.Binding) { // the way the config apply writes it: binding.remove, the subject as target
 		for _, b := range removed {
 			s.d.Audit.Add(audit.Entry{Action: audit.BindingRemove, Target: b.Subject, Detail: role.Name + " " + b.Scope.Kind + " (the token no longer lives)"})

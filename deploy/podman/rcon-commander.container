@@ -36,11 +36,22 @@ PidsLimit=256
 # Go collects garbage harder before the limit is reached, instead of being killed at it.
 Environment=GOMEMLIMIT=200MiB
 Memory=256m
+# The image has no shell: the command has to be a JSON array, which runs without one. No "CMD" in it, unlike the
+# Compose files: Podman adds it, and with it here the whole text would become the command.
+HealthCmd=["/rcon-commander","-healthcheck"]
+HealthInterval=10s
+HealthTimeout=5s
+HealthStartPeriod=60s
+HealthRetries=3
+# A commander on a hanging database needs up to 45 s to stop (Podman's own default is 10 s).
+StopTimeout=60
 # The user is the image's (65532); nothing to set.
 
 [Service]
 Restart=always
 TimeoutStartSec=300
+# above StopTimeout, so systemd does not kill Podman while it stops the container
+TimeoutStopSec=70
 
 [Install]
 WantedBy=default.target

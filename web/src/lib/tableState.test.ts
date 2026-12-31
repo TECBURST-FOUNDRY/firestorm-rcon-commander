@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 TECBURST and contributors
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createSSRApp, effectScope, nextTick, ref } from 'vue'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+import { useOpenRow, usePagedList, useSearchText, type Entry } from './tableState'
+import { KEY_FORMS, useQueryWriter } from './urlState'
+
+const stub = { render: () => null }
+let router: Router
+/** Runs `setup` on the page at `address`, as a component would, but without a DOM. */
+async function on<T>(address: string, setup: () => T): Promise<T> {
+  router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/list', component: stub }, { path: '/other', component: stub }, { path: '/servers/:id/:tab', component: stub }] })
+  await router.push(address)
+  const app = createSSRApp(stub).use(router)
+  return effectScope().run(() => app.runWithContext(setup))!
+}
+const query = () => router.currentRoute.value.query
+const settled = async (ms = 15) => { await new Promise((r) => setTimeout(r, ms)); await nextTick() }
+beforeEach(() => {
+  const store = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) } })
+})
+
+describe('the search', () => {
+  const search = (address: string, safe?: (t: string) => string) => on(address, () => useSearchText(useQueryWriter(), { wait: 5, safe }))
+  it('takes a name with digits from a link, searches for it, and takes it out of the address', async () => {
+    const s = await search('/list?q=Nova12')
+    expect(s.needle.value).toBe('Nova12')
+    await settled()
+    expect(query().q).toBeUndefined()
+    expect(s.needle.value).toBe('Nova12')
+  })
+  it('never writes a piece of an identifier while somebody types', async () => {
+    const s = await search('/list')
+    const seen: string[] = []
+    router.afterEach((to) => { seen.push(to.fullPath) })
+    for (const text of ['19', '192.168.1', 'mEFD82363000001A4', 'Dave']) { s.q.value = text; s.onInput(); await settled(25) }
+    expect(seen).toEqual(['/list?q=Dave'])
+  })
+  it('starts another list: first page, nothing open', async () => {
+    const s = await search('/list?page=3&open=7&state=all')
+    s.q.value = 'Dave'; s.onInput(); await settled(25)
+    expect(query()).toEqual({ q: 'Dave', state: 'all' })
+  })
+  it('goes on with the text of the phone\'s layout, also one that may not stand in the address', async () => {
+    const s = await on('/list?q=Dave&page=2', () => useSearchText(useQueryWriter(), { start: 'Nova12' }))
+    await settled()
+    expect(s.needle.value).toBe('Nova12')
+    expect(query()).toEqual({ page: '2' })
+  })
+  it('does not take another tab or server for a cleared search', async () => {
+    const s = await search('/servers/a/history?q=Dave')
+    await router.push('/servers/a/chat'); await settled()
+    expect(s.needle.value).toBe('Dave')
+    await router.push('/servers/b/history'); await settled()
+    expect(s.needle.value).toBe('Dave')
+  })
+  it('follows "back", and does not take another page for a cleared search', async () => {
+    const s = await search('/list?q=Dave')
+    await router.push('/list?q=Kane'); await settled()
+    expect(s.needle.value).toBe('Kane')
+    router.back(); await settled()
+    expect(s.needle.value).toBe('Dave')
+    await router.push('/other'); await settled()
+    expect(s.needle.value).toBe('Dave')
+  })
+})
+
+describe('a list the server cuts into pages', () => {
+  type Answer = { items: number[]; total: number }
+  function list(address: string, fetch: (a: { q: string }, p: { limit: number; offset: number }) => Promise<Answer>) {
+    const q = ref<string | null>('')
+    return on(address, () => ({ q, ...usePagedList({ write: useQueryWriter(), args: () => (q.value === null ? null : { q: q.value }), fetch }) }))
+  }
+  it('only shows the answer to the last question', async () => {
+    const answers: ((a: Answer) => void)[] = []
+    const l = await list('/list', () => new Promise((r) => { answers.push(r) }))
+    l.q.value = 'x'; await settled()
+    answers[1]!({ items: [2], total: 1 }); await settled()
+    answers[0]!({ items: [1], total: 1 }); await settled()
+    expect(l.rows.value).toEqual([2])
+  })
+  it('keeps the rows when a question fails, and says so', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce({ items: [1], total: 1 }).mockRejectedValue(new Error('gone'))
+    const l = await list('/list', fetch)
+    await settled(); await l.load()
+    expect(l.rows.value).toEqual([1])
+    expect(l.error.value).not.toBe('')
+  })
+  it('tells the pager the page that is shown, not the one on its way or the one that failed', async () => {
+    let fail = (_e: Error) => {}
+    const fetch = vi.fn().mockResolvedValueOnce({ items: [1], total: 80 }).mockImplementationOnce(() => new Promise((_r, no) => { fail = no })).mockResolvedValue({ items: [2], total: 80 })
+    const l = await list('/list', fetch)
+    await settled()
+    l.setPage(2); await settled()
+    expect([query().page, l.busy.value, l.paging.value.page]).toEqual(['2', true, 1])
+    fail(new Error('gone')); await settled()
+    expect([l.busy.value, l.paging.value.page, l.rows.value]).toEqual([false, 1, [1]])
+    l.setPage(2); await settled() // "next" once more asks again
+    expect([l.paging.value.page, l.rows.value]).toEqual([2, [2]])
+  })
+  it('does nothing any more when the page is gone', async () => {
+    const fetch = vi.fn().mockResolvedValue({ items: [], total: 80 })
+    const scope = effectScope()
+    let l!: { load: () => Promise<void> }
+    await on('/list', () => { scope.run(() => { l = usePagedList({ write: useQueryWriter(), args: () => ({}), fetch }) }) })
+    await settled(); scope.stop()
+    await router.push('/other?page=7'); await l.load(); await settled()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(query()).toEqual({ page: '7' })
+  })
+  it('asks nothing while the search may not be sent', async () => {
+    const fetch = vi.fn().mockResolvedValue({ items: [], total: 0 })
+    const l = await list('/list', fetch)
+    await settled()
+    expect(l.stale.value).toBe(false)
+    l.q.value = null; await settled()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(l.stale.value).toBe(true) // the rows are those of the search before
+    l.q.value = ''; await settled()
+    expect([fetch.mock.calls.length, l.stale.value]).toEqual([2, false])
+  })
+  it('does not ask again for an opened row, nor for another page of the app', async () => {
+    const fetch = vi.fn().mockResolvedValue({ items: [1], total: 80 })
+    await list('/list?page=2', fetch)
+    await settled(); await router.push('/list?page=2&open=5&sel=5'); await settled()
+    await router.push('/other'); await settled()
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+  it('goes to the last page when the list got shorter, and closes what is open on a new page', async () => {
+    const fetch = vi.fn((_a: { q: string }, p: { offset: number }) => Promise.resolve({ items: p.offset >= 100 ? [] : [1], total: 80 }))
+    const l = await list('/list?page=9', fetch)
+    await settled(30)
+    expect(query().page).toBe('2')
+    await router.push('/list?page=2&open=5'); l.setPage(1); await settled()
+    expect(query()).toEqual({})
+  })
+})
+
+describe('the open row', () => {
+  const row = (id: string, began: string): Entry<string> => ({ id, joinedAt: began, of: `${id} of ${began}` })
+  const T1 = '2026-01-01T00:00:00Z'; const T2 = '2026-02-02T00:00:00Z'
+  function table(address: string, rows: Entry<string>[]) {
+    const entries = ref(rows)
+    const focusRow = vi.fn(); const showRow = vi.fn()
+    return on(address, () => ({ entries, focusRow, showRow, ...useOpenRow({ scope: ref('@t'), entries, form: KEY_FORMS.number, write: useQueryWriter(), table: ref({ focusRow, showRow }), pane: ref(undefined) }) }))
+  }
+  it('stays the row it was opened for: not the one in its place, not a new one with its id', async () => {
+    const t = await table('/list', [row('1', T1), row('2', T1)])
+    t.open(t.entries.value[0]!, false); await settled()
+    expect(query().open).toBe('1')
+    t.entries.value = [row('2', T1), row('1', T1)]
+    expect(t.opened.value?.of).toBe(`1 of ${T1}`)
+    t.entries.value = [row('2', T1)]
+    expect(t.opened.value).toBeUndefined()
+    t.entries.value = [row('1', T2)]
+    expect(t.opened.value).toBeUndefined()
+  })
+  it('gives the focus back to its row, or to the row the keyboard was on when it is gone', async () => {
+    const t = await table('/list', [row('1', T1), row('2', T1)])
+    t.open(t.entries.value[0]!, false); await settled()
+    t.close(); await settled()
+    expect(t.focusRow).toHaveBeenLastCalledWith('1')
+    expect(query().open).toBeUndefined()
+    t.open(t.entries.value[0]!, false); await settled()
+    t.entries.value = [row('2', T1)]; t.close()
+    expect(t.focusRow).toHaveBeenLastCalledWith(undefined)
+  })
+  it('brings a row from a link into sight', async () => {
+    const t = await table('/list?open=2', [row('1', T1), row('2', T1)])
+    await settled(30)
+    expect(t.showRow).toHaveBeenCalledWith('2')
+  })
+})

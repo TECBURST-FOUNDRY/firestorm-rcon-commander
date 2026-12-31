@@ -1146,6 +1146,23 @@ func TestUpdateCommandHiddenWithoutItsPermission(t *testing.T) {
 	if r := w.do("PATCH", "/api/servers/"+w.eu1, map[string]any{"updateCommand": "/bin/echo secret-update"}, nil, w.admin); r.Code != 200 {
 		t.Fatalf("%d %s", r.Code, r.Body)
 	}
+	before := len(w.auditRowsBy(audit.IdentifiersOpen, ""))
+	for name, c := range map[string]string{"admin": w.admin, "moderator": w.mod, "scoped admin": w.ia} { // the list says that there is one, to everybody who sees the server
+		r := w.do("GET", "/api/servers", nil, nil, c)
+		var list []map[string]any
+		json.Unmarshal(r.Body, &list)
+		for _, s := range list {
+			if s["updateCommandSet"] != (s["id"] == w.eu1) {
+				t.Fatalf("%s: %v has updateCommandSet %v", name, s["id"], s["updateCommandSet"])
+			}
+		}
+		if len(list) == 0 || strings.Contains(string(r.Body), "secret-update") {
+			t.Fatalf("%s: %s", name, r.Body)
+		}
+	}
+	if n := len(w.auditRowsBy(audit.IdentifiersOpen, "")); n != before {
+		t.Fatalf("the list opened no identifiers, but wrote %d entries about it", n-before)
+	}
 	for name, c := range map[string]string{"moderator": w.mod, "scoped admin": w.ia} {
 		r := w.do("GET", "/api/servers/"+w.eu1, nil, nil, c)
 		if strings.Contains(string(r.Body), "secret-update") || !strings.Contains(string(r.Body), `"updateCommandSet":true`) {

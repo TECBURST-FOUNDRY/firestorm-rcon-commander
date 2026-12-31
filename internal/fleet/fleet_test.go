@@ -22,7 +22,7 @@ func newFleet(t *testing.T) (*Fleet, *store.Store, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	f := New(st, instance.Deps{NoJitter: true, PlayerEvery: 50 * time.Millisecond, GameEvery: 50 * time.Millisecond, InfoEvery: time.Second, ServiceEvery: time.Hour})
+	f := New(st, testBox(t, dir), instance.Deps{NoJitter: true, PlayerEvery: 50 * time.Millisecond, GameEvery: 50 * time.Millisecond, InfoEvery: time.Second, ServiceEvery: time.Hour})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(func() { cancel(); f.Shutdown() })
 	if err := f.Load(ctx); err != nil {
@@ -47,7 +47,7 @@ func TestSlug(t *testing.T) {
 }
 
 func TestAddValidateDuplicateAndPersist(t *testing.T) {
-	f, st, _ := newFleet(t)
+	f, st, dir := newFleet(t)
 	srv := rcontest.New(t, "pw")
 	sum, err := f.Add(input("Home", srv.Port()))
 	if err != nil || sum.ID != "home" {
@@ -74,7 +74,7 @@ func TestAddValidateDuplicateAndPersist(t *testing.T) {
 		}
 	}
 	// reload from the database
-	f2 := New(st, instance.Deps{NoJitter: true})
+	f2 := New(st, testBox(t, dir), instance.Deps{NoJitter: true})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer func() { cancel(); f2.Shutdown() }()
 	if err := f2.Load(ctx); err != nil {

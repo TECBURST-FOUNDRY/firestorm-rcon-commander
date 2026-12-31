@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { createSSRApp, defineComponent, h } from 'vue'
-import { fmtKeys, fmtSort, parseKey, parseKeys, parseSort, patched, samePage, shareable, useQueryWriter } from './urlState'
+import { fmtKeys, fmtSort, KEY_FORMS, parseKey, parseKeys, parseSort, patched, samePage, shareable, useQueryWriter } from './urlState'
 
 describe('values', () => {
   it('reads a sort and refuses what it does not know', () => {
@@ -18,6 +18,16 @@ describe('values', () => {
     expect(fmtKeys(new Set(['101', '104']))).toBe('101,104')
     expect(parseKey(['7', '8'])).toBe('7')
   })
+  it('reads the ids of servers and accounts only where they belong', () => {
+    expect(parseKeys('eu-1,US 2,us-3', KEY_FORMS.server)).toEqual(['eu-1', 'us-3'])
+    expect(parseKey('u_0a1b', KEY_FORMS.user)).toBe('u_0a1b')
+    expect(parseKey('0a1b', KEY_FORMS.user)).toBe('')
+  })
+  it('writes no selection at all rather than an address no proxy takes', () => {
+    const ids = Array.from({ length: 150 }, (_, i) => `a-server-with-quite-a-long-name-${i}`)
+    expect(fmtKeys(ids, KEY_FORMS.server)).toBe('')
+    expect(fmtKeys(ids.slice(0, 100), KEY_FORMS.server).split(',')).toHaveLength(100)
+  })
   it('takes an empty value out and leaves the other keys', () => expect(patched({ a: '1', b: '2' }, { a: '', c: '3' })).toEqual({ b: '2', c: '3' }))
 })
 
@@ -25,6 +35,10 @@ describe('no identifier in the address', () => {
   const ids = ['192.168.1.20', '2001:db8::1', 'mEFD82363000001A4', 'a076c4156-3071', '123e4567-e89b-12d3-a456-426614174000', '0x0110000100ABCDEF', '76561198000000001']
   it('keeps a whole identifier out, as a search and as a row key', () => {
     for (const x of ids) { expect(shareable(x), x).toBe(''); expect(parseKey(x), x).toBe(''); expect(fmtKeys([x]), x).toBe('') }
+  })
+  it('takes no SteamID for the number of a ban, a visit or an audit entry', () => {
+    expect(parseKey('1723169437', KEY_FORMS.number)).toBe('1723169437')
+    for (const x of ids) expect(parseKey(x, KEY_FORMS.number), x).toBe('')
   })
   it('keeps a part of one out', () => {
     for (const x of ['192', '192.168.', '10.0', '2001:db8', '2001:db8:', 'fe80', '::', 'mEFD8', 'EFAB', 'm', 'a076c', 'c4156-3071', '0x01', '76561', '7', 'ip 192.168.1', 'Dave EFD', '١٩٢']) expect(shareable(x), x).toBe('')

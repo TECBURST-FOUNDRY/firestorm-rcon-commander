@@ -16,6 +16,7 @@ import BanFields from './BanFields.vue'
 import { api } from '../api'
 import { errorMessage } from '../i18n'
 import { gameReason } from '../lib/announce'
+import { dropSecondClick, heldEnter } from '../lib/bulk'
 import { canBanBy, defaultChosen, type KnownIds } from '../lib/banIds'
 import { historyBanBody } from '../lib/historyBan'
 import { MAX_ALIAS_SESSIONS } from '../lib/people'
@@ -31,7 +32,7 @@ import type { BanReach, IdKeys } from '../api'
  */
 export interface BanTarget { name: string; hwid: string; steamId: string; uuid: string; ip: string; serverId: string; online: boolean; keys?: IdKeys; sessionId: number; aliasSessions?: number[]; aliasLeftOut?: number }
 
-const emit = defineEmits<{ banned: [] }>()
+const emit = defineEmits<{ banned: []; closed: [] }>()
 const { t } = useI18n()
 const br = useBanReach()
 const auth = useAuth()
@@ -69,7 +70,7 @@ defineExpose({ show })
 </script>
 
 <template>
-  <Dialog v-model="open" ban :title="t('players.banTitle', { name: target?.name ?? '' })">
+  <Dialog v-model="open" ban :title="t('players.banTitle', { name: target?.name ?? '' })" @closed="emit('closed')" @keydown.capture="heldEnter($event) && $event.preventDefault()" @click.capture="dropSecondClick">
     <form id="hist-ban-form" class="flex flex-col gap-4" @submit.prevent="submit">
       <p v-if="target?.aliasLeftOut" class="m-0 text-sm text-warn" role="status" data-test="alias-left-out">{{ t('history.banAliasesLeftOut', { n: target.aliasLeftOut, max: MAX_ALIAS_SESSIONS }) }}</p>
       <BanFields v-model:reason="reason" :options="ban" :scope-count="scopeCount" :known="known" :redacted="redacted" id-prefix="hban" :note="target?.online ? t('history.banNoteOnline') : t('history.banNote')" />

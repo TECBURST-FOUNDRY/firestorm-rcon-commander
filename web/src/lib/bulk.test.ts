@@ -2,7 +2,7 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { bulkEnd, closeJob, heldEnter, runBulk, secondClick } from './bulk'
+import { bulkEnd, closeJob, heldEnter, NotSent, runBulk, secondClick } from './bulk'
 import { refusal, Refused, sendAction, sendBan, useInFlight } from './playerActions'
 
 const { action, banPlayer } = vi.hoisted(() => ({ action: vi.fn(), banPlayer: vi.fn() }))
@@ -36,6 +36,12 @@ describe('bulk action', () => {
     expect(r.ok).toHaveLength(1)
     expect(r.unsent.map((p) => p.name)).toEqual(['Bob', 'Cid'])
     expect(action).toHaveBeenCalledTimes(1)
+  })
+  it('counts one as not sent that was stopped while it was still looking', async () => {
+    let stop = false; let sent = 0
+    const r = await runBulk(players, async (p, stopped) => { if (p.id === '2') stop = true; await Promise.resolve(); if (stopped()) throw new NotSent(); sent++ }, undefined, () => stop)
+    expect([r.ok.length, r.failed.length, sent]).toEqual([1, 0, 1])
+    expect(r.unsent.map((p) => p.name)).toEqual(['Bob', 'Cid'])
   })
   it('bans through the call for one player, with name and time of joining', async () => {
     banPlayer.mockResolvedValue({})

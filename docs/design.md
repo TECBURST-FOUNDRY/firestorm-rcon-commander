@@ -166,8 +166,41 @@ all mutes when a new map starts (mutes last one round).
 - Restart and update can be queued "when empty": run as soon as the server
   has zero players, i.e. two polls in a row returned a player list (header
   row with an ID column) with no player.
+- What a person queued survives a restart of the commander: one row per server
+  in the settings table (`pending-action:<server id>`), written before the
+  action counts as queued, removed with a cancel, a stop and the server.
+  There is no time limit. The code is `internal/instance/pending.go`.
+  - It starts at most once: the row goes first, then the emptiness is checked
+    again, then the action begins. A commander that ends in the middle does not
+    repeat it: a second restart or update hours later would be a surprise,
+    a missing one is seen and queued again.
+  - After a restart it needs the same two empty polls. It is dropped, with a
+    log line and an audit row, when its reason is gone: the address, the service or
+    (for an update) the update command is not the one it was queued for, the
+    game runs a newer build than when the update was queued, or the service
+    was stopped. An admin's stop drops it at once; a service that was not
+    running when the commander started drops it only if it is still `inactive`
+    5 minutes later, so a host that boots the commander before the game keeps it.
+  - Whether the game was restarted by other means is not checked: a restart
+    queued before the host rebooted runs once more when the server is empty.
+    An update queued while the game was offline has no build to compare with: if
+    the game is updated by hand while the commander is down, it is updated once more.
+  - The account that queued it must still be able to log in and hold the
+    permission when it starts (a token: be live; a right through a provider
+    group: the group still valid). If not, it is dropped. If the database cannot
+    say, or the bindings in memory are stale, it waits. For an
+    account of a login provider whose refresh fell due while the commander was
+    not running it waits for the first try, whatever the right comes from: the
+    account may be closed by now. If its groups ran out as well it waits until
+    the provider answers. Both end 3 hours after the start. An identity without
+    a refresh token cannot be asked: what is known decides, and its action is
+    dropped once its groups expire.
+  - A cancel wins until the action begins; after that it is refused.
+  - The audit log gets the start or the drop under that account.
+- The automatic update is not stored: its flag queues it again.
 - An automatic update is queued once per target build. After a failure or a
-  cancel it waits for a newer build instead of looping.
+  cancel it waits for a newer build instead of looping (until the commander
+  restarts).
 - The update command is a program the panel runs as its own user, and anyone
   logged in as the admin can set it. Treat panel access as shell access as
   that user. `-update-command-dir` limits the program (argv[0]) of an update
@@ -245,8 +278,10 @@ UUID). The switch is in the menu on a phone and in the sidebar on a desktop
   `passwordFile` through the API only inside `-password-dir`, one line, at most
   256 bytes; without that flag the API takes no `passwordFile`. The operator's
   `-seed-server` may name any file.
-- Server RCON passwords are stored in the database and never returned by the
-  API; a server may instead point to a password file.
+- Server RCON passwords are stored sealed in the database (`servers.password_enc`,
+  AES-256-GCM, key file `server-password-key`, bound to the server id) and never
+  returned by the API. One that cannot be opened is never sent: the server stays
+  offline with that reason, the others work; a server may instead point to a password file.
 
 ### Layout
 
@@ -282,8 +317,8 @@ serve both; `useWide()` picks the branch where the structure differs.
 #### Desktop
 
 From 1024 px. Classes in `web/src/style.css` ("Desktop building blocks"), in
-px, because the root size is 15 px. Bans, users and the audit log still have
-the older layout inside the new shell; they get the same table next.
+px, because the root size is 15 px. Servers, players, bans, users, the audit log
+and the history of a server are tables here.
 
 - **Shell** (`AppSidebar.vue`): no bar across the top. The sidebar is a 56 px
   icon rail below 1280 px and 224 px wide above, where Ctrl+B collapses it
@@ -306,6 +341,22 @@ the older layout inside the new shell; they get the same table next.
   which is the context menu too (Shift+F10) and starts with the name of the row.
   A column with `from` shows only from that table width on. Cells do not wrap, so an IP never breaks;
   in the narrow pane a long IPv6 scrolls in its own line.
+- **A page with a table** (`ListTable.vue`, `lib/tableState.ts`): search,
+  filters, bulk bar, table, details and pages in one piece; a page gives the
+  rows, columns, menu and details. `PlayersTable.vue` is older and does the same
+  by itself for a live list. `PageHeader` with `dense` is the 40 px head: title,
+  help behind the info button, one filled action.
+- **Lists the server cuts into pages** (`usePagedList`: bans, audit log,
+  history): the API sends them from new to old and cannot sort. The audit log
+  and the history therefore have no sortable heads and say "Newest first". The
+  heads of the bans sort the page that is shown, and a line says so as soon as
+  there are more pages. "Select all" is the page. Accounts and servers come
+  complete, so there sorting, searching and "select all" cover all of them. While
+  another page loads, when it failed, or when the search may not be sent, the
+  rows are dimmed and the pager tells the page they are from. In private mode a
+  masked column sorts by the masked text.
+- **Crossing 1024 px** (`lib/crossing.ts`): the phone's list and the table hand
+  search, filters and page to each other.
 - **Details** (`DetailPane.vue`): beside the table, not modal, 360 to 480 px.
   Escape closes it and the focus goes back to the row; a second Escape clears
   the selection.
@@ -314,8 +365,10 @@ the older layout inside the new shell; they get the same table next.
   paging are steps for the back button; typing and selecting are not. Rows are
   named only by the short number the API gives them. A search text stays out
   unless it clearly is no part of an identifier (`shareable`: no digit, dot or
-  colon, and a letter no hex number has in every word). Below 1024 px none of
-  this is written.
+  colon, and a letter no hex number has in every word). A name from a link that
+  does not pass is searched for and then taken out of the address. An actor of
+  the audit log may stand there if the log itself has just named it. What an id
+  may look like is in `KEY_FORMS`. Below 1024 px none of this is written.
 - **Who it is** (`lib/pickedPlayers.ts`): the game gives the number of a player
   who left to the next one, so a number alone selects nobody. Who was picked is
   taken from the list shown at that moment (name, and time of joining to one
@@ -325,7 +378,8 @@ the older layout inside the new shell; they get the same table next.
   and no identifier; a link from elsewhere selects nobody. The open details
   follow the same rule, except that a link to a number the tab does not know
   opens whoever has it.
-- **Several at once** (`BulkPlayers.vue`, `lib/bulk.ts`): the bar takes the
+- **Several at once** (`BulkRun.vue`, `lib/bulk.ts`; `BulkPlayers.vue` for
+  players): the bar takes the
   place of the filters. Only what the user may do on this server is offered,
   each player is one normal API call, one after the other, so permission,
   limits and audit apply to each. The question names the number of players; the
@@ -334,7 +388,22 @@ the older layout inside the new shell; they get the same table next.
   how far it came; closing it again does not wait for the request on its way, and
   a message tells the end, as when the page goes. A held Enter or a
   double click never confirms or stops one. Making admins is never offered for
-  several.
+  several. Bans can be lifted together. Servers (`lib/serverActions.ts`, the
+  rules of the server's own page) can be started, stopped, restarted and queued
+  together. The question says how many of the selected ones are left out because
+  the action does not apply, the right is missing or an update has no command;
+  restarting several never starts one that is stopped. Stopping and restarting always asks, for one server
+  too, with the number of players who are on at that moment. Without its RCON
+  connection, and until the first player list after it, the API sends 0 players
+  for a server that may well be full, and `playersKnown: false`: the question
+  calls that number unknown (`crowdLines`), and where players are shown stands a
+  dash. Right before each request the list of servers is read from the API (a
+  hidden tab has no stream; the detail would be an entry in the audit log), and
+  the server is left out by name when its state has changed, when it was confirmed
+  as empty and is not or may not be any more, when its number was unknown and is
+  not 0 now, or when an update has no command. A run stopped while that answer is
+  on its way sends nothing more. The server's own page sends through the same
+  function (`lib/serverRun.ts`).
 - **Keys** (`lib/shortcuts.ts`): Ctrl/Cmd+K opens the palette
   (`CommandPalette.vue`), `?` the list of all keys. A page adds its commands
   with `useCommands`, and the palette lists them by itself. Keys do nothing

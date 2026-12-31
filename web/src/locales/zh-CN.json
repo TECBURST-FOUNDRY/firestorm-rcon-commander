@@ -76,12 +76,13 @@
     "restartLong": "已排队重启：服务器无人时立即执行。", "updateLong": "已排队更新：服务器无人时立即执行。"
   },
   "service": {
+    "stopUnknown": "在线玩家人数未知：Commander 未连接到该服务器，或刚刚连接上。服务器上的所有人都会断开连接。", "stopUnknownN": "玩家人数未知的运行中服务器：{n}。这些服务器上的所有人也会断开连接。",
     "updateNeedsCommand": "需要更新命令。请在“设置”的“高级”中添加。",
     "title": "服务", "active": "运行中", "inactive": "已停止", "failed": "失败", "activating": "启动中", "unknown": "未知",
     "updating": "更新中",
     "start": "启动", "stop": "停止", "restart": "重启", "cancel": "取消",
     "stopTitle": "停止此服务器？", "stopBody": "当前有 {n} 名玩家在线，他们将被断开连接。",
-    "restartTitle": "重启此服务器？", "restartBody": "当前有 {n} 名玩家在线，他们将被断开连接。",
+    "restartTitle": "重启此服务器？",
     "whenEmpty": "服务器无人时", "whenEmptyHint": "等最后一名玩家离开后自动执行。",
     "restartEmpty": "无人时重启", "updateEmpty": "无人时更新",
     "noRuntimeTitle": "此服务器无法控制服务",
@@ -92,6 +93,10 @@
   },
   "runtime": { "noneShort": "无（仅 RCON）", "none": "无（仅通过 RCON 远程控制）", "systemd": "Linux 服务（systemd）" },
   "fleet": {
+    "joined": "确认之后有玩家加入，未发送任何内容。",
+    "counted": "确认时玩家人数未知，现在为 {n} 人。未发送任何内容。",
+    "lost": "确认时服务器上没有玩家。由于与服务器的连接曾中断，现在玩家人数未知。未发送任何内容。",
+    "open": "打开服务器", "colFill": "占用", "colHost": "地址", "cancelQueued": "取消排队的操作", "changed": "服务器状态已发生变化，未发送任何内容。",
     "add": "添加服务器", "addIntro": "连接你的游戏服务器。Commander 通过 RCON（游戏服务器的远程控制）来控制它。你需要电脑的地址、RCON 端口和 RCON 密码。", "addSubmit": "添加服务器",
     "added": "已添加 {name}。", "totals": "服务器总览", "statServers": "在线服务器", "statPlayers": "在线玩家",
     "statOutdated": "需更新", "search": "搜索服务器", "sort": "排序", "sortName": "名称",
@@ -167,7 +172,7 @@
     "end": "结束回合", "endTitle": "结束本回合？", "endBody": "回合将立即结束，并加载下一张地图。", "ended": "回合已结束。",
     "sayHint": "要向所有人发布公告，请使用“聊天”标签页。"
   },
-  "history": { "banAliasesLeftOut": "此人最新的另外 {max} 个标识符也已封禁；更早的 {n} 个未包含。请在此封禁之后再次封禁以覆盖它们。", "search": "搜索名称或标识符", "played": "游玩 {d}", "intro": "谁在什么时候在这个服务器上。点按一条记录，即使对方已离开也能封禁。", "empty": "未找到访问记录。", "online": "当前在线", "banned": "{name} 已在此服务器上被封禁。", "banned_all": "{name} 已在 {n} 台服务器上被封禁。", "banned_online": "{name} 已在此服务器上被封禁，正在被踢出。", "banned_online_all": "{name} 已在 {n} 台服务器上被封禁，正在被踢出。", "banNote": "该玩家加入时封禁即生效。", "banNoteOnline": "该玩家当前在线，几秒内将被踢出。", "confirmIp": "我明白：仍然封禁此 IP 地址。" },
+  "history": { "colPlayed": "游戏时长", "banAliasesLeftOut": "此人最新的另外 {max} 个标识符也已封禁；更早的 {n} 个未包含。请在此封禁之后再次封禁以覆盖它们。", "search": "搜索名称或标识符", "played": "游玩 {d}", "intro": "谁在什么时候在这个服务器上。点按一条记录，即使对方已离开也能封禁。", "empty": "未找到访问记录。", "online": "当前在线", "banned": "{name} 已在此服务器上被封禁。", "banned_all": "{name} 已在 {n} 台服务器上被封禁。", "banned_online": "{name} 已在此服务器上被封禁，正在被踢出。", "banned_online_all": "{name} 已在 {n} 台服务器上被封禁，正在被踢出。", "banNote": "该玩家加入时封禁即生效。", "banNoteOnline": "该玩家当前在线，几秒内将被踢出。", "confirmIp": "我明白：仍然封禁此 IP 地址。" },
   "settings": {
     "liveTitle": "服务器当前设置", "liveHint": "来自游戏服务器的实时数据。如需更改，请编辑服务器 UDKGame/Config 文件夹中的 UDKGame.ini 和 UDKRenegadeX.ini，然后重启。", "liveOffline": "服务器未连接，无法读取其设置。", "panelTitle": "Commander 中的设置", "minutes": "{n} 分钟", "noLimit": "无限制", "teamOnly": "仅队内", "live_serverName": "服务器列表中的名称", "live_map": "地图", "live_version": "版本", "live_gamePort": "游戏端口", "live_playerLimit": "玩家上限", "live_vehicleLimit": "载具上限", "live_mineLimit": "地雷上限", "live_timeLimit": "时间限制", "live_bots": "机器人", "live_crates": "补给箱", "live_passworded": "有密码保护", "live_competitive": "竞技模式", "live_steamRequired": "需要 Steam", "live_privateMessages": "私信",
     "save": "保存更改", "saved": "设置已保存。", "danger": "移除服务器",
@@ -289,11 +294,13 @@
     "lettersOn": "开启单键快捷键"
   },
   "table": {
+    "gone": "该条目已不在当前显示的列表中。", "pageSort": "仅对本页排序；各页按从新到旧排列。", "newest": "最新在前",
     "select": "选择 {name}", "selectAll": "选择本页所有行", "menu": "{name} 的操作", "move": "在表格各行之间移动",
     "range": "选择表格中的多行", "toggle": "选择该行", "all": "选择本页所有行", "open": "打开该行",
     "openMenu": "打开该行的菜单", "esc": "先关闭详情，再清除选择"
   },
   "bulk": {
+    "titleN": "{action}（{n}）", "failedN": "失败（{n}）：", "notSentN": "已提前停止。未发送：{n}。", "leftOut": "因不适用或你的角色无权限而略过：{n}",
     "selected": "已选择 {n} 项", "clear": "清除选择", "title": "{action}：{n} 名玩家", "noUndo": "此操作无法撤销。",
     "botsOut": "{n} 个机器人不包括在内。", "kickNote": "玩家会被移出，但可以立即重新加入。要阻止他们，请使用封禁。", "banNote": "这些玩家会立即被踢出。之后可在“封禁”中逐个解除。", "banBy": "每名玩家按所有已知的 HWID、SteamID 和 UUID 封禁。不使用 IP 地址。",
     "noId": "只知道 IP 地址。要按 IP 封禁，请单独封禁此玩家。", "progress": "{done} / {n}", "stop": "停止", "done": "已完成 {n} / {total}。",
@@ -325,6 +332,7 @@
     "superAdminAll": "超级管理员只能授予全部服务器。"
   },
   "users": {
+    "colLogin": "上次登录", "open": "打开账户",
     "status_waiting": "等待中",
     "grantAccess": "授予权限",
     "grantTitle": "授予 {name} 权限",
@@ -513,6 +521,7 @@
     "reason_disabled": "该账号已被禁用。"
   },
   "audit": {
+    "time": "时间", "target": "对象",
     "title": "审计日志",
     "intro": "谁做了什么，最新的在前。你能看到自己有权审计的服务器；其他服务器的条目以及不含服务器的条目会被隐藏，除非你有权审计所有服务器。标识符会被隐藏，除非你的角色可以查看。",
     "actor": "操作人",
@@ -522,7 +531,6 @@
     "anyAction": "任意操作",
     "from": "从",
     "to": "至",
-    "apply": "筛选",
     "reset": "清除筛选",
     "empty": "尚无记录。",
     "emptyFiltered": "没有符合这些筛选条件的条目。",

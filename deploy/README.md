@@ -55,9 +55,15 @@ variables.
 | `PANEL_PASSWORD_DIR` | the API may take RCON passwords from files in this directory (mount it read-only) |
 
 The container needs no writable path except `/data`: run it with a read-only root file system, `--cap-drop=ALL` and
-`no-new-privileges` (the examples do). There is no `HEALTHCHECK` in the image: it has no shell, curl or wget and the
-binary has no probe command. Kubernetes probes `/api/health` itself and the server stack checks it through Caddy;
-by hand: `curl -s http://127.0.0.1:8780/api/health`. The health answer does not check the database.
+`no-new-privileges` (the examples do).
+
+The image checks its own health: `HEALTHCHECK` runs `/rcon-commander -healthcheck`, which asks `/api/health` on the
+address in `PANEL_LISTEN` (with a `Host` name from `PANEL_ALLOWED_HOSTS`), so `docker inspect` and `podman ps` show
+`healthy`. It sees the `PANEL_*` variables but not flags passed as arguments of the container: change the listen
+address or the allowed hosts with the variables. Images older than this check do not know the flag: with a pinned older
+`RCON_COMMANDER_VERSION`, remove the `healthcheck` (Quadlet: `Health*`) lines of the example. Kubernetes probes
+`/api/health` itself and the server stack also checks it through Caddy. By hand:
+`curl -s http://127.0.0.1:8780/api/health`. The health answer does not check the database.
 
 ## The data volume
 
@@ -124,7 +130,8 @@ docker run --rm -v rcon-commander-data:/data:ro -v "$PWD":/backup \
 docker start rcon-commander
 ```
 
-The backup holds the admin password hash and every RCON password: store it like a secret. PostgreSQL (database and
+The backup holds the admin password hash and every RCON password, sealed, together with the key files that open them (`server-password-key` and the
+others): store it like a secret. A backup made before the RCON passwords were sealed holds them in clear text ([database.md](../docs/database.md#rcon-passwords)). PostgreSQL (database and
 data directory together): [server-setup.md](../docs/server-setup.md#backup-and-restore).
 
 ## Build it yourself

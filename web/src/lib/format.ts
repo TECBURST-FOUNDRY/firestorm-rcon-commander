@@ -15,7 +15,8 @@ export interface TimeOptions { format: TimeFormat; zone: TimeZonePref; locale?: 
 
 const K_FORMAT = 'panel.timeFormat'
 const K_ZONE = 'panel.timeZone'
-const store = {
+/** What this browser remembers; without storage (private mode) nothing. */
+export const store = {
   get(k: string): string | null { try { return localStorage.getItem(k) } catch { return null } },
   set(k: string, v: string) { try { localStorage.setItem(k, v) } catch { /* private mode */ } },
 }

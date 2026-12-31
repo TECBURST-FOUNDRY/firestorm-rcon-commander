@@ -76,12 +76,13 @@
     "restartLong": "Riavvio in coda: parte appena il server è vuoto.", "updateLong": "Aggiornamento in coda: parte appena il server è vuoto."
   },
   "service": {
+    "stopUnknown": "Non si sa quanti giocatori sono connessi: il Commander non ha una connessione al server o l'ha appena stabilita. Chiunque vi si trovi verrà disconnesso.", "stopUnknownN": "Server in esecuzione di cui non si conosce il numero di giocatori: {n}. Anche lì verranno disconnessi tutti.",
     "updateNeedsCommand": "Richiede un comando di aggiornamento. Aggiungilo in Impostazioni, Avanzate.",
     "title": "Servizio", "active": "In esecuzione", "inactive": "Fermo", "failed": "Fallito", "activating": "Avvio in corso", "unknown": "Sconosciuto",
     "updating": "Aggiornamento",
     "start": "Avvia", "stop": "Ferma", "restart": "Riavvia", "cancel": "Annulla",
     "stopTitle": "Fermare questo server?", "stopBody": "Ci sono {n} giocatori connessi. Verranno disconnessi.",
-    "restartTitle": "Riavviare questo server?", "restartBody": "Ci sono {n} giocatori connessi. Verranno disconnessi.",
+    "restartTitle": "Riavviare questo server?",
     "whenEmpty": "Quando il server è vuoto", "whenEmptyHint": "Aspetta che l'ultimo giocatore esca, poi parte da solo.",
     "restartEmpty": "Riavvia quando vuoto", "updateEmpty": "Aggiorna quando vuoto",
     "noRuntimeTitle": "Nessun controllo del servizio per questo server",
@@ -92,6 +93,10 @@
   },
   "runtime": { "noneShort": "Nessuno (solo RCON)", "none": "Nessuno (solo controllo remoto via RCON)", "systemd": "Servizio Linux (systemd)" },
   "fleet": {
+    "joined": "Dopo la domanda sono entrati dei giocatori. Non è stato inviato nulla.",
+    "counted": "Al momento della domanda il numero di giocatori non era noto. Ora è {n}. Non è stato inviato nulla.",
+    "lost": "Al momento della domanda non c'era nessuno sul server. Ora il numero di giocatori non è noto, perché la connessione al server si è interrotta. Non è stato inviato nulla.",
+    "open": "Apri server", "colFill": "Pieno", "colHost": "Indirizzo", "cancelQueued": "Annulla l'azione in coda", "changed": "Nel frattempo lo stato del server è cambiato. Non è stato inviato nulla.",
     "add": "Aggiungi server", "addIntro": "Collega il tuo server di gioco. Il Commander lo controlla tramite RCON, il telecomando del server di gioco. Servono l'indirizzo del PC, la porta RCON e la password RCON.", "addSubmit": "Aggiungi server",
     "added": "{name} aggiunto.", "totals": "Totali della flotta", "statServers": "Server online", "statPlayers": "Giocatori online",
     "statOutdated": "Da aggiornare", "search": "Cerca un server", "sort": "Ordina per", "sortName": "Nome",
@@ -167,7 +172,7 @@
     "end": "Termina il round", "endTitle": "Terminare questo round?", "endBody": "Il round finisce ora e si carica la mappa successiva.", "ended": "Round terminato.",
     "sayHint": "Per un annuncio a tutti usa la scheda Chat."
   },
-  "history": { "banAliasesLeftOut": "Gli altri {max} identificativi più recenti di questa persona vengono bannati insieme; {n} più vecchi restano esclusi. Banna di nuovo dopo per coprirli.", "search": "Cerca nome o identificativo", "played": "giocato {d}", "intro": "Chi è stato su questo server e quando. Tocca una voce per bannare la persona anche se se n’è già andata.", "empty": "Nessuna sessione trovata.", "online": "Online ora", "banned": "{name} è stato bannato su questo server.", "banned_all": "{name} è stato bannato su {n} server.", "banned_online": "{name} è stato bannato su questo server e verrà espulso ora.", "banned_online_all": "{name} è stato bannato su {n} server e verrà espulso ora.", "banNote": "Il ban vale non appena il giocatore entra.", "banNoteOnline": "Il giocatore è online e verrà espulso entro pochi secondi.", "confirmIp": "Ho capito: banna comunque l’indirizzo IP." },
+  "history": { "colPlayed": "Giocato", "banAliasesLeftOut": "Gli altri {max} identificativi più recenti di questa persona vengono bannati insieme; {n} più vecchi restano esclusi. Banna di nuovo dopo per coprirli.", "search": "Cerca nome o identificativo", "played": "giocato {d}", "intro": "Chi è stato su questo server e quando. Tocca una voce per bannare la persona anche se se n’è già andata.", "empty": "Nessuna sessione trovata.", "online": "Online ora", "banned": "{name} è stato bannato su questo server.", "banned_all": "{name} è stato bannato su {n} server.", "banned_online": "{name} è stato bannato su questo server e verrà espulso ora.", "banned_online_all": "{name} è stato bannato su {n} server e verrà espulso ora.", "banNote": "Il ban vale non appena il giocatore entra.", "banNoteOnline": "Il giocatore è online e verrà espulso entro pochi secondi.", "confirmIp": "Ho capito: banna comunque l’indirizzo IP." },
   "settings": {
     "liveTitle": "Impostazioni attuali del server", "liveHint": "In tempo reale dal server di gioco. Per modificarle, cambia UDKGame.ini e UDKRenegadeX.ini nella cartella UDKGame/Config del server e riavvialo.", "liveOffline": "Il server non è connesso, quindi le sue impostazioni non sono leggibili.", "panelTitle": "Impostazioni nel Commander", "minutes": "{n} min", "noLimit": "Nessun limite", "teamOnly": "Solo squadra", "live_serverName": "Nome nella lista server", "live_map": "Mappa", "live_version": "Versione", "live_gamePort": "Porta di gioco", "live_playerLimit": "Limite giocatori", "live_vehicleLimit": "Limite veicoli", "live_mineLimit": "Limite mine", "live_timeLimit": "Limite di tempo", "live_bots": "Bot", "live_crates": "Casse", "live_passworded": "Protetto da password", "live_competitive": "Competitivo", "live_steamRequired": "Steam richiesto", "live_privateMessages": "Messaggi privati",
     "save": "Salva le modifiche", "saved": "Impostazioni salvate.", "danger": "Rimuovi server",
@@ -289,11 +294,13 @@
     "lettersOn": "Attiva le scorciatoie a tasto singolo"
   },
   "table": {
+    "gone": "Questa voce non è più nell'elenco mostrato.", "pageSort": "È ordinata solo questa pagina; le pagine vanno dal più recente al meno recente.", "newest": "Prima i più recenti",
     "select": "Seleziona {name}", "selectAll": "Seleziona tutte le righe di questa pagina", "menu": "Azioni per {name}", "move": "Spostarsi tra le righe di una tabella",
     "range": "Selezionare più righe di una tabella", "toggle": "Selezionare la riga", "all": "Selezionare tutte le righe della pagina", "open": "Aprire la riga",
     "openMenu": "Aprire il menu della riga", "esc": "Chiudere i dettagli, poi annullare la selezione"
   },
   "bulk": {
+    "titleN": "{action} ({n})", "failedN": "Non riusciti ({n}):", "notSentN": "Interrotto prima della fine. Non inviati: {n}.", "leftOut": "Esclusi, perché l'azione non è applicabile o il tuo ruolo non lo consente: {n}",
     "selected": "{n} selezionati", "clear": "Annulla selezione", "title": "{action}: {n} giocatore | {action}: {n} giocatori", "noUndo": "Non si può annullare.",
     "botsOut": "{n} bot viene escluso. | {n} bot vengono esclusi.", "kickNote": "I giocatori vengono rimossi e possono rientrare subito. Per tenerli fuori, usa Banna.", "banNote": "I giocatori vengono espulsi subito. Potrai revocare ogni ban in Ban.", "banBy": "Ogni giocatore viene bannato tramite tutti gli HWID, SteamID e UUID noti. L'indirizzo IP non viene usato.",
     "noId": "È noto solo l'indirizzo IP. Banna questo giocatore da solo per bannare l'IP.", "progress": "{done} di {n}", "stop": "Ferma", "done": "Fatto per {n} di {total}.",
@@ -325,6 +332,7 @@
     "superAdminAll": "Super admin si può dare solo per tutti i server."
   },
   "users": {
+    "colLogin": "Ultimo accesso", "open": "Apri account",
     "status_waiting": "In attesa",
     "grantAccess": "Concedi accesso",
     "grantTitle": "Concedi accesso a {name}",
@@ -513,6 +521,7 @@
     "reason_disabled": "L'account è disattivato."
   },
   "audit": {
+    "time": "Ora", "target": "Oggetto",
     "title": "Registro di audit",
     "intro": "Chi ha fatto cosa, dal più recente. Vedi i server che puoi controllare; le voci di altri server e quelle senza server restano nascoste, a meno che tu non possa controllare tutti i server. Gli identificativi sono nascosti se il tuo ruolo non li mostra.",
     "actor": "Chi",
@@ -522,7 +531,6 @@
     "anyAction": "Qualsiasi azione",
     "from": "Dal",
     "to": "Al",
-    "apply": "Filtra",
     "reset": "Cancella i filtri",
     "empty": "Ancora nulla registrato.",
     "emptyFiltered": "Nessuna voce corrisponde a questi filtri.",
