@@ -54,7 +54,7 @@ useShortcutKeys()
 // the one shortcut a phone with a keyboard has too; it works while typing: it hides what a running stream shows
 useCommands(() => [{ id: 'privacy', group: 'actions', label: t('privacy.modeHint'), icon: prefs.privacy ? EyeOff : Eye, keys: 'alt+p', always: true, run: () => prefs.togglePrivacy() }])
 useCommands(() => !wide.value ? [] : [
-  { id: 'palette', group: 'actions', label: t('palette.title'), keys: 'mod+k', run: () => palette.value?.show() },
+  { id: 'palette', group: 'actions', label: t('palette.title'), keys: 'mod+k', inSearch: true, run: () => palette.value?.show() },
   { id: 'keys', group: 'actions', label: t('palette.keys'), icon: Keyboard, keys: '?', run: () => palette.value?.show(true) },
   ...[...nav.value, ...account.value, ...admin.value].map((n) => ({ id: n.to, group: 'nav' as const, label: t(n.key), icon: n.icon, run: () => void router.push(n.to) })),
   ...fleet.all.map((s) => ({ id: `server-${s.id}`, group: 'server' as const, label: s.name, icon: Server, run: () => void router.push(`/servers/${s.id}`) })),

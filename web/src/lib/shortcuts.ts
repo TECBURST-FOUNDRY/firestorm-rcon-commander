@@ -18,10 +18,13 @@ export interface Command {
   run?: () => void
   /** works while typing and with a dialog open too. Only for a combination that types nothing. */
   always?: boolean
+  /** works in a search field too: a search is how one looks for something, and the palette is the wider one */
+  inSearch?: boolean
 }
 
 export interface Press { key: string; code?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean; repeat?: boolean; isComposing?: boolean }
-export interface Where { typing: boolean; dialog: boolean; letters: boolean; mac: boolean }
+/** `search`: the field that takes the text is a search field. */
+export interface Where { typing: boolean; search?: boolean; dialog: boolean; letters: boolean; mac: boolean }
 
 const parts = (keys: string) => { const p = keys.split('+'); const key = p.pop() || '+'; return { key, mods: new Set(p) } }
 /** Without Ctrl, Cmd or Alt: a single key, which speech input or a stray hand can press; it can be switched off. */
@@ -40,9 +43,9 @@ export function matches(keys: string, e: Press, mac: boolean): boolean {
 }
 
 /** The command a key press means, if any. */
-export function pick<C extends Pick<Command, 'keys' | 'run' | 'always'>>(list: readonly C[], e: Press, w: Where): C | undefined {
+export function pick<C extends Pick<Command, 'keys' | 'run' | 'always' | 'inSearch'>>(list: readonly C[], e: Press, w: Where): C | undefined {
   if (e.isComposing || e.repeat) return undefined
-  return list.find((c) => c.keys && c.run && (c.always || (!w.typing && !w.dialog && (w.letters || !isLetter(c.keys)))) && matches(c.keys, e, w.mac))
+  return list.find((c) => c.keys && c.run && (c.always || ((!w.typing || (w.search && c.inSearch)) && !w.dialog && (w.letters || !isLetter(c.keys)))) && matches(c.keys, e, w.mac))
 }
 
 /** Does the element take text (or keys of its own)? */
@@ -94,7 +97,8 @@ export function useCommands(get: () => Command[]) {
 export function useShortcutKeys() {
   const onKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented) return
-    const c = pick(commands.value, e, { typing: takesText(document.activeElement as HTMLElement | null), dialog: !!topDialog(), letters: letterKeys.value, mac: isMac })
+    const at = document.activeElement as HTMLElement | null
+    const c = pick(commands.value, e, { typing: takesText(at), search: at instanceof HTMLInputElement && at.type === 'search', dialog: !!topDialog(), letters: letterKeys.value, mac: isMac })
     if (c) { e.preventDefault(); c.run!() }
   }
   window.addEventListener('keydown', onKey)

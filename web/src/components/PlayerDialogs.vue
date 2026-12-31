@@ -15,6 +15,8 @@ import type { BanReach, IdKeys, PlayerAction } from '../api'
 import { errorMessage } from '../i18n'
 import { gameReason } from '../lib/announce'
 import { Refused, sendAction, sendBan } from '../lib/playerActions'
+import { heldEnter } from '../lib/bulk'
+import { samePerson } from '../lib/pickedPlayers'
 import { canBanBy, chosenList, defaultChosen, type KnownIds } from '../lib/banIds'
 import { useServer } from '../lib/serverContext'
 import { useServerPerms } from '../lib/perms'
@@ -55,7 +57,7 @@ const gone = computed(() => {
   const list = ctx.detail.value?.playerList
   if (!p || mode.value === null || !list) return false
   const live = list.find((x) => x.id === p.id)
-  return !live || live.name !== p.name || (!!p.joinedAt && !!live.joinedAt && live.joinedAt !== p.joinedAt)
+  return !live || !samePerson(p, live)
 })
 const canBan = computed(() => !busy.value && !gone.value && !!reason.value.trim() && canBanBy(ban.ids, known.value) && br.valid(ban))
 const scopeCount = computed(() => br.count(ban))
@@ -79,6 +81,7 @@ function show(kind: 'kick' | 'mute' | 'ban' | 'more' | 'quick', p: TargetPlayer)
   mode.value = kind
 }
 async function run(action: PlayerAction, p: TargetPlayer, txt?: string, okKey?: string, tell?: boolean) {
+  if (busy.value) return // a second click on the way: "change team" twice is no change
   busy.value = true
   try {
     await sendAction(ctx.id.value, action, p, txt, tell)
@@ -145,11 +148,12 @@ function act(kind: 'warn' | 'message' | 'team' | 'spectate' | 'unspectate' | 'ki
   show('more', p); askText(kind); direct.value = true
 }
 
+const emit = defineEmits<{ closed: [] }>()
 defineExpose({ show, act, toggleMute, busy })
 </script>
 
 <template>
-  <Dialog v-model="open" :title="title" :description="mode === 'more' ? target?.note : undefined" :ban="mode === 'ban'">
+  <Dialog v-model="open" :title="title" :description="mode === 'more' ? target?.note : undefined" :ban="mode === 'ban'" @keydown.capture="heldEnter($event) && $event.preventDefault()" @closed="emit('closed')">
     <p v-if="gone" class="m-0 mb-3 text-danger-text" role="alert" data-testid="player-gone">{{ t('players.targetChanged') }}</p>
     <!-- Kick and mute: one tap on a reason does it -->
     <div v-if="mode === 'kick' || mode === 'mute'" class="flex flex-col gap-3">

@@ -17,6 +17,8 @@ export interface Column<K extends string = string> {
   end?: boolean
   /** shown only when the table is at least this many pixels wide; without it always */
   from?: number
+  /** names the row: its cells are row headers */
+  head?: boolean
   /** classes of every cell of the column (a width, for example) */
   cls?: string
 }
@@ -80,21 +82,6 @@ export function toggleAll(s: Selection, order: readonly string[]): Selection {
   return selectionOf(ids)
 }
 
-/**
- * Drops what is no longer the row that was picked: it left, or its key belongs to something else now (the game gives a
- * player's number to the next one). `known` remembers who each key was; a key without a memory (from a link) is taken as it is.
- */
-export function keepSelection(ids: Iterable<string>, known: ReadonlyMap<string, string>, live: ReadonlyMap<string, string>): { ids: Set<string>; known: Map<string, string> } {
-  const out = { ids: new Set<string>(), known: new Map<string, string>() }
-  for (const id of ids) {
-    const now = live.get(id)
-    if (now === undefined || (known.has(id) && known.get(id) !== now)) continue
-    out.ids.add(id)
-    out.known.set(id, now)
-  }
-  return out
-}
-
 /* ---- Keyboard ---- */
 
 export type TableKey =
@@ -132,6 +119,9 @@ export function rowAfterChange(active: string | null, before: readonly string[],
   const at = active === null ? 0 : before.indexOf(active)
   return now[Math.min(now.length - 1, Math.max(0, at))]!
 }
+
+/** The keys an open menu uses itself; every other one goes on to the page (Alt+P hides the identifiers). */
+export const menuTakes = (e: KeyLike) => !e.altKey && !e.ctrlKey && !e.metaKey && ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' ', 'Escape', 'Tab'].includes(e.key)
 
 /** Arrow keys in a menu go round; entries that are off are passed over. -1: the key is not for the menu. */
 export function menuKey(key: string, at: number, items: readonly { disabled?: boolean }[]): number {

@@ -138,7 +138,7 @@ details[open] > summary > .fold { transform: rotate(180deg); }
 @layer components {
 .ctl { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 32px; min-width: 32px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color .12s; user-select: none; }
 .ctl:hover { background: var(--surface-3); }
-.ctl:disabled { opacity: .5; cursor: not-allowed; }
+.ctl:disabled, .ctl[aria-disabled=true] { opacity: .5; cursor: not-allowed; }
 .ctl-icon { width: 32px; padding: 0; }
 .ctl-ghost { border-color: transparent; background: transparent; }
 .ctl-danger { background: var(--danger); border-color: var(--danger); color: var(--danger-fg); }
@@ -176,13 +176,13 @@ details[open] > summary > .fold { transform: rotate(180deg); }
 /* the table (components/DataTable.vue) */
 .dt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .dt thead th { position: sticky; top: 0; z-index: 1; height: 28px; padding: 0; border-bottom: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted); font-weight: 600; text-align: start; white-space: nowrap; }
-.dt tbody td { height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.dt tbody :is(td, th) { height: 40px; padding: 0 8px; border-bottom: 1px solid var(--border); font-weight: 400; text-align: start; white-space: nowrap; }
 .dt tbody tr { cursor: pointer; }
-.dt tbody tr:hover > td { background: var(--surface-2); }
-.dt tbody tr[aria-selected=true] > td { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
-.dt tbody tr[aria-current=true] > td { background: var(--surface-3); }
-.dt tbody tr[aria-current=true] > td:first-child { box-shadow: inset 3px 0 0 var(--accent-text); }
-[dir=rtl] .dt tbody tr[aria-current=true] > td:first-child { box-shadow: inset -3px 0 0 var(--accent-text); }
+.dt tbody tr:hover > * { background: var(--surface-2); }
+.dt tbody tr[aria-selected=true] > * { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.dt tbody tr[aria-current=true] > * { background: var(--surface-3); }
+.dt tbody tr[aria-current=true] > :first-child { box-shadow: inset 3px 0 0 var(--accent-text); }
+[dir=rtl] .dt tbody tr[aria-current=true] > :first-child { box-shadow: inset -3px 0 0 var(--accent-text); }
 .dt tbody tr:focus-visible { outline-offset: -3px; }
 .dt input[type=checkbox] { display: block; width: 18px; height: 18px; margin: 0 auto; accent-color: var(--accent); cursor: pointer; }
 }

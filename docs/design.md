@@ -260,6 +260,8 @@ serve both; `useWide()` picks the branch where the structure differs.
   zooms into anything smaller.
 - **Back:** with a sheet or dialog open, a step back closes it and stays on the
   page (`web/src/lib/openDialogs.ts`; every `Dialog.vue` takes part).
+- **Closing a dialog** is a request: Escape, the backdrop, "back" and the button
+  only emit `update:modelValue`, and the page decides (`Dialog.vue`).
 - **Actions in a sheet:** what cannot be undone (ban, kill) stands apart at the
   end and asks first; a tap next to mute must never be one of them.
 - **Theme:** follows the system until the user picks light or dark under
@@ -291,7 +293,7 @@ the older layout inside the new shell; they get the same table next.
   opens a row; checkbox, Space or Ctrl+click select it, Shift+click and
   Shift+arrow a range, Ctrl+A the page. All rows are one tab stop. At most one
   visible action per row (slot `action`); all of them are in the row's menu,
-  which is the context menu too (Shift+F10). A column with `from` shows only
+  which is the context menu too (Shift+F10) and starts with the name of the row. A column with `from` shows only
   from that table width on. Cells do not wrap, so an IP never breaks;
   in the narrow pane a long IPv6 scrolls in its own line.
 - **Details** (`DetailPane.vue`): beside the table, not modal, 360 to 480 px.
@@ -300,22 +302,33 @@ the older layout inside the new shell; they get the same table next.
 - **Address** (`lib/urlState.ts`): search, filter, sort, page, selection and
   open row are in the query (`useQueryWriter`). Opening, filtering, sorting and
   paging are steps for the back button; typing and selecting are not. Rows are
-  named only by the short number the API gives them. A search text that looks
-  like an IP, HWID, UUID or SteamID, even in part, stays out (`shareable`).
-  Below 1024 px none of this is written.
+  named only by the short number the API gives them. A search text stays out
+  unless it clearly is no part of an identifier (`shareable`: no digit, dot or
+  colon, and a letter no hex number has in every word). Below 1024 px none of
+  this is written.
+- **Who it is** (`lib/pickedPlayers.ts`): the game gives the number of a player
+  who left to the next one, so a number alone selects nobody. Who was picked is
+  taken from the list shown at that moment (name, and time of joining to one
+  second, as `CheckPlayer` in the API). The address is read only when the page
+  opens or the server changes; "back" never brings an old selection back. For a
+  reload the tab keeps number and time of joining in `sessionStorage`, no name
+  and no identifier; a link from elsewhere selects nobody. The open details
+  follow the same rule, except that a link to a number the tab does not know
+  opens whoever has it.
 - **Several at once** (`BulkPlayers.vue`, `lib/bulk.ts`): the bar takes the
   place of the filters. Only what the user may do on this server is offered,
   each player is one normal API call, one after the other, so permission,
   limits and audit apply to each. The question names the number of players; the
   result names those that failed and why. Only selected rows that are visible
-  under the filter count. A player who left, or whose number now belongs to
-  someone else, drops out of the selection. Making admins is never offered
-  for several.
+  under the filter count. Closing the dialog while it runs stops the run and shows
+  how far it came; when the page goes, a message says it. A held Enter or a
+  double click never confirms or stops one. Making admins is never offered for
+  several.
 - **Keys** (`lib/shortcuts.ts`): Ctrl/Cmd+K opens the palette
   (`CommandPalette.vue`), `?` the list of all keys. A page adds its commands
   with `useCommands`, and the palette lists them by itself. Keys do nothing
-  while a field has the focus or a dialog is open, except combinations that
-  type nothing (`always`). Single-key shortcuts can be switched off.
+  while a field has the focus or a dialog is open. Two exceptions: Alt+P works
+  everywhere (`always`), Ctrl/Cmd+K in a search field too (`inSearch`). Single-key shortcuts can be switched off.
 - **Menus, popovers, tooltips** are in the top layer and placed by
   `lib/place.ts`, so a scrolling box never cuts them off.
 - **Direction:** logical classes only (`ms-`, `pe-`, `start-`, `text-start`),

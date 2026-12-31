@@ -2,7 +2,7 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { runBulk } from './bulk'
+import { bulkEnd, heldEnter, runBulk } from './bulk'
 import { refusal, Refused, sendAction, sendBan } from './playerActions'
 
 const { action, banPlayer } = vi.hoisted(() => ({ action: vi.fn(), banPlayer: vi.fn() }))
@@ -34,6 +34,7 @@ describe('bulk action', () => {
     let n = 0
     const r = await runBulk(players, (p) => sendAction('srv', 'kick', p), () => { n++ }, () => n >= 1)
     expect(r.ok).toHaveLength(1)
+    expect(r.unsent.map((p) => p.name)).toEqual(['Bob', 'Cid'])
     expect(action).toHaveBeenCalledTimes(1)
   })
   it('bans through the call for one player, with name and time of joining', async () => {
@@ -46,4 +47,19 @@ describe('bulk action', () => {
 it('reads a refusal of the game', () => {
   expect(refusal('Error: Player is not human')).toBe('Player is not human')
   expect(refusal('Kicked Error: x')).toBeNull()
+})
+
+it('tells the end: quietly, by name, or in a message when the dialog is gone', () => {
+  const r = { ok: [1], failed: [], unsent: [] }
+  expect(bulkEnd(r, false)).toBe('ok')
+  expect(bulkEnd({ ...r, unsent: [2] }, false)).toBe('show')
+  expect(bulkEnd({ ...r, failed: [{ target: 2, error: 'x' }] }, false)).toBe('show')
+  expect(bulkEnd({ ...r, unsent: [2] }, true)).toBe('gone')
+})
+
+it('a held Enter answers no question', () => {
+  expect(heldEnter({ key: 'Enter', repeat: true, target: { tagName: 'INPUT' } })).toBe(true)
+  expect(heldEnter({ key: 'Enter', repeat: false, target: { tagName: 'INPUT' } })).toBe(false)
+  expect(heldEnter({ key: 'Enter', repeat: true, target: { tagName: 'TEXTAREA' } })).toBe(false)
+  expect(heldEnter({ key: 'a', repeat: true })).toBe(false)
 })

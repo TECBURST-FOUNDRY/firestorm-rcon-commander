@@ -2,7 +2,7 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 import { describe, expect, it } from 'vitest'
-import { allState, ariaSort, keepSelection, menuKey, NOTHING, rangeTo, rowAfterChange, selectionOf, sortAfterClick, tableKey, toggleAll, toggleRow, visibleColumns, type Selection } from './dataTable'
+import { allState, ariaSort, menuKey, menuTakes, NOTHING, rangeTo, rowAfterChange, selectionOf, sortAfterClick, tableKey, toggleAll, toggleRow, visibleColumns, type Selection } from './dataTable'
 
 const order = ['a', 'b', 'c', 'd', 'e']
 const ids = (s: Selection) => [...s.ids].sort().join('')
@@ -60,13 +60,6 @@ describe('selection', () => {
     expect(allState(toggleRow(NOTHING, 'a'), order)).toBe('some')
     expect(allState(NOTHING, order)).toBe('none')
   })
-  it('drops a row that left and a key that is somebody else now', () => {
-    const live = new Map([['1', 'Ann'], ['2', 'Carl'], ['3', 'Dora']])
-    const kept = keepSelection(['1', '2', '3', '4'], new Map([['1', 'Ann'], ['2', 'Bob'], ['4', 'Eve']]), live)
-    expect([...kept.ids]).toEqual(['1', '3'])
-    // the one that came from a link is remembered from now on
-    expect([...keepSelection(kept.ids, kept.known, new Map([['1', 'Ann'], ['3', 'Fred']])).ids]).toEqual(['1'])
-  })
 })
 
 describe('keyboard', () => {
@@ -115,4 +108,11 @@ it('hides the less important columns when the table gets narrow', () => {
   const cols = [{ key: 'name', label: '' }, { key: 'ip', label: '', from: 800 }]
   expect(visibleColumns(cols, 799).map((c) => c.key)).toEqual(['name'])
   expect(visibleColumns(cols, 800)).toHaveLength(2)
+})
+
+it('a menu keeps only the keys it uses', () => {
+  for (const k of ['ArrowDown', 'Home', 'Enter', ' ', 'Escape', 'Tab']) expect(menuTakes({ key: k }), k).toBe(true)
+  expect(menuTakes({ key: 'p', altKey: true })).toBe(false)
+  expect(menuTakes({ key: 'k', ctrlKey: true })).toBe(false)
+  expect(menuTakes({ key: '?' })).toBe(false)
 })

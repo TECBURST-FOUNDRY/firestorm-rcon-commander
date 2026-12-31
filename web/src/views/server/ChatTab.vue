@@ -21,6 +21,7 @@ import MaskedText from '../../components/MaskedText.vue'
 import HelpTip from '../../components/HelpTip.vue'
 import OfflinePlayerSheet from '../../components/OfflinePlayerSheet.vue'
 import { playerLink, resolveChatPlayer } from '../../lib/chatPlayers'
+import { rememberOpened } from '../../lib/pickedPlayers'
 
 const { t } = useI18n()
 const fill = usePageFill()
@@ -45,7 +46,7 @@ const online = computed(() => ctx.detail.value?.playerList ?? [])
 /** Online: the Players tab with that player highlighted (a link, also for phones). Gone: a small sheet. */
 function open(playerId: string, name: string) {
   const p = resolveChatPlayer(online.value, { playerId, name })
-  if (p) void router.push(playerLink(ctx.id.value, p.id))
+  if (p) { rememberOpened(ctx.id.value, p); void router.push(playerLink(ctx.id.value, p.id)) }
   else void sheet.value?.show(name, playerId)
 }
 const teamCls = (team: string) => (team === 'GDI' ? 'text-gdi' : team === 'Nod' ? 'text-nod' : 'text-muted')

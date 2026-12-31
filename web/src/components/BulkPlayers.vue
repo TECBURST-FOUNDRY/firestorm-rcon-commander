@@ -5,15 +5,16 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 // One action for several players: asks once with their number and names, sends one request per player through the same
 // calls as the single action (lib/playerActions.ts), and names the ones it failed for.
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TriangleAlert } from 'lucide-vue-next'
 import Dialog from './Dialog.vue'
+import MaskedText from './MaskedText.vue'
 import BanFields, { BAN_REASONS } from './BanFields.vue'
 import type { TargetPlayer } from './PlayerDialogs.vue'
 import type { BanReach, PlayerAction } from '../api'
 import { errorMessage } from '../i18n'
-import { runBulk, type BulkResult } from '../lib/bulk'
+import { bulkEnd, heldEnter, runBulk, type BulkResult } from '../lib/bulk'
 import { gameReason } from '../lib/announce'
 import { chosenList, defaultChosen, type KnownIds } from '../lib/banIds'
 import { useBanReach } from '../lib/banReach'
@@ -44,7 +45,7 @@ const force = ref(false)
 const announce = ref(true)
 const done = ref(0)
 const stopped = ref(false)
-const result = ref<BulkResult<TargetPlayer>>({ ok: [], failed: [] })
+const result = ref<BulkResult<TargetPlayer>>({ ok: [], failed: [], unsent: [] })
 const ban = reactive({ duration: 10080, reach: 'all' as BanReach, tags: [] as string[], ids: { hwid: true, steamId: true, uuid: true, ip: false } })
 const NO_IDS: KnownIds = { hwid: '', steamId: '', uuid: '', ip: '' }
 
@@ -57,9 +58,13 @@ const title = computed(() => t('bulk.title', { action: label.value, n: targets.v
 const scopeCount = computed(() => br.count(ban))
 const danger = computed(() => ['kick', 'ban', 'kill'].includes(kind.value))
 const ready = computed(() => targets.value.length > 0 && (kind.value === 'ban' ? !!reason.value.trim() && br.valid(ban) : !isText.value || !!text.value.trim()))
-const unsent = computed(() => targets.value.length - result.value.ok.length - result.value.failed.length)
+const unsent = computed(() => result.value.unsent.length)
+// the page is left or the window became narrow: nothing goes on unseen, and how far it came is told
+let gone = false
+onBeforeUnmount(() => { gone = true; stopped.value = true })
 
 function show(k: BulkKind, name: string, players: TargetPlayer[]) {
+  if (phase.value === 'run') return
   // the game's bots come back by themselves and have nothing to ban or to read
   const out = ['ban', 'warn', 'message'].includes(k) ? players.filter((p) => p.bot) : []
   kind.value = k; label.value = name; bots.value = out.length
@@ -67,7 +72,7 @@ function show(k: BulkKind, name: string, players: TargetPlayer[]) {
   reason.value = ''; text.value = ''; announce.value = true; stopped.value = false; done.value = 0
   force.value = targets.value.some((p) => p.admin) // as for one player: a plain kick does nothing to an admin of the game
   ban.duration = 10080; ban.reach = br.defaultChoice().reach; ban.tags = br.defaultChoice().tags
-  result.value = { ok: [], failed: [] }
+  result.value = { ok: [], failed: [], unsent: [] }
   phase.value = 'ask'
 }
 
@@ -95,17 +100,23 @@ async function go() {
   result.value = await runBulk(targets.value, send, (n) => { done.value = n }, () => stopped.value)
   emit('settled', result.value.ok.map((p) => p.id))
   void ctx.reload()
-  if (!result.value.failed.length && !unsent.value) { toasts.ok(`${title.value}. ${t('bulk.done', { n: result.value.ok.length, total: targets.value.length })}`); phase.value = null } else phase.value = 'end'
+  const sum = `${title.value}. ${t('bulk.done', { n: result.value.ok.length, total: targets.value.length })}`
+  const end = bulkEnd(result.value, gone)
+  if (end === 'show') { phase.value = 'end'; return }
+  if (end === 'ok') toasts.ok(sum); else toasts.info(unsent.value ? `${sum} ${t('bulk.notSent', { n: unsent.value }, unsent.value)}` : sum)
+  phase.value = null
 }
 const why = (e: unknown) => (e instanceof Refused ? e.message : errorMessage(e))
 /** Closing while it runs stops it: nothing goes on unseen. */
 const open = computed({ get: () => phase.value !== null, set: (v) => { if (v) return; if (phase.value === 'run') stopped.value = true; else phase.value = null } })
+/** A double click on the button that starts it: the dialog is smaller by then, and the second click would hit Stop or the backdrop. */
+const onSecondClick = (e: MouseEvent) => { if (phase.value === 'run' && e.detail > 1) { e.preventDefault(); e.stopImmediatePropagation() } }
 watch(phase, (v) => { if (v === null) emit('closed') })
 defineExpose({ show })
 </script>
 
 <template>
-  <Dialog v-model="open" :title="title" :ban="kind === 'ban'">
+  <Dialog v-model="open" :title="title" :ban="kind === 'ban'" @keydown.capture="heldEnter($event) && $event.preventDefault()" @click.capture="onSecondClick">
     <div class="flex flex-col gap-4" data-testid="bulk-dialog">
       <template v-if="phase === 'ask'">
         <p class="m-0 max-h-[7.5em] overflow-y-auto font-semibold [overflow-wrap:anywhere]" data-testid="bulk-names">{{ targets.map((p) => p.name).join(', ') }}</p>
@@ -133,7 +144,7 @@ defineExpose({ show })
         <p v-if="unsent" class="m-0">{{ t('bulk.notSent', { n: unsent }, unsent) }}</p>
         <div v-if="result.failed.length" role="alert">
           <p class="m-0 font-semibold text-danger-text">{{ t('bulk.failed', { n: result.failed.length }, result.failed.length) }}</p>
-          <ul class="m-0 mt-1 list-none p-0"><li v-for="f in result.failed" :key="f.target.id" class="border-t border-border py-1.5 [overflow-wrap:anywhere]"><strong>{{ f.target.name }}</strong><span class="block text-muted">{{ why(f.error) }}</span></li></ul>
+          <ul class="m-0 mt-1 list-none p-0"><li v-for="f in result.failed" :key="f.target.id" class="border-t border-border py-1.5 [overflow-wrap:anywhere]"><strong>{{ f.target.name }}</strong><span class="block text-muted"><MaskedText :text="why(f.error)" /></span></li></ul>
         </div>
       </div>
     </div>
@@ -142,7 +153,8 @@ defineExpose({ show })
         <button type="button" class="btn" @click="open = false">{{ t('common.cancel') }}</button>
         <button type="submit" form="bulk-form" class="btn" :class="danger ? 'btn-danger' : 'btn-primary'" :disabled="!ready" data-testid="bulk-go">{{ title }}</button>
       </template>
-      <button v-else-if="phase === 'run'" type="button" class="btn" :disabled="stopped" @click="stopped = true">{{ t('bulk.stop') }}</button>
+      <!-- at the other end than the button that started it -->
+      <button v-else-if="phase === 'run'" type="button" class="btn me-auto" :disabled="stopped" data-testid="bulk-stop" @click="stopped = true">{{ t('bulk.stop') }}</button>
       <button v-else type="button" class="btn" @click="open = false">{{ t('common.close') }}</button>
     </template>
   </Dialog>

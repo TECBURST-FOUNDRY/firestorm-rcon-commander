@@ -19,17 +19,19 @@ import PlayerDialogs from './PlayerDialogs.vue'
 import RowMenu from './RowMenu.vue'
 import Sensitive from './Sensitive.vue'
 import TeamBadge from './TeamBadge.vue'
-import { keepSelection, NOTHING, selectionOf, type Column, type MenuItem, type Selection } from '../lib/dataTable'
+import { NOTHING, selectionOf, type Column, type MenuItem } from '../lib/dataTable'
 import { fmtNumber, fmtRelative } from '../lib/format'
 import { keyed } from '../lib/keys'
 import { useTableFill } from '../lib/page'
 import { clampPage, DEFAULT_PAGE_SIZE, offsetOf, parsePage, parsePageSize } from '../lib/paging'
+import { topDialog } from '../lib/openDialogs'
 import { useServerPerms } from '../lib/perms'
+import { useOpenPlayer, usePickedPlayers } from '../lib/pickedPlayers'
 import { filterPlayers, type PlayerList, type TeamFilter } from '../lib/playerList'
 import { SORT_KEYS, fmtKd, loadSort, nextSort, saveSort, sortPlayers, type SortKey } from '../lib/playerSort'
 import { useServer } from '../lib/serverContext'
 import { useCommands } from '../lib/shortcuts'
-import { fmtKeys, fmtSort, one, parseKey, parseKeys, parseSort, patched, shareable, useQueryWriter } from '../lib/urlState'
+import { fmtSort, one, parseKey, parseSort, patched, shareable, useQueryWriter } from '../lib/urlState'
 import { useFleet } from '../stores/fleet'
 
 const props = defineProps<{ live: PlayerList }>()
@@ -75,55 +77,37 @@ const setPage = (n: number) => write({ page: n > 1 ? String(n) : undefined }, { 
 const online = computed(() => ctx.summary.value?.state === 'online')
 
 const columns = computed<Column<SortKey | 'ip' | 'joined'>[]>(() => [
-  { key: 'name', label: t('players.name'), sortable: true }, { key: 'team', label: t('players.teamCol'), sortable: true },
+  { key: 'name', label: t('players.name'), sortable: true, head: true }, { key: 'team', label: t('players.teamCol'), sortable: true },
   { key: 'score', label: t('players.score'), sortable: true, end: true }, { key: 'kd', label: 'K/D', sortable: true, end: true },
   { key: 'kills', label: t('players.kills'), sortable: true, end: true, from: 1000 }, { key: 'deaths', label: t('players.deaths'), sortable: true, end: true, from: 1000 },
   { key: 'ping', label: t('players.ping'), sortable: true, end: true }, { key: 'ip', label: 'IP', from: all.value.some((p) => p.ip?.includes(':')) ? 860 : 720 /* an IPv6 is 130 px wider */ }, { key: 'joined', label: t('players.joined'), from: 1200 },
 ])
 const onSort = (k: SortKey | 'ip' | 'joined') => { if (k !== 'ip' && k !== 'joined') sortBy(k) }
 
-/* ---- Selection: by the player's number, dropped when that number is somebody else's or nobody's ---- */
-const who = (p: Player) => `${p.name}\n${p.joinedAt ?? ''}`
-const selection = ref<Selection>(NOTHING)
-let known = new Map<string, string>()
-const liveKeys = () => new Map(all.value.map((p) => [p.id, who(p)]))
-const settled = computed(() => online.value && fleet.status === 'open' && all.value.length > 0)
-function setSelection(s: Selection) {
-  selection.value = s
-  if (settled.value) known = keepSelection(s.ids, known, liveKeys()).known
-  write({ sel: fmtKeys(s.ids) || undefined })
-}
-watch(() => fmtKeys(parseKeys(route.query.sel)), (v) => { if (v !== fmtKeys(selection.value.ids)) { known = new Map(); selection.value = selectionOf(parseKeys(v)) } }, { immediate: true })
-watch([all, settled], () => {
-  if (!settled.value || !selection.value.ids.size) return
-  const kept = keepSelection(selection.value.ids, known, liveKeys())
-  known = kept.known
-  if (kept.ids.size === selection.value.ids.size) return
-  const s = selection.value
-  setSelection({ ids: kept.ids, anchor: s.anchor && kept.ids.has(s.anchor) ? s.anchor : null, base: new Set([...s.base].filter((id) => kept.ids.has(id))) })
-}, { immediate: true })
+/* ---- Selection: by the player's number and who she is (lib/pickedPlayers.ts) ---- */
+const complete = computed(() => online.value && fleet.status === 'open')
+const { selection, set: setSelection, isPicked } = usePickedPlayers({ server: ctx.id, players: all, complete, address: () => one(route.query.sel), write: (sel) => write({ sel }) })
 /** Only who is in sight under the filter: nobody is kicked whom the list does not show. */
-const chosen = computed(() => list.value.filter((p) => selection.value.ids.has(p.id)))
+const chosen = computed(() => list.value.filter(isPicked))
 const clear = () => setSelection(NOTHING)
 
 /* ---- The open player ---- */
 const openId = computed(() => parseKey(route.query.player))
-const seen = ref<{ id: string; name: string; who: string } | null>(null)
-const opened = computed(() => { const p = openId.value ? byId(openId.value) : undefined; return p && (seen.value?.id !== p.id || seen.value.who === who(p)) ? p : undefined })
+const { player: opened, name: openName, choose } = useOpenPlayer({ server: ctx.id, players: all, id: openId })
 let mine = ''
 function open(id: string, focus: boolean) {
   mine = id
+  const p = byId(id)
+  if (p) choose(p)
   // the first one is a step ("back" closes it), going on to the next one is not
   write({ player: id }, { push: !openId.value })
   if (focus) void waitFor(() => !!pane.value && openId.value === id).then(() => pane.value?.focus())
 }
 async function waitFor(ok: () => boolean) { for (let i = 0; i < 20 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); await nextTick() }
 function close() { const id = openId.value; write({ player: undefined }); table.value?.focusRow(id && rows.value.some((p) => p.id === id) ? id : undefined) }
-watch([openId, () => (openId.value ? byId(openId.value) : undefined)], ([id, p]) => {
-  if (!id) { seen.value = null; mine = ''; return }
-  if (!p || seen.value?.id === id) return
-  seen.value = { id, name: p.name, who: who(p) }
-  if (mine === id) return
+watch([openId, opened], ([id, p]) => {
+  if (!id) { mine = ''; return }
+  if (!p || mine === id) return
   // from a link or the chat: go to the page the player is on
   mine = id
   const at = list.value.findIndex((x) => x.id === id)
@@ -135,7 +119,7 @@ watch([openId, () => (openId.value ? byId(openId.value) : undefined)], ([id, p])
 const href = (p: Player) => router.resolve({ path: route.path, query: patched(route.query, { player: p.id, sel: undefined, page: undefined }) }).href
 
 // another server: numbers there belong to other players
-watch(ctx.id, () => { clearTimeout(typing); typing = undefined; known = new Map(); seen.value = null; mine = ''; selection.value = selectionOf(parseKeys(route.query.sel)); q.value = shareable(one(route.query.q)) }, { flush: 'sync' })
+watch(ctx.id, () => { clearTimeout(typing); typing = undefined; mine = ''; q.value = shareable(one(route.query.q)) }, { flush: 'sync' })
 
 /** Escape: the details first, then the selection. */
 function onEsc(e: KeyboardEvent) {
@@ -164,6 +148,8 @@ function actions(p: Player): MenuItem[] {
     ...(perms.can('players.manage') ? [{ key: 'kill', label: t('players.kill'), icon: Skull, danger: true, apart: !perms.can('players.ban'), run: () => void d?.act('kill', go) }] : []),
   ]
 }
+/** Not twice: a double click on "change team" would change nothing. While one is on its way the buttons wait, but keep the focus. */
+const paneRun = (e: MouseEvent, m: MenuItem) => { if (e.detail < 2 && !dlg.value?.busy) m.run() }
 const menu = (p: Player): MenuItem[] => [{ key: 'details', label: t('players.details'), icon: PanelRight, run: () => open(p.id, true) }, ...actions(p).map((m, i) => (i ? m : { ...m, apart: true }))]
 
 const canBulk = computed(() => ['players.kick', 'players.mute', 'players.ban', 'players.message', 'players.manage'].some(perms.can))
@@ -183,9 +169,14 @@ const bulkMenu = computed<MenuItem[]>(() => [
   ] : []),
 ])
 function onSettled(ids: string[]) { const ok = new Set(ids); setSelection(selectionOf([...selection.value.ids].filter((id) => !ok.has(id)))) }
-/** The buttons that opened the dialog are gone with the selection: the keyboard goes on in the table. */
-const refocus = () => setTimeout(() => { if (document.activeElement === document.body) table.value?.focusRow() }, 50)
-function openMore(e: MouseEvent) { const b = e.currentTarget as HTMLElement; void more.value?.show(bulkMenu.value, t('common.more'), b.getBoundingClientRect(), b) }
+/** The button that opened the dialog is gone (with the selection, or with the player): the keyboard goes on in the details or the table. */
+const refocus = () => setTimeout(() => {
+  if (document.activeElement !== document.body || topDialog()) return
+  if (pane.value) pane.value.focus(); else table.value?.focusRow()
+}, 50)
+// the open player left: her buttons go, and the focus with them
+watch(opened, (p, was) => { if (was && !p && openId.value) refocus() })
+function openMore(e: MouseEvent) { const b = e.currentTarget as HTMLElement; void more.value?.show(bulkMenu.value, t('common.more'), t('bulk.selected', { n: chosen.value.length }), b.getBoundingClientRect(), b) }
 
 useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'), icon: Search, keys: '/', run: () => search.value?.focus() }])
 </script>
@@ -239,7 +230,7 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
           </template>
         </DataTable>
 
-        <DetailPane v-if="openId && ctx.detail.value" ref="pane" :title="opened?.name ?? seen?.name ?? t('players.details')" @close="close">
+        <DetailPane v-if="openId && ctx.detail.value" ref="pane" :title="openName ?? t('players.details')" @close="close">
           <template v-if="opened">
             <p class="m-0 flex flex-wrap items-center gap-[6px]"><TeamBadge :team="opened.team" /><span v-if="opened.admin" class="badge badge-accent"><ShieldCheck :size="14" aria-hidden="true" />{{ t('players.admin') }}</span><span v-if="opened.bot" class="badge"><Bot :size="14" aria-hidden="true" />{{ t('players.bot') }}</span><span v-if="opened.muted" class="badge badge-warn"><VolumeX :size="14" aria-hidden="true" />{{ t('players.muted') }}</span></p>
             <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[4px]">
@@ -254,7 +245,7 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
               <IdList :o="opened" class="[&>dd:first-of-type]:overflow-x-auto [&>dd:first-of-type_.mono]:!break-normal [&>dd:first-of-type_.mono]:whitespace-nowrap [&>dd:first-of-type_button]:!-outline-offset-2" />
             </section>
             <section v-if="actions(opened).length"><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.actions') }}</h3>
-              <div class="flex flex-wrap gap-[8px]"><button v-for="m in actions(opened)" :key="m.key" type="button" class="ctl" :class="m.danger ? 'ctl-risk' : ''" :disabled="m.disabled" :data-testid="`pane-${m.key}`" @click="m.run()"><component :is="m.icon" :size="16" aria-hidden="true" />{{ m.label }}</button></div>
+              <div class="flex flex-wrap gap-[8px]"><button v-for="m in actions(opened)" :key="m.key" type="button" class="ctl" :class="m.danger ? 'ctl-risk' : ''" :disabled="m.disabled" :aria-disabled="dlg?.busy || undefined" :data-testid="`pane-${m.key}`" @click="paneRun($event, m)"><component :is="m.icon" :size="16" aria-hidden="true" />{{ m.label }}</button></div>
             </section>
           </template>
           <p v-else class="m-0 text-muted" role="status" data-testid="player-gone">{{ t('players.highlightGone') }}</p>
@@ -267,7 +258,7 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
       </div>
     </section>
     <RowMenu ref="more" />
-    <PlayerDialogs ref="dlg" />
+    <PlayerDialogs ref="dlg" @closed="refocus" />
     <BulkPlayers ref="bulk" @settled="onSettled" @closed="refocus" />
   </div>
 </template>

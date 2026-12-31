@@ -6,7 +6,7 @@ import { caps, findCommands, isLetter, matches, pick, takesText, type Where } fr
 
 const run = vi.fn()
 const list = [
-  { id: 'palette', keys: 'mod+k', run }, { id: 'privacy', keys: 'alt+p', run, always: true },
+  { id: 'palette', keys: 'mod+k', run, inSearch: true }, { id: 'privacy', keys: 'alt+p', run, always: true },
   { id: 'search', keys: '/', run }, { id: 'help', keys: '?', run }, { id: 'row', keys: 'ArrowDown' },
 ]
 const at = (w: Partial<Where> = {}): Where => ({ typing: false, dialog: false, letters: true, mac: false, ...w })
@@ -26,6 +26,11 @@ describe('shortcuts', () => {
     expect(hit({ key: '/' }, { typing: true })).toBeUndefined()
     expect(hit({ key: '?' }, { typing: true })).toBeUndefined()
     expect(hit({ key: 'k', ctrlKey: true }, { typing: true })).toBeUndefined()
+  })
+  it('opens the palette from a search field, but nothing else', () => {
+    expect(hit({ key: 'k', ctrlKey: true }, { typing: true, search: true })).toBe('palette')
+    expect(hit({ key: '/' }, { typing: true, search: true })).toBeUndefined()
+    expect(hit({ key: 'k', ctrlKey: true }, { typing: true, search: true, dialog: true })).toBeUndefined()
   })
   it('does not fire behind an open dialog, during text input with an IME or for a held key', () => {
     expect(hit({ key: '/' }, { dialog: true })).toBeUndefined()

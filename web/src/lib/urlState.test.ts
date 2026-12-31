@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { createSSRApp, defineComponent, h } from 'vue'
-import { fmtKeys, fmtSort, looksPrivate, parseKey, parseKeys, parseSort, patched, samePage, shareable, useQueryWriter } from './urlState'
+import { fmtKeys, fmtSort, parseKey, parseKeys, parseSort, patched, samePage, shareable, useQueryWriter } from './urlState'
 
 describe('values', () => {
   it('reads a sort and refuses what it does not know', () => {
@@ -27,10 +27,10 @@ describe('no identifier in the address', () => {
     for (const x of ids) { expect(shareable(x), x).toBe(''); expect(parseKey(x), x).toBe(''); expect(fmtKeys([x]), x).toBe('') }
   })
   it('keeps a part of one out', () => {
-    for (const x of ['192.168.', '192.168', '10.0', '2001:db8:', 'mEFD823', 'EFD82363', 'a076c415', 'c4156-3071', '0x0110', '765611', 'ip 192.168.1']) expect(looksPrivate(x), x).toBe(true)
+    for (const x of ['192', '192.168.', '10.0', '2001:db8', '2001:db8:', 'fe80', '::', 'mEFD8', 'EFAB', 'm', 'a076c', 'c4156-3071', '0x01', '76561', '7', 'ip 192.168.1', 'Dave EFD', '١٩٢']) expect(shareable(x), x).toBe('')
   })
-  it('keeps names in', () => {
-    for (const x of ['Dave', 'facade', 'Player 12', 'xX_Tank_Xx', 'Mr. X', 'decade', 'GDI-Nod']) expect(shareable(x), x).toBe(x)
+  it('keeps names in that cannot be one', () => {
+    for (const x of ['Dave', 'xX_Tank_Xx', 'GDI-Nod', '[TB] Kane', 'Łukasz', '田中']) expect(shareable(x), x).toBe(x)
   })
 })
 

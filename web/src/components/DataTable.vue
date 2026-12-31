@@ -65,7 +65,7 @@ const select = (s: Selection) => emit('update:selection', s)
 function openMenu(row: T, at: Box) {
   const key = props.rowKey(row)
   active.value = key
-  menuEl.value?.show(props.menu?.(row) ?? [], t('table.menu', { name: props.rowName(row) }), at, rowEl(key) ?? null)
+  menuEl.value?.show(props.menu?.(row) ?? [], t('table.menu', { name: props.rowName(row) }), props.rowName(row), at, rowEl(key) ?? null)
 }
 function onContext(e: MouseEvent, row: T) {
   if (!props.menu) return
@@ -86,6 +86,9 @@ function onClick(e: MouseEvent, key: string) {
 function onCheck(e: MouseEvent, key: string) {
   active.value = key
   select(e.shiftKey ? rangeTo(props.selection!, order.value, key) : toggleRow(props.selection!, key))
+  // the browser flips the box by itself; a range can leave the row as it was, and then nothing is drawn anew
+  const input = e.currentTarget as HTMLInputElement
+  void nextTick(() => { input.checked = !!props.selection?.ids.has(key) })
 }
 function onKey(e: KeyboardEvent) {
   const tr = e.target as HTMLElement
@@ -144,7 +147,7 @@ useCommands(() => [
         <tr v-for="r in rows" :key="rowKey(r)" :data-key="rowKey(r)" :tabindex="rowKey(r) === active ? 0 : -1" :aria-selected="selection ? selection.ids.has(rowKey(r)) : undefined" :aria-current="rowKey(r) === openKey ? 'true' : undefined" :class="rowClass?.(r)" data-testid="data-row"
           @focus="active = rowKey(r)" @mousedown="$event.shiftKey && $event.preventDefault()" @click="onClick($event, rowKey(r))" @contextmenu="onContext($event, r)">
           <td v-if="selection" class="!p-0" @click.stop><label class="flex h-[39px] w-[36px] cursor-pointer items-center justify-center"><input type="checkbox" tabindex="-1" :checked="selection.ids.has(rowKey(r))" :aria-label="t('table.select', { name: rowName(r) })" @click="onCheck($event, rowKey(r))" /></label></td>
-          <td v-for="c in cols" :key="c.key" :class="[c.cls, c.end ? 'num text-end' : '']"><slot name="cell" :row="r" :col="c.key" /></td>
+          <component :is="c.head ? 'th' : 'td'" v-for="c in cols" :key="c.key" :scope="c.head ? 'row' : undefined" :class="[c.cls, c.end ? 'num text-end' : '']"><slot name="cell" :row="r" :col="c.key" /></component>
           <td v-if="menu || $slots.action" class="!pe-[4px]" @click.stop><div class="flex items-center justify-end gap-[4px]">
             <slot name="action" :row="r" :width="width" />
             <button v-if="menu" type="button" tabindex="-1" class="ctl ctl-icon ctl-ghost" aria-haspopup="menu" :aria-label="t('table.menu', { name: rowName(r) })" data-testid="row-more" @click="openMenu(r, ($event.currentTarget as HTMLElement).getBoundingClientRect())"><MoreHorizontal :size="18" aria-hidden="true" /></button>

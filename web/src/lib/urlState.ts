@@ -3,10 +3,9 @@
 
 // The state of a list in the address (?team=GDI&sort=score.desc&sel=101,104), so that back, reload and links work.
 // An address ends up in the browser's history, in logs and in chats: no IP, HWID, UUID or SteamID may get into it. Rows are
-// named by the key the API gives them, and a search text that looks like an identifier stays out (`shareable`).
+// named by the key the API gives them, and a search text that could be a part of an identifier stays out (`shareable`).
 import { onScopeDispose } from 'vue'
 import { useRoute, useRouter, type LocationQuery, type LocationQueryRaw } from 'vue-router'
-import { containsSensitive } from './masker'
 import type { Sort } from './dataTable'
 
 export type Patch = Record<string, string | undefined>
@@ -36,18 +35,15 @@ export const parseKeys = (v: unknown): string[] => [...new Set(one(v).split(',')
 export const fmtKeys = (ids: Iterable<string>) => [...ids].filter((x) => KEY.test(x)).slice(0, MAX_KEYS).join(',')
 export const parseKey = (v: unknown) => (KEY.test(one(v)) ? one(v) : '')
 
-// The beginning of an identifier, while it is typed or pasted in part. Rather one search too many that a reload forgets
-// than an address with a piece of somebody's IP in it.
-const PART = [
-  /\d{1,3}\.\d{0,3}/, // 192.168
-  /[0-9a-f]*:[0-9a-f]*:/i, // 2001:db8:
-  /[0-9a-f]{3,}-[0-9a-f]{3,}/i, // a076c4156-3071
-  /(?=[a-z]*\d)m?[0-9a-f]{6,}/i, // mEFD823, 0x011000
-  /0x[0-9a-f]+/i, /\d{6,}/,
-]
-export const looksPrivate = (text: string) => containsSensitive(text) || PART.some((r) => r.test(text))
-/** The search text as it may stand in the address: '' when it could be an identifier. */
-export const shareable = (text: string) => (looksPrivate(text) ? '' : text.trim().slice(0, 80))
+/**
+ * The search text as it may stand in the address: '' unless it clearly is no identifier, not even the beginning of one
+ * ("192", "mEFD8", "2001:db8"). So no digit, dot or colon, and every word has a letter that no HWID, UUID or IPv6 has. Rather
+ * one search too many that a reload forgets than an address with a piece of somebody's IP in it.
+ */
+export function shareable(text: string): string {
+  const words = text.split(/[^\p{L}]+/u).filter(Boolean)
+  return words.length && !/[\p{N}.:]/u.test(text) && words.every((w) => /[^a-fm]/iu.test(w)) ? text.trim().slice(0, 80) : ''
+}
 
 /**
  * Writes to the address. Changes made in the same moment become one step (two writes in a row would undo each other,
