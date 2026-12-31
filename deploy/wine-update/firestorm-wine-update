@@ -546,7 +546,7 @@ elif ! exists "$own"; then
   [[ $mode != rollback ]] || die 2 "there is no previous version: $own does not exist"
   check_live   # before the first folder is made
   [[ $mode != recover ]] || exit 0
-  mkdir -p -m 700 -- "$own"
+  mkdir -m 700 -- "$own" 2>/dev/null || [[ -d $own ]] || die 2 "cannot make $own"   # there: another run was faster
 fi
 
 if [[ $mode != check ]]; then
