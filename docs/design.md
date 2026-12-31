@@ -56,6 +56,10 @@ updates and service control. It ships as one program.
   one pass at a time. The moderation log is written without IP, HWID, UUID and SteamID.
 - Player list: `ClientVarList ID Name Team Ping Score Kills Deaths KDR Credits IP Admin`
   (first row is the header). Player refs in commands are `pid<ID>`.
+- Bots: `ServerInfo` tells their number. They are not expected in `ClientVarList`: in the public source of Renegade X,
+  whose RCON Firestorm seems to use, it lists people only, bots have a list of their own (`BotVarList`) and a `b` before
+  their number (`GDI,b260,Name`). A row with such a number is skipped, so a server with only bots counts as empty. Not
+  confirmed on a Firestorm server with bots yet.
 - The server has no unban, ban list or mute state over RCON (`Help` lists
   kick, kickban, fkick, mineban, mineunban, textmute, textunmute, ...).
   `KickBan` writes into the game's own config in a format not yet observed.
