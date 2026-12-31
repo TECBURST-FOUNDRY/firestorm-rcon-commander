@@ -1,4 +1,4 @@
-.PHONY: dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners deploy-check stack-test k8s-test ci
+.PHONY: dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners lint-workflows deploy-check stack-test k8s-test ci
 
 # One entrypoint per check: CI calls exactly these targets (.github/workflows/ci.yml).
 
@@ -92,6 +92,16 @@ vuln:
 check-pins:
 	@bad="$$(grep -rnE 'uses: [^./][^@]*@' .github/workflows .github/actions | grep -vE '@[0-9a-f]{40}( |$$)' || true)"; \
 	if [ -n "$$bad" ]; then echo "unpinned actions:"; echo "$$bad"; exit 1; fi
+
+# actionlint reads a copy (in the temp folder of the system) in which our own actions stand as "./...": 1.7.12, the
+# latest, does not know GitHub's "$/..." and would not check their inputs. The second run proves that it does: a wrong
+# input name has to be found. Once actionlint knows "$/", this is `actionlint` alone.
+lint-workflows:
+	@set -e; t="$$(mktemp -d)"; mkdir "$$t/.git"; cp -R .github "$$t/"; \
+	find "$$t/.github" -name '*.yml' -exec sed -i 's#uses: \$$/#uses: ./#' {} +; \
+	cd "$$t"; actionlint; \
+	printf 'on: push\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: ./.github/actions/tool\n        with: {nmae: x}\n' > .github/workflows/planted.yml; \
+	actionlint .github/workflows/planted.yml 2>&1 | grep -q 'input "nmae" is not defined' || { echo "actionlint does not check the inputs of our own actions"; exit 1; }
 
 # Every job runs on our own runners. An exception says why on the same line ("# hosted: ...").
 check-runners:
