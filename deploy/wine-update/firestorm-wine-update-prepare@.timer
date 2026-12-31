@@ -4,7 +4,7 @@
 # Optional: looks for a new version every ten minutes and prepares it (docs/wine-update.md).
 
 [Unit]
-Description=Look for an update of the Firestorm game server
+Description=Look for an update of the Firestorm game server %i
 
 [Timer]
 OnStartupSec=5min

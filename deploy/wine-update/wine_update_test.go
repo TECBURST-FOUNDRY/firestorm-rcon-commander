@@ -70,7 +70,7 @@ here=$(dirname "$0")
 [[ $1 == --user ]] || exit 9
 case $2 in
 start)
-  [[ $4 == firestorm-wine-update.service ]] || exit 9
+  [[ $4 == firestorm-wine-update@home.service ]] || exit 9
   "$here/unit"; code=$?
   echo $code >"$here/status"
   [[ $code -eq 0 ]] ;;
@@ -124,6 +124,7 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	home = filepath.Join(home, "my home")
 	e := &env{t: t, home: home, bin: filepath.Join(home, "stubs"), tools: filepath.Join(home, "my tools"),
 		game: filepath.Join(home, "wine prefix", "drive_c", "fire storm"), scripts: filepath.Join(home, "scripts")}
 	for _, name := range []string{script, starter} {
@@ -176,24 +177,30 @@ func (e *env) newest(build string) {
 	release := filepath.Join(e.home, "release.json")
 	write(e.t, release, `{"launcher":{"version_number":999},"game":{"version_number":`+build+`}}`, 0o644)
 	write(e.t, filepath.Join(e.home, "products.json"),
-		`{"games":[{"tag":"other","legacy_data_path":"file:///nowhere"},{"tag":"firestorm","legacy_data_path":"file://`+release+`"}]}`, 0o644)
+		`{"games":[{"tag":"other","legacy_data_path":"file:///nowhere"},{"tag":"firestorm","legacy_data_path":"file://`+strings.ReplaceAll(release, " ", "%20")+`"}]}`, 0o644)
 }
+
+// config writes the settings; a line of more replaces the setting of the same name.
 func (e *env) config(more string) {
-	write(e.t, filepath.Join(e.home, ".config/firestorm-wine-update.conf"), fmt.Sprintf(`GAME_DIR=%q
-GAME_UNIT=firestorm-server
-PATCHER=%q
-PRODUCTS_URL="file://%s/products.json"
-SPARE_GB=0
-LOCK_WAIT=1
-LEAVE_BEHIND=('Engine/Shaders/WorkingDirectory/*')
-%s
-`, e.game, filepath.Join(e.tools, "tapatcher"), e.home, more), 0o644)
+	text := ""
+	for _, line := range []string{"GAME_DIR=" + e.game, "GAME_UNIT=firestorm-server", "PATCHER=~/my tools/tapatcher",
+		"PRODUCTS_URL=file://" + strings.ReplaceAll(e.home, " ", "%20") + "/products.json", "SPARE_GB=0", "LOCK_WAIT=1"} {
+		if key, _, _ := strings.Cut(line, "="); !strings.Contains("\n"+more, "\n"+key+"=") {
+			text += line + "\n"
+		}
+	}
+	write(e.t, filepath.Join(e.home, ".config/firestorm-wine-update/home.conf"),
+		"# settings\n\n"+text+"LEAVE_BEHIND=Engine/Shaders/WorkingDirectory/*\n"+more, 0o644)
 }
 
 // run starts a script with a HOME and a PATH of the test and returns its exit code (-1: killed) and output.
 func (e *env) run(name string, args ...string) (int, string) {
 	e.t.Helper()
-	cmd := exec.Command(filepath.Join(e.scripts, name), args...)
+	return e.finish(exec.Command(filepath.Join(e.scripts, name), append(args, "home")...))
+}
+
+func (e *env) finish(cmd *exec.Cmd) (int, string) {
+	e.t.Helper()
 	cmd.Env = []string{"HOME=" + e.home, "PATH=" + e.bin + ":" + e.path, "LC_ALL=C", "REAL_PATH=" + e.path, "GAME=" + e.game}
 	out, err := cmd.CombinedOutput()
 	var exit *exec.ExitError
@@ -233,7 +240,7 @@ func (e *env) updated() {
 	e.has(e.game+".previous", version, "GameVersionNumber=100")
 	left, _ := os.ReadDir(e.game + ".update")
 	for _, f := range left {
-		if f.Name() != "lock" && f.Name() != ".firestorm-wine-update" {
+		if !strings.Contains(" id id.previous lock ", " "+f.Name()+" ") {
 			e.t.Errorf("left behind: %s", f.Name())
 		}
 	}
@@ -278,7 +285,7 @@ func TestVersionLookupNamesItself(t *testing.T) {
 
 func TestPreparedCopyIsUsedAndDataCarriedOver(t *testing.T) {
 	e := setup(t)
-	e.config("KEEP_MINE=('UDKGame/Config/CQ-*.ini')")
+	e.config("KEEP_MINE=UDKGame/Config/CQ-*.ini\nKEEP_MINE=UDKGame/no such file")
 	e.stub("active", "active\n") // the game is up while it is prepared
 	e.write("UDKGame/Config/CQ-Rift.ini", "my map settings")
 	e.want(0, "CQ-Rift.ini", "prepare")
@@ -348,7 +355,7 @@ func TestFailuresLeaveTheInstallation(t *testing.T) {
 		{"wrong build", "wrong build", "", "is build 7, not 200", 8},
 		{"no space", "ok", "SPARE_GB=99999999", "not enough space", 5},
 		{"no version", "ok", "PRODUCTS_URL=file:///nowhere", "cannot read the newest version", 6},
-		{"wrong checksum of the patcher", "ok", "PATCHER_SHA256=00", "checksum", 2},
+		{"wrong checksum of the patcher", "ok", "PATCHER_SHA256=" + strings.Repeat("0", 64), "checksum", 2},
 		{"wrong product", "ok", "PRODUCT=tsserver", "the installation is 'firestorm'", 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -368,35 +375,33 @@ func TestFailuresLeaveTheInstallation(t *testing.T) {
 	}
 }
 
-// mv and python3 with a kill of the script (their parent) right after the rename that matters.
+// A python3 that cannot exchange folders and kills the script (its parent) right after a rename to the folder KILL.
 const (
-	noExchange = "#!/usr/bin/env bash\nfor a; do [[ $a != exchange ]] || exit 1; done\nPATH=$REAL_PATH exec python3 \"$@\"\n"
-	killMv     = "#!/usr/bin/env bash\nPATH=$REAL_PATH mv \"$@\" || exit\n[[ ${*: -2} != %s ]] || kill -9 $PPID\n"
-	killSwap   = "#!/usr/bin/env bash\nPATH=$REAL_PATH python3 \"$@\"; code=$?\nfor a; do [[ $a != exchange || $code != 0 ]] || kill -9 $PPID; done\nexit $code\n"
+	noExchange = "#!/usr/bin/env bash\n[[ ${3:-} != exchange ]] || exit 1\n"
+	killAfter  = "KILL=%s\nPATH=$REAL_PATH python3 \"$@\"; code=$?\n[[ $code != 0 || ${3:-} != @(rename|exchange) || $5 != \"$KILL\" ]] || kill -9 $PPID\nexit $code\n"
 )
 
 func TestInterruptedSwap(t *testing.T) {
 	for _, c := range []struct {
-		name, python, mv string
-		after            string // the build in place after recover
+		name, python, folder string
+		after                string // the build in place after recover
 	}{
-		{"between the two renames", noExchange, fmt.Sprintf(killMv, `"$GAME $GAME.previous"`), "=100"},
-		{"after the second rename", noExchange, fmt.Sprintf(killMv, `"$GAME.update/new $GAME"`), "=200"},
-		{"after the exchange", killSwap, "", "=200"},
-		{"before the swap, the older version is aside", "", fmt.Sprintf(killMv, `"$GAME.previous $GAME.update/older"`), "=100"},
+		{"between the two renames", noExchange, `"$GAME.previous"`, "=100"},
+		{"after the second rename", noExchange, `"$GAME"`, "=200"},
+		{"after the exchange", "#!/usr/bin/env bash\n", `"$GAME"`, "=200"},
+		{"before the swap, the older version is aside", "#!/usr/bin/env bash\n", `"$GAME.update/older"`, "=100"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e := setup(t)
-			write(t, filepath.Join(e.game+".previous", version), "GameVersionNumber=50\n", 0o644)
-			write(t, filepath.Join(e.game+".previous", "Binaries/Win64/UDK.exe"), "exe 50", 0o644)
-			if c.python != "" {
-				e.stub("python3", c.python)
-			}
-			if c.mv != "" {
-				e.stub("mv", c.mv)
-			}
+			e.write(version, "GameVersionNumber=50\n")
+			e.patcher("ok", "100")
+			e.newest("100")
+			e.want(0, "updated from build 50 to 100", "apply")
+			e.patcher("ok", "200")
+			e.newest("200")
+			e.stub("python3", c.python+fmt.Sprintf(killAfter, c.folder))
 			code, out := e.run(script, "apply")
-			if code == 0 && c.python == killSwap {
+			if code == 0 && c.name == "after the exchange" {
 				t.Skip("this file system cannot exchange two folders")
 			}
 			if code != -1 {
@@ -405,7 +410,6 @@ func TestInterruptedSwap(t *testing.T) {
 			if c.name == "between the two renames" {
 				e.has(e.game, version, "") // the case is what it says
 			}
-			os.Remove(filepath.Join(e.bin, "mv"))
 			os.Remove(filepath.Join(e.bin, "python3"))
 			e.want(0, "", "recover")
 			e.has(e.game, version, c.after)
@@ -419,7 +423,7 @@ func TestInterruptedSwap(t *testing.T) {
 	}
 	t.Run("without an exchange nothing is lost", func(t *testing.T) {
 		e := setup(t)
-		e.stub("python3", noExchange)
+		e.stub("python3", noExchange+"PATH=$REAL_PATH exec python3 \"$@\"\n")
 		e.want(0, "updated from build 100 to 200", "apply")
 		e.updated()
 	})
@@ -481,22 +485,12 @@ func TestRefusedPaths(t *testing.T) {
 	for dir, text := range map[string]string{"": "full path", "/": "must be the folder of the game", "games": "full path",
 		e.home: "must be the folder of the game", filepath.Dir(e.home): "must be the folder of the game", e.home + "/x/..": "must be the folder of the game",
 		other: "is not a Firestorm installation", e.home + "/missing": "is not a Firestorm installation"} {
-		e.config(fmt.Sprintf("GAME_DIR=%q", dir))
+		e.config("GAME_DIR=" + dir)
 		for _, mode := range []string{"check", "prepare", "apply"} {
 			e.want(2, text, mode)
 		}
 	}
 	e.config("")
-
-	// folders that are not from this script are never touched
-	write(t, e.game+".update/letter.txt", "keep me", 0o644)
-	e.want(2, "is not from this script", "apply")
-	e.has(e.game+".update", "letter.txt", "keep me")
-	os.RemoveAll(e.game + ".update")
-	write(t, e.game+".previous/letter.txt", "keep me", 0o644)
-	e.want(2, "move it away", "apply")
-	e.has(e.game+".previous", "letter.txt", "keep me")
-	os.RemoveAll(e.game + ".previous")
 
 	if err := os.Symlink(other, filepath.Join(e.game, "UDKGame/Movies")); err != nil {
 		t.Fatal(err)
@@ -505,15 +499,312 @@ func TestRefusedPaths(t *testing.T) {
 	e.has(e.game, version, "=100")
 }
 
+// A folder that the script did not make is refused by every mode, before anything changes.
+func TestFoldersOfOthersAreRefused(t *testing.T) {
+	refused := func(e *env, folder string) {
+		e.t.Helper()
+		e.write("UDKGame/Logs/Launch.log", "as it was")
+		for _, mode := range []string{"check", "prepare", "apply"} {
+			e.want(2, "move it away", mode)
+		}
+		e.has(e.game, "UDKGame/Logs/Launch.log", "as it was")
+		e.has(folder, "letter.txt", "keep me")
+	}
+	// letter puts something into a folder that must still be there afterwards
+	letter := func(e *env, folder string) { write(e.t, folder+"/letter.txt", "keep me", 0o644) }
+	copyOf := func(e *env, from, to string) {
+		if out, err := exec.Command("cp", "-a", "-T", "--", from, to).CombinedOutput(); err != nil {
+			e.t.Fatal(string(out))
+		}
+	}
+	t.Run("a backup named previous", func(t *testing.T) {
+		e := setup(t)
+		copyOf(e, e.game, e.game+".previous")
+		letter(e, e.game+".previous")
+		refused(e, e.game+".previous")
+	})
+	t.Run("a copy of our previous version", func(t *testing.T) {
+		e := setup(t)
+		e.want(0, "updated", "apply")
+		e.newest("300")
+		e.patcher("ok", "300")
+		copyOf(e, e.game+".previous", e.game+".x")
+		if err := os.RemoveAll(e.game + ".previous"); err != nil { // its inode is free again
+			t.Fatal(err)
+		}
+		copyOf(e, e.game+".x", e.game+".previous")
+		letter(e, e.game+".previous")
+		refused(e, e.game+".previous")
+	})
+	t.Run("a copy of our update folder", func(t *testing.T) {
+		e := setup(t)
+		e.want(0, "is prepared", "prepare")
+		if err := os.Rename(e.game+".update", e.game+".x"); err != nil {
+			t.Fatal(err)
+		}
+		copyOf(e, e.game+".x", e.game+".update")
+		letter(e, e.game+".update")
+		refused(e, e.game+".update")
+	})
+	for _, name := range []string{"new", "older"} {
+		t.Run("something in "+name, func(t *testing.T) {
+			e := setup(t)
+			e.want(0, "updated", "apply")
+			e.newest("300")
+			letter(e, e.game+".update/"+name)
+			refused(e, e.game+".update/"+name)
+		})
+	}
+	t.Run("the installation moved by hand to previous", func(t *testing.T) {
+		e := setup(t)
+		e.want(0, "is prepared", "prepare")
+		copyOf(e, e.game, e.game+".x")
+		if err := errors.Join(os.Rename(e.game, e.game+".previous"), os.Rename(e.game+".x", e.game)); err != nil {
+			t.Fatal(err)
+		}
+		letter(e, e.game+".previous")
+		refused(e, e.game+".previous")
+	})
+}
+
+// A real mount in a namespace of its own where that is allowed, else a mountinfo that says so.
+func TestMountPointsAreRefused(t *testing.T) {
+	for _, below := range []string{"", ".previous"} {
+		t.Run("game"+below, func(t *testing.T) {
+			e := setup(t)
+			e.want(0, "updated", "apply")
+			e.newest("300")
+			e.patcher("ok", "300")
+			data, point := filepath.Join(e.home, "match data"), filepath.Join(e.game+below, "UDKGame/my \\ stats")
+			write(t, filepath.Join(data, "letter.txt"), "keep me", 0o644)
+			if err := os.MkdirAll(point, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			inside := func(script string, args ...string) *exec.Cmd {
+				return exec.Command("unshare", append([]string{"-rm", "bash", "-c", `mount --bind "$1" "$2" || exit 99; shift 2
+exec unshare -U --map-user=1000 --map-group=1000 "$@"`, "-", data, point, script}, args...)...)
+			}
+			real := inside("true").Run() == nil
+			if !real {
+				t.Log("no mount namespace here: with a mountinfo of the test")
+				fake := filepath.Join(e.home, "mountinfo")
+				write(t, fake, "36 35 0:1 / "+strings.NewReplacer(`\`, `\134`, " ", `\040`).Replace(point)+" rw - ext4 /dev/x rw\n", 0o644)
+				b, _ := os.ReadFile(script)
+				write(t, filepath.Join(e.scripts, script), strings.Replace(string(b), "</proc/self/mountinfo", `<"$HOME/mountinfo"`, 1), 0o755)
+			}
+			for _, mode := range []string{"check", "prepare", "apply"} {
+				cmd := exec.Command(filepath.Join(e.scripts, script), mode, "home")
+				if real {
+					cmd = inside(filepath.Join(e.scripts, script), mode, "home")
+				}
+				if code, out := e.finish(cmd); code != 2 || !strings.Contains(out, point+" is a mount point") {
+					t.Fatalf("%s: %d\n%s", mode, code, out)
+				}
+			}
+			e.has(data, "letter.txt", "keep me")
+			e.has(e.game, version, "=200")
+		})
+	}
+}
+
+func TestUpdateFolderOnAnotherFileSystem(t *testing.T) {
+	e := setup(t)
+	e.want(0, "is prepared", "prepare")
+	e.stub("stat", "#!/usr/bin/env bash\nif [[ $2 == %d && $4 == *.update ]]; then echo 9; else PATH=$REAL_PATH exec stat \"$@\"; fi\n")
+	e.want(2, "is on another file system", "apply")
+	e.has(e.game, version, "=100")
+
+	// and a rename across file systems fails instead of copying
+	shm, err := os.MkdirTemp("/dev/shm", "wine-update")
+	if err != nil {
+		t.Skip("no second file system")
+	}
+	defer os.RemoveAll(shm)
+	b, _ := os.ReadFile(script)
+	from, to := strings.Index(string(b), "\npy() {"), strings.Index(string(b), "\n# ---- checks")
+	write(t, filepath.Join(e.home, "from/x"), "x", 0o644)
+	cmd := exec.Command("bash", "-c", string(b)[from:to]+"\npy rename \"$1\" \"$2\"", "-", filepath.Join(e.home, "from"), filepath.Join(shm, "to"))
+	if same, _ := exec.Command("stat", "-c", "%d", shm, e.home).Output(); len(strings.Fields(string(same))) == 2 && strings.Fields(string(same))[0] == strings.Fields(string(same))[1] {
+		t.Skip("no second file system")
+	}
+	if code, out := e.finish(cmd); code == 0 {
+		t.Fatalf("copied across file systems: %s", out)
+	}
+	e.has(filepath.Join(e.home, "from"), "x", "x")
+}
+
+// A folder that becomes a link after the copy, or a link that becomes a folder: nothing is written through it.
+func TestFolderAndLinkChangePlaces(t *testing.T) {
+	for _, linkFirst := range []bool{true, false} {
+		t.Run(fmt.Sprint("link first ", linkFirst), func(t *testing.T) {
+			e := setup(t)
+			logs, outside := filepath.Join(e.game, "UDKGame/Logs"), filepath.Join(e.home, "outside")
+			write(t, filepath.Join(outside, "Launch.log"), "outside", 0o644)
+			link := func() {
+				if err := errors.Join(os.RemoveAll(logs), os.Symlink(outside, logs)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if linkFirst {
+				link()
+			}
+			e.want(0, "is prepared", "prepare")
+			want := "outside"
+			if linkFirst {
+				if err := os.Remove(logs); err != nil {
+					t.Fatal(err)
+				}
+				e.write("UDKGame/Logs/Launch.log", "a folder again")
+				want = "a folder again"
+			} else {
+				link()
+			}
+			e.want(0, "copying build 100", "apply")
+			e.updated()
+			e.has(e.game, "UDKGame/Logs/Launch.log", want)
+			e.has(outside, "Launch.log", "outside")
+		})
+	}
+}
+
+func TestRollback(t *testing.T) {
+	e := setup(t)
+	e.want(2, "no previous version from this script", "rollback")
+	e.has(e.game, version, "=100")
+	e.want(0, "updated", "apply")
+	e.write("UDKGame/Logs/Launch.log", "written since the update")
+	e.shortWait()
+	e.stub("active", "active\n")
+	e.want(3, "stop it first", "rollback")
+	e.stub("active", "inactive\n")
+
+	// killed between the two renames, then put right
+	e.stub("python3", "#!/usr/bin/env bash\n"+fmt.Sprintf(killAfter, `"$GAME.newer"`))
+	if code, out := e.run(script, "rollback"); code != -1 {
+		t.Fatalf("%d\n%s", code, out)
+	}
+	e.has(e.game, version, "")
+	os.Remove(filepath.Join(e.bin, "python3"))
+	e.want(0, "build 100 is in place", "recover")
+	e.has(e.game, version, "=100")
+	e.has(e.game+".newer", "UDKGame/Logs/Launch.log", "written since the update")
+
+	// an update after it keeps the folder; a second way back wants it gone
+	e.want(0, "updated from build 100 to 200", "apply")
+	e.has(e.game+".newer", "UDKGame/Logs/Launch.log", "written since the update")
+	e.want(2, "from an earlier rollback", "rollback")
+	if err := os.RemoveAll(e.game + ".newer"); err != nil {
+		t.Fatal(err)
+	}
+	e.want(0, "went back from build 200 to 100", "rollback")
+	e.has(e.game, version, "=100")
+	e.has(e.game+".newer", version, "=200")
+}
+
+func TestSettingsAreReadStrictly(t *testing.T) {
+	e := setup(t)
+	file := filepath.Join(e.home, ".config/firestorm-wine-update/home.conf")
+	good, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := strings.Count(string(good), "\n") + 1
+	for line, text := range map[string]string{"PATCHER_SHA256 = 00": "not KEY=value", "PATCHER_SHA256= 00": "without quotes", "PRODUCT=\"firestorm\"": "without quotes",
+		"PATCHER_SHA=00": "no setting PATCHER_SHA", "SPARE_GB=1": "set twice", "KEEP_MINE=('a')\necho hello": "not KEY=value", "touch \"$HOME/ran\"": "not KEY=value", "PRODUCT=x\r": "without"} {
+		write(t, file, string(good)+line, 0o644)
+		out := e.want(2, text, "check")
+		if n := fmt.Sprintf("line %d", last+strings.Count(line, "\n")); !strings.Contains(out, n+":") {
+			t.Errorf("%q: %q does not name %s", line, out, n)
+		}
+	}
+	for line, text := range map[string]string{"PATCHER_SHA256=00": "64 hexadecimal", "GAME_UNIT_USER=maybe": "yes or no", "SPARE_GB=ten": "whole numbers"} {
+		e.config(line)
+		e.want(2, text, "check")
+	}
+	if _, err := os.Stat(filepath.Join(e.home, "ran")); err == nil {
+		t.Error("the settings file is run")
+	}
+	// the example is valid but for the paths of its reader
+	b, err := os.ReadFile("firestorm-wine-update.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, file, string(b), 0o644)
+	e.want(2, "is not a Firestorm installation", "check")
+	if code, out := e.finish(exec.Command(filepath.Join(e.scripts, script), "check", "../home")); code != 2 || !strings.Contains(out, "NAME may hold") {
+		t.Errorf("%d %s", code, out)
+	}
+}
+
+func TestSaysWhichSettingsAreReplaced(t *testing.T) {
+	e := setup(t)
+	e.write(mapIni, "changed by hand")
+	// twice in the list, as after a Windows launcher and the patcher on Linux: the entry with slashes counts
+	sum := fmt.Sprintf("%x", sha256.Sum256([]byte("changed by hand")))
+	list := func(slash, backslash string) string {
+		return fmt.Sprintf(`{"Product":"firestorm","Entries":{"UDKGame/Config/CQ-Rift.ini":{"last_checksum":%q},"UDKGame\\Config\\CQ-Rift.ini":{"last_checksum":%q}}}`, slash, backslash)
+	}
+	e.write("ta-manifest.json", list("00", sum))
+	e.want(0, mapIni, "check")
+	e.write("ta-manifest.json", list(sum, "00"))
+	if out := e.want(0, "newest 200", "check"); strings.Contains(out, mapIni) {
+		t.Fatalf("the old entry counts:\n%s", out)
+	}
+	if err := os.Remove(filepath.Join(e.game, "ta-manifest.json")); err != nil {
+		t.Fatal(err)
+	}
+	e.config("PRODUCT=firestorm")
+	e.want(0, "warning: without ta-manifest.json", "check")
+	e.want(0, "is prepared", "prepare")
+	e.want(0, "warning: without ta-manifest.json", "apply")
+	e.updated()
+}
+
+func TestFileComesBackAfterAKilledApply(t *testing.T) {
+	e := setup(t)
+	e.want(0, "is prepared", "prepare")
+	ini := filepath.Join(e.game, "UDKGame/Config/UDKWeb.ini")
+	if err := os.Rename(ini, ini+".aside"); err != nil {
+		t.Fatal(err)
+	}
+	e.stub("python3", "#!/usr/bin/env bash\nPATH=$REAL_PATH python3 \"$@\"; code=$?\n[[ ${3:-} != carry ]] || kill -9 $PPID\nexit $code\n")
+	if code, out := e.run(script, "apply"); code != -1 {
+		t.Fatalf("%d\n%s", code, out)
+	}
+	os.Remove(filepath.Join(e.bin, "python3"))
+	if err := os.Rename(ini+".aside", ini); err != nil {
+		t.Fatal(err)
+	}
+	e.want(0, "updated", "apply")
+	e.has(e.game, "UDKGame/Config/UDKWeb.ini", "goes away")
+}
+
+func TestFailedPatchLeavesNoPatches(t *testing.T) {
+	for _, how := range []string{"fail", "patches left"} {
+		t.Run(how, func(t *testing.T) {
+			e := setup(t)
+			e.patcher(how, "200")
+			if code, _ := e.run(script, "prepare"); code != 7 && code != 8 {
+				t.Fatal(code)
+			}
+			if _, err := os.Stat(e.game + ".update/new/patch"); !os.IsNotExist(err) {
+				t.Fatal("the patches are still there")
+			}
+		})
+	}
+}
+
 func TestStarterReturnsTheResult(t *testing.T) {
 	e := setup(t)
-	e.stub("unit", "#!/bin/sh\nexec \"$HOME/scripts/"+script+"\" apply\n")
+	e.stub("unit", "#!/bin/sh\nexec \"$HOME/scripts/"+script+"\" apply home\n")
 	e.patcher("fail", "200")
 	if code, out := e.run(starter); code != 7 || !strings.Contains(out, "from the journal") {
 		t.Fatalf("%d\n%s", code, out)
 	}
-	if code, _ := e.run(starter, "other.service"); code != 2 {
-		t.Fatalf("arguments are taken: %d", code)
+	for _, args := range [][]string{{}, {"other.service"}, {"../home"}, {""}, {"home", "x"}} {
+		if code, out := e.finish(exec.Command(filepath.Join(e.scripts, starter), args...)); code != 2 {
+			t.Fatalf("%q is taken: %d %s", args, code, out)
+		}
 	}
 	e.stub("maincode", "2\n") // killed
 	if code, out := e.run(starter); code != 11 || !strings.Contains(out, "timeout") {
@@ -532,7 +823,7 @@ func TestStarterReturnsTheResult(t *testing.T) {
 }
 
 func TestShellFiles(t *testing.T) {
-	files := []string{script, starter, script + ".conf"}
+	files := []string{script, starter}
 	for _, f := range files {
 		if out, err := exec.Command("bash", "-n", f).CombinedOutput(); err != nil {
 			t.Errorf("%s: %s", f, out)
@@ -541,7 +832,7 @@ func TestShellFiles(t *testing.T) {
 	if _, err := exec.LookPath("shellcheck"); err != nil {
 		t.Skip("shellcheck is not installed")
 	}
-	if out, err := exec.Command("shellcheck", "-s", "bash", "-e", "SC2034", files[0], files[1], files[2]).CombinedOutput(); err != nil {
+	if out, err := exec.Command("shellcheck", "-S", "warning", files[0], files[1]).CombinedOutput(); err != nil {
 		t.Errorf("%s", out)
 	}
 }
