@@ -76,7 +76,8 @@ func (r *Recorder) purgeLog(ctx context.Context, before time.Time) (int, error) 
 }
 
 // RunRetention purges once at start and then every `every` (a day in production) until ctx ends. days says the
-// current retention (0 = keep forever); done is called with the number of rows when a purge removed some.
+// current retention (0 = keep forever); done is called with the number of rows when a purge removed some,
+// also when it failed after that.
 func (r *Recorder) RunRetention(ctx context.Context, every time.Duration, now func() time.Time, days func() int, done func(rows, days int)) {
 	run := func() {
 		d := days()
@@ -85,8 +86,7 @@ func (r *Recorder) RunRetention(ctx context.Context, every time.Duration, now fu
 		}
 		n, err := r.PurgeIdentifiers(now().AddDate(0, 0, -d))
 		if err != nil {
-			log.Printf("history: identifier retention: %v", err)
-			return
+			log.Printf("history: identifier retention: %v", err) // what was removed before the error still counts
 		}
 		if n > 0 && done != nil {
 			done(n, d)

@@ -138,10 +138,13 @@ func TestPurgeOfTheLogUsesTheIndexAndBatches(t *testing.T) {
 		return n
 	}
 	storetest.FailNth(t, st, 2, func(q string) bool { return strings.Contains(q, "DELETE FROM modlog") })
-	n, err := r.PurgeIdentifiers(now.AddDate(0, 0, -30))
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel() // only the run at the start
+	reported := 0
+	r.RunRetention(ctx, time.Hour, func() time.Time { return now }, func() int { return 30 }, func(rows, _ int) { reported += rows })
 	storetest.Heal(st)
-	if err == nil || n != logPurgeBatch || left() != old+recent-logPurgeBatch {
-		t.Fatalf("second batch failed: %d deleted, %d left, %v", n, left(), err)
+	if reported != logPurgeBatch || left() != old+recent-logPurgeBatch {
+		t.Fatalf("second batch failed: %d reported, %d left", reported, left())
 	}
 	if n, err := r.PurgeIdentifiers(now.AddDate(0, 0, -30)); err != nil || n != old-logPurgeBatch || left() != recent {
 		t.Fatalf("next run: %d deleted, %d left, %v", n, left(), err)
