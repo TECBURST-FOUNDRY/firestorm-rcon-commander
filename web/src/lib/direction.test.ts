@@ -27,6 +27,12 @@ const PROPERTY = /(?<![\w-])(?:(?:margin|padding|border|scroll-margin|scroll-pad
 const withoutComments = (s: string) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
 const physical = (s: string) => [...withoutComments(s).matchAll(CLASS), ...withoutComments(s).matchAll(PROPERTY)].map((m) => m[0])
 
+// "start" of an element is the start of its own direction: with dir="ltr", dir="auto", bdi or .mono a margin of its own lands
+// on the wrong side in Arabic (with auto even on the side of the name in it). The margin belongs to an element around it.
+const TAG = /<([A-Za-z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g
+const ownSide = (s: string) => [...withoutComments(s).matchAll(TAG)].filter(([, tag, attrs]) => (/\sdir="(?:auto|ltr)"|\bmono\b/.test(attrs!) || /^(?:bdi|code|kbd|pre)$/.test(tag!))
+  && /(?<![\w-])(?:[\w@[\]-]+:)*!?-?(?:m[se]|p[se]|start|end|border-[se]|rounded-[se])-[\w[(]/.test(attrs!)).map((m) => m[0])
+
 const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.(vue|css|ts)$/.test(f) && !/\.test\.ts$/.test(f) && !f.startsWith('mock'))
 
 describe('direction', () => {
@@ -41,6 +47,12 @@ describe('direction', () => {
     expect(files.length).toBeGreaterThan(80)
     const bad = files.flatMap((f) => physical(readFileSync(join(src, f), 'utf8')).filter((x) => !ALLOWED.some(([file, text]) => file === f && (x.startsWith(text) || text.startsWith(x)))).map((x) => `${f}: ${x}`))
     expect(bad, 'use ms- me- ps- pe- start- end- text-start text-end border-s rounded-s, margin-inline-start, inset-inline-start …').toEqual([])
+  })
+  it('no element with a direction of its own has a start or an end margin', () => {
+    expect(ownSide('<span class="badge me-1" dir="ltr">')).toHaveLength(1)
+    expect(ownSide('<code class="lg:ps-2">')).toHaveLength(1)
+    expect(ownSide('<span class="me-1"><bdi dir="ltr">')).toEqual([])
+    expect(files.filter((f) => f.endsWith('.vue')).flatMap((f) => ownSide(readFileSync(join(src, f), 'utf8')).map((x) => `${f}: ${x}`))).toEqual([])
   })
   it('allows nothing that is gone', () => {
     for (const [file, text] of ALLOWED) expect(readFileSync(join(src, file), 'utf8'), `${file}: ${text}`).toContain(text)

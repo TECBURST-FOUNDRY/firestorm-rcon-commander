@@ -71,7 +71,7 @@ watch(full, (v) => { document.body.style.overflow = v ? 'hidden' : ''; void toBo
       </FilterSheet>
       <button type="button" class="btn max-lg:!px-0" :aria-pressed="paused" :class="paused ? 'btn-primary' : ''" :aria-label="paused ? t('log.resume') : t('log.pause')" @click="togglePause">
         <Play v-if="paused" :size="18" aria-hidden="true" /><Pause v-else :size="18" aria-hidden="true" /><span class="max-lg:hidden">{{ paused ? t('log.resume') : t('log.pause') }}</span>
-        <span v-if="newCount" class="badge num max-lg:me-1" dir="ltr">+{{ newCount }}</span>
+        <span v-if="newCount" class="badge num max-lg:me-1"><bdi dir="ltr">+{{ newCount }}</bdi></span>
       </button>
       <button type="button" class="btn btn-icon" :aria-label="full ? t('log.exitFullscreen') : t('log.fullscreen')" :aria-pressed="full" @click="full = !full">
         <Minimize2 v-if="full" :size="18" aria-hidden="true" /><Maximize2 v-else :size="18" aria-hidden="true" />
