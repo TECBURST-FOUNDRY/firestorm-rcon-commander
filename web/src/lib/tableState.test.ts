@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, effectScope, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { useOpenRow, usePagedList, useSearchText, type Entry } from './tableState'
-import { KEY_FORMS, useQueryWriter } from './urlState'
+import { KEY_FORMS, one, useQueryWriter } from './urlState'
 
 const stub = { render: () => null }
 let router: Router
@@ -56,6 +56,16 @@ describe('the search', () => {
     expect(s.needle.value).toBe('Dave')
     await router.push('/servers/b/history'); await settled()
     expect(s.needle.value).toBe('Dave')
+  })
+  it('starts anew when the same table shows another server, and follows "back" there', async () => {
+    const s = await search('/servers/a/players?q=Dave')
+    s.q.value = 'Kan'; s.onInput() // still typing
+    await router.push('/servers/b/players'); s.renew(one(query().q)); await settled(25)
+    expect([s.q.value, query()]).toEqual(['', {}])
+    await router.push('/servers/b/players?q=Kane'); await settled()
+    expect(s.needle.value).toBe('Kane')
+    router.back(); await settled()
+    expect(s.needle.value).toBe('')
   })
   it('follows "back", and does not take another page for a cleared search', async () => {
     const s = await search('/list?q=Dave')
@@ -142,10 +152,10 @@ describe('a list the server cuts into pages', () => {
 describe('the open row', () => {
   const row = (id: string, began: string): Entry<string> => ({ id, joinedAt: began, of: `${id} of ${began}` })
   const T1 = '2026-01-01T00:00:00Z'; const T2 = '2026-02-02T00:00:00Z'
-  function table(address: string, rows: Entry<string>[]) {
-    const entries = ref(rows)
+  function table(address: string, rows: Entry<string>[], o: { shown?: Entry<string>[]; toPage?: (id: string) => void; key?: string } = {}) {
+    const entries = ref(rows); const shown = o.shown ? ref(o.shown) : entries; const scope = ref('@t')
     const focusRow = vi.fn(); const showRow = vi.fn()
-    return on(address, () => ({ entries, focusRow, showRow, ...useOpenRow({ scope: ref('@t'), entries, form: KEY_FORMS.number, write: useQueryWriter(), table: ref({ focusRow, showRow }), pane: ref(undefined) }) }))
+    return on(address, () => ({ entries, shown, scope, focusRow, showRow, ...useOpenRow({ ...o, scope, entries, shown, form: KEY_FORMS.number, write: useQueryWriter(), table: ref({ focusRow, showRow }), pane: ref(undefined) }) }))
   }
   it('stays the row it was opened for: not the one in its place, not a new one with its id', async () => {
     const t = await table('/list', [row('1', T1), row('2', T1)])
@@ -172,5 +182,39 @@ describe('the open row', () => {
     const t = await table('/list?open=2', [row('1', T1), row('2', T1)])
     await settled(30)
     expect(t.showRow).toHaveBeenCalledWith('2')
+  })
+  it('goes to the page the row is on first', async () => {
+    const rows = [row('1', T1), row('2', T1)]
+    const toPage = vi.fn()
+    const t = await table('/list?open=2', rows, { shown: [rows[0]!], toPage })
+    await settled(30)
+    expect(toPage.mock.calls).toEqual([['2']])
+    expect(t.showRow).not.toHaveBeenCalled()
+    t.shown.value = [rows[1]!]; await settled(30)
+    expect(t.showRow).toHaveBeenCalledWith('2')
+  })
+  it('leaves the keyboard its row when the open one is on another page or behind a filter', async () => {
+    const rows = [row('1', T1), row('2', T1)]
+    const t = await table('/list?open=2', rows, { shown: [rows[0]!] })
+    await settled(300)
+    expect(t.showRow).not.toHaveBeenCalled()
+    t.close()
+    expect(t.focusRow).toHaveBeenLastCalledWith(undefined)
+  })
+  it('has its own name in the address, and keeps the name of a row that is gone', async () => {
+    const t = await table('/list?open=7', [{ ...row('1', T1), name: 'Dave' }], { key: 'player' })
+    t.open(t.entries.value[0]!, false); await settled()
+    expect(query()).toEqual({ open: '7', player: '1' })
+    t.entries.value = []
+    expect([t.opened.value, t.name.value]).toEqual([undefined, 'Dave'])
+    t.close(); await settled()
+    expect(query()).toEqual({ open: '7' })
+  })
+  it('takes the same id in another scope for another row', async () => {
+    const t = await table('/list?open=1', [row('1', T1)])
+    await settled(30)
+    t.scope.value = '@other'; t.entries.value = [row('1', T2)]; await settled(30)
+    expect(t.opened.value?.of).toBe(`1 of ${T2}`)
+    expect(t.showRow).toHaveBeenCalledTimes(2)
   })
 })

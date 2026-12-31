@@ -8,6 +8,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { computed, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PanelRight, Search, X } from 'lucide-vue-next'
+import { nameShown } from '../i18n/bidi'
 import DataTable from './DataTable.vue'
 import DetailPane from './DetailPane.vue'
 import Pager from './Pager.vue'
@@ -45,6 +46,14 @@ const props = defineProps<{
   /** keeps the memory of the tab apart from the other tables' */
   scope: string
   form: RegExp
+  /** what the open row is called in the address, when it is not `open` */
+  openAs?: string
+  /** goes to the page a row is on, when the page itself cuts the list */
+  toPage?: (id: string) => void
+  /** what the details say when the open row is not there any more */
+  gone?: string
+  /** the bar never needs a second line: 36 px, its search 240 px wide */
+  oneLine?: boolean
   write: Write
   rowClass?: (x: T) => string
 }>()
@@ -60,8 +69,8 @@ const search = ref<HTMLInputElement>()
 const shown = computed(() => props.entries ?? [])
 const all = computed(() => props.known ?? shown.value)
 const byId = computed(() => new Map(all.value.map((e) => [e.id, e])))
-const { openId, opened, open, close } = useOpenRow<T>({ scope: toRef(() => props.scope), entries: all, form: props.form, write: props.write, table, pane })
-const paneTitle = computed(() => (opened.value ? props.nameOf(opened.value.of) : t('players.details')))
+const { openId, opened, name, open, close } = useOpenRow<T>({ scope: toRef(() => props.scope), entries: all, shown, toPage: props.toPage, key: props.openAs, form: props.form, write: props.write, table, pane })
+const paneTitle = computed(() => (opened.value ? props.nameOf(opened.value.of) : name.value !== undefined ? nameShown(name.value, `#${openId.value}`) : t('players.details')))
 watch(() => props.paging?.page, () => table.value?.toTop())
 
 const menuOf = (e: Entry<T>): MenuItem[] => [{ key: 'details', label: t('players.details'), icon: PanelRight, run: () => open(e, true) }, ...props.menu!(e.of).map((m, i) => (i ? m : { ...m, apart: true }))]
@@ -73,10 +82,10 @@ function onEsc(e: KeyboardEvent) {
 /** What had the focus is gone (a button with its row, a bar with its selection): the keyboard goes on in the details, the table or the search. */
 const refocus = () => setTimeout(() => {
   if (document.activeElement !== document.body || topDialog()) return
-  if (pane.value) pane.value.focus(); else if (shown.value.length) table.value?.focusRow(); else search.value?.focus()
+  if (pane.value) pane.value.focus(); else if (shown.value.length) table.value?.focusRow(); else if (props.entries) search.value?.focus()
 }, 50)
 watch(opened, (e, was) => { if (was && !e && openId.value) refocus() })
-watch(() => shown.value.length, (n, was) => { if (!n && was) refocus() })
+watch(() => props.entries?.length, (n, was) => { if (n === 0 && was) refocus() })
 function clear() { emit('clear'); table.value?.focusRow() }
 defineExpose({ refocus })
 
@@ -85,8 +94,8 @@ useCommands(() => [{ id: 'search', group: 'actions', label: props.searchLabel, i
 
 <template>
   <section class="px-4 pb-[8px] text-[14px]" :class="fill ? 'flex min-h-0 flex-auto flex-col' : ''" :aria-label="label" @keydown.esc="onEsc">
-    <div class="flex min-h-[36px] flex-none flex-wrap items-center gap-x-[8px] gap-y-[2px] pb-[4px]" data-testid="toolbar">
-      <div class="relative w-[clamp(200px,20vw,300px)] flex-none">
+    <div class="flex flex-none items-center gap-x-[8px]" :class="oneLine ? 'h-[36px]' : 'min-h-[36px] flex-wrap gap-y-[2px] pb-[4px]'" data-testid="toolbar">
+      <div class="relative flex-none" :class="oneLine ? 'w-[240px]' : 'w-[clamp(200px,20vw,300px)]'">
         <Search :size="16" class="pointer-events-none absolute start-[10px] top-[8px] text-muted" aria-hidden="true" />
         <label class="sr-only" :for="`${id}-q`">{{ searchLabel }}</label>
         <input :id="`${id}-q`" ref="search" v-model="q" type="search" class="fld w-full !ps-[32px]" autocomplete="off" autocapitalize="off" spellcheck="false" :placeholder="searchLabel" @input="emit('search')" />
@@ -109,7 +118,7 @@ useCommands(() => [{ id: 'search', group: 'actions', label: props.searchLabel, i
       </DataTable>
       <DetailPane v-if="openId && entries" ref="pane" :title="paneTitle" @close="close">
         <slot v-if="opened" name="pane" :row="opened.of" />
-        <p v-else class="m-0 text-muted" role="status" data-testid="entry-gone">{{ t('table.gone') }}</p>
+        <p v-else class="m-0 text-muted" role="status" data-testid="entry-gone">{{ gone ?? t('table.gone') }}</p>
       </DetailPane>
     </div>
 

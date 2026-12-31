@@ -5,18 +5,15 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 // The players of a server on the desktop: table, details beside it, one action for several. What is shown (search, team,
 // order, page, selection, the open player) stands in the address, without any identifier (lib/urlState.ts).
-// The other tables share the same for their lists in lib/tableState.ts and ListTable.vue; change both together.
-import { bidiSafe, nameShown, playerShown } from '../i18n/bidi'
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { bidiSafe, playerShown } from '../i18n/bidi'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ArrowLeftRight, Ban as BanIcon, Bot, Eye, EyeOff, LogOut, MessageSquare, MoreHorizontal, PanelRight, Search, ShieldCheck, ShieldOff, ShieldPlus, Skull, TriangleAlert, Users, Volume2, VolumeX, X } from 'lucide-vue-next'
+import { ArrowLeftRight, Ban as BanIcon, Bot, Eye, EyeOff, LogOut, MessageSquare, MoreHorizontal, ShieldCheck, ShieldOff, ShieldPlus, Skull, TriangleAlert, Users, Volume2, VolumeX } from 'lucide-vue-next'
 import type { Player } from '../api'
 import BulkPlayers, { type BulkKind } from './BulkPlayers.vue'
-import DataTable from './DataTable.vue'
-import DetailPane from './DetailPane.vue'
 import IdList from './IdList.vue'
-import Pager from './Pager.vue'
+import ListTable from './ListTable.vue'
 import PlayerDialogs from './PlayerDialogs.vue'
 import RowMenu from './RowMenu.vue'
 import Sensitive from './Sensitive.vue'
@@ -25,21 +22,19 @@ import { heldEnter } from '../lib/bulk'
 import { NOTHING, selectionOf, type Column, type MenuItem } from '../lib/dataTable'
 import { fmtNumber, fmtRelative } from '../lib/format'
 import { keyed } from '../lib/keys'
-import { useTableFill } from '../lib/page'
 import { clampPage, DEFAULT_PAGE_SIZE, offsetOf, parsePage, parsePageSize } from '../lib/paging'
-import { topDialog } from '../lib/openDialogs'
 import { useServerPerms } from '../lib/perms'
-import { useOpenPlayer, usePickedPlayers } from '../lib/pickedPlayers'
+import { usePickedPlayers } from '../lib/pickedPlayers'
 import { filterPlayers, type PlayerList, type TeamFilter } from '../lib/playerList'
 import { SORT_KEYS, fmtKd, loadSort, nextSort, saveSort, sortPlayers, type SortKey } from '../lib/playerSort'
 import { useServer } from '../lib/serverContext'
-import { useCommands } from '../lib/shortcuts'
-import { fmtSort, one, parseKey, parseSort, patched, shareable, useQueryWriter } from '../lib/urlState'
+import { useSearchText, type Entry } from '../lib/tableState'
+import { fmtSort, KEY_FORMS, one, parseSort, patched, shareable, useQueryWriter } from '../lib/urlState'
 import { useFleet } from '../stores/fleet'
 import { iso, isoList } from '../i18n'
 
 const props = defineProps<{ live: PlayerList }>()
-const { all, counts, namesOf, byId, target } = props.live
+const { all, counts, namesOf, target } = props.live
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
@@ -47,13 +42,10 @@ const ctx = useServer()
 const fleet = useFleet()
 const perms = useServerPerms()
 const write = useQueryWriter()
-const fill = useTableFill()
-const table = ref<{ focusRow: (key?: string | null) => void; showRow: (key: string) => void }>()
-const pane = ref<InstanceType<typeof DetailPane>>()
+const table = ref<{ refocus: () => void }>()
 const dlg = ref<InstanceType<typeof PlayerDialogs>>()
 const bulk = ref<InstanceType<typeof BulkPlayers>>()
 const more = ref<InstanceType<typeof RowMenu>>()
-const search = ref<HTMLInputElement>()
 
 /* ---- What is shown ---- */
 const team = computed<TeamFilter>(() => { const v = one(route.query.team); return v === 'GDI' || v === 'Nod' ? v : 'all' })
@@ -63,21 +55,25 @@ const saved = ref(loadSort())
 const sort = computed(() => parseSort<SortKey>(route.query.sort, SORT_KEYS) ?? saved.value)
 function sortBy(k: SortKey) { const s = nextSort(sort.value, k); saved.value = s; saveSort(s); write({ sort: fmtSort(s), page: undefined }, { push: true }) }
 
-// typing is written after a moment, in place; a text that could be an identifier is never written
-const q = ref(shareable(one(route.query.q)))
-let typing: ReturnType<typeof setTimeout> | undefined
-function onSearch() { clearTimeout(typing); typing = setTimeout(() => { typing = undefined; write({ q: shareable(q.value) || undefined, page: undefined }) }, 200) }
-watch(() => one(route.query.q), (v) => { if (!typing && shareable(v) !== shareable(q.value)) q.value = shareable(v) })
-// a link somebody made by hand
-if (one(route.query.q) && !q.value) write({ q: undefined })
-onBeforeUnmount(() => clearTimeout(typing))
+// a link somebody made by hand: a text that could be an identifier is not taken from it
+const linked = () => shareable(one(route.query.q))
+const { q, onInput, renew } = useSearchText(write, { wait: 200, reset: { page: undefined }, start: linked() })
+watch(ctx.id, () => renew(linked()), { flush: 'sync' })
 
 const list = computed(() => sortPlayers(filterPlayers(all.value, q.value, team.value), sort.value))
 const size = ref((() => { try { return parsePageSize(localStorage.getItem('panel.pageSize.players')) } catch { return DEFAULT_PAGE_SIZE } })())
 function setSize(n: number) { size.value = n; try { localStorage.setItem('panel.pageSize.players', String(n)) } catch { /* private mode */ } write({ page: undefined }) }
 const page = computed(() => clampPage(parsePage(route.query.page), list.value.length, size.value))
-const rows = computed(() => list.value.slice(offsetOf(page.value, size.value), offsetOf(page.value, size.value) + size.value))
+const entry = (of: Player): Entry<Player> => ({ id: of.id, name: of.name, joinedAt: of.joinedAt, of })
+const known = computed(() => all.value.map(entry))
+const entries = computed(() => ctx.detail.value && list.value.slice(offsetOf(page.value, size.value), offsetOf(page.value, size.value) + size.value).map(entry))
 const setPage = (n: number) => write({ page: n > 1 ? String(n) : undefined }, { push: true })
+/** The page the player is on; a filter may hide her. */
+function toPage(id: string) {
+  const at = list.value.findIndex((p) => p.id === id)
+  const n = Math.floor(at / size.value) + 1
+  if (at >= 0 && n !== page.value) write({ page: n > 1 ? String(n) : undefined })
+}
 const online = computed(() => ctx.summary.value?.state === 'online')
 
 const columns = computed<Column<SortKey | 'ip' | 'joined'>[]>(() => [
@@ -93,44 +89,7 @@ const complete = computed(() => online.value && fleet.status === 'open')
 const { selection, set: setSelection, isPicked } = usePickedPlayers({ server: ctx.id, players: all, complete, address: () => one(route.query.sel), write: (sel) => write({ sel }) })
 /** Only who is in sight under the filter: nobody is kicked whom the list does not show. */
 const chosen = computed(() => list.value.filter(isPicked))
-const clear = () => setSelection(NOTHING)
-
-/* ---- The open player ---- */
-const openId = computed(() => parseKey(route.query.player))
-const { player: opened, name: openName, choose } = useOpenPlayer({ server: ctx.id, players: all, id: openId })
-let mine = ''
-/** `p`: who was in the row or the menu when it was drawn; the number may be somebody else's by now. */
-function open(p: Player, focus: boolean) {
-  const id = p.id
-  mine = id
-  choose(p)
-  // the first one is a step ("back" closes it), going on to the next one is not
-  write({ player: id }, { push: !openId.value })
-  if (focus) void waitFor(() => !!pane.value && openId.value === id).then(() => pane.value?.focus())
-}
-async function waitFor(ok: () => boolean) { for (let i = 0; i < 20 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); await nextTick() }
-function close() { const id = openId.value; write({ player: undefined }); table.value?.focusRow(id && rows.value.some((p) => p.id === id) ? id : undefined) }
-watch([openId, opened], ([id, p]) => {
-  if (!id) { mine = ''; return }
-  if (!p || mine === id) return
-  // from a link or the chat: go to the page the player is on
-  mine = id
-  const at = list.value.findIndex((x) => x.id === id)
-  if (at < 0) return
-  const n = Math.floor(at / size.value) + 1
-  if (n !== page.value) write({ page: n > 1 ? String(n) : undefined })
-  void waitFor(() => page.value === n && !!table.value).then(() => table.value?.showRow(id))
-}, { immediate: true, flush: 'post' })
 const href = (p: Player) => router.resolve({ path: route.path, query: patched(route.query, { player: p.id, sel: undefined, page: undefined }) }).href
-
-// another server: numbers there belong to other players
-watch(ctx.id, () => { clearTimeout(typing); typing = undefined; mine = ''; q.value = shareable(one(route.query.q)) }, { flush: 'sync' })
-
-/** Escape: the details first, then the selection. */
-function onEsc(e: KeyboardEvent) {
-  if (e.defaultPrevented || (e.target as HTMLElement).closest('input[type=search], [popover]')) return
-  if (openId.value) { e.preventDefault(); close() } else if (selection.value.ids.size) { e.preventDefault(); clear() }
-}
 
 /* ---- Actions: each only with its permission on this server (the server checks again) ---- */
 function actions(p: Player): MenuItem[] {
@@ -154,8 +113,7 @@ function actions(p: Player): MenuItem[] {
   ]
 }
 /** Not twice: a double click on "change team" would change nothing. While one is on its way the buttons wait, but keep the focus. */
-const paneRun = (e: MouseEvent, m: MenuItem) => { if (e.detail < 2 && !dlg.value?.busyWith(openId.value)) m.run() }
-const menu = (p: Player): MenuItem[] => [{ key: 'details', label: t('players.details'), icon: PanelRight, run: () => open(p, true) }, ...actions(p).map((m, i) => (i ? m : { ...m, apart: true }))]
+const paneRun = (e: MouseEvent, p: Player, m: MenuItem) => { if (e.detail < 2 && !dlg.value?.busyWith(p.id)) m.run() }
 
 const canBulk = computed(() => ['players.kick', 'players.mute', 'players.ban', 'players.message', 'players.manage'].some(perms.can))
 const each = (kind: BulkKind, label: string, who: (p: Player) => boolean = () => true) => bulk.value?.show(kind, label, chosen.value.filter(who).map(target))
@@ -174,96 +132,64 @@ const bulkMenu = computed<MenuItem[]>(() => [
   ] : []),
 ])
 function onSettled(ids: string[]) { const ok = new Set(ids); setSelection(selectionOf([...selection.value.ids].filter((id) => !ok.has(id)))) }
-/** The button that opened the dialog is gone (with the selection, or with the player): the keyboard goes on in the details or the table. */
-const refocus = () => setTimeout(() => {
-  if (document.activeElement !== document.body || topDialog()) return
-  if (pane.value) pane.value.focus(); else table.value?.focusRow()
-}, 50)
-// the open player left: her buttons go, and the focus with them
-watch(opened, (p, was) => { if (was && !p && openId.value) refocus() })
 function openMore(e: MouseEvent) { const b = e.currentTarget as HTMLElement; void more.value?.show(bulkMenu.value, t('common.more'), t('bulk.selected', { n: chosen.value.length }), b.getBoundingClientRect(), b) }
-
-useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'), icon: Search, keys: '/', run: () => search.value?.focus() }])
 </script>
 
 <template>
-  <div :class="fill ? 'flex min-h-0 flex-auto flex-col' : ''">
-    <section class="px-4 pb-[8px] text-[14px]" :class="fill ? 'flex min-h-0 flex-auto flex-col' : ''" :aria-label="t('tabs.players')" @keydown.esc="onEsc">
-      <div class="flex h-[36px] flex-none items-center gap-[8px]" data-testid="toolbar">
-        <div class="relative w-[240px] flex-none">
-          <Search :size="16" class="pointer-events-none absolute start-[10px] top-[8px] text-muted" aria-hidden="true" />
-          <label class="sr-only" for="pl-q">{{ t('players.search') }}</label>
-          <input id="pl-q" ref="search" v-model="q" type="search" class="fld w-full !ps-[32px]" autocomplete="off" :placeholder="t('players.search')" @input="onSearch" />
-        </div>
-        <div v-if="chosen.length" class="flex min-w-0 flex-1 items-center gap-[8px]" role="group" :aria-label="t('bulk.selected', { n: chosen.length })" data-testid="bulk-bar">
-          <span class="num flex-none font-semibold" role="status">{{ t('bulk.selected', { n: chosen.length }) }}</span>
-          <button v-if="perms.can('players.kick')" type="button" class="ctl" data-testid="bulk-kick" @click="each('kick', t('players.kick'))"><LogOut :size="16" aria-hidden="true" />{{ t('players.kick') }}</button>
-          <button v-if="perms.can('players.mute')" type="button" class="ctl" :disabled="chosen.every(muted)" data-testid="bulk-mute" @click="each('mute', t('players.mute'), (p) => !p.muted)"><VolumeX :size="16" aria-hidden="true" />{{ t('players.muteShort') }}</button>
-          <button v-if="perms.can('players.ban')" type="button" class="ctl ctl-risk" :disabled="chosen.every((p) => p.bot)" data-testid="bulk-ban" @click="each('ban', t('players.ban'))"><BanIcon :size="16" aria-hidden="true" />{{ t('players.ban') }}</button>
-          <button v-if="bulkMenu.length" type="button" class="ctl ctl-icon" aria-haspopup="menu" :aria-label="t('players.more')" data-testid="bulk-more" @click="openMore"><MoreHorizontal :size="18" aria-hidden="true" /></button>
-          <button type="button" class="ctl ctl-ghost ms-auto" data-testid="bulk-clear" @click="clear(); table?.focusRow()"><X :size="16" aria-hidden="true" />{{ t('bulk.clear') }}</button>
-        </div>
-        <div v-else class="dseg" role="group" :aria-label="t('players.teamCol')">
-          <button type="button" :aria-pressed="team === 'all'" @click="setTeam('all')">{{ t('players.all') }} <span class="num">{{ all.length }}</span></button>
-          <button type="button" :aria-pressed="team === 'GDI'" @click="setTeam('GDI')">GDI <span class="num">{{ counts.GDI }}</span></button>
-          <button type="button" :aria-pressed="team === 'Nod'" @click="setTeam('Nod')">Nod <span class="num">{{ counts.Nod }}</span></button>
-        </div>
+  <ListTable id="players" ref="table" v-model:q="q" one-line :label="t('tabs.players')" :search-label="t('players.search')" :entries="entries" :known="known" :name-of="playerShown" :columns="columns" :sort="sort" :menu="actions" :selection="canBulk ? selection : undefined" :chosen="chosen.length" :empty="!online ? t('players.offline') : !all.length ? t('players.empty') : t('players.noMatch')" :gone="t('players.highlightGone')" :paging="{ page, size, total: list.length }" :to-page="toPage" :scope="ctx.id.value" open-as="player" :form="KEY_FORMS.player" :write="write"
+    @search="onInput" @sort="onSort" @update:selection="setSelection" @clear="setSelection(NOTHING)" @page="setPage" @size="setSize">
+    <template #filters>
+      <div class="dseg" role="group" :aria-label="t('players.teamCol')">
+        <button type="button" :aria-pressed="team === 'all'" @click="setTeam('all')">{{ t('players.all') }} <span class="num">{{ all.length }}</span></button>
+        <button type="button" :aria-pressed="team === 'GDI'" @click="setTeam('GDI')">GDI <span class="num">{{ counts.GDI }}</span></button>
+        <button type="button" :aria-pressed="team === 'Nod'" @click="setTeam('Nod')">Nod <span class="num">{{ counts.Nod }}</span></button>
       </div>
-
-      <div class="flex items-stretch gap-[12px]" :class="fill ? 'min-h-0 flex-auto' : ''">
-        <p v-if="ctx.detail.value && !list.length" class="m-0 flex-1 self-start rounded-lg border border-border bg-surface p-8 text-center text-muted" role="status">{{ !online ? t('players.offline') : !all.length ? t('players.empty') : t('players.noMatch') }}</p>
-        <DataTable v-else ref="table" class="max-h-full min-w-0 flex-1 self-start" :label="t('tabs.players')" :rows="rows" :columns="columns" :row-key="(p: Player) => p.id" :row-name="playerShown" :sort="sort" :selection="canBulk ? selection : undefined" :open-key="opened?.id" :menu="menu" :loading="!ctx.detail.value"
-          @sort="onSort" @update:selection="setSelection" @open="(id, focus) => { const p = byId(id); if (p) open(p, focus) }">
-          <template #cell="{ row: p, col }">
-            <span v-if="col === 'name'" class="flex min-w-0 items-center gap-[6px]">
-              <a :href="href(p)" tabindex="-1" class="max-w-[260px] truncate font-semibold text-text no-underline hover:underline" dir="auto">{{ playerShown(p) }}</a>
-              <span v-if="namesOf(p).length" class="flex flex-none items-center gap-[2px] font-semibold text-warn" role="img" :aria-label="t('find.names', { n: namesOf(p).length + 1 })" :title="`${t('find.aliases')} ${isoList(namesOf(p))}`" data-testid="other-names"><Users :size="15" aria-hidden="true" /><span class="num">{{ namesOf(p).length + 1 }}</span></span>
-              <span v-if="p.admin" class="flex-none text-accent-text" role="img" :aria-label="t('players.admin')" :title="t('players.admin')"><ShieldCheck :size="16" aria-hidden="true" /></span>
-              <span v-if="p.bot" class="flex-none text-muted" role="img" :aria-label="t('players.bot')" :title="t('players.bot')"><Bot :size="16" aria-hidden="true" /></span>
-              <span v-if="p.muted" class="flex-none text-warn" role="img" :aria-label="t('players.muted')" :title="t('players.muted')"><VolumeX :size="16" aria-hidden="true" /></span>
-            </span>
-            <TeamBadge v-else-if="col === 'team'" :team="p.team" />
-            <template v-else-if="col === 'score'">{{ fmtNumber(p.score) }}</template>
-            <template v-else-if="col === 'kd'">{{ fmtKd(p) }}</template>
-            <template v-else-if="col === 'ping'">{{ p.bot ? '–' : p.ping }}</template>
-            <span v-else-if="col === 'ip'" class="[&_.mono]:!break-normal [&_.mono]:whitespace-nowrap"><Sensitive :value="p.ip" kind="ip" :keyed="keyed(p, 'ip')" /></span>
-            <template v-else-if="col === 'joined'">{{ fmtRelative(p.joinedAt) || '–' }}</template>
-            <template v-else>{{ p[col] }}</template>
-          </template>
-          <template v-if="perms.can('players.kick')" #action="{ row: p, width }">
-            <button v-if="width >= 800" type="button" tabindex="-1" class="ctl" data-testid="row-kick" @click="dlg?.show('kick', target(p))">{{ t('players.kick') }}</button>
-          </template>
-        </DataTable>
-
-        <DetailPane v-if="openId && ctx.detail.value" ref="pane" :title="openName === undefined ? t('players.details') : nameShown(openName, `#${openId}`)" @close="close">
-          <template v-if="opened">
-            <p class="m-0 flex flex-wrap items-center gap-[6px]"><TeamBadge :team="opened.team" /><span v-if="opened.admin" class="badge badge-accent"><ShieldCheck :size="14" aria-hidden="true" />{{ t('players.admin') }}</span><span v-if="opened.bot" class="badge"><Bot :size="14" aria-hidden="true" />{{ t('players.bot') }}</span><span v-if="opened.muted" class="badge badge-warn"><VolumeX :size="14" aria-hidden="true" />{{ t('players.muted') }}</span></p>
-            <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[4px]">
-              <dt class="text-muted">{{ t('players.score') }}</dt><dd class="num m-0">{{ fmtNumber(opened.score) }}</dd>
-              <dt class="text-muted">K/D</dt><dd class="num m-0">{{ fmtKd(opened) }} ({{ opened.kills }}/{{ opened.deaths }})</dd>
-              <dt class="text-muted">{{ t('players.ping') }}</dt><dd class="num m-0">{{ opened.bot ? '–' : iso(`${opened.ping} ms`) }}</dd>
-              <dt class="text-muted">{{ t('players.joined') }}</dt><dd class="m-0">{{ fmtRelative(opened.joinedAt) || '–' }}</dd>
-              <template v-if="namesOf(opened).length"><dt class="text-muted">{{ t('find.aliases') }}</dt><dd class="m-0 [overflow-wrap:anywhere]">{{ isoList(namesOf(opened)) }}</dd></template>
-            </dl>
-            <section v-if="!opened.bot"><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.identity') }}</h3>
-              <!-- an IP never breaks: an IPv6 is wider than the pane and scrolls in its line -->
-              <IdList :o="opened" class="[&>dd:first-of-type]:overflow-x-auto [&>dd:first-of-type_.mono]:!break-normal [&>dd:first-of-type_.mono]:whitespace-nowrap [&>dd:first-of-type_button]:!-outline-offset-2" />
-            </section>
-            <section v-if="actions(opened).length"><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.actions') }}</h3>
-              <div class="flex flex-wrap gap-[8px]" @keydown="heldEnter($event) && $event.preventDefault()"><button v-for="m in actions(opened)" :key="m.key" type="button" class="ctl" :class="m.danger ? 'ctl-risk' : ''" :disabled="m.disabled" :aria-disabled="dlg?.busyWith(opened.id) || undefined" :data-testid="`pane-${m.key}`" @click="paneRun($event, m)"><component :is="m.icon" :size="16" aria-hidden="true" />{{ bidiSafe(m.label) }}</button></div>
-            </section>
-          </template>
-          <p v-else class="m-0 text-muted" role="status" data-testid="player-gone">{{ t('players.highlightGone') }}</p>
-        </DetailPane>
-      </div>
-
-      <div class="flex flex-none flex-wrap items-center gap-x-[16px] gap-y-[4px] pt-[8px]">
-        <p v-if="!perms.sees.value" class="m-0 flex-[1_1_300px] text-muted" role="note" data-testid="no-identifiers">{{ t('privacy.noPermission') }}</p>
-        <Pager v-if="list.length" class="flex-[1_0_520px]" :page="page" :size="size" :total="list.length" :shown="rows.length" id-prefix="players" dense @update:page="setPage" @update:size="setSize" />
-      </div>
-    </section>
-    <RowMenu ref="more" />
-    <PlayerDialogs ref="dlg" @closed="refocus" />
-    <BulkPlayers ref="bulk" @settled="onSettled" @closed="refocus" />
-  </div>
+    </template>
+    <template #bulk>
+      <button v-if="perms.can('players.kick')" type="button" class="ctl" data-testid="bulk-kick" @click="each('kick', t('players.kick'))"><LogOut :size="16" aria-hidden="true" />{{ t('players.kick') }}</button>
+      <button v-if="perms.can('players.mute')" type="button" class="ctl" :disabled="chosen.every(muted)" data-testid="bulk-mute" @click="each('mute', t('players.mute'), (p) => !p.muted)"><VolumeX :size="16" aria-hidden="true" />{{ t('players.muteShort') }}</button>
+      <button v-if="perms.can('players.ban')" type="button" class="ctl ctl-risk" :disabled="chosen.every((p) => p.bot)" data-testid="bulk-ban" @click="each('ban', t('players.ban'))"><BanIcon :size="16" aria-hidden="true" />{{ t('players.ban') }}</button>
+      <button v-if="bulkMenu.length" type="button" class="ctl ctl-icon" aria-haspopup="menu" :aria-label="t('players.more')" data-testid="bulk-more" @click="openMore"><MoreHorizontal :size="18" aria-hidden="true" /></button>
+    </template>
+    <template #cell="{ row: p, col }">
+      <span v-if="col === 'name'" class="flex min-w-0 items-center gap-[6px]">
+        <a :href="href(p)" tabindex="-1" class="max-w-[260px] truncate font-semibold text-text no-underline hover:underline" dir="auto">{{ playerShown(p) }}</a>
+        <span v-if="namesOf(p).length" class="flex flex-none items-center gap-[2px] font-semibold text-warn" role="img" :aria-label="t('find.names', { n: namesOf(p).length + 1 })" :title="`${t('find.aliases')} ${isoList(namesOf(p))}`" data-testid="other-names"><Users :size="15" aria-hidden="true" /><span class="num">{{ namesOf(p).length + 1 }}</span></span>
+        <span v-if="p.admin" class="flex-none text-accent-text" role="img" :aria-label="t('players.admin')" :title="t('players.admin')"><ShieldCheck :size="16" aria-hidden="true" /></span>
+        <span v-if="p.bot" class="flex-none text-muted" role="img" :aria-label="t('players.bot')" :title="t('players.bot')"><Bot :size="16" aria-hidden="true" /></span>
+        <span v-if="p.muted" class="flex-none text-warn" role="img" :aria-label="t('players.muted')" :title="t('players.muted')"><VolumeX :size="16" aria-hidden="true" /></span>
+      </span>
+      <TeamBadge v-else-if="col === 'team'" :team="p.team" />
+      <template v-else-if="col === 'score'">{{ fmtNumber(p.score) }}</template>
+      <template v-else-if="col === 'kd'">{{ fmtKd(p) }}</template>
+      <template v-else-if="col === 'ping'">{{ p.bot ? '–' : p.ping }}</template>
+      <span v-else-if="col === 'ip'" class="[&_.mono]:!break-normal [&_.mono]:whitespace-nowrap"><Sensitive :value="p.ip" kind="ip" :keyed="keyed(p, 'ip')" /></span>
+      <template v-else-if="col === 'joined'">{{ fmtRelative(p.joinedAt) || '–' }}</template>
+      <template v-else>{{ p[col] }}</template>
+    </template>
+    <template v-if="perms.can('players.kick')" #action="{ row: p, width }">
+      <button v-if="width >= 800" type="button" tabindex="-1" class="ctl" data-testid="row-kick" @click="dlg?.show('kick', target(p))">{{ t('players.kick') }}</button>
+    </template>
+    <template #pane="{ row: p }">
+      <p class="m-0 flex flex-wrap items-center gap-[6px]"><TeamBadge :team="p.team" /><span v-if="p.admin" class="badge badge-accent"><ShieldCheck :size="14" aria-hidden="true" />{{ t('players.admin') }}</span><span v-if="p.bot" class="badge"><Bot :size="14" aria-hidden="true" />{{ t('players.bot') }}</span><span v-if="p.muted" class="badge badge-warn"><VolumeX :size="14" aria-hidden="true" />{{ t('players.muted') }}</span></p>
+      <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[4px]">
+        <dt class="text-muted">{{ t('players.score') }}</dt><dd class="num m-0">{{ fmtNumber(p.score) }}</dd>
+        <dt class="text-muted">K/D</dt><dd class="num m-0">{{ fmtKd(p) }} ({{ p.kills }}/{{ p.deaths }})</dd>
+        <dt class="text-muted">{{ t('players.ping') }}</dt><dd class="num m-0">{{ p.bot ? '–' : iso(`${p.ping} ms`) }}</dd>
+        <dt class="text-muted">{{ t('players.joined') }}</dt><dd class="m-0">{{ fmtRelative(p.joinedAt) || '–' }}</dd>
+        <template v-if="namesOf(p).length"><dt class="text-muted">{{ t('find.aliases') }}</dt><dd class="m-0 [overflow-wrap:anywhere]">{{ isoList(namesOf(p)) }}</dd></template>
+      </dl>
+      <section v-if="!p.bot"><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.identity') }}</h3>
+        <!-- an IP never breaks: an IPv6 is wider than the pane and scrolls in its line -->
+        <IdList :o="p" class="[&>dd:first-of-type]:overflow-x-auto [&>dd:first-of-type_.mono]:!break-normal [&>dd:first-of-type_.mono]:whitespace-nowrap [&>dd:first-of-type_button]:!-outline-offset-2" />
+      </section>
+      <section v-if="actions(p).length"><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.actions') }}</h3>
+        <div class="flex flex-wrap gap-[8px]" @keydown="heldEnter($event) && $event.preventDefault()"><button v-for="m in actions(p)" :key="m.key" type="button" class="ctl" :class="m.danger ? 'ctl-risk' : ''" :disabled="m.disabled" :aria-disabled="dlg?.busyWith(p.id) || undefined" :data-testid="`pane-${m.key}`" @click="paneRun($event, p, m)"><component :is="m.icon" :size="16" aria-hidden="true" />{{ bidiSafe(m.label) }}</button></div>
+      </section>
+    </template>
+    <template v-if="!perms.sees.value" #note><p class="m-0 flex-[1_1_300px] text-muted" role="note" data-testid="no-identifiers">{{ t('privacy.noPermission') }}</p></template>
+  </ListTable>
+  <RowMenu ref="more" />
+  <PlayerDialogs ref="dlg" @closed="table?.refocus()" />
+  <BulkPlayers ref="bulk" @settled="onSettled" @closed="table?.refocus()" />
 </template>
