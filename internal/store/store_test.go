@@ -33,11 +33,17 @@ func TestOpenMigratesAndSettings(t *testing.T) {
 	}
 }
 
+// rawSQLite opens a database file without the program's own setup, to build one of an older version. It never waits for
+// the disk: every statement is a transaction of its own there, and hundreds of them took minutes on a busy computer.
+func rawSQLite(path string) (*sql.DB, error) {
+	return sql.Open("sqlite", "file:"+path+"?_pragma=synchronous(OFF)")
+}
+
 // v1Database builds a database shaped like a deployed version-1 install
 // (with rows) and returns its path.
 func v1Database(t *testing.T) string {
 	path := filepath.Join(t.TempDir(), "panel.db")
-	db, err := sql.Open("sqlite", "file:"+path)
+	db, err := rawSQLite(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +337,7 @@ func TestMigration8BackfillsEverGranted(t *testing.T) {
 // the new columns' defaults (full stage, no second factor, no requirement).
 func TestMigration9OnAPopulatedVersion8Database(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "panel.db")
-	db, err := sql.Open("sqlite", "file:"+path)
+	db, err := rawSQLite(path)
 	if err != nil {
 		t.Fatal(err)
 	}
