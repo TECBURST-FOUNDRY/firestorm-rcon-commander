@@ -645,6 +645,7 @@ func (s *Server) runtimeAction(w http.ResponseWriter, r *http.Request, in *insta
 		return
 	}
 	actor := s.actor(r)
+	by := instance.Queuer{ID: s.pr(r).User.ID, Name: actor}
 	var err error
 	switch b.Action {
 	case "start", "stop", "restart":
@@ -652,11 +653,11 @@ func (s *Server) runtimeAction(w http.ResponseWriter, r *http.Request, in *insta
 		defer cancel()
 		_, err = in.Runtime(instance.WithActor(ctx, actor), b.Action)
 	case "restart_when_empty":
-		err = in.SetPendingBy(actor, "restart")
+		err = in.SetPendingBy(by, "restart")
 	case "update_when_empty":
-		err = in.SetPendingBy(actor, "update")
+		err = in.SetPendingBy(by, "update")
 	case "cancel_pending":
-		in.CancelPendingBy(actor)
+		err = in.CancelPendingBy(by)
 	default:
 		err = instance.ErrUnknownAction
 	}
@@ -669,7 +670,35 @@ func (s *Server) runtimeAction(w http.ResponseWriter, r *http.Request, in *insta
 		return
 	}
 	s.audit(r, audit.Runtime, id, b.Action, "")
+	in.Recheck() // an empty server starts a queued action now, after the row that says who queued it
 	writeJSON(w, 200, in.Summary())
+}
+
+// mayRunQueued says whether the account that queued a restart or update may still do it now: it is not deleted or
+// disabled (a token: not revoked or expired, its owner usable) and holds the permission on the server.
+func (s *Server) mayRunQueued(serverID, kind, actorID string) (bool, error) {
+	need := rbac.ServerRuntime
+	if kind == "update" {
+		need = rbac.ServerUpdate
+	}
+	var p *rbac.Principal
+	if tid, isToken := strings.CutPrefix(actorID, "token:"); isToken {
+		t, ok, err := s.d.Auth.TokenByID(tid)
+		if err != nil || !ok || !t.Live(s.now()) {
+			return false, err
+		}
+		if ok, err := s.d.Auth.TokenUsable(t); err != nil || !ok {
+			return false, err
+		}
+		p = s.d.RBAC.TokenPrincipal(t.ID, "", t.OwnerID)
+	} else {
+		// the rule for the owner of a token is the rule of a session: it could log in, with a second factor if required
+		if ok, err := s.d.Auth.TokenUsable(auth.Token{OwnerID: actorID}); err != nil || !ok {
+			return false, err
+		}
+		p = s.d.RBAC.Principal(actorID, "")
+	}
+	return s.d.RBAC.Can(p, rbac.ServersView, serverID) && s.d.RBAC.Can(p, need, serverID), nil
 }
 
 // pageParams reads limit (default 50, max 200) and offset (default 0).

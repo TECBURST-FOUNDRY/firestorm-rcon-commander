@@ -366,80 +366,18 @@ func (i *Instance) Runtime(ctx context.Context, action string) (string, error) {
 	out, err := d.Do(ctx, action)
 	if action == "stop" && err == nil {
 		i.mu.Lock()
-		had := i.pending != nil
-		i.pending = nil
-		i.mu.Unlock()
-		if had {
-			i.logPanel("pending action cancelled: the server was stopped")
+		tell := func() {}
+		if i.pending != nil {
+			tell = i.dropPending("the server was stopped")
 		}
+		i.mu.Unlock()
+		tell()
 	}
 	i.refreshService()
 	return out, err
 }
 
-// SetPending queues a restart or update for when the server is empty.
-func (i *Instance) SetPending(kind string) error { return i.SetPendingBy("", kind) }
-
-// SetPendingBy is SetPending for a named actor.
-func (i *Instance) SetPendingBy(actor, kind string) error {
-	i.mu.Lock()
-	if i.driver.Kind() == runtime.KindNone {
-		i.mu.Unlock()
-		return ErrRuntimeUnavailable
-	}
-	if kind == "update" && len(strings.Fields(i.cfg.UpdateCommand)) == 0 {
-		i.mu.Unlock()
-		return ErrNoUpdateCommand
-	}
-	i.pending = &PendingAction{Kind: kind, When: "empty", Since: time.Now().UTC().Truncate(time.Second)}
-	i.mu.Unlock()
-	i.logPanelBy(actor, "queued "+kind+" when empty")
-	i.checkPending()
-	i.notify()
-	return nil
-}
-
-// CancelPending clears a queued action.
-func (i *Instance) CancelPending() { i.CancelPendingBy("") }
-
-// CancelPendingBy is CancelPending for a named actor.
-func (i *Instance) CancelPendingBy(actor string) {
-	i.mu.Lock()
-	had := i.pending != nil
-	i.pending = nil
-	i.mu.Unlock()
-	if had {
-		i.logPanelBy(actor, "pending action cancelled")
-	}
-	i.notify()
-}
-
-// checkPending queues the automatic update when due and runs a pending
-// action once the server reports zero players.
-func (i *Instance) checkPending() {
-	i.mu.Lock()
-	if i.pending == nil && i.cfg.AutoUpdateWhenEmpty && i.driver.Kind() != runtime.KindNone &&
-		len(strings.Fields(i.cfg.UpdateCommand)) > 0 && i.banner.Build > 0 && i.deps.LatestBuild != nil {
-		// one automatic attempt per target build: after a failure or a
-		// cancel it waits for a newer build instead of looping
-		if l := i.deps.LatestBuild(); l > i.banner.Build && l > i.autoTried {
-			i.autoTried = l
-			i.pending = &PendingAction{Kind: "update", When: "empty", Since: time.Now().UTC().Truncate(time.Second)}
-		}
-	}
-	// empty = the game answered with a player list and had no player twice in
-	// a row (a single odd answer must not trigger a restart)
-	if i.pending == nil || i.busy || i.state != "online" || len(i.players) != 0 || i.players == nil || i.emptyPolls < 2 {
-		i.mu.Unlock()
-		return
-	}
-	p := i.pending
-	i.pending, i.busy, i.busyKind = nil, true, p.Kind
-	i.mu.Unlock()
-	i.spawn(func(ctx context.Context) { i.runPending(ctx, p.Kind) })
-}
-
-func (i *Instance) runPending(parent context.Context, kind string) {
+func (i *Instance) runPending(parent context.Context, p *Queued, d runtime.Driver, cmdline string) {
 	defer func() {
 		i.mu.Lock()
 		i.busy, i.busyKind = false, ""
@@ -449,11 +387,8 @@ func (i *Instance) runPending(parent context.Context, kind string) {
 	}()
 	ctx, cancel := context.WithTimeout(parent, updateTimeout)
 	defer cancel()
-	i.mu.Lock()
-	d, cmdline := i.driver, i.cfg.UpdateCommand
-	i.mu.Unlock()
-	if kind == "restart" {
-		i.logPanel("server empty: restarting")
+	if p.Kind == "restart" {
+		i.logPanelBy(p.by.Name, "server empty: restarting")
 		if out, err := d.Do(ctx, "restart"); err != nil {
 			i.logPanel("restart failed")
 			i.programLog("restart failed: %v %s", err, strings.TrimSpace(out))
@@ -476,7 +411,7 @@ func (i *Instance) runPending(parent context.Context, kind string) {
 			i.programLog("start failed: %v %s", err, strings.TrimSpace(out))
 		}
 	}()
-	i.logPanel("server empty: stopping for update")
+	i.logPanelBy(p.by.Name, "server empty: stopping for update")
 	if out, err := d.Do(ctx, "stop"); err != nil {
 		i.logPanel("stop failed")
 		i.programLog("stop failed: %v %s", err, strings.TrimSpace(out))

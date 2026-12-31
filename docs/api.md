@@ -736,6 +736,10 @@ The two streams below still work; the UI uses only `/api/events?server=`.
 - `POST /api/servers/{id}/runtime` `{action: 'start'|'stop'|'restart'|'restart_when_empty'|'update_when_empty'|'cancel_pending'}` -> `ServerSummary`
   (`server.runtime`; `update_when_empty` and cancelling a pending update need `server.update`). `start`, `stop` and `restart`
   are `409 server_busy` while a queued restart or update runs; the summary's `service` is `updating` during an update.
+  A queued action survives a restart of the commander. Queueing and cancelling need the database: `503 internal` means
+  that nothing changed (`pending` says what waits). The rights of the account or token are checked again when the action
+  starts; without them it is dropped (audit `server.runtime`, target `restart_when_empty` or `update_when_empty`, detail
+  `started: ...` or `cancelled: ...`).
 - `GET /api/servers/{id}/history?q=&limit=&offset=` -> `Session[]` (`history.view`; newest
   first, ties by id; `limit` default 50, max 200; `offset` default 0). The
   header `X-Total-Count` is the number of all matches, whatever limit and

@@ -166,8 +166,28 @@ all mutes when a new map starts (mutes last one round).
 - Restart and update can be queued "when empty": run as soon as the server
   has zero players, i.e. two polls in a row returned a player list (header
   row with an ID column) with no player.
+- What a person queued survives a restart of the commander: one row per server
+  in the settings table (`pending-action:<server id>`), written before the
+  action counts as queued, removed with a cancel, a stop and the server.
+  There is no time limit. The code is `internal/instance/pending.go`.
+  - It starts at most once: the row goes first, then the emptiness is checked
+    again, then the action begins. A commander that ends in the middle does not
+    repeat it: a second restart or update hours later would be a surprise,
+    a missing one is seen and queued again.
+  - After a restart it needs the same two empty polls. It is dropped, with a
+    log line and an audit row, when its reason is gone: the address, the service or
+    (for an update) the update command is not the one it was queued for, the
+    game runs a newer build than when the update was queued, or the service
+    was stopped (after a restart: the first known state is `inactive`; a host that
+    boots the commander before the game therefore drops it too).
+  - The account that queued it must still be able to log in and hold the
+    permission when it starts (a token: be live). If not, it is dropped. If the
+    database cannot say, it waits.
+  - The audit log gets the start or the drop under that account.
+- The automatic update is not stored: its flag queues it again.
 - An automatic update is queued once per target build. After a failure or a
-  cancel it waits for a newer build instead of looping.
+  cancel it waits for a newer build instead of looping (until the commander
+  restarts).
 - The update command is a program the panel runs as its own user, and anyone
   logged in as the admin can set it. Treat panel access as shell access as
   that user. `-update-command-dir` limits the program (argv[0]) of an update

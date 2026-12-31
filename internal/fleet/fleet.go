@@ -170,9 +170,10 @@ type Fleet struct {
 	// access and ban reach: sessions that depend on tags must end).
 	OnTagsChange func()
 
-	mu   sync.RWMutex
-	inst map[string]*instance.Instance
-	ctx  context.Context
+	mu     sync.RWMutex
+	mayRun func(serverID, kind, actorID string) (bool, error)
+	inst   map[string]*instance.Instance
+	ctx    context.Context
 
 	opMu  sync.Mutex // serialises Add/Update/Remove
 	subMu sync.Mutex
@@ -184,7 +185,24 @@ type Fleet struct {
 func New(db *store.Store, deps instance.Deps) *Fleet {
 	f := &Fleet{db: db, deps: deps, inst: map[string]*instance.Instance{}, subs: map[chan Event]struct{}{}}
 	f.deps.OnChange = func(s instance.Summary) { f.publish(Event{Name: "server", Data: s}) }
+	f.deps.Store = db
+	f.deps.MayRun = func(serverID, kind, actorID string) (bool, error) {
+		f.mu.RLock()
+		ask := f.mayRun
+		f.mu.RUnlock()
+		if ask == nil { // Load comes before the rights are wired: a restored action waits
+			return false, errors.New("fleet: the rights cannot be checked yet")
+		}
+		return ask(serverID, kind, actorID)
+	}
 	return f
+}
+
+// SetMayRun sets what decides whether an account may still restart or update a server (instance.Deps.MayRun).
+func (f *Fleet) SetMayRun(ask func(serverID, kind, actorID string) (bool, error)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.mayRun = ask
 }
 
 const cols = `id,name,host,rcon_port,game_port,password,password_file,runtime,unit,user_unit,update_command,auto_update_when_empty,tags,tags_managed`
@@ -228,18 +246,24 @@ func (f *Fleet) Load(ctx context.Context) error {
 		return err
 	}
 	for _, c := range cfgs {
-		if err := f.start(c); err != nil {
+		q, err := instance.LoadPending(f.db, c.ID)
+		if err != nil { // not read is not "nothing waits"
+			return err
+		}
+		if err := f.start(c, q, true); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (f *Fleet) start(c instance.Config) error {
+// start runs an instance with the when-empty action q that waits for it (nil: none; stored: see instance.Restore).
+func (f *Fleet) start(c instance.Config, q *instance.Queued, stored bool) error {
 	in, err := instance.New(c, f.deps)
 	if err != nil {
 		return err
 	}
+	in.Restore(q, stored)
 	f.mu.Lock()
 	f.inst[c.ID] = in
 	f.mu.Unlock()
@@ -459,7 +483,7 @@ func (f *Fleet) add(in Input, trusted bool) (instance.Summary, error) {
 		}
 		return instance.Summary{}, err
 	}
-	if err := f.start(c); err != nil {
+	if err := f.start(c, nil, true); err != nil {
 		return instance.Summary{}, err
 	}
 	s, _ := f.Get(c.ID)
@@ -567,12 +591,13 @@ func (f *Fleet) Update(id string, p Patch) (instance.Summary, error) {
 			return instance.Summary{}, err
 		}
 	} else {
+		q := in.HandOver()
 		in.Stop()
 		f.mu.Lock()
 		delete(f.inst, id)
 		f.mu.Unlock()
 		c.TagSince = instance.TagsSince(old, c.Tags, time.Now())
-		if err := f.start(c); err != nil {
+		if err := f.start(c, q, false); err != nil {
 			return instance.Summary{}, err
 		}
 	}
@@ -632,6 +657,9 @@ func (f *Fleet) Remove(id string) error {
 	}
 	defer tx.Rollback()
 	if _, err := tx.Exec(`DELETE FROM servers WHERE id=?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM settings WHERE key=?`, instance.PendingKey(id)); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`INSERT INTO retired_servers(id,retired_at) VALUES(?,?) ON CONFLICT DO NOTHING`, id, store.Time(time.Now())); err != nil {
