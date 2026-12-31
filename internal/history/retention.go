@@ -24,7 +24,7 @@ const MaxLogText = 2048
 // the cutoff. The row stays (name, team, server, times): only the values go. Sessions still open are left alone,
 // and so are bans, which keep their identifiers. The moderation log (table modlog) loses its rows older than the
 // cutoff: an earlier version wrote identifiers into it, and what it keeps now is redacted. It returns the number of
-// rows that lost a value or were removed.
+// rows that lost a value or were removed, also with an error.
 func (r *Recorder) PurgeIdentifiers(before time.Time) (int, error) {
 	// a purge of years of sessions is a long job: its own deadline, not the short one of an ordinary statement
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
@@ -35,12 +35,44 @@ func (r *Recorder) PurgeIdentifiers(before time.Time) (int, error) {
 		return 0, err
 	}
 	n, _ := res.RowsAffected()
-	res, err = r.db.DB.ExecContext(ctx, `DELETE FROM modlog WHERE ts < ?`, store.Time(before))
-	if err != nil {
-		return int(n), err
+	m, err := r.purgeLog(ctx, before)
+	return int(n) + m, err
+}
+
+// logPurgeBatch is how many rows of the moderation log one statement of the clean-up deletes (some milliseconds), and
+// logPurgePause the time it leaves to others after it: a writer that waits for SQLite's lock asks for it only every now
+// and then, so without a pause it could miss every gap.
+const (
+	logPurgeBatch = 1000
+	logPurgePause = 10 * time.Millisecond
+)
+
+// purgeLogSQL deletes the oldest rows of the moderation log, found through the index modlog_ts.
+const purgeLogSQL = `DELETE FROM modlog WHERE id IN (SELECT id FROM modlog WHERE ts < ? ORDER BY ts LIMIT ?)`
+
+// purgeLog deletes the rows of the moderation log older than the cutoff, in batches: SQLite has one writer, and a large
+// log must not hold it from the first row to the last. It returns the number of rows deleted, also with an error.
+func (r *Recorder) purgeLog(ctx context.Context, before time.Time) (int, error) {
+	total := 0
+	for {
+		res, err := r.db.DB.ExecContext(ctx, purgeLogSQL, store.Time(before), logPurgeBatch)
+		if err != nil {
+			return total, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return total, err
+		}
+		total += int(n)
+		if n < logPurgeBatch {
+			return total, nil
+		}
+		select {
+		case <-ctx.Done():
+			return total, ctx.Err()
+		case <-time.After(logPurgePause):
+		}
 	}
-	m, _ := res.RowsAffected()
-	return int(n + m), nil
 }
 
 // RunRetention purges once at start and then every `every` (a day in production) until ctx ends. days says the

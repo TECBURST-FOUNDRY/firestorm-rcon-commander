@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/privacy"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 )
 
 // maxSharedRows bounds the sessions of one SharedHardware page: a page holds at most MaxLimit computers, and somebody
@@ -40,25 +41,20 @@ func (r *Recorder) SharedHardware(ctx context.Context, qy SharedQuery) ([]Sessio
 	limit = min(limit, MaxLimit)
 	ctx, cancel := context.WithTimeout(ctx, searchTimeout)
 	defer cancel()
-	in := func(col string) string { return col + ` IN (SELECT value FROM ` + r.db.JSONEach(`?`) + `)` }
-	from := ` FROM player_sessions WHERE hwid<>'' AND ` + in(`server_id`)
+	count, page, newest := sharedSQL(r.db, qy.All)
 	args := []any{jsonList(qy.Allowed)}
 	if !qy.All {
-		from += ` AND lower(hwid) IN (SELECT lower(value) FROM ` + r.db.JSONEach(`?`) + `)`
 		args = append(args, jsonList(qy.HWIDs))
 	}
-	from += ` GROUP BY lower(hwid) HAVING COUNT(DISTINCT lower(name))>1`
 	total := 0
-	if err := r.db.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM (SELECT lower(hwid) AS h`+from+`) AS c`, args...).Scan(&total); err != nil || total == 0 {
+	if err := r.db.DB.QueryRowContext(ctx, count, args...).Scan(&total); err != nil || total == 0 {
 		return out, 0, err
 	}
-	ids, err := r.strings(ctx, `SELECT lower(hwid) AS h`+from+` ORDER BY MAX(joined_at) DESC, h LIMIT ? OFFSET ?`, append(args, limit, max(qy.Offset, 0))...)
+	ids, err := r.strings(ctx, page, append(args, limit, max(qy.Offset, 0))...)
 	if err != nil || len(ids) == 0 {
 		return out, total, err
 	}
-	rows, err := r.db.DB.QueryContext(ctx, `SELECT `+cols+` FROM player_sessions WHERE id IN (SELECT MAX(id) FROM player_sessions
-		WHERE hwid<>'' AND `+in(`lower(hwid)`)+` AND `+in(`server_id`)+` GROUP BY lower(hwid), lower(name), server_id)
-		ORDER BY joined_at DESC, id DESC LIMIT ?`, jsonList(ids), jsonList(qy.Allowed), maxSharedRows)
+	rows, err := r.db.DB.QueryContext(ctx, newest, jsonList(qy.Allowed), jsonList(ids), maxSharedRows)
 	if err != nil {
 		return out, total, err
 	}
@@ -71,6 +67,27 @@ func (r *Recorder) SharedHardware(ctx context.Context, qy SharedQuery) ([]Sessio
 		out = append(out, s)
 	}
 	return out, total, rows.Err()
+}
+
+// sharedSQL is the text of the three statements of SharedHardware: the number of computers, the hardware ids of a page,
+// and the newest session of each name on each server of these. All find a computer through the index
+// player_sessions_hwid, which holds lower(hwid) of the rows with a hardware id: the conditions are written the way the
+// index has them. The empty text after server_id keeps SQLite, which has no statistics here, from taking the index by
+// server instead. A computer has more than one name when its first and its last differ: that needs no sorting.
+func sharedSQL(db *store.Store, all bool) (count, page, newest string) {
+	in := func(expr, value string) string {
+		return ` AND ` + expr + ` IN (SELECT ` + value + ` FROM ` + db.JSONEach(`?`) + `)`
+	}
+	from := ` FROM player_sessions WHERE lower(hwid)<>''` + in(`server_id||''`, `value`)
+	computers := from
+	if !all {
+		computers += in(`lower(hwid)`, `lower(value)`)
+	}
+	computers += ` GROUP BY lower(hwid) HAVING MIN(lower(name))<>MAX(lower(name))`
+	return `SELECT COUNT(*) FROM (SELECT MIN(lower(hwid)) AS h` + computers + `) AS c`,
+		`SELECT MIN(lower(hwid)) AS h` + computers + ` ORDER BY MAX(joined_at) DESC, h LIMIT ? OFFSET ?`,
+		`SELECT ` + cols + ` FROM player_sessions WHERE id IN (SELECT MAX(id)` + from + in(`lower(hwid)`, `value`) + `
+			GROUP BY lower(hwid), lower(name), server_id) ORDER BY joined_at DESC, id DESC LIMIT ?`
 }
 
 // RedactedShared is the session as one of a computer that was also seen on a server whose identifiers the caller may not

@@ -5,7 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 // Fleet-wide player search over the history of every server, with a ban per person.
 // Sessions that share a HWID, SteamID or UUID are one person; one ban covers the aliases. Without a search it lists the
-// computers that played under more than one name.
+// computers that played under more than one name, one entry per computer (the server counts and pages them).
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Dialog from './Dialog.vue'
@@ -25,6 +25,7 @@ import { fmtRelative } from '../lib/format'
 import { usePrefs } from '../stores/prefs'
 import { useFleet } from '../stores/fleet'
 import HistoryBanDialog from './HistoryBanDialog.vue'
+import SearchNotices from './SearchNotices.vue'
 import Sensitive from './Sensitive.vue'
 import { keyed } from '../lib/keys'
 
@@ -41,6 +42,8 @@ const q = ref('')
 const sessions = ref<Session[] | null>(null)
 const sessionTotal = ref(0)
 const found = ref(0)
+/** Computers with several names among the matches of a search; more than API_MAX_LIMIT: not all their names were read. */
+const computers = ref(0)
 /** The list without a search: paged by the server, `total` computers. */
 const start = ref(true)
 const { page, size, setPage, setSize } = usePaging()
@@ -53,10 +56,9 @@ let run = 0
 const term = computed(() => q.value.trim())
 // With privacy on, a query that looks like an IP/HWID/UUID is not sent: matches would leak what the mask hides.
 const blocked = computed(() => prefs.privacy && containsSensitive(q.value))
-const people = computed(() => groupPeople(sessions.value ?? []))
+const people = computed(() => groupPeople(sessions.value ?? [], start.value ? 'computer' : 'person'))
 const total = computed(() => start.value ? sessionTotal.value : people.value.length)
 const shownPeople = computed(() => start.value ? people.value : people.value.slice(offsetOf(page.value, size.value), offsetOf(page.value, size.value) + size.value))
-const truncated = computed(() => !start.value && found.value < sessionTotal.value)
 const serverName = (id: string) => fleet.byId(id)?.name ?? id
 
 async function load() {
@@ -73,24 +75,25 @@ async function load() {
       return
     }
     // the other names of the people found, which the search itself does not match
-    const others = api.historyShared(term.value, { limit: API_MAX_LIMIT, offset: 0 }).then((r) => r.items, () => [] as Session[]) // an extra: the search stands without it
+    const others = api.historyShared(term.value, { limit: API_MAX_LIMIT, offset: 0 }).catch(() => ({ items: [] as Session[], total: 0 })) // an extra: the search stands without it
     const first = await api.historyAll(term.value, { limit: API_MAX_LIMIT, offset: 0 })
     const want = Math.min(first.total, SESSION_CAP)
     const rest = await Promise.all(Array.from({ length: Math.max(0, Math.ceil(want / API_MAX_LIMIT) - 1) }, (_, i) => api.historyAll(term.value, { limit: API_MAX_LIMIT, offset: (i + 1) * API_MAX_LIMIT })))
     if (mine !== run) return
     const hits = [...first.items, ...rest.flatMap((x) => x.items)]
-    start.value = false; found.value = hits.length; sessionTotal.value = first.total
+    start.value = false; found.value = hits.length; sessionTotal.value = first.total; computers.value = 0
     sessions.value = hits
     busy.value = false
     const more = await others
     if (mine !== run) return
-    if (more.length) sessions.value = [...hits, ...more] // groupPeople drops the copies
+    computers.value = more.total
+    if (more.items.length) sessions.value = [...hits, ...more.items] // groupPeople drops the copies
     const back = pageAfterLoad(page.value, people.value.length, size.value, shownPeople.value.length)
     if (back) void setPage(back, true)
   } catch (e) {
     if (mine !== run) return
     error.value = errorMessage(e)
-    if (start.value && term.value.length >= MIN) { start.value = false; sessions.value = []; sessionTotal.value = found.value = 0 } // not the list under a failed search
+    if (start.value && term.value.length >= MIN) { start.value = false; sessions.value = []; sessionTotal.value = found.value = computers.value = 0 } // not the list under a failed search
     sessions.value ??= []
   } finally { if (mine === run) busy.value = false }
 }
@@ -125,7 +128,7 @@ const ban = (p: Person) => dlg.value?.show({ name: p.name, hwid: p.hwid, steamId
     <div v-else-if="!people.length" class="card p-8 text-center text-muted">{{ t('find.none') }}</div>
     <template v-else-if="sessions">
       <template v-if="start"><h2 class="mb-1 mt-0 flex items-center gap-2 text-lg font-bold"><Users :size="18" class="flex-none text-accent-text" aria-hidden="true" />{{ t('find.sharedTitle') }} <span class="badge num">{{ sessionTotal }}</span></h2><p class="mb-3 mt-0 text-muted">{{ t('find.sharedHint') }}</p></template>
-      <p v-if="truncated" class="mb-2 mt-0 text-muted" role="status">{{ t('find.truncated', { shown: found, total: sessionTotal }) }}</p>
+      <SearchNotices v-if="!start" :shown="found" :total="sessionTotal" :computers="computers" />
       <Pager v-if="wide" class="mb-3" id-prefix="find" :page="page" :size="size" :total="total" :shown="shownPeople.length" :busy="busy" @update:page="setPage" @update:size="setSize" />
       <p class="sr-only" aria-live="polite">{{ t('find.count', { n: total }, total) }}</p>
       <ul v-if="!wide" class="list" :aria-busy="busy">

@@ -5,6 +5,7 @@ package history
 
 import (
 	"context"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -96,5 +97,53 @@ func TestRunRetentionPurgesAtStartAndReportsTheCount(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("no purge after the retention was set")
+	}
+}
+
+// The clean-up of the moderation log finds the old rows through the index and deletes them in batches: a failure in the
+// second one leaves the first deleted and counted, and the next run does the rest.
+func TestPurgeOfTheLogUsesTheIndexAndBatches(t *testing.T) {
+	st, err := storetest.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	r, _ := New(st)
+	defer r.Close()
+	if plan := planOf(t, st, purgeLogSQL, "2026-01-01T00:00:00Z", logPurgeBatch); !strings.Contains(plan, "modlog_ts") {
+		t.Errorf("plan:\n%s", plan)
+	}
+	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	const old, recent = 2*logPurgeBatch + 10, 5
+	tx, err := st.DB.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range old + recent {
+		ts := now
+		if i < old {
+			ts = now.AddDate(0, 0, -100)
+		}
+		if _, err := tx.Exec(`INSERT INTO modlog(server_id,day,ts,kind,text) VALUES('s1',?,?,'chat','hi')`, ts.Format("2006-01-02"), store.Time(ts)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	left := func() (n int) {
+		if err := st.DB.QueryRow(`SELECT COUNT(*) FROM modlog`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	storetest.FailNth(t, st, 2, func(q string) bool { return strings.Contains(q, "DELETE FROM modlog") })
+	n, err := r.PurgeIdentifiers(now.AddDate(0, 0, -30))
+	storetest.Heal(st)
+	if err == nil || n != logPurgeBatch || left() != old+recent-logPurgeBatch {
+		t.Fatalf("second batch failed: %d deleted, %d left, %v", n, left(), err)
+	}
+	if n, err := r.PurgeIdentifiers(now.AddDate(0, 0, -30)); err != nil || n != old-logPurgeBatch || left() != recent {
+		t.Fatalf("next run: %d deleted, %d left, %v", n, left(), err)
 	}
 }

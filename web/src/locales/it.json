@@ -275,6 +275,7 @@
   },
   "find": {
     "truncated": "Persone ricavate dalle {shown} visite più recenti su {total} corrispondenti. Restringi la ricerca per vedere le più vecchie.",
+    "namesMissing": "Potrebbero mancare altri nomi: corrispondono {total} PC con più nomi e sono stati letti solo i {shown} visti per ultimi. Restringi la ricerca per vederli tutti.",
     "title": "Trova giocatore", "intro": "Cerca nella cronologia di tutti i server per nome, IP o identificatore. Le voci con lo stesso HWID, SteamID o UUID sono una sola persona: un ban copre tutti i nomi.", "search": "Cerca nome o identificatore", "start": "Digita almeno 2 caratteri per cercare su tutti i server.", "none": "Nessuno trovato.", "count": "{n} persona trovata | {n} persone trovate", "lastSeen": "visto {when}", "aliases": "Visto anche come:", "names": "{n} nomi", "sharedTitle": "Più nomi, un solo PC", "sharedHint": "Questi PC (stesso ID hardware) hanno giocato con più nomi. Può anche trattarsi di una famiglia.", "more": "+{n} altri", "sessions": "{n} visita | {n} visite"
   },
   "pager": { "label": "Pagine", "prev": "Pagina precedente", "next": "Pagina successiva", "range": "{from}-{to} di {total}", "page": "Pagina {n} di {m}", "size": "Per pagina" },
