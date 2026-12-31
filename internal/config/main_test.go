@@ -21,6 +21,7 @@ import (
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/idp"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/instance"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/rbac"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/secretbox"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
 )
@@ -70,7 +71,7 @@ func newEnv(t *testing.T) *env {
 	bs, _ := bans.New(st)
 	hs, _ := history.New(st)
 	t.Cleanup(hs.Close)
-	fl := fleet.New(st, instance.Deps{Bans: bs, History: hs, NoJitter: true, PlayerEvery: time.Hour, GameEvery: time.Hour, InfoEvery: time.Hour, ServiceEvery: time.Hour})
+	fl := fleet.New(st, testBox(t, dir), instance.Deps{Bans: bs, History: hs, NoJitter: true, PlayerEvery: time.Hour, GameEvery: time.Hour, InfoEvery: time.Hour, ServiceEvery: time.Hour})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(func() { cancel(); fl.Shutdown() })
 	fl.Load(ctx)
@@ -166,4 +167,14 @@ func (e *env) dropAdminSuperAdmin() {
 			e.t.Fatal(err)
 		}
 	}
+}
+
+// testBox seals the RCON passwords with the key file in dir.
+func testBox(t testing.TB, dir string) *secretbox.Box {
+	t.Helper()
+	b, err := fleet.NewBox(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }

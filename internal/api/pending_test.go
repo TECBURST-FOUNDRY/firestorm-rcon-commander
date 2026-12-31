@@ -53,7 +53,7 @@ func queueEnv(t *testing.T) (e *testEnv, svc *countService, empty *atomic.Bool) 
 // serviceFleet loads the servers of the database as a start of the commander does; each has the service svc.
 func serviceFleet(t *testing.T, d *Deps, svc *countService) *fleet.Fleet {
 	t.Helper()
-	fl := fleet.New(d.Config.Engine.DB, instance.Deps{Bans: d.Bans, History: d.History, Audit: d.Audit, Driver: svc, NoJitter: true,
+	fl := fleet.New(d.Config.Engine.DB, testBox(t, d.Config.DataDir), instance.Deps{Bans: d.Bans, History: d.History, Audit: d.Audit, Driver: svc, NoJitter: true,
 		PlayerEvery: 40 * time.Millisecond, GameEvery: time.Second, InfoEvery: time.Second, ServiceEvery: 40 * time.Millisecond,
 		RunCommand: func(context.Context, []string) (string, error) { return "", nil }})
 	ctx, cancel := context.WithCancel(context.Background())

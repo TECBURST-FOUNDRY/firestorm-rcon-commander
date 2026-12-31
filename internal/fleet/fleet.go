@@ -23,6 +23,7 @@ import (
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/instance"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/rbac"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/runtime"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/secretbox"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/updates"
 )
@@ -163,6 +164,7 @@ type Patch struct {
 // Fleet manages the instances.
 type Fleet struct {
 	db   *store.Store
+	box  *secretbox.Box // seals the RCON passwords
 	deps instance.Deps
 	// Policy is set before the API starts.
 	Policy Policy
@@ -180,10 +182,10 @@ type Fleet struct {
 	subs  map[chan Event]struct{}
 }
 
-// New creates a fleet; deps is the template for every instance (OnChange is
-// set by the fleet).
-func New(db *store.Store, deps instance.Deps) *Fleet {
-	f := &Fleet{db: db, deps: deps, inst: map[string]*instance.Instance{}, subs: map[chan Event]struct{}{}}
+// New creates a fleet; box seals the RCON passwords (NewBox), deps is the
+// template for every instance (OnChange is set by the fleet).
+func New(db *store.Store, box *secretbox.Box, deps instance.Deps) *Fleet {
+	f := &Fleet{db: db, box: box, deps: deps, inst: map[string]*instance.Instance{}, subs: map[chan Event]struct{}{}}
 	f.deps.OnChange = func(s instance.Summary) { f.publish(Event{Name: "server", Data: s}) }
 	f.deps.Store = db
 	f.deps.MayRun = func(serverID, kind, actorID string) (bool, error) {
@@ -205,14 +207,14 @@ func (f *Fleet) SetMayRun(ask func(serverID, kind, actorID string) (bool, error)
 	f.mayRun = ask
 }
 
-const cols = `id,name,host,rcon_port,game_port,password,password_file,runtime,unit,user_unit,update_command,auto_update_when_empty,tags,tags_managed`
+const cols = `id,name,host,rcon_port,game_port,password_enc,password_file,runtime,unit,user_unit,update_command,auto_update_when_empty,tags,tags_managed`
 
-func scanCfg(r interface{ Scan(...any) error }) (instance.Config, error) {
+func (f *Fleet) scanCfg(r interface{ Scan(...any) error }) (instance.Config, error) {
 	var c instance.Config
 	var gp sql.NullInt64
 	var uu, au, tm int
-	var tags string
-	if err := r.Scan(&c.ID, &c.Name, &c.Host, &c.RconPort, &gp, &c.Password, &c.PasswordFile, &c.Runtime, &c.Unit, &uu, &c.UpdateCommand, &au, &tags, &tm); err != nil {
+	var tags, sealed string
+	if err := r.Scan(&c.ID, &c.Name, &c.Host, &c.RconPort, &gp, &sealed, &c.PasswordFile, &c.Runtime, &c.Unit, &uu, &c.UpdateCommand, &au, &tags, &tm); err != nil {
 		return c, err
 	}
 	if gp.Valid {
@@ -221,19 +223,26 @@ func scanCfg(r interface{ Scan(...any) error }) (instance.Config, error) {
 	}
 	c.UserUnit, c.AutoUpdateWhenEmpty, c.TagsManaged = uu != 0, au != 0, tm != 0
 	json.Unmarshal([]byte(tags), &c.Tags)
+	if sealed != "" {
+		pw, err := f.box.Open(sealed, passwordAAD(c.ID))
+		c.Password, c.PasswordUnreadable = pw, err != nil // the server is shown and says why, the others work
+	}
 	return c, nil
 }
 
 // Load starts an instance for every stored server.
 func (f *Fleet) Load(ctx context.Context) error {
 	f.ctx = ctx
+	if err := SealPasswords(ctx, f.db, func() (*secretbox.Box, error) { return f.box, nil }); err != nil {
+		return err
+	}
 	rows, err := f.db.DB.Query(`SELECT ` + cols + ` FROM servers`)
 	if err != nil {
 		return err
 	}
 	var cfgs []instance.Config
 	for rows.Next() {
-		c, err := scanCfg(rows)
+		c, err := f.scanCfg(rows)
 		if err != nil {
 			rows.Close()
 			return err
@@ -315,7 +324,7 @@ func validate(c instance.Config) error {
 	if c.GamePort != nil && (*c.GamePort < 1 || *c.GamePort > 65535) {
 		return &InvalidError{"gamePort"}
 	}
-	if c.Password == "" && c.PasswordFile == "" {
+	if c.Password == "" && c.PasswordFile == "" && !c.PasswordUnreadable {
 		return &InvalidError{"password"}
 	}
 	// the password is written as one line of the RCON protocol: a line break would send a second command to whatever
@@ -476,8 +485,12 @@ func (f *Fleet) add(in Input, trusted bool) (instance.Summary, error) {
 	if c.GamePort != nil {
 		gp = *c.GamePort
 	}
+	sealed, err := sealPassword(f.box, c.ID, c.Password)
+	if err != nil {
+		return instance.Summary{}, err
+	}
 	_, err = f.db.DB.Exec(`INSERT INTO servers(`+cols+`,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)`,
-		c.ID, c.Name, c.Host, c.RconPort, gp, c.Password, c.PasswordFile, c.Runtime, c.Unit, boolInt(c.UserUnit),
+		c.ID, c.Name, c.Host, c.RconPort, gp, sealed, c.PasswordFile, c.Runtime, c.Unit, boolInt(c.UserUnit),
 		c.UpdateCommand, boolInt(c.AutoUpdateWhenEmpty), string(tags), store.Time(time.Now()))
 	if err != nil {
 		if store.IsUnique(err) {
@@ -550,6 +563,9 @@ func (f *Fleet) Update(id string, p Patch) (instance.Summary, error) {
 		c.PasswordFile, c.Password = strings.TrimSpace(*p.PasswordFile), ""
 		newPassword = true
 	}
+	if newPassword {
+		c.PasswordUnreadable = false
+	}
 	if c.Runtime == "" {
 		c.Runtime = runtime.KindNone
 	}
@@ -579,8 +595,16 @@ func (f *Fleet) Update(id string, p Patch) (instance.Summary, error) {
 	if c.GamePort != nil {
 		gp = *c.GamePort
 	}
-	_, err := f.db.DB.Exec(`UPDATE servers SET name=?,host=?,rcon_port=?,game_port=?,password=?,password_file=?,runtime=?,unit=?,user_unit=?,update_command=?,auto_update_when_empty=?,tags=? WHERE id=?`,
-		c.Name, c.Host, c.RconPort, gp, c.Password, c.PasswordFile, c.Runtime, c.Unit, boolInt(c.UserUnit),
+	var sealed any // nil keeps the stored value, also one that cannot be opened: the right key file may come back
+	if newPassword {
+		s, err := sealPassword(f.box, id, c.Password)
+		if err != nil {
+			return instance.Summary{}, err
+		}
+		sealed = s
+	}
+	_, err := f.db.DB.Exec(`UPDATE servers SET name=?,host=?,rcon_port=?,game_port=?,password_enc=COALESCE(?,password_enc),password_file=?,runtime=?,unit=?,user_unit=?,update_command=?,auto_update_when_empty=?,tags=? WHERE id=?`,
+		c.Name, c.Host, c.RconPort, gp, sealed, c.PasswordFile, c.Runtime, c.Unit, boolInt(c.UserUnit),
 		c.UpdateCommand, boolInt(c.AutoUpdateWhenEmpty), string(tags), id)
 	if err != nil {
 		if store.IsUnique(err) {

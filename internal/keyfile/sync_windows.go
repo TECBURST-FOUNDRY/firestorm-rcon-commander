@@ -3,5 +3,5 @@
 
 package keyfile
 
-// syncDir does nothing on Windows: a folder cannot be opened for Sync there, and the file system logs the rename.
+// syncDir does nothing on Windows: a folder cannot be opened for Sync there, and the file system logs the new name.
 func syncDir(string) error { return nil }

@@ -70,7 +70,7 @@ func setup(t *testing.T, mods ...func(*Deps)) *testEnv {
 	bs, _ := bans.New(st)
 	hs, _ := history.New(st)
 	t.Cleanup(hs.Close)
-	fl := fleet.New(st, instance.Deps{Bans: bs, History: hs, NoJitter: true, PlayerEvery: 50 * time.Millisecond,
+	fl := fleet.New(st, testBox(t, dir), instance.Deps{Bans: bs, History: hs, NoJitter: true, PlayerEvery: 50 * time.Millisecond,
 		GameEvery: 50 * time.Millisecond, InfoEvery: time.Second, ServiceEvery: time.Hour})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(func() { cancel(); fl.Shutdown() })

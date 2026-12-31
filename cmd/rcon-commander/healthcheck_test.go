@@ -110,7 +110,11 @@ func TestHealthcheckPassesTheHostCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fl := fleet.New(st, instance.Deps{})
+	box, err := fleet.NewBox(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fl := fleet.New(st, box, instance.Deps{})
 	for _, hosts := range []string{"", "*", "localhost,127.0.0.1", "rcon.example.com", "[2001:db8::5]",
 		"rcon.example.com:8780,rcon.example.org", "RCON.example.com,127.0.0.1"} {
 		t.Run(hosts, func(t *testing.T) {

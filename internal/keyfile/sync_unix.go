@@ -7,7 +7,7 @@ package keyfile
 
 import "os"
 
-// syncDir makes the entries of a folder (a rename in it) durable.
+// syncDir makes the entries of a folder (a new name in it) durable.
 func syncDir(dir string) error {
 	d, err := os.Open(dir)
 	if err != nil {

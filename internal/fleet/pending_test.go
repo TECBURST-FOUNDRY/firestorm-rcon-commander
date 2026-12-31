@@ -23,9 +23,9 @@ func (fakeService) Status(context.Context) (string, error)     { return runtime.
 func (fakeService) Do(context.Context, string) (string, error) { return "", nil }
 
 // queuedFleet is a fleet over st as a start of the commander makes it.
-func queuedFleet(t *testing.T, st *store.Store) *Fleet {
+func queuedFleet(t *testing.T, st *store.Store, dir string) *Fleet {
 	t.Helper()
-	f := New(st, instance.Deps{Driver: fakeService{}, NoJitter: true, PlayerEvery: 50 * time.Millisecond, GameEvery: time.Second, InfoEvery: time.Second, ServiceEvery: 50 * time.Millisecond})
+	f := New(st, testBox(t, dir), instance.Deps{Driver: fakeService{}, NoJitter: true, PlayerEvery: 50 * time.Millisecond, GameEvery: time.Second, InfoEvery: time.Second, ServiceEvery: 50 * time.Millisecond})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(func() { cancel(); f.Shutdown() })
 	if err := f.Load(ctx); err != nil {
@@ -43,13 +43,14 @@ func rowsOf(t *testing.T, st *store.Store) (n int) {
 }
 
 func TestQueuedActionIsLoadedKeptAndRemovedWithTheServer(t *testing.T) {
-	st, err := storetest.Open(t.TempDir())
+	dir := t.TempDir()
+	st, err := storetest.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
 	srv := rcontest.New(t, "pw")
-	f := queuedFleet(t, st)
+	f := queuedFleet(t, st, dir)
 	if _, err := f.Add(Input{Name: "A", Host: "127.0.0.1", RconPort: srv.Port(), Password: "pw", Runtime: "systemd", Unit: "a.service"}); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func TestQueuedActionIsLoadedKeptAndRemovedWithTheServer(t *testing.T) {
 	since := in.Summary().Pending.Since
 	f.Shutdown()
 
-	f = queuedFleet(t, st)
+	f = queuedFleet(t, st, dir)
 	if l := f.List(); len(l) != 1 || l[0].Pending == nil || !l[0].Pending.Since.Equal(since) {
 		t.Fatalf("after the restart: %+v", l)
 	}
@@ -103,13 +104,13 @@ func TestQueuedActionIsLoadedKeptAndRemovedWithTheServer(t *testing.T) {
 
 // A row that cannot be read is not "nothing waits".
 func TestLoadFailsWhenTheQueuedActionCannotBeRead(t *testing.T) {
-	f, st, _ := newFleet(t)
+	f, st, dir := newFleet(t)
 	if _, err := f.Add(input("A", 1)); err != nil {
 		t.Fatal(err)
 	}
 	f.Shutdown()
 	storetest.FailTable(t, st, "settings")
-	f2 := New(st, instance.Deps{NoJitter: true})
+	f2 := New(st, testBox(t, dir), instance.Deps{NoJitter: true})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer func() { cancel(); f2.Shutdown() }()
 	if err := f2.Load(ctx); err == nil {
