@@ -15,7 +15,7 @@ import ListTable from './ListTable.vue'
 import MaskedText from './MaskedText.vue'
 import { confirm } from './confirm'
 import { errorMessage } from '../i18n'
-import { BAN_FILTERS, BAN_ORDER, BAN_SORTS, banDir, banStatus, banValue, liftable, onlyThisPage, parseBanFilter, type BanFilterKey, type BanSort } from '../lib/banList'
+import { BAN_FILTERS, BAN_ORDER, BAN_SORTS, banDir, banStatus, banValue, liftable, liftTargets, onlyThisPage, parseBanFilter, type BanFilterKey, type BanSort, type BanStart } from '../lib/banList'
 import { NOTHING, selectionOf, sortAfterClick, sortRows, type Column, type MenuItem } from '../lib/dataTable'
 import { fmtDateTime, fmtNumber } from '../lib/format'
 import { containsSensitive, maskText } from '../lib/masker'
@@ -28,7 +28,7 @@ import { useFleet } from '../stores/fleet'
 import { usePrefs } from '../stores/prefs'
 import { useToasts } from '../stores/toast'
 
-const props = defineProps<{ scopeOf: (b: Ban) => string }>()
+const props = defineProps<{ scopeOf: (b: Ban) => string; /** what the phone's layout showed until now (lib/crossing.ts) */ start?: BanStart }>()
 const { t } = useI18n()
 const route = useRoute()
 const auth = useAuth()
@@ -40,7 +40,8 @@ const list = ref<{ refocus: () => void }>()
 const bulk = ref<{ ask: () => void; running: () => boolean }>()
 
 /* ---- What is shown ---- */
-const { q, needle, onInput } = useSearchText(write)
+const { q, needle, onInput } = useSearchText(write, { start: props.start?.q })
+if (props.start) write({ state: props.start.filter === 'active' ? undefined : props.start.filter, server: props.start.server || undefined })
 const filter = computed(() => parseBanFilter(one(route.query.state)))
 const setFilter = (v: BanFilterKey) => write({ ...NEW_LIST, state: v === 'active' ? undefined : v }, { push: true })
 const server = computed(() => one(route.query.server)) // '' any, '*' all servers only, otherwise a server id
@@ -48,7 +49,7 @@ const setServer = (v: string) => write({ ...NEW_LIST, server: v || undefined }, 
 const blocked = computed(() => prefs.privacy && containsSensitive(needle.value))
 const counts = ref<Record<BanFilterKey, number> | null>(null)
 const ACTIVE = { active: 'true', inactive: 'false', all: 'all' } as const
-const { rows, total, error, load, page, size, setPage, setSize } = usePagedList({
+const { rows, error, busy, load, paging, total, setPage, setSize } = usePagedList({
   write,
   args: () => (blocked.value ? null : { q: needle.value || undefined, active: ACTIVE[filter.value], serverId: server.value || undefined }),
   fetch: async (a, p) => {
@@ -57,11 +58,11 @@ const { rows, total, error, load, page, size, setPage, setSize } = usePagedList(
   },
   onLoad: (r) => { counts.value = r.counts },
 })
-defineExpose({ load })
+defineExpose({ load, text: () => q.value })
 
 const sort = computed(() => parseSort<BanSort>(route.query.sort, BAN_SORTS) ?? BAN_ORDER)
 const setSort = (s: typeof BAN_ORDER) => write({ sort: fmtSort(s) === fmtSort(BAN_ORDER) ? undefined : fmtSort(s) }, { push: true })
-const sorted = computed(() => rows.value && (sort.value === BAN_ORDER ? rows.value : sortRows(rows.value, (b) => banValue(b, sort.value.key, props.scopeOf(b)), sort.value.dir, (b) => String(b.id))))
+const sorted = computed(() => rows.value && (sort.value === BAN_ORDER ? rows.value : sortRows(rows.value, (b) => banValue(b, sort.value.key, props.scopeOf(b), prefs.privacy), sort.value.dir, (b) => String(b.id))))
 const entries = computed<Entry<Ban>[] | null>(() => sorted.value && sorted.value.map((of) => ({ id: String(of.id), joinedAt: of.createdAt, of })))
 const pageOnly = computed(() => onlyThisPage(sort.value, BAN_ORDER, rows.value?.length ?? 0, total.value))
 /** Typed by hand it is free text, and it is read out and shown in menus and questions. */
@@ -92,8 +93,9 @@ const targets = ref<Ban[]>([])
 const leftOut = ref(0)
 function liftChosen() {
   if (bulk.value?.running()) return
-  targets.value = chosen.value.filter(liftable)
-  leftOut.value = chosen.value.length - targets.value.length
+  const pick = liftTargets(entries.value ?? [], isPicked)
+  targets.value = pick.targets
+  leftOut.value = pick.leftOut
   bulk.value?.ask()
 }
 function onSettled(ok: Ban[]) {
@@ -108,7 +110,7 @@ const badge = (b: Ban) => ({ active: 'badge-danger', lifted: 'badge-info', expir
 </script>
 
 <template>
-  <ListTable id="bans" ref="list" v-model:q="q" :label="t('nav.bans')" :search-label="t('bans.search')" :entries="entries" :name-of="nameOf" :columns="columns" :sort="sort" :menu="menu" :selection="canLift ? selection : undefined" :chosen="chosen.length" :empty="t('bans.empty')" :error="error" :paging="{ page, size, total }" scope="@bans" :form="KEY_FORMS.number" :write="write"
+  <ListTable id="bans" ref="list" v-model:q="q" :label="t('nav.bans')" :search-label="t('bans.search')" :entries="entries" :name-of="nameOf" :columns="columns" :sort="sort" :menu="menu" :selection="canLift ? selection : undefined" :chosen="chosen.length" :empty="t('bans.empty')" :error="error" :busy="busy" :paging="paging" scope="@bans" :form="KEY_FORMS.number" :write="write"
     @search="onInput" @sort="setSort(sortAfterClick(sort, $event, banDir))" @update:selection="setSelection" @clear="setSelection(NOTHING)" @retry="load" @page="setPage" @size="setSize">
     <template #filters>
       <div class="dseg" role="group" :aria-label="t('fleet.colStatus')"><button v-for="x in BAN_FILTERS" :key="x" type="button" :aria-pressed="filter === x" @click="setFilter(x)">{{ t(`bans.f_${x}`) }} <span v-if="counts" class="num">{{ fmtNumber(counts[x]) }}</span></button></div>

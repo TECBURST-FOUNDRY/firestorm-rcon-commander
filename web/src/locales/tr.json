@@ -526,7 +526,6 @@
     "anyAction": "Herhangi bir işlem",
     "from": "Başlangıç",
     "to": "Bitiş",
-    "apply": "Filtrele",
     "reset": "Filtreleri temizle",
     "empty": "Henüz kayıt yok.",
     "emptyFiltered": "Bu filtrelerle eşleşen kayıt yok.",

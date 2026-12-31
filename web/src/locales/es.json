@@ -526,7 +526,6 @@
     "anyAction": "Cualquier acción",
     "from": "Desde",
     "to": "Hasta",
-    "apply": "Filtrar",
     "reset": "Borrar filtros",
     "empty": "Aún no hay nada registrado.",
     "emptyFiltered": "Ninguna entrada coincide con estos filtros.",

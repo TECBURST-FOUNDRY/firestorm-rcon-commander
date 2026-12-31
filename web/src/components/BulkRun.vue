@@ -26,6 +26,8 @@ const props = withDefaults(defineProps<{
   danger?: boolean
   /** the wide dialog of a ban */
   ban?: boolean
+  /** called with the end of the run, also when its page is gone by then (an event would not arrive) */
+  after?: () => unknown
   /** "Failed for 2 players:", "Stopped: nothing was sent for 3 players." */
   failedText?: (n: number) => string
   unsentText?: (n: number) => string
@@ -58,11 +60,12 @@ async function go() {
   const send = props.sender()
   const list = [...props.targets]
   const name = props.title
-  const nameOf = props.nameOf
+  const { nameOf, after } = props
   const me: BulkJob = job.value = reactive({ stopped: false, hidden: false })
   phase.value = 'run'
   const r = await runBulk(list, send, (n) => { if (job.value === me) done.value = n }, () => me.stopped)
   emit('settled', r.ok)
+  void after?.()
   const sum = `${name}. ${t('bulk.done', { n: r.ok.length, total: list.length })}`
   const end = bulkEnd(r, me.hidden)
   if (end === 'show') { result.value = r; phase.value = 'end'; return }

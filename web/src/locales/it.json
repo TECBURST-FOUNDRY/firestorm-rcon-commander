@@ -526,7 +526,6 @@
     "anyAction": "Qualsiasi azione",
     "from": "Dal",
     "to": "Al",
-    "apply": "Filtra",
     "reset": "Cancella i filtri",
     "empty": "Ancora nulla registrato.",
     "emptyFiltered": "Nessuna voce corrisponde a questi filtri.",

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { Ban } from '../api'
-import { BAN_ORDER, banStatus, banValue, liftable, onlyThisPage, parseBanFilter, type BanSort } from './banList'
+import { BAN_ORDER, banStatus, banValue, liftable, liftTargets, onlyThisPage, parseBanFilter, type BanSort } from './banList'
 import { sortRows } from './dataTable'
 
 const ban = (id: number, o: Partial<Ban> = {}): Ban => ({ id, name: `P${id}`, reason: 'Spam', active: true, canLift: true, liftedAt: null, expiresAt: null, createdAt: '2026-01-01T00:00:00Z', createdBy: 'admin', hits: 0, ...o }) as Ban
@@ -19,6 +19,20 @@ describe('the ban table', () => {
   it('sorts by time and number, not by text; a permanent ban ends last', () => {
     expect(order([ban(1), ban(2, { expiresAt: '2026-10-01T00:00:00Z' }), ban(3, { expiresAt: '2026-09-01T00:00:00Z' })], 'until')).toEqual([3, 2, 1])
     expect(order([ban(1, { hits: 9 }), ban(2, { hits: 10 })], 'hits', 'desc')).toEqual([2, 1])
+  })
+  it('does not tell a hidden address by the order of the rows', () => {
+    const l = [ban(1, { name: 'IP 192.0.2.9' }), ban(2, { name: 'IP 192.0.2.1' }), ban(3, { name: 'IP 192.0.2.5' })]
+    const by = (hide: boolean) => sortRows(l, (b) => banValue(b, 'name', '', hide), 'asc', (b) => String(b.id)).map((b) => b.id)
+    expect(by(false)).toEqual([2, 3, 1])
+    expect(by(true)).toEqual([1, 2, 3])
+    expect(banValue(ban(1, { reason: 'same PC as 192.0.2.9' }), 'reason', '', true)).not.toContain('192')
+  })
+  it('lifts of the selection only what is still picked, shown, active and allowed', () => {
+    const shown = [ban(1), ban(2, { active: false }), ban(3, { canLift: false }), ban(4), ban(5)].map((of) => ({ id: String(of.id), joinedAt: of.createdAt, of }))
+    const picked = new Set(['1', '2', '3', '5', '99'])
+    const r = liftTargets(shown, (e) => picked.has(e.id))
+    expect(r.targets.map((b) => b.id)).toEqual([1, 5])
+    expect(r.leftOut).toBe(2)
   })
   it('keeps rows that are equal in one order, whatever order they came in', () => {
     expect(order([ban(10), ban(9)], 'reason')).toEqual([9, 10])

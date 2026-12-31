@@ -526,7 +526,6 @@
     "anyAction": "Jede Aktion",
     "from": "Von",
     "to": "Bis",
-    "apply": "Filtern",
     "reset": "Filter löschen",
     "empty": "Noch nichts aufgezeichnet.",
     "emptyFiltered": "Kein Eintrag passt zu diesen Filtern.",

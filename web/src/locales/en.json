@@ -526,7 +526,6 @@
     "anyAction": "Any action",
     "from": "From",
     "to": "To",
-    "apply": "Filter",
     "reset": "Clear filters",
     "empty": "Nothing recorded yet.",
     "emptyFiltered": "No entry matches these filters.",
