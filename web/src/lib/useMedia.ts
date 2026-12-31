@@ -15,7 +15,7 @@ export function useMedia(query: string) {
 /** The desktop layout (sidebar, tables, side columns). Below it: one column, rows and sheets. Same width as Tailwind's `lg:`. */
 export const useWide = () => useMedia('(min-width: 1024px)')
 
-/** Room for the two widest tables (servers, players) beside the sidebar, in every language. Between `useWide` and this: rows, so that no column or button is cut off. */
+/** Room for the table of servers beside the sidebar, in every language. Between `useWide` and this: rows, so that no column or button is cut off. */
 export const useTableRoom = () => useMedia('(min-width: 1240px)')
 
 /** Room for the sidebar with its texts; below it is a rail of icons. */

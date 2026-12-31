@@ -43,25 +43,28 @@ export const ariaSort = (cur: Sort, key: string) => (cur.key !== key ? 'none' : 
 
 /* ---- Selection ---- */
 
-/** `anchor`: where a range starts, the row picked last without Shift. */
-export interface Selection { ids: ReadonlySet<string>; anchor: string | null }
-export const NOTHING: Selection = { ids: new Set(), anchor: null }
+/** `anchor`: where a range starts, the row picked last without Shift. `base`: what was selected before the range. */
+export interface Selection { ids: ReadonlySet<string>; anchor: string | null; base: ReadonlySet<string> }
+export const selectionOf = (ids: Iterable<string>, anchor: string | null = null): Selection => { const s = new Set(ids); return { ids: s, anchor, base: s } }
+export const NOTHING: Selection = selectionOf([])
 
 export function toggleRow(s: Selection, id: string): Selection {
   const ids = new Set(s.ids)
   if (!ids.delete(id)) ids.add(id)
-  return { ids, anchor: id }
+  return selectionOf(ids, id)
 }
 
-/** Add every row from the anchor to `to`, in the order shown now. An anchor that is gone (or none) makes it a single row. */
-export function rangeTo(s: Selection, order: readonly string[], to: string): Selection {
+/**
+ * Select from the anchor to `to`, in the order shown now; a range that gets shorter lets the rows go again. An anchor
+ * that is gone (or none) makes it a single row, or a range from `from` (the row the keyboard was on).
+ */
+export function rangeTo(s: Selection, order: readonly string[], to: string, from: string = to): Selection {
   const b = order.indexOf(to)
   if (b < 0) return s
-  const at = s.anchor === null ? -1 : order.indexOf(s.anchor)
-  const a = at < 0 ? b : at
-  const ids = new Set(s.ids)
-  for (const id of order.slice(Math.min(a, b), Math.max(a, b) + 1)) ids.add(id)
-  return { ids, anchor: at < 0 ? to : s.anchor }
+  let { anchor, base } = s
+  if (anchor === null || !order.includes(anchor)) { anchor = order.includes(from) ? from : to; base = s.ids }
+  const a = order.indexOf(anchor)
+  return { ids: new Set([...base, ...order.slice(Math.min(a, b), Math.max(a, b) + 1)]), anchor, base }
 }
 
 export function allState(s: Selection, order: readonly string[]): 'none' | 'some' | 'all' {
@@ -74,7 +77,7 @@ export function toggleAll(s: Selection, order: readonly string[]): Selection {
   const ids = new Set(s.ids)
   const off = allState(s, order) === 'all'
   for (const id of order) { if (off) ids.delete(id); else ids.add(id) }
-  return { ids, anchor: null }
+  return selectionOf(ids)
 }
 
 /**

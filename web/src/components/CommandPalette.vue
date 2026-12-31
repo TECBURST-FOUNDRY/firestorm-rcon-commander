@@ -20,7 +20,7 @@ const q = ref('')
 const active = ref(0)
 let gone = () => {}
 
-const GROUPS: Group[] = ['nav', 'server', 'actions']
+const GROUPS: Group[] = ['nav', 'actions', 'server']
 const found = computed(() => findCommands(commands.value, q.value).filter((c) => c.id !== 'palette' && (!keysOnly.value || c.keys)))
 const groups = computed(() => {
   let n = 0
@@ -58,7 +58,7 @@ defineExpose({ show })
 </script>
 
 <template>
-  <dialog ref="el" class="dlg !mt-[12vh] !mb-auto" :aria-label="keysOnly ? t('palette.keys') : t('palette.title')" data-testid="palette" @close="onClose" @click="$event.target === el && hide()">
+  <dialog ref="el" class="dlg !mb-auto !mt-[12vh] !max-h-[70dvh]" :aria-label="keysOnly ? t('palette.keys') : t('palette.title')" data-testid="palette" @close="onClose" @click="$event.target === el && hide()">
     <template v-if="open">
       <div class="flex h-[48px] flex-none items-center gap-2 border-b border-border px-4">
         <Search :size="18" class="flex-none text-muted" aria-hidden="true" />

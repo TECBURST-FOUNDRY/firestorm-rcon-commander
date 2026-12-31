@@ -11,9 +11,10 @@ import Dialog from './Dialog.vue'
 import { confirm, confirmTwice } from './confirm'
 import AnnounceField from './AnnounceField.vue'
 import BanFields, { BAN_REASONS as REASONS } from './BanFields.vue'
-import { api, type BanReach, type IdKeys, type PlayerAction } from '../api'
+import type { BanReach, IdKeys, PlayerAction } from '../api'
 import { errorMessage } from '../i18n'
 import { gameReason } from '../lib/announce'
+import { Refused, sendAction, sendBan } from '../lib/playerActions'
 import { canBanBy, chosenList, defaultChosen, type KnownIds } from '../lib/banIds'
 import { useServer } from '../lib/serverContext'
 import { useServerPerms } from '../lib/perms'
@@ -32,6 +33,8 @@ const auth = useAuth()
 const target = ref<TargetPlayer | null>(null)
 const mode = ref<'kick' | 'mute' | 'ban' | 'more' | 'text' | null>(null)
 const quick = ref(false)
+/** opened for this text alone: there is no list of actions to go back to */
+const direct = ref(false)
 const textKind = ref<'warn' | 'message'>('warn')
 const busy = ref(false)
 const reason = ref('')
@@ -68,7 +71,7 @@ const title = computed(() => {
 })
 
 function show(kind: 'kick' | 'mute' | 'ban' | 'more' | 'quick', p: TargetPlayer) {
-  quick.value = kind === 'quick'
+  quick.value = kind === 'quick'; direct.value = false
   if (kind === 'quick') kind = 'more'
   target.value = p; reason.value = ''; text.value = ''; force.value = !!p.admin; // a plain kick does nothing to an admin of the game
   announce.value = true
@@ -78,13 +81,14 @@ function show(kind: 'kick' | 'mute' | 'ban' | 'more' | 'quick', p: TargetPlayer)
 async function run(action: PlayerAction, p: TargetPlayer, txt?: string, okKey?: string, tell?: boolean) {
   busy.value = true
   try {
-    const { output } = await api.action(ctx.id.value, { action, playerId: p.id, text: txt, playerName: p.name, playerJoinedAt: p.joinedAt ?? undefined, announce: tell || undefined })
-    // the game answers a command it did not carry out with a line of text, not with an error (routes.go `refused`)
-    if (/^\s*Error:/i.test(output)) toasts.error(t('errors.rcon_error', { message: output.replace(/^\s*Error:\s*/i, '') }))
-    else toasts.ok(t(okKey ?? `players.done_${action}`, { name: p.name }))
+    await sendAction(ctx.id.value, action, p, txt, tell)
+    toasts.ok(t(okKey ?? `players.done_${action}`, { name: p.name }))
     mode.value = null
     void ctx.reload()
-  } catch (e) { toasts.error(errorMessage(e), (e as { params?: { message?: string } }).params?.message) } finally { busy.value = false }
+  } catch (e) {
+    if (e instanceof Refused) { toasts.error(t('errors.rcon_error', { message: e.message })); mode.value = null; void ctx.reload() }
+    else toasts.error(errorMessage(e), (e as { params?: { message?: string } }).params?.message)
+  } finally { busy.value = false }
 }
 const tell = computed(() => canAnnounce.value && announce.value)
 /** Kick or mute with a reason; the reason of a mute is only in the announcement. */
@@ -98,7 +102,7 @@ async function doBan() {
   if (!canBan.value) return
   busy.value = true
   try {
-    await api.banPlayer(ctx.id.value, p.id, { reason: gameReason(reason.value, t), durationMinutes: ban.duration || undefined, reach: ban.reach, tags: ban.reach === 'tags' ? ban.tags : undefined, identifiers: chosenList(ban.ids, known.value), playerName: p.name, playerJoinedAt: p.joinedAt ?? undefined, announce: tell.value || undefined })
+    await sendBan(ctx.id.value, p, { reason: gameReason(reason.value, t), durationMinutes: ban.duration || undefined, reach: ban.reach, tags: ban.reach === 'tags' ? ban.tags : undefined, identifiers: chosenList(ban.ids, known.value), announce: tell.value || undefined })
     toasts.ok(ban.reach === 'all' ? t('reach.bannedAll', { name: p.name, n: scopeCount.value }) : scopeCount.value > 1 ? t('players.done_ban_all', { name: p.name, n: scopeCount.value }) : t('players.done_ban', { name: p.name }))
     mode.value = null
     void ctx.reload()
@@ -132,7 +136,16 @@ function toggleMute(p: TargetPlayer) {
   return run('mute', p, undefined, 'players.done_mute')
 }
 
-defineExpose({ show, toggleMute, busy })
+/** One action by itself, from the menu of a row: the same questions as in the sheet. */
+function act(kind: 'warn' | 'message' | 'team' | 'spectate' | 'unspectate' | 'kill' | 'makeadmin' | 'revokeadmin', p: TargetPlayer) {
+  if (kind === 'kill') return kill(p)
+  if (kind === 'makeadmin') return makeAdmin(p)
+  if (kind === 'revokeadmin') return revokeAdmin(p)
+  if (kind !== 'warn' && kind !== 'message') return run(kind, p)
+  show('more', p); askText(kind); direct.value = true
+}
+
+defineExpose({ show, act, toggleMute, busy })
 </script>
 
 <template>
@@ -198,7 +211,7 @@ defineExpose({ show, toggleMute, busy })
         <button type="submit" form="ban-form" class="btn btn-danger" :disabled="!canBan">{{ ban.reach !== 'server' && scopeCount > 1 ? t('players.banConfirmN', { n: scopeCount }) : t('players.banConfirm') }}</button>
       </template>
       <template v-else-if="mode === 'text'">
-        <button type="button" class="btn" @click="mode = 'more'">{{ t('common.back') }}</button>
+        <button type="button" class="btn" @click="mode = direct ? null : 'more'">{{ direct ? t('common.cancel') : t('common.back') }}</button>
         <button type="submit" form="text-form" class="btn btn-primary" :disabled="busy || gone || !text.trim()">{{ t('players.send') }}</button>
       </template>
     </template>

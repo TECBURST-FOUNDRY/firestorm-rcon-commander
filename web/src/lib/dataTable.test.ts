@@ -2,7 +2,7 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 import { describe, expect, it } from 'vitest'
-import { allState, ariaSort, keepSelection, menuKey, NOTHING, rangeTo, rowAfterChange, sortAfterClick, tableKey, toggleAll, toggleRow, visibleColumns, type Selection } from './dataTable'
+import { allState, ariaSort, keepSelection, menuKey, NOTHING, rangeTo, rowAfterChange, selectionOf, sortAfterClick, tableKey, toggleAll, toggleRow, visibleColumns, type Selection } from './dataTable'
 
 const order = ['a', 'b', 'c', 'd', 'e']
 const ids = (s: Selection) => [...s.ids].sort().join('')
@@ -31,15 +31,23 @@ describe('selection', () => {
   it('selects a range from the last picked row, in both directions, and keeps the anchor', () => {
     const s = rangeTo(toggleRow(NOTHING, 'c'), order, 'e')
     expect(ids(s)).toBe('cde')
-    expect(ids(rangeTo(s, order, 'a'))).toBe('abcde')
+    expect(ids(rangeTo(s, order, 'a'))).toBe('abc')
     expect(rangeTo(s, order, 'a').anchor).toBe('c')
+  })
+  it('lets rows go again when a range gets shorter, but not the ones selected before it', () => {
+    const s = rangeTo(toggleRow(toggleRow(NOTHING, 'a'), 'c'), order, 'e')
+    expect(ids(s)).toBe('acde')
+    expect(ids(rangeTo(s, order, 'd'))).toBe('acd')
+  })
+  it('starts at the row of the keyboard when nothing was picked yet', () => {
+    expect(ids(rangeTo(NOTHING, order, 'c', 'b'))).toBe('bc')
   })
   it('goes by the order shown now, not by the one when the range began', () => {
     const s = toggleRow(NOTHING, 'a')
     expect(ids(rangeTo(s, ['e', 'a', 'd', 'b', 'c'], 'd'))).toBe('ad')
   })
   it('takes a single row when the anchor is gone', () => {
-    expect(ids(rangeTo({ ids: new Set(), anchor: 'x' }, order, 'd'))).toBe('d')
+    expect(ids(rangeTo(selectionOf([], 'x'), order, 'd'))).toBe('d')
     expect(ids(rangeTo(NOTHING, order, 'd'))).toBe('d')
     expect(rangeTo(NOTHING, order, 'x')).toBe(NOTHING)
   })

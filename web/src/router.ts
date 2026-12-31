@@ -60,7 +60,9 @@ router.beforeEach(async (to) => {
   if (to.meta.global && !auth.canGlobal(to.meta.global as string)) return '/'
   if (to.meta.any && !auth.canAny(to.meta.any as string) && !auth.canEverywhere(to.meta.any as string)) return '/'
 })
-router.afterEach((to) => {
+router.afterEach((to, from) => {
+  // only the query changed (a filter, an open row): the title of the page stands, a server's page has set its own
+  if (from.matched.length && to.path === from.path) return
   const key = to.meta.title as string | undefined
   document.title = key ? `${t(key)} · ${t('app.short')}` : t('app.short')
 })
