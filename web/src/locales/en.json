@@ -167,7 +167,7 @@
     "end": "End round", "endTitle": "End this round?", "endBody": "The round ends now and the next map loads.", "ended": "Round ended.",
     "sayHint": "To announce something to everyone, use the chat tab."
   },
-  "history": { "banAliasesLeftOut": "The newest {max} other identifiers of this person are banned too; {n} older ones are left out. Ban again after this one to cover them.", "search": "Search name or identifier", "played": "played {d}", "intro": "Who was on this server and when. Tap an entry to ban the person even if they have left.", "empty": "No sessions found.", "online": "Online now", "banned": "{name} was banned on this server.", "banned_all": "{name} was banned on {n} servers.", "banned_online": "{name} was banned on this server and is being kicked now.", "banned_online_all": "{name} was banned on {n} servers and is being kicked now.", "banNote": "The ban applies as soon as the player joins.", "banNoteOnline": "The player is online now and will be kicked within seconds.", "confirmIp": "I understand: ban the IP address anyway." },
+  "history": { "colPlayed": "Played", "banAliasesLeftOut": "The newest {max} other identifiers of this person are banned too; {n} older ones are left out. Ban again after this one to cover them.", "search": "Search name or identifier", "played": "played {d}", "intro": "Who was on this server and when. Tap an entry to ban the person even if they have left.", "empty": "No sessions found.", "online": "Online now", "banned": "{name} was banned on this server.", "banned_all": "{name} was banned on {n} servers.", "banned_online": "{name} was banned on this server and is being kicked now.", "banned_online_all": "{name} was banned on {n} servers and is being kicked now.", "banNote": "The ban applies as soon as the player joins.", "banNoteOnline": "The player is online now and will be kicked within seconds.", "confirmIp": "I understand: ban the IP address anyway." },
   "settings": {
     "liveTitle": "Current server settings", "liveHint": "Live from the game server. To change them, edit UDKGame.ini and UDKRenegadeX.ini in the server's UDKGame/Config folder and restart it.", "liveOffline": "The server is not connected, so its settings cannot be read.", "panelTitle": "Settings in the Commander", "minutes": "{n} min", "noLimit": "No limit", "teamOnly": "Team only", "live_serverName": "Name in the server list", "live_map": "Map", "live_version": "Version", "live_gamePort": "Game port", "live_playerLimit": "Player limit", "live_vehicleLimit": "Vehicle limit", "live_mineLimit": "Mine limit", "live_timeLimit": "Time limit", "live_bots": "Bots", "live_crates": "Crates", "live_passworded": "Password protected", "live_competitive": "Competitive", "live_steamRequired": "Steam required", "live_privateMessages": "Private messages",
     "save": "Save changes", "saved": "Settings saved.", "danger": "Remove server",
@@ -288,11 +288,13 @@
     "lettersOn": "Turn on single-key shortcuts"
   },
   "table": {
+    "gone": "This entry is not in the list shown any more.", "pageSort": "Only this page is sorted; the pages run from new to old.", "newest": "Newest first",
     "select": "Select {name}", "selectAll": "Select all rows on this page", "menu": "Actions for {name}", "move": "Move between the rows of a table",
     "range": "Select several rows in a table", "toggle": "Select the row", "all": "Select all rows on the page", "open": "Open the row",
     "openMenu": "Open the row's menu", "esc": "Close the details, then clear the selection"
   },
   "bulk": {
+    "titleN": "{action} ({n})", "failedN": "Failed ({n}):", "notSentN": "Stopped before the end. Not sent: {n}.", "leftOut": "Left out, because it does not apply to them or your role does not allow it: {n}",
     "selected": "{n} selected", "clear": "Clear selection", "title": "{action}: {n} player | {action}: {n} players", "noUndo": "This cannot be undone.",
     "botsOut": "{n} bot is left out. | {n} bots are left out.", "kickNote": "The players are removed and can rejoin at once. To keep them out, use Ban.", "banNote": "The players are kicked now. You can lift each ban later under Bans.", "banBy": "Each player is banned by every HWID, SteamID and UUID that is known. The IP address is not used.",
     "noId": "Only the IP address is known. Ban this player alone to ban by IP.", "progress": "{done} of {n}", "stop": "Stop", "done": "Done for {n} of {total}.",
@@ -324,6 +326,7 @@
     "superAdminAll": "Super admin can only be given for all servers."
   },
   "users": {
+    "colLogin": "Last sign-in", "open": "Open account",
     "status_waiting": "Waiting",
     "grantAccess": "Grant access",
     "grantTitle": "Grant access to {name}",
@@ -512,6 +515,7 @@
     "reason_disabled": "The account is disabled."
   },
   "audit": {
+    "time": "Time", "target": "Target",
     "title": "Audit log",
     "intro": "Who did what, newest first. You see the servers you may audit; entries of other servers and entries without a server stay hidden unless you may audit all servers. Identifiers are hidden unless your role shows them.",
     "actor": "Who",

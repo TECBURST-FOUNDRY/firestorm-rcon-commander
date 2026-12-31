@@ -22,7 +22,8 @@ const props = defineProps<{
   rowKey: (r: T) => string
   /** the row's name, for its checkbox and menu */
   rowName: (r: T) => string
-  sort: Sort<K>
+  /** without it no head shows an order (the rows come sorted from the server) */
+  sort?: Sort<K>
   /** without it the table has no checkboxes */
   selection?: Selection
   /** the row that is open beside the table */
@@ -111,7 +112,7 @@ function onKey(e: KeyboardEvent) {
 }
 /** Brings a row into sight (a link leads to it) and makes it the one the keyboard starts from. */
 function showRow(key: string) { active.value = key; void nextTick(() => rowEl(key)?.scrollIntoView({ block: 'center' })) }
-defineExpose({ focusRow: (key?: string | null) => focusRow(key ?? undefined), showRow })
+defineExpose({ focusRow: (key?: string | null) => focusRow(key ?? undefined), showRow, /** another page: its first row */ toTop: () => box.value?.scrollTo({ top: 0 }) })
 
 // they work where the table has the focus; the palette lists them
 useCommands(() => [
@@ -134,8 +135,8 @@ useCommands(() => [
         <tr>
           <th v-if="selection" scope="col" class="w-[36px]"><input type="checkbox" :checked="picked === 'all'" :indeterminate="picked === 'some'" :disabled="!rows.length" :aria-label="t('table.selectAll')" data-testid="select-all" @change="select(toggleAll(selection, order))" /></th>
           <th v-for="c in cols" :key="c.key" scope="col" :class="c.cls" :aria-sort="c.sortable ? ariaSort(sort, c.key) : undefined">
-            <button v-if="c.sortable" type="button" class="flex h-[27px] w-full items-center gap-[2px] bg-transparent px-[8px] font-semibold hover:text-text focus-visible:-outline-offset-2" :class="[c.end ? 'justify-end' : '', sort.key === c.key ? 'text-text' : '']" @click="emit('sort', c.key)">
-              <ArrowUp v-if="c.end && sort.key === c.key && sort.dir === 'asc'" :size="14" aria-hidden="true" /><ArrowDown v-else-if="c.end && sort.key === c.key" :size="14" aria-hidden="true" />{{ c.label }}<template v-if="!c.end && sort.key === c.key"><ArrowUp v-if="sort.dir === 'asc'" :size="14" aria-hidden="true" /><ArrowDown v-else :size="14" aria-hidden="true" /></template>
+            <button v-if="c.sortable" type="button" class="flex h-[27px] w-full items-center gap-[2px] bg-transparent px-[8px] font-semibold hover:text-text focus-visible:-outline-offset-2" :class="[c.end ? 'justify-end' : '', sort?.key === c.key ? 'text-text' : '']" @click="emit('sort', c.key)">
+              <ArrowUp v-if="c.end && sort?.key === c.key && sort.dir === 'asc'" :size="14" aria-hidden="true" /><ArrowDown v-else-if="c.end && sort?.key === c.key" :size="14" aria-hidden="true" />{{ c.label }}<template v-if="!c.end && sort?.key === c.key"><ArrowUp v-if="sort.dir === 'asc'" :size="14" aria-hidden="true" /><ArrowDown v-else :size="14" aria-hidden="true" /></template>
             </button>
             <span v-else class="block px-[8px]" :class="c.end ? 'text-end' : ''">{{ c.label }}</span>
           </th>

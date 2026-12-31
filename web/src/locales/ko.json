@@ -167,7 +167,7 @@
     "end": "라운드 종료", "endTitle": "이 라운드를 종료할까요?", "endBody": "라운드가 지금 종료되고 다음 맵이 로드됩니다.", "ended": "라운드를 종료했습니다.",
     "sayHint": "모두에게 공지하려면 채팅 탭을 사용하세요."
   },
-  "history": { "banAliasesLeftOut": "이 사람의 다른 식별자 중 최신 {max}개도 함께 차단됩니다. 오래된 {n}개는 제외됩니다. 이를 포함하려면 이 차단 후 다시 차단하세요.", "search": "이름 또는 식별자 검색", "played": "플레이 {d}", "intro": "이 서버에 누가 언제 있었는지 보여 줍니다. 항목을 누르면 이미 나간 사람도 차단할 수 있습니다.", "empty": "접속 기록이 없습니다.", "online": "현재 온라인", "banned": "{name}님이 이 서버에서 차단되었습니다.", "banned_all": "{name}님이 서버 {n}대에서 차단되었습니다.", "banned_online": "{name}님이 이 서버에서 차단되어 지금 강퇴됩니다.", "banned_online_all": "{name}님이 서버 {n}대에서 차단되어 지금 강퇴됩니다.", "banNote": "플레이어가 접속하는 즉시 차단이 적용됩니다.", "banNoteOnline": "플레이어가 지금 온라인이며 몇 초 안에 강퇴됩니다.", "confirmIp": "이해했습니다. 그래도 IP 주소를 차단합니다." },
+  "history": { "colPlayed": "플레이 시간", "banAliasesLeftOut": "이 사람의 다른 식별자 중 최신 {max}개도 함께 차단됩니다. 오래된 {n}개는 제외됩니다. 이를 포함하려면 이 차단 후 다시 차단하세요.", "search": "이름 또는 식별자 검색", "played": "플레이 {d}", "intro": "이 서버에 누가 언제 있었는지 보여 줍니다. 항목을 누르면 이미 나간 사람도 차단할 수 있습니다.", "empty": "접속 기록이 없습니다.", "online": "현재 온라인", "banned": "{name}님이 이 서버에서 차단되었습니다.", "banned_all": "{name}님이 서버 {n}대에서 차단되었습니다.", "banned_online": "{name}님이 이 서버에서 차단되어 지금 강퇴됩니다.", "banned_online_all": "{name}님이 서버 {n}대에서 차단되어 지금 강퇴됩니다.", "banNote": "플레이어가 접속하는 즉시 차단이 적용됩니다.", "banNoteOnline": "플레이어가 지금 온라인이며 몇 초 안에 강퇴됩니다.", "confirmIp": "이해했습니다. 그래도 IP 주소를 차단합니다." },
   "settings": {
     "liveTitle": "현재 서버 설정", "liveHint": "게임 서버에서 실시간으로 가져옵니다. 변경하려면 서버의 UDKGame/Config 폴더에 있는 UDKGame.ini와 UDKRenegadeX.ini를 수정하고 서버를 재시작하세요.", "liveOffline": "서버에 연결되어 있지 않아 설정을 읽을 수 없습니다.", "panelTitle": "Commander 설정", "minutes": "{n}분", "noLimit": "제한 없음", "teamOnly": "팀 전용", "live_serverName": "서버 목록의 이름", "live_map": "맵", "live_version": "버전", "live_gamePort": "게임 포트", "live_playerLimit": "플레이어 제한", "live_vehicleLimit": "차량 제한", "live_mineLimit": "지뢰 제한", "live_timeLimit": "시간 제한", "live_bots": "봇", "live_crates": "상자", "live_passworded": "비밀번호 보호", "live_competitive": "경쟁전", "live_steamRequired": "Steam 필수", "live_privateMessages": "개인 메시지",
     "save": "변경 사항 저장", "saved": "설정을 저장했습니다.", "danger": "서버 제거",
@@ -288,11 +288,13 @@
     "lettersOn": "한 글쇠 단축키 켜기"
   },
   "table": {
+    "gone": "이 항목은 표시된 목록에 더 이상 없습니다.", "pageSort": "이 페이지만 정렬되었습니다. 페이지는 최신순입니다.", "newest": "최신순",
     "select": "{name} 선택", "selectAll": "이 페이지의 모든 행 선택", "menu": "{name} 작업", "move": "표의 행 사이 이동",
     "range": "표에서 여러 행 선택", "toggle": "행 선택", "all": "페이지의 모든 행 선택", "open": "행 열기",
     "openMenu": "행 메뉴 열기", "esc": "세부 정보를 닫고, 그다음 선택 해제"
   },
   "bulk": {
+    "titleN": "{action} ({n})", "failedN": "실패 ({n}):", "notSentN": "끝나기 전에 중지했습니다. 보내지 않음: {n}.", "leftOut": "해당되지 않거나 역할에 권한이 없어 제외됨: {n}",
     "selected": "{n}명 선택됨", "clear": "선택 해제", "title": "{action}: 플레이어 {n}명", "noUndo": "되돌릴 수 없습니다.",
     "botsOut": "봇 {n}개는 제외됩니다.", "kickNote": "플레이어는 내보내지지만 바로 다시 들어올 수 있습니다. 막으려면 차단을 사용하세요.", "banNote": "플레이어는 지금 강퇴됩니다. 각 차단은 나중에 차단 메뉴에서 해제할 수 있습니다.", "banBy": "각 플레이어는 알려진 모든 HWID, SteamID, UUID로 차단됩니다. IP 주소는 사용하지 않습니다.",
     "noId": "IP 주소만 알려져 있습니다. IP로 차단하려면 이 플레이어를 따로 차단하세요.", "progress": "{done} / {n}", "stop": "중지", "done": "{total}명 중 {n}명에게 완료했습니다.",
@@ -324,6 +326,7 @@
     "superAdminAll": "슈퍼 관리자는 모든 서버에 대해서만 부여할 수 있습니다."
   },
   "users": {
+    "colLogin": "마지막 로그인", "open": "계정 열기",
     "status_waiting": "대기 중",
     "grantAccess": "접근 권한 부여",
     "grantTitle": "{name}에게 접근 권한 부여",
@@ -512,6 +515,7 @@
     "reason_disabled": "계정이 비활성화되어 있습니다."
   },
   "audit": {
+    "time": "시간", "target": "대상",
     "title": "감사 로그",
     "intro": "누가 무엇을 했는지 최신순으로 표시합니다. 감사 권한이 있는 서버의 기록만 보이며, 다른 서버의 기록과 서버가 없는 기록은 모든 서버에 대한 감사 권한이 있어야 볼 수 있습니다. 식별자는 역할에 표시 권한이 있을 때만 보입니다.",
     "actor": "실행자",

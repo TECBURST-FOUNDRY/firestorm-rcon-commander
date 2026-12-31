@@ -167,7 +167,7 @@
     "end": "Rauntu bitir", "endTitle": "Bu raunt bitirilsin mi?", "endBody": "Raunt şimdi biter ve sonraki harita yüklenir.", "ended": "Raunt bitti.",
     "sayHint": "Herkese duyuru yapmak için sohbet sekmesini kullanın."
   },
-  "history": { "banAliasesLeftOut": "Bu kişinin en yeni {max} diğer kimliği de banlandı; {n} eski kimlik dışarıda kaldı. Onları da kapsamak için bundan sonra yeniden banlayın.", "search": "Ad veya kimlik ara", "played": "{d} oynadı", "intro": "Bu sunucuda kim ne zaman vardı. Kişi ayrılmış olsa bile banlamak için bir girdiye dokunun.", "empty": "Oturum bulunamadı.", "online": "Şu an çevrimiçi", "banned": "{name} bu sunucuda banlandı.", "banned_all": "{name}, {n} sunucuda banlandı.", "banned_online": "{name} bu sunucuda banlandı ve şimdi atılıyor.", "banned_online_all": "{name}, {n} sunucuda banlandı ve şimdi atılıyor.", "banNote": "Ban, oyuncu katıldığı anda geçerli olur.", "banNoteOnline": "Oyuncu şu an çevrimiçi ve birkaç saniye içinde atılacak.", "confirmIp": "Anladım: IP adresini yine de banla." },
+  "history": { "colPlayed": "Oynanan", "banAliasesLeftOut": "Bu kişinin en yeni {max} diğer kimliği de banlandı; {n} eski kimlik dışarıda kaldı. Onları da kapsamak için bundan sonra yeniden banlayın.", "search": "Ad veya kimlik ara", "played": "{d} oynadı", "intro": "Bu sunucuda kim ne zaman vardı. Kişi ayrılmış olsa bile banlamak için bir girdiye dokunun.", "empty": "Oturum bulunamadı.", "online": "Şu an çevrimiçi", "banned": "{name} bu sunucuda banlandı.", "banned_all": "{name}, {n} sunucuda banlandı.", "banned_online": "{name} bu sunucuda banlandı ve şimdi atılıyor.", "banned_online_all": "{name}, {n} sunucuda banlandı ve şimdi atılıyor.", "banNote": "Ban, oyuncu katıldığı anda geçerli olur.", "banNoteOnline": "Oyuncu şu an çevrimiçi ve birkaç saniye içinde atılacak.", "confirmIp": "Anladım: IP adresini yine de banla." },
   "settings": {
     "liveTitle": "Geçerli sunucu ayarları", "liveHint": "Oyun sunucusundan canlı alınır. Değiştirmek için sunucunun UDKGame/Config klasöründeki UDKGame.ini ve UDKRenegadeX.ini dosyalarını düzenleyin ve yeniden başlatın.", "liveOffline": "Sunucuyla bağlantı yok, bu yüzden ayarları okunamıyor.", "panelTitle": "Commander ayarları", "minutes": "{n} dk", "noLimit": "Sınır yok", "teamOnly": "Yalnızca takım", "live_serverName": "Sunucu listesindeki ad", "live_map": "Harita", "live_version": "Sürüm", "live_gamePort": "Oyun portu", "live_playerLimit": "Oyuncu sınırı", "live_vehicleLimit": "Araç sınırı", "live_mineLimit": "Mayın sınırı", "live_timeLimit": "Süre sınırı", "live_bots": "Botlar", "live_crates": "Sandıklar", "live_passworded": "Parola korumalı", "live_competitive": "Rekabetçi", "live_steamRequired": "Steam gerekli", "live_privateMessages": "Özel mesajlar",
     "save": "Değişiklikleri kaydet", "saved": "Ayarlar kaydedildi.", "danger": "Sunucuyu kaldır",
@@ -288,11 +288,13 @@
     "lettersOn": "Tek tuşlu kısayolları aç"
   },
   "table": {
+    "gone": "Bu kayıt artık gösterilen listede değil.", "pageSort": "Yalnızca bu sayfa sıralandı; sayfalar yeniden eskiye doğru gider.", "newest": "Önce en yeni",
     "select": "{name} seç", "selectAll": "Bu sayfadaki tüm satırları seç", "menu": "{name} için işlemler", "move": "Tablonun satırları arasında gezin",
     "range": "Tabloda birden çok satır seç", "toggle": "Satırı seç", "all": "Sayfadaki tüm satırları seç", "open": "Satırı aç",
     "openMenu": "Satırın menüsünü aç", "esc": "Ayrıntıları kapat, sonra seçimi temizle"
   },
   "bulk": {
+    "titleN": "{action} ({n})", "failedN": "Başarısız ({n}):", "notSentN": "Bitmeden durduruldu. Gönderilmeyen: {n}.", "leftOut": "İşlem uygun olmadığı veya rolünüz izin vermediği için dışarıda bırakılan: {n}",
     "selected": "{n} seçildi", "clear": "Seçimi temizle", "title": "{action}: {n} oyuncu | {action}: {n} oyuncu", "noUndo": "Bu geri alınamaz.",
     "botsOut": "{n} bot dışarıda bırakılır. | {n} bot dışarıda bırakılır.", "kickNote": "Oyuncular çıkarılır ve hemen geri dönebilir. Dışarıda tutmak için Banla’yı kullanın.", "banNote": "Oyuncular şimdi atılır. Her banı daha sonra Banlar bölümünden kaldırabilirsiniz.", "banBy": "Her oyuncu bilinen tüm HWID, SteamID ve UUID’leriyle banlanır. IP adresi kullanılmaz.",
     "noId": "Yalnızca IP adresi biliniyor. IP ile banlamak için bu oyuncuyu tek başına banlayın.", "progress": "{done} / {n}", "stop": "Durdur", "done": "{total} oyuncudan {n} tanesi için yapıldı.",
@@ -324,6 +326,7 @@
     "superAdminAll": "Süper yönetici yalnızca tüm sunucular için verilebilir."
   },
   "users": {
+    "colLogin": "Son giriş", "open": "Hesabı aç",
     "status_waiting": "Bekliyor",
     "grantAccess": "Erişim ver",
     "grantTitle": "{name} için erişim ver",
@@ -512,6 +515,7 @@
     "reason_disabled": "Hesap devre dışı."
   },
   "audit": {
+    "time": "Zaman", "target": "Hedef",
     "title": "Denetim günlüğü",
     "intro": "Kim ne yaptı, en yeni başta. Denetleme yetkiniz olan sunucuları görürsünüz; tüm sunucuları denetleme yetkiniz yoksa diğer sunucuların kayıtları ve sunucusuz kayıtlar gizli kalır. Rolünüz göstermiyorsa kimlik bilgileri gizlidir.",
     "actor": "Kim",

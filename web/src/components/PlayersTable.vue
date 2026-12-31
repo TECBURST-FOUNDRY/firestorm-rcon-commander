@@ -5,6 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 // The players of a server on the desktop: table, details beside it, one action for several. What is shown (search, team,
 // order, page, selection, the open player) stands in the address, without any identifier (lib/urlState.ts).
+// The other tables share the same for their lists in lib/tableState.ts and ListTable.vue; change both together.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'

@@ -141,6 +141,8 @@ details[open] > summary > .fold { transform: rotate(180deg); }
 .ctl:disabled, .ctl[aria-disabled=true] { opacity: .5; cursor: not-allowed; }
 .ctl-icon { width: 32px; padding: 0; }
 .ctl-ghost { border-color: transparent; background: transparent; }
+.ctl-primary { border-color: var(--accent-edge); background: var(--accent); color: var(--accent-fg); }
+.ctl-primary:hover { background: var(--accent-hover); }
 .ctl-danger { background: var(--danger); border-color: var(--danger); color: var(--danger-fg); }
 .ctl-danger:hover { background: var(--danger); filter: brightness(1.12); }
 .ctl-risk { color: var(--danger-text); }

@@ -30,10 +30,17 @@ export const fmtSort = (s: Sort) => `${s.key}.${s.dir}`
 
 /** Row keys: short numbers, as the API gives them; anything else is not taken from an address nor put into one. */
 const KEY = /^\d{1,9}$/
+/** The keys of the other tables: a ban, a visit or an audit entry (shorter than a SteamID), a server, an account. */
+export const KEY_FORMS = { number: /^\d{1,15}$/, server: /^[a-z0-9-]{1,48}$/, user: /^u_[\w-]{1,64}$/ } as const
 const MAX_KEYS = 200
-export const parseKeys = (v: unknown): string[] => [...new Set(one(v).split(',').filter((x) => KEY.test(x)))].slice(0, MAX_KEYS)
-export const fmtKeys = (ids: Iterable<string>) => [...ids].filter((x) => KEY.test(x)).slice(0, MAX_KEYS).join(',')
-export const parseKey = (v: unknown) => (KEY.test(one(v)) ? one(v) : '')
+/** A longer address is refused by some proxies: rather a selection a reload forgets than a page that does not load. */
+const MAX_TEXT = 4000
+export const parseKeys = (v: unknown, form: RegExp = KEY): string[] => [...new Set(one(v).split(',').filter((x) => form.test(x)))].slice(0, MAX_KEYS)
+export function fmtKeys(ids: Iterable<string>, form: RegExp = KEY): string {
+  const text = [...ids].filter((x) => form.test(x)).slice(0, MAX_KEYS).join(',')
+  return text.length > MAX_TEXT ? '' : text
+}
+export const parseKey = (v: unknown, form: RegExp = KEY) => (form.test(one(v)) ? one(v) : '')
 
 /**
  * The search text as it may stand in the address: '' unless it clearly is no identifier, not even the beginning of one

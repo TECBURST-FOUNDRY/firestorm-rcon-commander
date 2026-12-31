@@ -4,7 +4,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { NOTHING, selectionOf, toggleRow } from './dataTable'
-import { rememberOpened, samePerson, useOpenPlayer, usePickedPlayers, type Person } from './pickedPlayers'
+import { KEY_FORMS } from './urlState'
+import { ONE_FOR_ALL, rememberOpened, samePerson, useOpenPlayer, usePickedPlayers, type Person } from './pickedPlayers'
 
 const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 12, 0, 0) + s * 1000).toISOString()
 const ann: Person = { id: '1', name: 'Ann', joinedAt: at(0) }
@@ -165,5 +166,27 @@ describe('the open player', () => {
     o.choose(ann); o.open.value = '1'
     expect(o.player.value).toBeUndefined()
     expect(o.name.value).toBe('Ann')
+  })
+})
+
+describe('rows with an id of their own', () => {
+  const server = (id: string): Person => ({ id, joinedAt: ONE_FOR_ALL })
+  function fleet(address: string, list: Person[]) {
+    const sel = ref(address); const players = ref(list)
+    const p = effectScope().run(() => usePickedPlayers({ server: ref('@fleet'), players, complete: ref(true), address: () => sel.value, write: (v) => { sel.value = v ?? '' }, form: KEY_FORMS.server }))!
+    return { sel, players, ...p }
+  }
+  it('are selected by their id, kept over a reload, and by no link from elsewhere', () => {
+    const f = fleet('', [server('eu-1'), server('eu-2')])
+    f.set(toggleRow(NOTHING, 'eu-2'))
+    expect(f.sel.value).toBe('eu-2')
+    expect([...fleet('eu-1,eu-2', [server('eu-1'), server('eu-2')]).selection.value.ids]).toEqual(['eu-2'])
+  })
+  it('leave the selection when they leave the list', async () => {
+    const f = fleet('', [server('eu-1'), server('eu-2')])
+    f.set(selectionOf(['eu-1', 'eu-2']))
+    f.players.value = [server('eu-1')]; await nextTick()
+    expect([...f.selection.value.ids]).toEqual(['eu-1'])
+    expect(f.sel.value).toBe('eu-1')
   })
 })

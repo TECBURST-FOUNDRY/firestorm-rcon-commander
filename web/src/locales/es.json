@@ -167,7 +167,7 @@
     "end": "Terminar la ronda", "endTitle": "¿Terminar esta ronda?", "endBody": "La ronda acaba ahora y se carga el siguiente mapa.", "ended": "Ronda terminada.",
     "sayHint": "Para hacer un anuncio a todos, usa la pestaña Chat."
   },
-  "history": { "banAliasesLeftOut": "Los {max} otros identificadores más recientes de esta persona se banean también; {n} más antiguos quedan fuera. Vuelve a banear después para cubrirlos.", "search": "Buscar nombre o identificador", "played": "jugó {d}", "intro": "Quién estuvo en este servidor y cuándo. Toca una entrada para banear a la persona aunque ya se haya ido.", "empty": "No se encontraron sesiones.", "online": "En línea ahora", "banned": "{name} fue baneado en este servidor.", "banned_all": "{name} fue baneado en {n} servidores.", "banned_online": "{name} fue baneado en este servidor y será expulsado ahora.", "banned_online_all": "{name} fue baneado en {n} servidores y será expulsado ahora.", "banNote": "El baneo se aplica en cuanto el jugador entre.", "banNoteOnline": "El jugador está conectado y será expulsado en unos segundos.", "confirmIp": "Entendido: banear la dirección IP de todos modos." },
+  "history": { "colPlayed": "Jugado", "banAliasesLeftOut": "Los {max} otros identificadores más recientes de esta persona se banean también; {n} más antiguos quedan fuera. Vuelve a banear después para cubrirlos.", "search": "Buscar nombre o identificador", "played": "jugó {d}", "intro": "Quién estuvo en este servidor y cuándo. Toca una entrada para banear a la persona aunque ya se haya ido.", "empty": "No se encontraron sesiones.", "online": "En línea ahora", "banned": "{name} fue baneado en este servidor.", "banned_all": "{name} fue baneado en {n} servidores.", "banned_online": "{name} fue baneado en este servidor y será expulsado ahora.", "banned_online_all": "{name} fue baneado en {n} servidores y será expulsado ahora.", "banNote": "El baneo se aplica en cuanto el jugador entre.", "banNoteOnline": "El jugador está conectado y será expulsado en unos segundos.", "confirmIp": "Entendido: banear la dirección IP de todos modos." },
   "settings": {
     "liveTitle": "Ajustes actuales del servidor", "liveHint": "En directo desde el servidor de juego. Para cambiarlos, edita UDKGame.ini y UDKRenegadeX.ini en la carpeta UDKGame/Config del servidor y reinícialo.", "liveOffline": "El servidor no está conectado, así que no se pueden leer sus ajustes.", "panelTitle": "Ajustes en el Commander", "minutes": "{n} min", "noLimit": "Sin límite", "teamOnly": "Solo equipo", "live_serverName": "Nombre en la lista de servidores", "live_map": "Mapa", "live_version": "Versión", "live_gamePort": "Puerto de juego", "live_playerLimit": "Límite de jugadores", "live_vehicleLimit": "Límite de vehículos", "live_mineLimit": "Límite de minas", "live_timeLimit": "Límite de tiempo", "live_bots": "Bots", "live_crates": "Cajas", "live_passworded": "Protegido con contraseña", "live_competitive": "Competitivo", "live_steamRequired": "Steam obligatorio", "live_privateMessages": "Mensajes privados",
     "save": "Guardar cambios", "saved": "Ajustes guardados.", "danger": "Quitar servidor",
@@ -288,11 +288,13 @@
     "lettersOn": "Activar atajos de una sola tecla"
   },
   "table": {
+    "gone": "Esta entrada ya no está en la lista mostrada.", "pageSort": "Solo esta página está ordenada; las páginas van de lo más nuevo a lo más antiguo.", "newest": "Lo más nuevo primero",
     "select": "Seleccionar {name}", "selectAll": "Seleccionar todas las filas de esta página", "menu": "Acciones para {name}", "move": "Moverse entre las filas de una tabla",
     "range": "Seleccionar varias filas de una tabla", "toggle": "Seleccionar la fila", "all": "Seleccionar todas las filas de la página", "open": "Abrir la fila",
     "openMenu": "Abrir el menú de la fila", "esc": "Cerrar los detalles y después borrar la selección"
   },
   "bulk": {
+    "titleN": "{action} ({n})", "failedN": "Con error ({n}):", "notSentN": "Detenido antes del final. Sin enviar: {n}.", "leftOut": "Se omiten porque la acción no corresponde o tu rol no lo permite: {n}",
     "selected": "{n} seleccionados", "clear": "Borrar selección", "title": "{action}: {n} jugador | {action}: {n} jugadores", "noUndo": "No se puede deshacer.",
     "botsOut": "{n} bot queda fuera. | {n} bots quedan fuera.", "kickNote": "Los jugadores son expulsados y pueden volver a entrar enseguida. Para impedirlo, usa Banear.", "banNote": "Los jugadores son expulsados ahora. Podrás levantar cada baneo más tarde en Baneos.", "banBy": "Cada jugador se banea por todos los HWID, SteamID y UUID conocidos. La dirección IP no se usa.",
     "noId": "Solo se conoce la dirección IP. Banea a este jugador por separado para banear por IP.", "progress": "{done} de {n}", "stop": "Parar", "done": "Hecho para {n} de {total}.",
@@ -324,6 +326,7 @@
     "superAdminAll": "Super admin solo se puede dar para todos los servidores."
   },
   "users": {
+    "colLogin": "Último acceso", "open": "Abrir cuenta",
     "status_waiting": "En espera",
     "grantAccess": "Conceder acceso",
     "grantTitle": "Conceder acceso a {name}",
@@ -512,6 +515,7 @@
     "reason_disabled": "La cuenta está desactivada."
   },
   "audit": {
+    "time": "Hora", "target": "Objetivo",
     "title": "Registro de auditoría",
     "intro": "Quién hizo qué, lo más reciente primero. Ves los servidores que puedes auditar; las entradas de otros servidores y las que no tienen servidor quedan ocultas salvo que puedas auditar todos los servidores. Los identificadores se ocultan si tu rol no los muestra.",
     "actor": "Quién",
