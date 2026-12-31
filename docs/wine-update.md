@@ -73,8 +73,9 @@ install -m 755 tapatcher-linux-amd64 ~/.local/lib/firestorm-wine-update/tapatche
 
 **The settings** are in `~/.config/firestorm-wine-update/home.conf`, with an explanation of each. Set `GAME_DIR` (the
 folder that holds `Binaries`, `Engine` and `UDKGame`) and `GAME_UNIT`, and `PATCHER_SHA256` when you took another
-release than the one in the file. The file is not a shell script: one `KEY=value` per line, the value as it is, without
-quotes or a remark behind it. A line that does not fit stops the script and is named. Then let it look, which changes nothing:
+release than the one in the file. The file is not a shell script: one `KEY=value` per line, the value as it is,
+without quotes or a remark behind it. A line that does not fit stops the script and is named. Then let it look, which
+changes nothing:
 
 ```sh
 ~/.local/lib/firestorm-wine-update/firestorm-wine-update check home
@@ -170,7 +171,8 @@ journalctl --user -u firestorm-wine-update@home -n 50
 - **A crash or a power cut in the middle.** The swap is a single step where the file system can exchange two folders
   (ext4, XFS, btrfs). Elsewhere it is two renames, and a cut exactly between them leaves no folder with the game's
   name. A rollback always uses two renames. The script notes in its folder what it is doing, and the next run finishes
-  or undoes it. After a power cut you can do that at once: `~/.local/lib/firestorm-wine-update/firestorm-wine-update recover home`.
+  or undoes it. After a power cut you can do that at once: `~/.local/lib/firestorm-wine-update/firestorm-wine-update
+  recover home`.
 - **"There is no installation"** although nothing was cut off: somebody moved or deleted the game folder. The script
   does not guess; it lists what its folder holds, and `rollback` puts the previous version in place.
 - **Nothing to do.** The commander and the patcher ask different addresses for the newest version. If the commander
@@ -185,16 +187,17 @@ systemctl --user stop firestorm-wine-update-prepare@home.service firestorm-serve
 ~/.local/lib/firestorm-wine-update/firestorm-wine-update rollback home && systemctl --user start firestorm-server
 ```
 
-This also works when the game folder is damaged or gone. After an update or rollback that was cut off, it only finishes
-or undoes that, says so and ends well; run it again if you want to go back one version further. If it refuses, nothing has changed and the server stays off:
-start it again yourself. The version you leave becomes `newer` in the script's folder, with everything the server wrote
-since the update (settings, logs, match records). Take what you need from it and delete it; another rollback is refused
-while it is there.
+This also works when the game folder is damaged or gone. After an update or rollback that was cut off, it only
+finishes or undoes that, says so and ends well; run it again if you want to go back one version further. If it
+refuses, nothing has changed and the server stays off: start it again yourself. The version you leave becomes `newer`
+in the script's folder, with everything the server wrote since the update (settings, logs, match records). Take what
+you need from it and delete it; another rollback is refused while it is there.
 
 **The build you left is not installed again by itself**, although the commander still offers it: the update command
 then ends with code 2 and says so. A newer build is installed as usual. To install the same one after all, stop the
-server and run `~/.local/lib/firestorm-wine-update/firestorm-wine-update apply home --again`. Only when the game folder was so damaged that its build could
-not be read, the script cannot know which build to leave out: switch *update automatically when empty* off then.
+server and run `~/.local/lib/firestorm-wine-update/firestorm-wine-update apply home --again`. Only when the game
+folder was so damaged that its build could not be read, the script cannot know which build to leave out: switch
+*update automatically when empty* off then.
 
 Players with the newer version of the game cannot be expected to join an older server.
 
@@ -208,7 +211,8 @@ Read in its source at `v1.1.0` and on its release page on 2026-12-31:
 - It reads which product is installed from `ta-manifest.json` and refuses another one. `products.json` has two
   Firestorm entries, `firestorm` (the game, which can also run as a server) and `tsserver` ("Firestorm Server").
 - It replaces files whose checksum is not the expected one, keeps downloaded patches after a failure (the script
-  deletes them, see "Disk space") ([`lib/patcher`](https://github.com/TotemArts/totemarts-patcher-cli/tree/v1.1.0/lib/patcher)).
+  deletes them, see "Disk space")
+  ([`lib/patcher`](https://github.com/TotemArts/totemarts-patcher-cli/tree/v1.1.0/lib/patcher)).
 - It ends with 0 after an interruption, too. That is why the script also checks that it cleaned up, wrote its list, and
   that `GameVersionNumber` in `UDKGame/Config/DefaultRenegadeX.ini` is the expected build.
 

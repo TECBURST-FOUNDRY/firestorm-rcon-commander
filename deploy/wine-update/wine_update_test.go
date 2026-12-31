@@ -71,7 +71,7 @@ if how == "file to folder" and os.path.isfile(turned):
     os.unlink(turned); os.mkdir(turned); open(os.path.join(turned, "part"), "w").close()
 if how != "patches left": shutil.rmtree(os.path.join(root, "patch"))
 if how == "no list": sys.exit(0)   # tapatcher ends with 0 after an interruption, too
-with open(os.path.join(root, "ta-manifest.json"), "w") as f: json.dump({"Product": sys.argv[2], "Entries": entries}, f)
+with open(os.path.join(root, "ta-manifest.json"), "w") as f: json.dump({"Product": "other" if how == "wrong product" else sys.argv[2], "Entries": entries}, f)
 `
 
 // systemctl answers from the files "active" and "load"; "start" runs what the unit would run.
@@ -371,6 +371,7 @@ func TestFailuresLeaveTheInstallation(t *testing.T) {
 		{"patcher left its patches", "patches left", "", "did not finish", 8},
 		{"patcher wrote no list", "no list", "", "did not finish", 8},
 		{"wrong build", "wrong build", "", "it is build 7", 8},
+		{"patched to another product", "wrong product", "", "not firestorm build 200", 8},
 		{"no space", "ok", "SPARE_GB=99999999", "not enough space", 5},
 		{"no version", "ok", "PRODUCTS_URL=file:///nowhere", "cannot read the newest version", 6},
 		{"wrong checksum of the patcher", "ok", "PATCHER_SHA256=" + strings.Repeat("0", 64), "checksum", 2},
@@ -1042,10 +1043,12 @@ func TestCopyThatCannotBeTrusted(t *testing.T) {
 func TestGameStartsDuringTheUpdate(t *testing.T) {
 	e := setup(t)
 	e.want(0, "is prepared", "prepare")
+	e.write("UDKGame/CookedPC/New.upk", "added since") // the copy is still a prepared one after it is carried over
 	// "sync" is what takes long before the first rename
 	e.stub("sync", "#!/usr/bin/env bash\n[[ ! -f \"$GAME.wine-update/swap.new\" ]] || echo active >\"$(dirname \"$0\")/active\"\nPATH=$REAL_PATH exec sync \"$@\"\n")
 	e.want(3, "is active: stop it first", "apply")
 	e.has(e.game, version, "=100")
+	e.has(e.own, "swap", "") // nothing is under way
 	os.Remove(filepath.Join(e.bin, "sync"))
 	e.stub("active", "inactive\n")
 	if e.want(0, "updated", "apply"); e.calls() != 1 {

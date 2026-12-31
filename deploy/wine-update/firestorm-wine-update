@@ -440,12 +440,13 @@ patch_failed() {
 }
 
 prepare() {
-  local build='' count='' why=''
+  local build='' count='' why='' in_list
   if [[ -f $own/ready ]]; then read -r build count <"$own/ready" || true; fi
   if [[ -f $own/files ]]; then
+    in_list=$(py product "$own/work" 2>/dev/null) || in_list=unreadable
     if [[ -f $own/patching ]]; then
       why="the patcher was cut off"
-    elif [[ $(read_state product) != "$PRODUCT" ]]; then
+    elif [[ $(read_state product) != "$PRODUCT" || (-n $in_list && $in_list != "$PRODUCT") ]]; then
       why="it is another product than $PRODUCT"
     elif [[ -f $own/ready && $(find "$own/work" | wc -l) != "$count" ]]; then
       why="files were added to it or are missing"
