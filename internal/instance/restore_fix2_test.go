@@ -64,6 +64,7 @@ func TestRestoreFillsOnlyEmptyFields(t *testing.T) {
 	})
 	release()
 	<-done
+	e.identitiesRead(t)
 	e.in.mu.Lock()
 	d := *e.in.idents["9"]
 	e.in.mu.Unlock()

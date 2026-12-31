@@ -5,12 +5,15 @@ package instance
 
 import (
 	"context"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/bans"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/gamelog"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/history"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/rcon"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
@@ -298,6 +301,7 @@ func TestPollDoesNotWaitForTheSecondReadOfTheHistory(t *testing.T) {
 			eventually(t, "the join in the history", func() bool { _, ok := e.hist.Latest("s1", "9"); return ok })
 			e.setPlayers(cheater)
 			e.in.pollPlayers(context.Background()) // reads the join, the hardware id still waits
+			e.identitiesRead(t)
 			if written {
 				storetest.Heal(e.st)
 				e.hist.Wait()
@@ -342,4 +346,157 @@ func TestReusedNumberAndNameIsAVisitOfItsOwn(t *testing.T) {
 	e.in.mu.Unlock()
 	e.in.trackPlayer(line("HW-B"), time.Now())
 	e.wantHits(t, b, 2, 1)
+}
+
+// identitiesRead waits until no lookup of identifiers is under way (restoreIdentities).
+func (e *env) identitiesRead(t *testing.T) {
+	t.Helper()
+	eventually(t, "the lookup of the identifiers", func() bool { e.in.mu.Lock(); defer e.in.mu.Unlock(); return !e.in.reading })
+}
+
+func isLookup(q string) bool {
+	return strings.HasPrefix(q, "SELECT") && strings.Contains(q, "ORDER BY id DESC LIMIT 1") && !strings.Contains(q, "joined_at<=")
+}
+
+func (e *env) banHWID(t *testing.T, hwid string) int64 {
+	t.Helper()
+	e.bans.Now = func() time.Time { return time.Now().Add(-time.Hour) }
+	defer func() { e.bans.Now = time.Now }()
+	b, err := e.bans.Create(bans.Input{Name: "x", Identity: bans.Identity{HWID: hwid}, Reason: "r"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b.ID
+}
+
+// The first lookup of identifiers does not hold up a poll either, and who it finds banned is kicked at once, although
+// the lookup of the next player hangs.
+func TestPollDoesNotWaitForTheFirstReadOfTheHistory(t *testing.T) {
+	e := quiet(t)
+	second := append([]string{}, cheater...)
+	second[0] = "10"
+	for _, pid := range []string{"9", "10"} {
+		ev := enterCheater()
+		ev.PlayerID, ev.HWID = pid, "HW-"+pid
+		e.hist.Track("s1", ev, time.Now())
+		e.banHWID(t, "HW-"+pid)
+	}
+	e.setPlayers(cheater, second)
+	var n atomic.Int32
+	storetest.Hang(t, e.st, func(q string) bool { return isLookup(q) && n.Add(1) > 1 })
+	for k := 1; k <= 2; k++ {
+		start := time.Now()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		e.in.pollPlayers(ctx)
+		cancel()
+		if d := time.Since(start); d > time.Second {
+			t.Fatalf("poll %d took %v", k, d)
+		}
+	}
+	eventually(t, "the kick of the first player", func() bool { return len(e.kicks()) == 1 })
+}
+
+// The player changes her name around the lookup: the identifiers are still hers and are not lost for the stay.
+func TestRenameDuringTheLookupKeepsTheIdentifiers(t *testing.T) {
+	for _, before := range []bool{true, false} {
+		t.Run(map[bool]string{true: "history has the new name", false: "history had the old name"}[before], func(t *testing.T) {
+			e := quiet(t)
+			ev := enterCheater()
+			ev.HWID = "HW"
+			e.hist.Track("s1", ev, time.Now())
+			e.setPlayers(cheater)
+			rename := func() {
+				e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindChangeName, PlayerID: "9", Name: "Renamed"}, time.Now())
+				e.hist.Wait()
+			}
+			if before { // between the poll and its lookup
+				e.in.mu.Lock()
+				e.in.reading = true // no lookup yet
+				e.in.mu.Unlock()
+				e.in.pollPlayers(context.Background())
+				e.in.mu.Lock()
+				todo := map[string]*ident{"9": e.in.idents["9"]}
+				e.in.mu.Unlock()
+				rename()
+				e.in.readIdentities(context.Background(), "s1", todo)
+				e.in.mu.Lock()
+				e.in.reading = false
+				e.in.mu.Unlock()
+			} else { // between the answer of the history and its use
+				hit, release := storetest.PauseAfter(t, isLookup)
+				e.in.pollPlayers(context.Background())
+				<-hit
+				rename()
+				release()
+				e.identitiesRead(t)
+				e.setPlayers(append([]string{"9", "Renamed"}, cheater[2:]...))
+				e.in.pollPlayers(context.Background())
+			}
+			eventually(t, "the hardware id", func() bool { p, _ := e.in.Player("9"); return p.HWID == "HW" })
+		})
+	}
+}
+
+// A poll takes the new player for the one of before the outage, by name and address; the hardware id line says that
+// she is somebody else.
+func TestOtherHardwareIDEndsAVisitThatWasTakenOver(t *testing.T) {
+	e := quiet(t)
+	a, b := e.banHWID(t, "HW-A"), e.banHWID(t, "HW-B")
+	line := func(hwid string) gamelog.Event {
+		return gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", Name: "Cheater", HWID: hwid}
+	}
+	e.in.trackPlayer(line("HW-A"), time.Now())
+	e.wantHits(t, a, 1, 1)
+	e.in.mu.Lock()
+	e.in.before, e.in.idents, e.in.kicked = e.in.idents, map[string]*ident{}, map[string]time.Time{} // as after a loss
+	e.in.mu.Unlock()
+	e.setPlayers(cheater)
+	e.in.pollPlayers(context.Background())
+	e.identitiesRead(t)
+	e.in.mu.Lock()
+	e.in.kicked = map[string]time.Time{}
+	e.in.mu.Unlock()
+	kicks := len(e.kicks())
+	e.in.trackPlayer(line("HW-B"), time.Now())
+	e.wantHits(t, b, kicks+1, 1)
+	if e.hits(a) != 1 {
+		t.Errorf("%d hits of the other ban", e.hits(a))
+	}
+}
+
+// The lookup fills the list that the polls work with (for the race detector: here it fills it all the time).
+func TestLookupAndPollsShareTheList(t *testing.T) {
+	e := quiet(t)
+	list := [][]string{}
+	for k := 0; k < 60; k++ {
+		list = append(list, append([]string{strconv.Itoa(100 + k), "Cheater"}, cheater[2:]...))
+	}
+	e.setPlayers(list...)
+	e.in.pollPlayers(context.Background())
+	e.identitiesRead(t)
+	found := history.Session{Name: "Cheater", IP: "5.5.5.5", HWID: "HW", JoinedAt: time.Now()}
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		for k := 0; ; k++ {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			pid := strconv.Itoa(100 + k%60)
+			e.in.mu.Lock()
+			d := e.in.idents[pid]
+			d.restore = true
+			e.in.mu.Unlock()
+			if !e.in.fillIdentity(pid, d, found, true, true) && k < 60 {
+				t.Errorf("player %s was not filled", pid)
+			}
+		}
+	}()
+	for end := time.Now().Add(time.Second); time.Now().Before(end); {
+		e.in.pollPlayers(context.Background())
+	}
+	close(stop)
+	<-done
 }

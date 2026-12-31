@@ -224,6 +224,7 @@ func TestRestoreOnlyForSamePerson(t *testing.T) {
 		e.hist.Track("s1", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "5", Name: tc.old, Team: "GDI", IP: "10.0.0.5", HWID: "HW-OLD"}, time.Now())
 		e.setPlayers(anna)
 		e.in.pollPlayers(context.Background())
+		e.identitiesRead(t)
 		p, _ := e.in.Player("5")
 		if got := p.HWID == "HW-OLD"; got != tc.want {
 			t.Fatalf("%q -> %q: restored=%v hwid=%q", tc.old, tc.now, got, p.HWID)
