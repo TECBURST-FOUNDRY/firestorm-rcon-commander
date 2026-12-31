@@ -82,6 +82,7 @@ type ident struct {
 	name, team, ip, hwid, uuid, steam string
 	joined                            time.Time
 	seen                              time.Time
+	made                              time.Time // when a line of the log made this entry; zero: a list did
 	// restore: the identifiers of a player who was here before the panel started are still to be read from the
 	// history (pollPlayers); until that worked the next poll tries again
 	restore bool
@@ -840,7 +841,7 @@ func (i *Instance) trackPlayer(ev gamelog.Event, now time.Time) {
 	i.mu.Lock()
 	switch ev.Kind {
 	case gamelog.KindEnter:
-		d := &ident{name: ev.Name, team: ev.Team, ip: ev.IP, hwid: ev.HWID, uuid: ev.UUID, steam: ev.SteamID, joined: now, seen: now}
+		d := &ident{name: ev.Name, team: ev.Team, ip: ev.IP, hwid: ev.HWID, uuid: ev.UUID, steam: ev.SteamID, joined: now, seen: now, made: now}
 		// The line can come again during a visit, or after a poll saw the player: without an Exit line the same person
 		// is still on the same visit. Only that is kept; the identifiers are the ones of the new line.
 		if old := i.idents[ev.PlayerID]; old != nil && d.takeOver(old) {
@@ -857,7 +858,7 @@ func (i *Instance) trackPlayer(ev gamelog.Event, now time.Time) {
 		if d == nil {
 			// with the identifiers: they tell her from somebody else with the name and number of before. Her join was not
 			// seen: what it said (the SteamID) the history may have
-			d = &ident{name: ev.Name, team: ev.Team, hwid: ev.HWID, uuid: ev.UUID, steam: ev.SteamID, joined: now, seen: now, restore: i.deps.History != nil}
+			d = &ident{name: ev.Name, team: ev.Team, hwid: ev.HWID, uuid: ev.UUID, steam: ev.SteamID, joined: now, seen: now, made: now, restore: i.deps.History != nil}
 			i.unseenVisit(ev.PlayerID, d, now)
 			i.putIdent(ev.PlayerID, d)
 		}
@@ -1027,9 +1028,9 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 			i.putIdent(p.ID, d)
 		}
 		d.seen = now
-		// Whoever joined after the list was asked for may have the number of somebody who is still on it: her address is
+		// Whoever came after the list was asked for may have the number of somebody who is still on it: her address is
 		// the one of her own line, or comes with the next list.
-		if p.IP != "" && (!d.joined.After(asked) || d.ip == "" && history.SamePerson(d.name, "", p.Name, "")) {
+		if p.IP != "" && !d.made.After(asked) {
 			d.ip = p.IP
 		}
 	}

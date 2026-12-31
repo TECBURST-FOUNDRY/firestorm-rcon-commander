@@ -452,10 +452,16 @@ func TestNumberChangesHandsBeforeTheListIsRead(t *testing.T) {
 	}{
 		{"join seen", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "9", Name: "Bob", IP: "6.6.6.6", SteamID: "0xB"}},
 		{"only her hardware id seen", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", Name: "Bob", HWID: "HW-B"}},
+		{"only her hardware id seen, same name", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", Name: "Cheater", HWID: "HW-B"}},
+		{"back from another address, no Exit line", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "9", Name: "Cheater", IP: "6.6.6.6", SteamID: "0xA"}},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			e := quiet(t)
 			e.setPlayers(cheater)
+			noExit := c.came.SteamID == "0xA"
+			if noExit {
+				e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "9", Name: "Cheater", IP: "5.5.5.5", SteamID: "0xA"}, time.Now())
+			}
 			e.in.pollPlayers(context.Background())
 			if _, err := e.bans.Create(bans.Input{Name: "x", Identity: bans.Identity{IP: "5.5.5.5"}, MatchIP: true, Reason: "r"}); err != nil {
 				t.Fatal(err)
@@ -464,7 +470,9 @@ func TestNumberChangesHandsBeforeTheListIsRead(t *testing.T) {
 			e.srv.SetHandler(func(cmd string) ([][]string, string) {
 				rows, errText := orig(cmd)
 				if strings.HasPrefix(cmd, "ClientVarList") {
-					e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindExit, PlayerID: "9", Name: "Cheater"}, time.Now())
+					if !noExit {
+						e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindExit, PlayerID: "9", Name: "Cheater"}, time.Now())
+					}
 					e.in.trackPlayer(c.came, time.Now())
 				}
 				return rows, errText
@@ -480,9 +488,9 @@ func TestNumberChangesHandsBeforeTheListIsRead(t *testing.T) {
 			if k := e.kicks(); len(k) != 0 {
 				t.Errorf("kicked: %v", k)
 			}
-			e.setPlayers([]string{"9", "Bob", "0", "1", "0", "0", "0", "0", "0", "6.6.6.6", "None"})
+			e.setPlayers([]string{"9", c.came.Name, "0", "1", "0", "0", "0", "0", "0", "6.6.6.6", "None"})
 			e.in.pollPlayers(context.Background())
-			if p, _ := e.in.Player("9"); p.Name != "Bob" || p.IP != "6.6.6.6" {
+			if p, _ := e.in.Player("9"); p.Name != c.came.Name || p.IP != "6.6.6.6" {
 				t.Errorf("the next list has %+v", p)
 			}
 		})
