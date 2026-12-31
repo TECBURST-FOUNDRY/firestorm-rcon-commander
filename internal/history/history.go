@@ -142,11 +142,13 @@ type Recorder struct {
 	droppedLog atomic.Int64
 }
 
-// unsure is what an unsure session needs if it was somebody else's: its end, and the identifiers that were written into
-// it since, which are not its person's then.
+// unsure is what an unsure session needs if it was somebody else's: its end, and the identifiers and the name that were
+// written into it since, which are not its person's then (giveBack).
 type unsure struct {
 	leftAt time.Time
 	added  IDs
+	// name is the one it had before the log gave a new one (renamed, "": it did not)
+	name, renamed string
 }
 
 type trackItem struct {
@@ -533,10 +535,7 @@ func (r *Recorder) track(serverID string, ev gamelog.Event, now, fence time.Time
 			if replaced, err := r.confirm(serverID, ev, id, now); replaced || err != nil {
 				return err
 			}
-			if err := r.exec("store the identifiers of a player", `UPDATE player_sessions SET hwid=CASE WHEN ?<>'' THEN ? ELSE hwid END, uuid=CASE WHEN ?<>'' THEN ? ELSE uuid END, steam_id=CASE WHEN ?<>'' THEN ? ELSE steam_id END WHERE id=?`,
-				ct(ev.HWID), ct(ev.HWID), ct(ev.UUID), ct(ev.UUID), ct(ev.SteamID), ct(ev.SteamID), id); err != nil && store.Unavailable(err) {
-				return err
-			}
+			return r.storeIDs(id, IDs{HWID: ev.HWID, UUID: ev.UUID, SteamID: ev.SteamID}.clean())
 		}
 	case gamelog.KindExit:
 		if id, ok := r.open[key]; ok {
@@ -547,6 +546,19 @@ func (r *Recorder) track(serverID string, ev gamelog.Event, now, fence time.Time
 		}
 	case gamelog.KindChangeName:
 		if id, ok := r.open[key]; ok && !r.fenced(serverID, key, fence) {
+			if u, ok := r.unsure[key]; ok {
+				if u.renamed == "" {
+					if err := r.db.DB.QueryRow(`SELECT name FROM player_sessions WHERE id=?`, id).Scan(&u.name); err != nil {
+						if store.Unavailable(err) {
+							return err
+						}
+						log.Printf("history: a name change was not recorded: %v", err)
+						return nil
+					}
+				}
+				u.renamed = ct(ev.Name)
+				r.unsure[key] = u
+			}
 			if err := r.exec("store a name change", `UPDATE player_sessions SET name=? WHERE id=?`, ct(ev.Name), id); err != nil && store.Unavailable(err) {
 				return err
 			}
@@ -555,7 +567,16 @@ func (r *Recorder) track(serverID string, ev gamelog.Event, now, fence time.Time
 	return nil
 }
 
-// confirm decides an unsure session by the identifiers the log gives now. Other ones than those stored: it was somebody
+// storeIDs writes the identifiers there are into a session; the error is only that the database did not answer.
+func (r *Recorder) storeIDs(id int64, v IDs) error {
+	if err := r.exec("store the identifiers of a player", `UPDATE player_sessions SET hwid=CASE WHEN ?<>'' THEN ? ELSE hwid END, uuid=CASE WHEN ?<>'' THEN ? ELSE uuid END, steam_id=CASE WHEN ?<>'' THEN ? ELSE steam_id END WHERE id=?`,
+		v.HWID, v.HWID, v.UUID, v.UUID, v.SteamID, v.SteamID, id); err != nil && store.Unavailable(err) {
+		return err
+	}
+	return nil
+}
+
+// confirm decides an unsure session by the identifiers the log gives now. Other ones than its own: it was somebody
 // else's, it ends and the player gets one of her own (replaced), so that no row mixes two people. The error is only
 // that the database did not answer. r.mu is held.
 func (r *Recorder) confirm(serverID string, ev gamelog.Event, id int64, now time.Time) (replaced bool, err error) {
@@ -567,10 +588,11 @@ func (r *Recorder) confirm(serverID string, ev gamelog.Event, id int64, now time
 	var who Who
 	var stored IDs
 	if err = r.db.DB.QueryRow(`SELECT name, ip, hwid, uuid, steam_id FROM player_sessions WHERE id=?`, id).Scan(&who.Name, &who.IP, &stored.HWID, &stored.UUID, &stored.SteamID); err == nil {
-		who.IDs = IDs{HWID: ev.HWID, UUID: ev.UUID, SteamID: ev.SteamID}.clean()
-		same, known := stored.without(u.added).Same(who.IDs)
+		line := IDs{HWID: ev.HWID, UUID: ev.UUID, SteamID: ev.SteamID}.clean()
+		own := stored.without(u.added)
+		same, known := own.Same(line)
 		if !known {
-			u.added = who.IDs.Or(u.added)
+			u.added = line.Or(u.added)
 			r.unsure[key] = u
 			return false, nil
 		}
@@ -578,12 +600,11 @@ func (r *Recorder) confirm(serverID string, ev gamelog.Event, id int64, now time
 			delete(r.unsure, key)
 			return false, nil
 		}
-		who.IDs = who.IDs.Or(u.added)
-		if u.added != (IDs{}) {
-			v := stored.without(u.added)
-			_, err = r.db.DB.Exec(`UPDATE player_sessions SET hwid=?, uuid=?, steam_id=? WHERE id=?`, v.HWID, v.UUID, v.SteamID, id)
+		who.IDs = line.Or(u.added)
+		if u.renamed != "" { // not from the row: an earlier try may have given it its name back
+			who.Name = u.renamed
 		}
-		if err == nil {
+		if err = r.giveBack(id, u, own); err == nil {
 			if err = r.replaceSession(serverID, ev.PlayerID, id, who, now, u.leftAt); err == nil {
 				return true, nil
 			}
@@ -595,6 +616,22 @@ func (r *Recorder) confirm(serverID string, ev gamelog.Event, id int64, now time
 	log.Printf("history: could not tell whose session it is after a time without the log: %v", err)
 	r.forget(key) // rather a visit without identifiers than two people in one
 	return true, nil
+}
+
+// giveBack takes out of an unsure session what was written into it since: it is somebody else's. own is its identifiers
+// without that.
+func (r *Recorder) giveBack(id int64, u unsure, own IDs) error {
+	if u.added != (IDs{}) {
+		if _, err := r.db.DB.Exec(`UPDATE player_sessions SET hwid=?, uuid=?, steam_id=? WHERE id=?`, own.HWID, own.UUID, own.SteamID, id); err != nil {
+			return err
+		}
+	}
+	if u.renamed != "" {
+		if _, err := r.db.DB.Exec(`UPDATE player_sessions SET name=? WHERE id=?`, u.name, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // openSession stores a join and returns its row. An earlier try may have been stored with its answer lost: then the
@@ -974,20 +1011,34 @@ func (r *Recorder) closeAbsent(serverID string, present map[string]Who, now, lef
 		pid := strings.TrimPrefix(key, prefix)
 		who, here := present[pid]
 		if here && who.Name == "" && who.IP == "" {
-			r.unsure[key] = unsure{leftAt: leftAt}
+			if _, ok := r.unsure[key]; !ok {
+				r.unsure[key] = unsure{leftAt: leftAt}
+			}
 			continue // nothing known about her: keep
 		}
 		if here {
 			var rowName, rowIP string
 			var stored IDs
 			err := r.db.DB.QueryRow(`SELECT name, ip, hwid, uuid, steam_id FROM player_sessions WHERE id=?`, id).Scan(&rowName, &rowIP, &stored.HWID, &stored.UUID, &stored.SteamID)
-			same, known := stored.Same(who.IDs.clean())
+			who.IDs = who.IDs.clean()
+			u, already := r.unsure[key] // since the connection before
+			own := stored.without(u.added)
+			same, known := own.Same(who.IDs)
 			switch {
 			case err == nil && SamePerson(rowName, rowIP, who.Name, who.IP) && (same || !known):
 				if same {
 					delete(r.unsure, key)
-				} else {
-					r.unsure[key] = unsure{leftAt: leftAt} // the identifiers in the log may still say that it is not her (confirm)
+				} else { // the identifiers in the log may still say that it is not her (confirm)
+					if !already {
+						u.leftAt = leftAt
+					}
+					u.added = who.IDs.Or(u.added)
+					r.unsure[key] = u
+				}
+				if who.IDs != (IDs{}) { // from lines before this list, which did not go into the session (Fence)
+					if err := r.storeIDs(id, who.IDs); err != nil {
+						return err
+					}
 				}
 				if who.Name != "" && !strings.EqualFold(rowName, ct(who.Name)) { // renamed while away
 					if err := r.exec("store a name change", `UPDATE player_sessions SET name=? WHERE id=?`, ct(who.Name), id); err != nil && store.Unavailable(err) {
@@ -999,7 +1050,13 @@ func (r *Recorder) closeAbsent(serverID string, present map[string]Who, now, lef
 				return err
 			}
 			// another person (or not to be told: then closing is the careful way)
-			if err := r.replaceSession(serverID, pid, id, who, now, leftAt); err != nil {
+			if err == nil {
+				err = r.giveBack(id, u, own)
+			}
+			if err == nil || !store.Unavailable(err) {
+				err = r.replaceSession(serverID, pid, id, who, now, leftAt)
+			}
+			if err != nil {
 				if store.Unavailable(err) {
 					return err
 				}

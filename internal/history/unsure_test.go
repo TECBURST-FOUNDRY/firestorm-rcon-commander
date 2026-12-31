@@ -71,3 +71,47 @@ func TestOtherIdentifiersEndAnUnsureSession(t *testing.T) {
 		})
 	}
 }
+
+// She changed her name before the log gave her identifiers: the session of before gets its name back, hers has the new
+// one, also when the answer of the database is lost on the way.
+func TestNameChangeInAnUnsureSessionIsGivenBack(t *testing.T) {
+	for _, lost := range []bool{false, true} {
+		t.Run(map[bool]string{false: "plain", true: "the answer is lost"}[lost], func(t *testing.T) {
+			st, err := storetest.Open(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			r, _ := New(st)
+			now := time.Now().Truncate(time.Second)
+			ev := gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "9", Name: "Alice", IP: "1.1.1.1", HWID: "HW-A"}
+			r.Track("s1", ev, now.Add(-time.Hour))
+			r.Close()
+			if r, err = New(st); err != nil {
+				t.Fatal(err)
+			}
+			defer r.Close()
+			r.CloseAbsent("s1", map[string]Who{"9": {Name: "Alice", IP: "1.1.1.1"}}, now, time.Time{})
+			r.Wait()
+			for _, name := range []string{"Bea", "Beatrice"} {
+				r.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindChangeName, PlayerID: "9", Name: name}, now)
+			}
+			r.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", UUID: "UU-B"}, now)
+			r.Wait()
+			if lost {
+				storetest.FailCommit(t, st)
+			}
+			r.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", HWID: "HW-B"}, now)
+			r.Wait()
+			all, _, err := r.SearchAll("", 10, 0)
+			if err != nil || len(all) != 2 {
+				t.Fatalf("%v, %d rows: %+v", err, len(all), all)
+			}
+			for _, s := range all {
+				if s.LeftAt != nil && (s.Name != "Alice" || s.IDs() != IDs{HWID: "HW-A"}) || s.LeftAt == nil && (s.Name != "Beatrice" || s.IDs() != IDs{HWID: "HW-B", UUID: "UU-B"}) {
+					t.Errorf("%+v", s)
+				}
+			}
+		})
+	}
+}

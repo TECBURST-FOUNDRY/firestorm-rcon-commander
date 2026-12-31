@@ -206,12 +206,12 @@ func TestRestartTellsWhoIsThere(t *testing.T) {
 				if first := rows[0].IDs(); tc.rows > 1 && (first != tc.had || rows[0].LeftAt == nil) {
 					t.Errorf("the visit of before: %+v, left %v", first, rows[0].LeftAt)
 				}
-				if last := rows[len(rows)-1]; last.LeftAt != nil || last.IDs().Contradicts(tc.want) || tc.rows > 1 && (last.IDs() != tc.want || last.Name != "Cheater" || last.IP != "5.5.5.5") {
+				if last := rows[len(rows)-1]; last.LeftAt != nil || last.IDs() != tc.want || last.Name != "Cheater" || last.IP != "5.5.5.5" {
 					t.Errorf("her visit: %+v", last)
 				}
 				e.restartAll(t) // what is in the history now is hers
 				e.firstList(t)
-				if got := e.ids(t); got.Contradicts(tc.want) || tc.rows > 1 && got != tc.want {
+				if got := e.ids(t); got != tc.want {
 					t.Errorf("after one more restart: %+v, want %+v", got, tc.want)
 				}
 			})
