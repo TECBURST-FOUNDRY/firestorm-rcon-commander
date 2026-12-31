@@ -31,6 +31,7 @@ READ_BY_GO = {
     "docs/options.md": "cmd/rcon-commander",
     "docs/config.schema.json": "internal/config",
     "docs/player-data.md": "internal/store",
+    "internal/textsafe/testdata/seen.json": "internal/history",
     "docs/getting-started.md": "scripts/dist",
     "deploy/systemd/rcon-commander.service": "scripts/dist",
     "deploy/wine-update/*": "deploy/wine-update",
@@ -40,7 +41,8 @@ READ_BY_GO = {
     "cmd/*.go": "internal/api",
     "internal/*.go": "internal/api",
 }
-READ_BY_WEB = ["internal/announce/testdata/lines.json", "internal/audit/testdata/actions.json", "internal/privacy/testdata/redact.json"]
+READ_BY_WEB = ["internal/announce/testdata/lines.json", "internal/audit/testdata/actions.json", "internal/privacy/testdata/redact.json",
+               "internal/textsafe/testdata/seen.json"]
 IMAGE = ["Dockerfile", ".dockerignore", "LICENSE", "THIRD_PARTY_LICENSES.md"]
 GO_BUILD = ["cmd/*", "internal/*", "go.mod", "go.sum", "web/web.go"]   # what is compiled into the program
 INPUTS = {

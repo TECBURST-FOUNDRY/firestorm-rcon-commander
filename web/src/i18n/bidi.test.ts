@@ -12,7 +12,7 @@ import { filterUsers } from '../lib/adminLists'
 import { useI18n } from 'vue-i18n'
 import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { bidiSafe, FSI, isolateParams, LRI, PDI, plainText, playerShown } from './bidi'
+import { bidiSafe, FSI, isolateParams, LRI, PDI, plainText, playerShown, searchText, seenText } from './bidi'
 import languages from './languages.json'
 import { errorMessage, i18n, intlTag, iso, isoList, loadLocale, localeDir, LOCALES, setLocale, t } from './index'
 
@@ -111,6 +111,17 @@ describe('a name with characters that turn text', () => {
       }
     }
     expect(bad).toEqual([])
+  })
+})
+
+describe('what can be seen of a name', () => {
+  const fixture = JSON.parse(readFileSync(new URL('../../../internal/textsafe/testdata/seen.json', import.meta.url), 'utf8')) as { unseen: string[]; kept: string[]; search: { what: string; name: string; typed: string; found: boolean }[] }
+  it('is the same as on the server', () => {
+    for (const c of fixture.unseen) expect(seenText(`a${String.fromCodePoint(parseInt(c, 16))}b`), c).toBe('ab')
+    for (const c of fixture.kept) expect(seenText(String.fromCodePoint(parseInt(c, 16))), c).toBe(String.fromCodePoint(parseInt(c, 16)))
+  })
+  it('is what a search compares', () => {
+    for (const s of fixture.search) expect(searchText(s.name).includes(searchText(s.typed.trim())), s.what).toBe(s.found)
   })
 })
 

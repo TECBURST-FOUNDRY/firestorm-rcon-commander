@@ -11,7 +11,7 @@ import { Ban as BanIcon, ChevronRight } from 'lucide-vue-next'
 import { api, type Session } from '../../api'
 import { errorMessage, iso, isoList } from '../../i18n'
 import { useServer } from '../../lib/serverContext'
-import { containsSensitive } from '../../lib/masker'
+import { searchesSensitive } from '../../lib/searchTerm'
 import { fmtDateTime, fmtDuration, zoneHint } from '../../lib/format'
 import { usePrefs } from '../../stores/prefs'
 import { useServerPerms } from '../../lib/perms'
@@ -46,7 +46,7 @@ const error = ref('')
 let timer: ReturnType<typeof setTimeout> | undefined
 
 // With privacy on, a query that looks like an IP/HWID/UUID is not sent: matches would leak what the mask hides.
-const blocked = () => prefs.privacy && containsSensitive(q.value)
+const blocked = () => prefs.privacy && searchesSensitive(q.value)
 let run = 0
 async function load() {
   if (wide.value || blocked()) return // the table of the desktop loads for itself (HistoryTable.vue)

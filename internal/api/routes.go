@@ -751,7 +751,7 @@ func (s *Server) history(w http.ResponseWriter, r *http.Request, in *instance.In
 	if ident {
 		q.Identifiers = []string{id}
 	}
-	rows, total, err := s.d.History.Find(q)
+	rows, total, err := s.d.History.Find(r.Context(), q)
 	if err != nil {
 		writeInternal(w, err)
 		return
@@ -792,7 +792,7 @@ func (s *Server) historyScope(r *http.Request) (allowed, both []string, identSet
 func (s *Server) historyAll(w http.ResponseWriter, r *http.Request) {
 	limit, offset := pageParams(r)
 	allowed, both, identSet := s.historyScope(r)
-	rows, total, err := s.d.History.Find(history.Query{Q: r.URL.Query().Get("q"), Limit: limit, Offset: offset, Allowed: allowed, Identifiers: both})
+	rows, total, err := s.d.History.Find(r.Context(), history.Query{Q: r.URL.Query().Get("q"), Limit: limit, Offset: offset, Allowed: allowed, Identifiers: both})
 	if err != nil {
 		writeInternal(w, err)
 		return

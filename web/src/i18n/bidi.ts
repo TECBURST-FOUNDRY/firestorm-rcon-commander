@@ -27,11 +27,9 @@ function isolateMessage(s: string): string {
   })
 }
 
-/** Without any character that turns text: for a translated text that becomes a value (typed into a field, sent, copied), and
- * for both sides of a search, so that a player is found by what the screen shows. */
+/** Without any character that turns text: for a translated text that becomes a value (typed into a field, sent, copied).
+ * What a search compares is searchText(). */
 export const plainText = (s: string) => s.replace(/[\u202a-\u202e\u2066-\u2069]/g, '')
-/** What a search compares: `searchText(name).includes(searchText(typed))`. */
-export const searchText = (s: string) => plainText(s).toLowerCase()
 
 /** A name, a reason, a line of the game as it is shown. Whoever chose it may have put characters into it that turn the text
  * behind it: a PDI ends even the isolate of a <bdi>, and an override (RLO) then writes the rest of the line backwards. So
@@ -55,8 +53,11 @@ export function bidiSafe(s: string | number | null | undefined) {
 }
 /** Every character that takes no room on the screen, but not the line breaks. */
 const UNSEEN = /(?![\t\n\r])[\p{Cf}\p{DI}\p{Cc}]/gu
-/** The text without them: what somebody reads, when it matters that nothing hides between two letters (lib/masker.ts). */
+/** The text without them: what somebody reads, when it matters that nothing hides between two letters (lib/masker.ts). Seen()
+ * in internal/textsafe is the same rule for the server; both are checked against internal/textsafe/testdata/seen.json. */
 export const seenText = (s: string) => s.replace(UNSEEN, '')
+/** What a search compares, so that a player is found by what the screen shows: `searchText(name).includes(searchText(typed))`. */
+export const searchText = (s: string) => seenText(s).toLowerCase().trim()
 /** A name as it is shown; `none` for one that shows nothing (U+2800 is an empty braille cell). */
 export const nameShown = (name: string | undefined, none: string) => (name && /[^\s\u2800]/.test(seenText(name)) ? bidiSafe(name) : none)
 /** A player on the server: without a visible name her number, so that a question names somebody. */
