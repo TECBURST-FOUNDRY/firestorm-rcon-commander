@@ -91,8 +91,9 @@ CREATE DATABASE rcon OWNER rcon;
    version 12); later migrations carry a text for both databases. A database that is **newer** than the program (its stored
    version is higher than the last migration the program knows) is refused, on both databases, with a sentence that
    names both versions; an older program never writes into it. Start the newer program, or restore a backup.
-   A database that goes away during the migration is tried again within the same wait as at the first connection
-   (the migration is one transaction); any other error of a migration ends the start at once.
+   A database that goes away during the migration is tried again for as long as connecting left of the wait for the
+   database; the wait for the lock does not count (the migration is one transaction). Any other error of a migration
+   ends the start at once.
 
 ### The data directory is still needed
 

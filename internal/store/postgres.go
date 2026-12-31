@@ -263,47 +263,56 @@ func OpenPostgres(ctx context.Context, o PostgresOptions) (*Store, error) {
 	}
 	db.SetConnMaxIdleTime(idle)
 	s := &Store{DB: db, pg: st}
+	start := time.Now()
 	if err := retryConnect(ctx, o.Wait, st.desc, func() error { return db.PingContext(ctx) }); err != nil {
 		db.Close()
 		return nil, err
 	}
-	if o.LockWait > 0 { // before the schema is touched: an old instance may still run on the old one
+	left := o.Wait - time.Since(start) // the migration gets what connecting left; the lock has a wait of its own
+	if o.LockWait > 0 {                // before the schema is touched: an old instance may still run on the old one
 		if err := s.LockInstance(ctx, o.LockWait, o.OnLockLost); err != nil {
 			s.Close()
 			return nil, err
 		}
 	}
-	if err := retryConnect(ctx, o.Wait, st.desc, func() error { return st.desc.lostWhileMigrating(s.migrate()) }); err != nil {
+	if err := retryConnect(ctx, left, st.desc, func() error {
+		err := s.migrate()
+		if err == nil && o.LockWait > 0 { // the schema exists now
+			err = s.recordHolder(ctx)
+		}
+		return st.desc.lostWhileMigrating(err)
+	}); err != nil {
 		s.Close()
 		return nil, err
-	}
-	if o.LockWait > 0 { // the schema exists now
-		if err := s.recordHolder(ctx); err != nil {
-			s.Close()
-			return nil, err
-		}
 	}
 	return s, nil
 }
 
 // lostWhileMigrating makes a migration that ended because the database went away a passing connection problem, which
 // retryConnect tries again (the migration is one transaction, so nothing of it was kept, or all of it). A failed
-// connection already is one or is not (describe), and any other error is permanent and stays what it is.
+// connection already is one or is not (describe), and any other error is permanent and stays what it is. The log gets
+// the error itself, which the ConnectError does not carry.
 func (d connDesc) lostWhileMigrating(err error) error {
+	if err == nil || IsConnectError(err) {
+		return err
+	}
+	reason := "the connection was lost"
 	var pe *pgconn.PgError
 	switch {
-	case err == nil || IsConnectError(err):
-		return err
 	case errors.As(err, &pe):
 		switch {
 		case strings.HasPrefix(pe.Code, "08"), pe.Code == "57P01", pe.Code == "57P02", pe.Code == "57P03", pe.Code == "53300", pe.Code == "55P03":
-			return &ConnectError{Desc: d.String(), Reason: "the schema could not be brought up to date (SQLSTATE " + pe.Code + ")", Transient: true}
+			reason = "SQLSTATE " + pe.Code
+		default:
+			return err
 		}
+	case errors.Is(err, context.DeadlineExceeded):
+		reason = "it took too long"
+	case !Unavailable(err):
 		return err
-	case Unavailable(err):
-		return &ConnectError{Desc: d.String(), Reason: "the connection was lost while the schema was brought up to date", Transient: true}
 	}
-	return err
+	log.Printf("PostgreSQL at %s: the schema could not be brought up to date: %v", d, err)
+	return &ConnectError{Desc: d.String(), Reason: "the schema could not be brought up to date: " + reason, Transient: true}
 }
 
 // retryConnect runs f until it succeeds, fails with something that is not a passing connection problem, or wait is
