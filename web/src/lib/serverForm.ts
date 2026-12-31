@@ -40,8 +40,11 @@ export function readTags(text: string, stored: readonly string[] = []): string[]
   const known = (x: string, raw: string) => stored.find((s) => s === raw) ?? stored.find((s) => s.trim() === x) ?? stored.find((s) => s.trim().toLowerCase() === x.toLowerCase()) ?? x.toLowerCase()
   const read = (whole: readonly string[]) => {
     let rest = text
-    // first what is written exactly so: two tags may differ in capitals alone
-    for (const flags of ['g', 'gi']) whole.forEach((x, i) => { rest = rest.replace(new RegExp(`(^|[,،])\\s*${x.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(?=$|[,،])`, flags), (_, before: string) => `${before}\u0000${i}\u0000`) })
+    const put = (i: number, pattern: string, flags: string) => { rest = rest.replace(new RegExp(pattern, flags), (_, before: string) => `${before}\u0000${i}\u0000`) }
+    const literal = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    // first what stands there as showTags writes it, each once: two tags may differ in capitals or outer spaces alone
+    whole.forEach((x, i) => put(i, `(^|[,،] )${literal(x)}(?=$|[,،])`, ''))
+    for (const flags of ['g', 'gi']) whole.forEach((x, i) => put(i, `(^|[,،])\\s*${literal(x.trim())}\\s*(?=$|[,،])`, flags))
     return [...new Set(rest.split(/[,،]/).map((raw, n) => ({ raw: n ? raw.replace(/^ /, '') : raw, x: raw.trim() })).filter(({ x }) => x).map(({ x, raw }) => { const i = /^\0(\d+)\0$/.exec(x)?.[1]; return i ? whole[+i]! : known(x, raw) }))]
   }
   const kept = (tags: string[]) => tags.filter((x) => stored.includes(x)).length

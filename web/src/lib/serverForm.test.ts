@@ -58,6 +58,8 @@ describe('readTags', () => {
     expect(readTags('eu, west', two)).toEqual(['eu, west'])
     expect(readTags(' EU, new', [' EU'])).toEqual([' EU', 'new'])
     expect(readTags(' EU, EU, new', [' EU', 'EU'])).toEqual([' EU', 'EU', 'new'])
+    expect(readTags(' a,b, a,b, new', [' a,b', 'a,b'])).toEqual([' a,b', 'a,b', 'new'])
+    expect(readTags('new, a,b,  a,b', [' a,b', 'a,b'])).toEqual(['new', 'a,b', ' a,b'])
   })
   it('a tag with a comma does not swallow the two others it looks like', () => {
     const three = ['eu', 'eu, west', 'west']
