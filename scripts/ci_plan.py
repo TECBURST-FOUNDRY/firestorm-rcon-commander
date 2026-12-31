@@ -33,6 +33,7 @@ READ_BY_GO = {
     "docs/player-data.md": "internal/store",
     "docs/getting-started.md": "scripts/dist",
     "deploy/systemd/rcon-commander.service": "scripts/dist",
+    "deploy/wine-update/*": "deploy/wine-update",
     "packaging/*": "scripts/dist",
     "web/public/*": "internal/api",
     # the route scan reads every source file
@@ -287,6 +288,7 @@ def self_test():
         (["packaging/START-HERE.txt"], {"go-test"}),
         (["deploy/kubernetes/base/deployment.yaml"], {"deploy-check", "k8s-test"}),
         (["deploy/README.md"], {"deploy-check"}),
+        (["deploy/wine-update/firestorm-wine-update"], {"deploy-check", "go-test"}),
         ([".github/workflows/release.yml"], {"lint"}),
         (["web/public/manifest.webmanifest"], {"web-test", "build", "image", "go-test"}),
         (["internal/config/file.go"], go | {"build", "image", "stack-test", "deploy-check"}),

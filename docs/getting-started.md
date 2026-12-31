@@ -127,6 +127,9 @@ Close the commander. Download the new version, unzip it, and copy its program ov
 (`rcon-commander.exe` or `rcon-commander`). **Keep the `data` folder.** Start it again. Your accounts and settings
 are still there.
 
+This updates the commander, not the game. For a game server that runs under Wine on the same Linux machine there is a
+ready-made update command that the commander can run when the server is empty: [wine-update.md](wine-update.md).
+
 ## 10. Back up
 
 Close the commander, then copy the whole `data` folder somewhere safe. To restore, put it back (commander closed).

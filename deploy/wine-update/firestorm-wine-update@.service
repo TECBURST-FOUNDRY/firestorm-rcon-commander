@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# Swaps a new version of the game in while the server is stopped (docs/wine-update.md). A user unit, started by
+# "run-firestorm-wine-update NAME", the update command of the commander. Do not enable it.
+
+[Unit]
+Description=Update the Firestorm game server %i under Wine
+
+[Service]
+Type=oneshot
+ExecStart="%h/.local/lib/firestorm-wine-update/firestorm-wine-update" apply %i
+# puts things right if the line above was killed in the middle of the swap
+ExecStopPost=-"%h/.local/lib/firestorm-wine-update/firestorm-wine-update" recover %i
+# The commander gives stop and update 45 minutes together and then starts the game: this must have ended before.
+TimeoutStartSec=40min
+TimeoutStopSec=1min
+# No ProtectSystem, PrivateTmp and the like: in a user unit they need a user namespace, and from inside one the script
+# cannot see whether the game still runs.
+NoNewPrivileges=true
