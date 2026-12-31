@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# Optional: looks for a new version every ten minutes and prepares it (docs/wine-update.md).
+
+[Unit]
+Description=Look for an update of the Firestorm game server
+
+[Timer]
+OnStartupSec=5min
+OnUnitInactiveSec=10min
+RandomizedDelaySec=1min
+
+[Install]
+WantedBy=timers.target

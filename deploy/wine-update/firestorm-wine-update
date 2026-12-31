@@ -1,0 +1,459 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# Updates a Firestorm game server that runs under Wine on Linux: it patches a copy of the installation with the
+# official patcher, checks it and swaps it in. The installation in use is never changed. docs/wine-update.md says how
+# to set it up.
+#
+#   firestorm-wine-update [-c FILE] check     look at the settings, change nothing
+#   firestorm-wine-update [-c FILE] prepare   copy and patch; the game may keep running
+#   firestorm-wine-update [-c FILE] apply     swap the new version in (prepares first if needed); the game must be stopped
+#   firestorm-wine-update [-c FILE] recover   put things right after an interruption; prepare and apply do it by themselves
+#
+# Exit codes: 0 done or nothing to do, 1 unexpected error, 2 settings, tools or a refused path, 3 the game still runs,
+# 4 another run is busy, 5 not enough space, 6 the newest version is unknown, 7 the patcher failed, 8 wrong build or
+# incomplete after patching, 9 the swap failed and the old version is back.
+#
+# Beside the installation GAME (all on one file system, so that a swap is a rename):
+#   GAME.previous        the version before the last update
+#   GAME.update/new      the copy that is being made
+#   GAME.update/copied   the copy is complete: inode of GAME, inode of new, build of GAME
+#   GAME.update/files    what was copied (size and time of every file)
+#   GAME.update/ready    the copy is patched and checked: its build, inode of GAME, inode of new
+#   GAME.update/older    the version before the previous one, until a swap is complete
+# The inodes say after an interruption which folder is which, whatever its name is at that moment.
+set -euo pipefail
+
+say() { printf '%s\n' "$*"; }
+die() { local code=$1; shift; printf 'firestorm-wine-update: %s\n' "$*" >&2; exit "$code"; }
+usage() { sed -n 's/^#   \(firestorm-wine-update \)/  \1/p' "$0" >&2; exit 2; }
+
+# ---- settings ----
+
+config="${XDG_CONFIG_HOME:-${HOME:?HOME is not set}/.config}/firestorm-wine-update.conf"
+if [[ ${1:-} == -c ]]; then
+  [[ $# -ge 2 ]] || usage
+  config=$2
+  shift 2
+fi
+[[ $# -eq 1 ]] || usage
+mode=$1
+case $mode in check | prepare | apply | recover) ;; *) usage ;; esac
+
+[[ $EUID -ne 0 ]] || die 2 "do not run this as root: use the account the game server runs as"
+
+GAME_DIR='' GAME_UNIT='' GAME_UNIT_USER=yes PATCHER='' PATCHER_SHA256='' PRODUCT=''
+PRODUCTS_URL=https://launcher.totemarts.services/products.json
+SPARE_GB=10 LOCK_WAIT=1200
+KEEP_MINE=() LEAVE_BEHIND=()
+[[ -r $config ]] || die 2 "no settings at $config"
+# shellcheck source=/dev/null
+source "$config" || die 2 "cannot read the settings in $config"
+
+for tool in python3 flock realpath; do
+  command -v "$tool" >/dev/null || die 2 "$tool is not installed"
+done
+[[ $GAME_DIR == /* ]] || die 2 "GAME_DIR must be a full path, it is '$GAME_DIR'"
+[[ $SPARE_GB =~ ^[0-9]+$ && $LOCK_WAIT =~ ^[0-9]+$ ]] || die 2 "SPARE_GB and LOCK_WAIT must be whole numbers"
+
+readonly VERSION_FILE=UDKGame/Config/DefaultRenegadeX.ini   # holds GameVersionNumber
+live=$(realpath -m -- "$GAME_DIR")
+home=$(realpath -m -- "$HOME")
+[[ $live != / && $home/ != "$live"/* ]] || die 2 "GAME_DIR must be the folder of the game, not $live"
+parent=$(dirname -- "$live")
+work=$live.update
+previous=$live.previous
+readonly live home parent work previous
+
+# ---- small helpers ----
+
+is_game() { [[ -d $1 && ! -L $1 && -f $1/$VERSION_FILE && -f $1/Binaries/Win64/UDK.exe ]]; }
+build_of() { sed -n 's/^GameVersionNumber=\([0-9][0-9]*\).*/\1/p' "$1/$VERSION_FILE" 2>/dev/null | head -n 1; }
+ino() { stat -c %i -- "$1"; }
+exists() { [[ -e $1 || -L $1 ]]; }
+
+# Deletes one of the two folders this script makes, and nothing else.
+remove_own() {
+  case $1 in new | older) ;; *) die 1 "refusing to delete '$1'" ;; esac
+  [[ -f $work/.firestorm-wine-update ]] || die 1 "refusing to delete in $work: it is not from this script"
+  rm -rf --one-file-system -- "${work:?}/$1"
+}
+
+# A state file appears complete or not at all, and only after the data it speaks of is on the disk.
+write_state() {
+  sync -f "$work"
+  printf '%s\n' "$2" >"$work/$1.tmp"
+  sync "$work/$1.tmp"
+  mv -T -- "$work/$1.tmp" "$work/$1"
+  sync -f "$work"
+}
+
+# What bash is no good at: JSON, comparing two trees, swapping two folders in one step.
+py() {
+  python3 -I - "$@" <<'PY'
+import ctypes, fnmatch, hashlib, json, os, subprocess, sys, urllib.request
+
+MANIFEST = "ta-manifest.json"   # the patcher writes it: the files of the game, with their checksums
+
+def manifest(root):
+    try:
+        with open(os.path.join(root, MANIFEST), encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+def entries(root):
+    return {k.replace("\\", "/"): v for k, v in (manifest(root).get("Entries") or {}).items()}
+
+def stamp(path):
+    s = os.lstat(path)
+    return [s.st_size, s.st_mtime_ns]
+
+def tree(root):
+    def stop(err):
+        raise err
+    found = {}
+    for folder, dirs, files in os.walk(root, onerror=stop):
+        for name in files + [d for d in dirs if os.path.islink(os.path.join(folder, d))]:
+            path = os.path.join(folder, name)
+            found[os.path.relpath(path, root)] = stamp(path)
+    return found
+
+def newest(url, product):
+    def fetch(u):
+        with urllib.request.urlopen(u, timeout=30) as r:
+            return json.load(r)
+    for game in fetch(url)["games"]:
+        if game.get("tag", "").lower() == product.lower():
+            print(int(fetch(game["legacy_data_path"])["game"]["version_number"]))
+            return
+    sys.exit(f"{url} has no product {product!r}")
+
+def exchange(a, b):
+    at_cwd, flag = -100, 2   # AT_FDCWD, RENAME_EXCHANGE
+    sys.exit(0 if ctypes.CDLL(None).renameat2(at_cwd, os.fsencode(a), at_cwd, os.fsencode(b), flag) == 0 else 1)
+
+def edited(root):
+    """Settings files of the game that are not as the patcher left them: somebody changed them."""
+    for name, entry in sorted(entries(root).items()):
+        path = os.path.join(root, name)
+        if name.startswith("UDKGame/Config/") and os.path.isfile(path):
+            with open(path, "rb") as f:
+                if hashlib.sha256(f.read()).hexdigest().lower() != entry["last_checksum"].lower():
+                    print(name)
+
+def carry(live, new, files, *patterns):
+    split = patterns.index("--")
+    keep, leave = patterns[:split], patterns[split + 1:]
+    def among(name, globs):
+        return any(fnmatch.fnmatchcase(name, g) for g in globs)
+    with open(files, encoding="utf-8") as f:
+        copied = json.load(f)
+    game = set(entries(live)) | set(entries(new)) | {MANIFEST}
+    mine, theirs = tree(live), tree(new)
+    count = 0
+    for name, now in sorted(mine.items()):
+        if among(name, leave) or name == MANIFEST:
+            continue
+        if name in game and not among(name, keep):
+            if name in copied and copied[name] != now:
+                print(f"the update's version stays, yours is in the previous version: {name!r}")
+            continue
+        if theirs.get(name) == now or (name not in theirs and copied.get(name) == now):
+            continue   # the same, or the update removed it
+        target = os.path.join(new, name)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        subprocess.run(["cp", "-a", "--reflink=auto", "--remove-destination", "-T", "--", os.path.join(live, name), target], check=True)
+        count += 1
+    for name in sorted(theirs):
+        if name in copied and name not in mine and name not in game and not among(name, leave):
+            os.unlink(os.path.join(new, name))   # deleted from the installation since the copy
+            count += 1
+    print(f"carried over {count} files that changed since the copy")
+
+mode, args = sys.argv[1], sys.argv[2:]
+if mode == "newest":
+    newest(*args)
+elif mode == "exchange":
+    exchange(*args)
+elif mode == "product":
+    print(manifest(args[0]).get("Product", ""))
+elif mode == "edited":
+    edited(*args)
+elif mode == "files":
+    with open(args[1], "w", encoding="utf-8") as out:
+        json.dump(tree(args[0]), out)
+elif mode == "carry":
+    carry(*args)
+PY
+}
+
+# ---- checks ----
+
+check_paths() {
+  is_game "$live" || die 2 "$live is not a Firestorm installation (no $VERSION_FILE or no Binaries/Win64/UDK.exe)"
+  [[ -n $(build_of "$live") ]] || die 2 "no GameVersionNumber in $live/$VERSION_FILE"
+  [[ $(stat -c %d -- "$live") == "$(stat -c %d -- "$parent")" ]] ||
+    die 2 "$live is a mount point or a btrfs subvolume of its own: a swap by renaming is impossible, move the game into a folder below it"
+  [[ -w $parent ]] || die 2 "$parent is not writable for $(id -un)"
+  if exists "$previous"; then
+    is_game "$previous" || die 2 "$previous exists and is not a Firestorm installation: move it away"
+  fi
+  local link
+  # patching the copy through such a link would change files outside it, perhaps those of the running game
+  link=$(find "$live" -type l -xtype d -not -path "$live/UDKGame/Logs" -not -path "$live/UDKGame/Stats" -print -quit)
+  [[ -z $link ]] || die 2 "$link is a link to a folder: that is not supported"
+}
+
+check_patcher() {
+  [[ $PATCHER == /* && -f $PATCHER && -x $PATCHER ]] || die 2 "PATCHER must be the full path of the executable patcher, it is '$PATCHER'"
+  if [[ -n $PATCHER_SHA256 ]]; then
+    local sum
+    sum=$(sha256sum <"$PATCHER")
+    [[ ${sum%% *} == "${PATCHER_SHA256,,}" ]] || die 2 "the checksum of $PATCHER is not PATCHER_SHA256"
+  else
+    say "note: PATCHER_SHA256 is not set, the patcher is run unchecked"
+  fi
+}
+
+check_product() {
+  local installed
+  installed=$(py product "$live") || die 2 "cannot read $live/ta-manifest.json"
+  PRODUCT=${PRODUCT:-$installed}
+  [[ -n $PRODUCT ]] || die 2 "set PRODUCT: this installation does not say which product it is"
+  [[ -z $installed || $installed == "$PRODUCT" ]] || die 2 "PRODUCT is '$PRODUCT', but the installation is '$installed'"
+}
+
+unit_property() {
+  local scope=()
+  [[ $GAME_UNIT_USER != yes ]] || scope=(--user)
+  systemctl "${scope[@]}" show -p "$1" --value -- "$GAME_UNIT"
+}
+
+check_unit() {
+  [[ -n $GAME_UNIT ]] || die 2 "GAME_UNIT is not set"
+  command -v systemctl >/dev/null || die 2 "systemctl is not installed"
+  local loaded
+  loaded=$(unit_property LoadState) || die 2 "cannot ask systemd about $GAME_UNIT"
+  [[ $loaded == loaded ]] || die 2 "systemd does not know the unit $GAME_UNIT (GAME_UNIT_USER=$GAME_UNIT_USER): $loaded"
+}
+
+# The first process that has a file of the installation loaded, as UDK.exe has under Wine. The files of other users'
+# processes cannot be read, and grep ends with an error for them.
+game_process() {
+  local found
+  found=$(grep -lsF -- " $live/" /proc/[0-9]*/maps) || true
+  found=${found%%/maps*}
+  say "${found#/proc/}"
+}
+
+# Dies unless the unit is stopped and no process uses the installation. Wine may need a moment to end: $1 tries more.
+require_stopped() {
+  local active pid i
+  check_unit
+  for ((i = 0; ; i++)); do
+    active=$(unit_property ActiveState) || die 2 "cannot ask systemd about $GAME_UNIT"
+    pid=$(game_process)
+    if [[ ($active == inactive || $active == failed) && -z $pid ]]; then return 0; fi
+    [[ $i -lt ${1:-0} ]] || break
+    sleep 1
+  done
+  [[ -z $pid ]] || die 3 "process $pid still uses $live: stop the game server first"
+  die 3 "$GAME_UNIT is $active: stop it first"
+}
+
+gb() { say "$((($1 + 1073741823) / 1073741824)) GB"; }
+
+# Needs room for the copy (nothing when the file system shares the data of copies) and SPARE_GB for the patches.
+require_space() {
+  local need=$((SPARE_GB * 1073741824)) free size hint=''
+  if [[ $1 == copy ]]; then
+    if cp --reflink=always -- "$live/$VERSION_FILE" "$work/probe" 2>/dev/null; then
+      say "the file system shares the data of copies"
+    else
+      size=$(du -s -B1 -- "$live" | cut -f1)
+      need=$((need + size))
+    fi
+    rm -f -- "$work/probe"
+  fi
+  free=$(df --output=avail -B1 -- "$work" | tail -n 1)
+  if [[ $free -lt $need ]]; then
+    if exists "$previous"; then hint="; deleting $previous makes room, but then there is no way back to it"; fi
+    die 5 "not enough space beside $live: $(gb "$need") needed, $(gb "$free") free$hint"
+  fi
+}
+
+# ---- state ----
+
+open_work() {
+  if exists "$work"; then
+    [[ -d $work && ! -L $work ]] || die 2 "$work exists and is not a folder"
+    [[ -f $work/.firestorm-wine-update || -z $(ls -A -- "$work") ]] || die 2 "$work exists and is not from this script: move it away"
+  else
+    mkdir -m 700 -- "$work"
+  fi
+  : >"$work/.firestorm-wine-update"
+  exec 9>"$work/lock"
+}
+
+# Reads the three values of a state file into the caller's a, b and c; false when there is no complete one.
+read_state() { a='' b='' c=''; [[ -f $work/$1 ]] && read -r a b c <"$work/$1" && [[ -n $c ]]; }
+
+# Whatever an interrupted run left: afterwards GAME is a complete version again, the old or the new one, and the
+# version before it is GAME.previous.
+recover() {
+  local a b c
+  read_state ready || true
+  if ! exists "$live"; then
+    # cut off between the two renames
+    if [[ -n $b ]] && is_game "$previous" && [[ $(ino "$previous") == "$b" ]]; then
+      mv -T -- "$previous" "$live"
+      say "an interrupted swap was undone: build $(build_of "$live") is back"
+    else
+      die 2 "there is no installation at $live"
+    fi
+  fi
+  if [[ -n $c && $(ino "$live") == "$c" && $(build_of "$live") == "$a" ]]; then
+    # the new version is in place; an exchange leaves the old one in new
+    if exists "$work/new"; then
+      if exists "$previous"; then die 1 "both $work/new and $previous exist after a swap: look at them by hand"; fi
+      mv -T -- "$work/new" "$previous"
+    fi
+    remove_own older
+    rm -f -- "$work/copied" "$work/files"
+    sync -f "$parent"
+    rm -f -- "$work/ready"   # last: it is what tells the folders apart
+  elif exists "$work/older" && ! exists "$previous"; then
+    mv -T -- "$work/older" "$previous"
+  fi
+}
+
+# True when the copy was made from the installation that is there now.
+copy_is_right() {
+  local a b c
+  is_game "$work/new" && [[ -f $work/files ]] && read_state copied &&
+    [[ $a == "$(ino "$live")" && $b == "$(ino "$work/new")" && $c == "$(build_of "$live")" ]]
+}
+
+is_ready() {
+  local a b c
+  copy_is_right && read_state ready && [[ $a == "$target" && $b == "$(ino "$live")" && $c == "$(ino "$work/new")" ]] &&
+    [[ $(build_of "$work/new") == "$target" ]]
+}
+
+find_target() {
+  target=$(py newest "$PRODUCTS_URL" "$PRODUCT") || die 6 "cannot read the newest version of $PRODUCT from $PRODUCTS_URL"
+}
+
+up_to_date() {
+  local now
+  now=$(build_of "$live")
+  [[ $now -ge $target ]] || return 1
+  say "nothing to do: build $now is installed, the newest of $PRODUCT is $target"
+}
+
+prepare() {
+  if is_ready; then
+    say "build $target is prepared"
+    return
+  fi
+  rm -f -- "$work/ready"
+  if copy_is_right; then
+    say "going on with the copy that is there"
+    require_space patch
+  else
+    rm -f -- "$work/copied" "$work/files"
+    remove_own new
+    require_space copy
+    say "copying build $(build_of "$live")"
+    py files "$live" "$work/files"   # before the copy: what changes during it counts as changed
+    cp -a --reflink=auto -T -- "$live" "$work/new" || die 1 "copying failed; the installation is unchanged"
+    write_state copied "$(ino "$live") $(ino "$work/new") $(build_of "$live")"
+  fi
+
+  local names before after code=0
+  names=$(py edited "$live")
+  [[ -z $names ]] || say "settings files of the game that you changed; the update replaces them unless KEEP_MINE names them:
+$names"
+
+  say "patching the copy to build $target"
+  before=$(stat -c %y -- "$work/new/ta-manifest.json" 2>/dev/null) || before=none
+  "$PATCHER" update "$PRODUCT" "$work/new" -U "$PRODUCTS_URL" --progress-mode plain --progress-interval 30 -L - </dev/null || code=$?
+  [[ $code -eq 0 ]] || die 7 "the patcher failed (exit code $code); the installation is unchanged, the next run goes on with the copy"
+  # It also ends with 0 when it was interrupted. Its last two steps are removing its patches and writing its list.
+  after=$(stat -c %y -- "$work/new/ta-manifest.json" 2>/dev/null) || after=none
+  if [[ $after == none || $after == "$before" ]] || exists "$work/new/patch"; then
+    die 8 "the patcher did not finish; the installation is unchanged"
+  fi
+  is_game "$work/new" || die 8 "the patched copy is not complete; the installation is unchanged"
+  [[ $(build_of "$work/new") == "$target" ]] ||
+    die 8 "the patched copy is build $(build_of "$work/new"), not $target; the installation is unchanged"
+  write_state ready "$target $(ino "$live") $(ino "$work/new")"
+  say "build $target is prepared"
+}
+
+swap() {
+  trap '' TERM INT HUP   # a few renames: only a kill or a power cut gets between them, and recover knows those
+  if exists "$work/older"; then die 1 "$work/older is in the way: look at it by hand"; fi
+  if exists "$previous"; then mv -T -- "$previous" "$work/older"; fi
+  if ! py exchange "$work/new" "$live" 2>/dev/null; then
+    # not on this file system: two renames
+    if ! mv -T -- "$live" "$previous" || ! mv -T -- "$work/new" "$live"; then
+      recover
+      die 9 "the swap failed, build $(build_of "$live") is in place"
+    fi
+  fi
+  sync -f "$parent"
+  recover
+}
+
+# ---- modes ----
+
+target=''
+if [[ $mode == check ]]; then
+  check_paths
+  check_patcher
+  check_product
+  check_unit
+  find_target
+  say "installation:  $live, build $(build_of "$live"), product $PRODUCT, newest $target"
+  say "game service:  $GAME_UNIT is $(unit_property ActiveState)"
+  size=$(du -s -B1 -- "$live" | cut -f1)
+  free=$(df --output=avail -B1 -- "$parent" | tail -n 1)
+  say "space:         the game has $(gb "$size"), $(gb "$free") are free, $SPARE_GB GB are kept for the patches"
+  if [[ $(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null) != yes ]]; then
+    say "note: user services end when you log out; 'loginctl enable-linger' keeps them running"
+  fi
+  exit 0
+fi
+
+if [[ $mode == recover && ! -d $work ]]; then exit 0; fi
+# Before the first folder is made: the path is a game, or a swap was cut off there.
+if exists "$live" || [[ ! -f $work/ready ]]; then check_paths; fi
+open_work
+case $mode in
+  recover) flock -n 9 || exit 0 ;;   # the run that is busy does it itself
+  prepare) flock -n 9 || die 4 "another run is busy" ;;
+  apply) flock -w "$LOCK_WAIT" 9 || die 4 "another run was busy for $LOCK_WAIT seconds" ;;
+esac
+recover
+[[ $mode != recover ]] || exit 0
+
+check_paths
+check_patcher
+check_product
+[[ $mode != apply ]] || require_stopped 20
+find_target
+if up_to_date; then exit 0; fi
+prepare
+[[ $mode == apply ]] || exit 0
+
+require_stopped
+py carry "$live" "$work/new" "$work/files" "${KEEP_MINE[@]}" -- "${LEAVE_BEHIND[@]}"
+is_ready || die 8 "the copy is not build $target after the carry-over (KEEP_MINE?); the installation is unchanged"
+sync -f "$work"
+require_stopped
+old=$(build_of "$live")
+swap
+say "updated from build $old to $(build_of "$live"); the old version is $previous"

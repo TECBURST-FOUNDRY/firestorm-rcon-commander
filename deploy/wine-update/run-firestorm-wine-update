@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright (C) 2026 TECBURST and contributors
+#
+# The update command of the commander for a server under Wine (docs/wine-update.md). The commander's own unit may not
+# be allowed to write to the game folder (ProtectSystem=strict), so the work runs in a unit of its own. This starts it,
+# waits for its end, prints its last lines and ends with its exit code (firestorm-wine-update lists them).
+# 10: systemd cannot be reached or does not know the unit. 11: the unit was killed or ran out of time.
+# It takes no arguments, so that whoever may set the update command cannot start other units with it.
+set -uo pipefail
+
+unit=firestorm-wine-update.service
+
+[[ $# -eq 0 ]] || { echo "run-firestorm-wine-update takes no arguments" >&2; exit 2; }
+command -v systemctl >/dev/null || { echo "no systemctl here (a container?): this update command needs the host's systemd" >&2; exit 10; }
+# a system service has no session of its own, but the user's systemd runs with lingering
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+property() { systemctl --user show -p "$1" --value -- "$unit" 2>/dev/null; }
+
+began=$(date +%s)
+systemctl --user start -- "$unit"
+code=$?
+journalctl --user -u "$unit" --since "@$began" -n 25 --no-pager -o cat 2>/dev/null || true
+[[ $code -ne 0 ]] || exit 0
+
+if [[ $(property LoadState) != loaded ]]; then
+  echo "the systemd of user $(id -un) cannot be reached or does not know $unit" >&2
+  exit 10
+fi
+status=$(property ExecMainStatus)
+# 1: the script ended by itself
+if [[ $(property ExecMainCode) == 1 && $status =~ ^[1-9][0-9]*$ ]]; then exit "$status"; fi
+echo "$unit did not end by itself: $(property Result)" >&2
+exit 11
