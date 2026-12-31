@@ -1027,7 +1027,9 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 			i.putIdent(p.ID, d)
 		}
 		d.seen = now
-		if p.IP != "" {
+		// Whoever joined after the list was asked for may have the number of somebody who is still on it: her address is
+		// the one of her own line, or comes with the next list.
+		if p.IP != "" && (!d.joined.After(asked) || d.ip == "" && history.SamePerson(d.name, "", p.Name, "")) {
 			d.ip = p.IP
 		}
 	}

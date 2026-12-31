@@ -443,3 +443,48 @@ func TestNumberUsedAgainDuringAPoll(t *testing.T) {
 		t.Errorf("the list has %+v", p)
 	}
 }
+
+// The number changes hands while the answer to the poll is on its way: the ban of the address on the list is not hers.
+func TestNumberChangesHandsBeforeTheListIsRead(t *testing.T) {
+	for _, c := range []struct {
+		what string
+		came gamelog.Event
+	}{
+		{"join seen", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "9", Name: "Bob", IP: "6.6.6.6", SteamID: "0xB"}},
+		{"only her hardware id seen", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", Name: "Bob", HWID: "HW-B"}},
+	} {
+		t.Run(c.what, func(t *testing.T) {
+			e := quiet(t)
+			e.setPlayers(cheater)
+			e.in.pollPlayers(context.Background())
+			if _, err := e.bans.Create(bans.Input{Name: "x", Identity: bans.Identity{IP: "5.5.5.5"}, MatchIP: true, Reason: "r"}); err != nil {
+				t.Fatal(err)
+			}
+			orig := e.srv.CurrentHandler()
+			e.srv.SetHandler(func(cmd string) ([][]string, string) {
+				rows, errText := orig(cmd)
+				if strings.HasPrefix(cmd, "ClientVarList") {
+					e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindExit, PlayerID: "9", Name: "Cheater"}, time.Now())
+					e.in.trackPlayer(c.came, time.Now())
+				}
+				return rows, errText
+			})
+			e.in.pollPlayers(context.Background())
+			e.srv.SetHandler(orig)
+			e.in.mu.Lock()
+			ip := e.in.idents["9"].ip
+			e.in.mu.Unlock()
+			if ip != c.came.IP {
+				t.Errorf("she has the address %q, want %q", ip, c.came.IP)
+			}
+			if k := e.kicks(); len(k) != 0 {
+				t.Errorf("kicked: %v", k)
+			}
+			e.setPlayers([]string{"9", "Bob", "0", "1", "0", "0", "0", "0", "0", "6.6.6.6", "None"})
+			e.in.pollPlayers(context.Background())
+			if p, _ := e.in.Player("9"); p.Name != "Bob" || p.IP != "6.6.6.6" {
+				t.Errorf("the next list has %+v", p)
+			}
+		})
+	}
+}
