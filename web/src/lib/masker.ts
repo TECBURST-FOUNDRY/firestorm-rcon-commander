@@ -63,7 +63,7 @@ function hideIn(text: string, hide: (piece: string) => string): string {
     let end = m.length
     while (end && (m[end - 1] === '.' || m[end - 1] === ':')) end--
     // the end of a sentence is not part of it, a "::" at the end may be
-    const it = [m, ...(end && m.startsWith('::', end) ? [m.slice(0, end + 2)] : []), m.slice(0, end)].find(isIPv6)
+    const it = [m, ...(end && m.startsWith('::', end) && m[end + 2] !== ':' ? [m.slice(0, end + 2)] : []), m.slice(0, end)].find(isIPv6)
     return it ? hide(it) + m.slice(it.length) : m
   })
   out = out.replace(IPV4, (m) => hide(m))
@@ -82,7 +82,7 @@ function hiddenIn(text: string): boolean[] {
   return hidden
 }
 
-/** Replace every sensitive token in free text. Pure and idempotent. */
+/** Replace every sensitive token in free text. */
 export function maskText(text: string, mask: string = MASK): string {
   if (!text) return text
   const hidden = hiddenIn(text)
@@ -128,5 +128,5 @@ function maskOnce(text: string): string {
 }
 
 export function containsSensitive(text: string): boolean {
-  return maskText(text, '\u0000') !== text
+  return hiddenIn(text).includes(true)
 }
