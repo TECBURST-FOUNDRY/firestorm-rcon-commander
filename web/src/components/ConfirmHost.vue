@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Dialog from './Dialog.vue'
-import { heldEnter } from '../lib/bulk'
+import { dropSecondClick, heldEnter } from '../lib/bulk'
 import { CAREFUL_MS, confirmState } from './confirm'
 
 const { t } = useI18n()
@@ -26,7 +26,7 @@ function done(v: boolean) {
 </script>
 
 <template>
-  <Dialog :model-value="confirmState.open" :title="confirmState.opts?.title ?? ''" @update:model-value="(v) => !v && done(false)" @keydown.capture="heldEnter($event) && $event.preventDefault()">
+  <Dialog :model-value="confirmState.open" :title="confirmState.opts?.title ?? ''" @update:model-value="(v) => !v && done(false)" @keydown.capture="heldEnter($event) && $event.preventDefault()" @click.capture="dropSecondClick">
     <p v-if="confirmState.opts?.body" class="m-0 text-base">{{ confirmState.opts.body }}</p>
     <template #footer>
       <button type="button" class="btn" :data-autofocus="confirmState.opts?.careful ? '' : undefined" @click="done(false)">{{ t('common.cancel') }}</button>

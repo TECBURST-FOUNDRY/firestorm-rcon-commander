@@ -15,7 +15,7 @@ import type { BanReach, IdKeys, PlayerAction } from '../api'
 import { errorMessage } from '../i18n'
 import { gameReason } from '../lib/announce'
 import { Refused, sendAction, sendBan, useInFlight } from '../lib/playerActions'
-import { heldEnter } from '../lib/bulk'
+import { dropSecondClick, heldEnter } from '../lib/bulk'
 import { samePerson } from '../lib/pickedPlayers'
 import { canBanBy, chosenList, defaultChosen, type KnownIds } from '../lib/banIds'
 import { useServer } from '../lib/serverContext'
@@ -39,8 +39,8 @@ const quick = ref(false)
 const direct = ref(false)
 const textKind = ref<'warn' | 'message'>('warn')
 const inFlight = useInFlight()
-const busy = computed(() => inFlight.busy(target.value?.id))
-/** counts the openings, so that an answer that comes late knows whether its dialog is still the one that is open */
+const busy = computed(() => inFlight.busy(ctx.id.value, target.value?.id))
+/** counts the openings (a form opened from the sheet is one too), so that an answer that comes late knows whether its dialog is still the one that is open */
 let turn = 0
 const reason = ref('')
 const text = ref('')
@@ -86,7 +86,7 @@ function show(kind: 'kick' | 'mute' | 'ban' | 'more' | 'quick', p: TargetPlayer)
 }
 async function run(action: PlayerAction, p: TargetPlayer, txt?: string, okKey?: string, tell?: boolean) {
   const mine = turn
-  await inFlight.once(p.id, action, async () => {
+  await inFlight.once(ctx.id.value, p.id, action, async () => {
     try {
       await sendAction(ctx.id.value, action, p, txt, tell)
       toasts.ok(t(okKey ?? `players.done_${action}`, { name: p.name }))
@@ -110,13 +110,13 @@ async function doBan() {
   const p = target.value!
   if (!canBan.value) return
   const mine = turn
-  await inFlight.once(p.id, 'ban', async () => { try {
+  await inFlight.once(ctx.id.value, p.id, 'ban', async () => { try {
     await sendBan(ctx.id.value, p, { reason: gameReason(reason.value, t), durationMinutes: ban.duration || undefined, reach: ban.reach, tags: ban.reach === 'tags' ? ban.tags : undefined, identifiers: chosenList(ban.ids, known.value), announce: tell.value || undefined })
     toasts.ok(ban.reach === 'all' ? t('reach.bannedAll', { name: p.name, n: scopeCount.value }) : scopeCount.value > 1 ? t('players.done_ban_all', { name: p.name, n: scopeCount.value }) : t('players.done_ban', { name: p.name }))
     finish(mine)
   } catch (e) { toasts.error(errorMessage(e)) } })
 }
-function askText(kind: 'warn' | 'message') { textKind.value = kind; text.value = ''; mode.value = 'text' }
+function askText(kind: 'warn' | 'message') { turn++; textKind.value = kind; text.value = ''; mode.value = 'text' }
 function sendText() { if (text.value.trim()) void run(textKind.value === 'message' ? privateAction(sayAs.value) : 'warn', target.value!, text.value.trim()) }
 /** No undo, so it asks; the console does the same for this command. The sheet closes first: a question never sits on a sheet. */
 async function kill(p: TargetPlayer) {
@@ -154,11 +154,11 @@ function act(kind: 'warn' | 'message' | 'team' | 'spectate' | 'unspectate' | 'ki
 }
 
 const emit = defineEmits<{ closed: [] }>()
-defineExpose({ show, act, toggleMute, busyWith: inFlight.busy })
+defineExpose({ show, act, toggleMute, busyWith: (id: string) => inFlight.busy(ctx.id.value, id) })
 </script>
 
 <template>
-  <Dialog v-model="open" :title="title" :description="mode === 'more' ? target?.note : undefined" :ban="mode === 'ban'" @keydown.capture="heldEnter($event) && $event.preventDefault()" @closed="emit('closed')">
+  <Dialog v-model="open" :title="title" :description="mode === 'more' ? target?.note : undefined" :ban="mode === 'ban'" @keydown.capture="heldEnter($event) && $event.preventDefault()" @click.capture="dropSecondClick" @closed="emit('closed')">
     <p v-if="gone" class="m-0 mb-3 text-danger-text" role="alert" data-testid="player-gone">{{ t('players.targetChanged') }}</p>
     <!-- Kick and mute: one tap on a reason does it -->
     <div v-if="mode === 'kick' || mode === 'mute'" class="flex flex-col gap-3">

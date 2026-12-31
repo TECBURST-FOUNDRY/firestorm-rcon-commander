@@ -25,16 +25,16 @@ export async function sendAction(serverId: string, action: PlayerAction, p: Pick
 export const sendBan = (serverId: string, p: Picked, input: Omit<PlayerBanInput, 'playerName' | 'playerJoinedAt'>) => api.banPlayer(serverId, p.id, { ...input, ...who(p) })
 
 /**
- * What is on its way, by player and action: the same one is not sent twice (a second "change team" would undo the first),
+ * What is on its way, by server, player and action: the same one is not sent twice (a second "change team" would undo the first),
  * another player or another action does not wait for it.
  */
 export function useInFlight() {
   const keys = reactive(new Set<string>())
   return {
-    busy: (id: string | undefined) => [...keys].some((k) => k.startsWith(`${id}/`)),
+    busy: (server: string, id: string | undefined) => [...keys].some((k) => k.startsWith(`${server}/${id}/`)),
     /** false: it was already on its way, nothing was done */
-    async once(id: string, action: string, send: () => Promise<void>): Promise<boolean> {
-      const key = `${id}/${action}`
+    async once(server: string, id: string, action: string, send: () => Promise<void>): Promise<boolean> {
+      const key = `${server}/${id}/${action}`
       if (keys.has(key)) return false
       keys.add(key)
       try { await send() } finally { keys.delete(key) }

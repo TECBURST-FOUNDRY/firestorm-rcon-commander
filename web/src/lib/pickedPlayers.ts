@@ -46,10 +46,11 @@ function readAll(server: string): Record<string, unknown> {
 }
 export function recall(server: string, shelf: Shelf): Map<string, Person> {
   const v = readAll(server)[shelf]
-  return new Map(Object.entries(v && typeof v === 'object' ? v : {}).flatMap(([id, at]) => (typeof at === 'string' ? [[id, { id, joinedAt: at }] as const] : [])))
+  return new Map(Object.entries(v && typeof v === 'object' ? v : {}).flatMap(([id, at]) => (typeof at === 'string' || at === null ? [[id, { id, joinedAt: at }] as const] : [])))
 }
+/** Without a time of joining the number is kept as "somebody was here": after a reload nobody can prove to be that one. */
 export function remember(server: string, shelf: Shelf, people: People) {
-  const known = [...people.values()].flatMap((p) => (p.joinedAt ? [[p.id, p.joinedAt] as const] : [])).slice(-MAX)
+  const known = [...people.values()].map((p) => [p.id, p.joinedAt || null] as const).slice(-MAX)
   try { box()?.setItem(shelfKey(server), JSON.stringify({ ...readAll(server), [shelf]: Object.fromEntries(known) })) } catch { /* private mode: a reload forgets */ }
 }
 
@@ -112,6 +113,8 @@ export function usePickedPlayers(src: Source & { address: () => string; write: (
  */
 export function useOpenPlayer<P extends Person>(src: { server: Readonly<Ref<string>>; players: Readonly<Ref<readonly P[]>>; id: Readonly<Ref<string>> }) {
   const known = shallowRef<Map<string, Person>>(recall(src.server.value, 'open'))
+  if (meant?.server === src.server.value) known.value.set(meant.p.id, meant.p)
+  meant = null
   watch(src.server, (s) => { known.value = recall(s, 'open') }, { flush: 'sync' })
   /** Before it is opened: this number means this person now. */
   function choose(p: Person) {
@@ -132,8 +135,10 @@ export function useOpenPlayer<P extends Person>(src: { server: Readonly<Ref<stri
   return { player, name, choose }
 }
 
+let meant: { server: string; p: Person } | null = null
 /** Another page is about to open the details of this player (the chat): whoever had the number before is not meant. */
 export function rememberOpened(server: string, p: Person) {
+  meant = { server, p: { id: p.id, name: p.name, joinedAt: p.joinedAt } } // the page itself need not go by what the tab keeps
   const people = recall(server, 'open')
   people.delete(p.id)
   remember(server, 'open', people.set(p.id, p))

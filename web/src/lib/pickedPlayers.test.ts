@@ -152,4 +152,18 @@ describe('the open player', () => {
     rememberOpened('srv', stranger)
     expect(opened('1', [stranger]).player.value?.name).toBe('Zed')
   })
+  it('without a time of joining is nobody after a reload, but known to the chat', () => {
+    const late = { ...ann, joinedAt: null }
+    opened('1', [late])
+    expect(opened('1', [stranger]).player.value).toBeUndefined()
+    expect(opened('1', [{ ...stranger, joinedAt: null }]).player.value).toBeUndefined()
+    rememberOpened('srv', late)
+    expect(opened('1', [late]).player.value?.name).toBe('Ann')
+  })
+  it('is the one in the menu, though the number is somebody else by now', () => {
+    const o = opened('', [stranger])
+    o.choose(ann); o.open.value = '1'
+    expect(o.player.value).toBeUndefined()
+    expect(o.name.value).toBe('Ann')
+  })
 })

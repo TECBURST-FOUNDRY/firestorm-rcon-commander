@@ -19,6 +19,7 @@ import PlayerDialogs from './PlayerDialogs.vue'
 import RowMenu from './RowMenu.vue'
 import Sensitive from './Sensitive.vue'
 import TeamBadge from './TeamBadge.vue'
+import { heldEnter } from '../lib/bulk'
 import { NOTHING, selectionOf, type Column, type MenuItem } from '../lib/dataTable'
 import { fmtNumber, fmtRelative } from '../lib/format'
 import { keyed } from '../lib/keys'
@@ -95,10 +96,11 @@ const clear = () => setSelection(NOTHING)
 const openId = computed(() => parseKey(route.query.player))
 const { player: opened, name: openName, choose } = useOpenPlayer({ server: ctx.id, players: all, id: openId })
 let mine = ''
-function open(id: string, focus: boolean) {
+/** `p`: who was in the row or the menu when it was drawn; the number may be somebody else's by now. */
+function open(p: Player, focus: boolean) {
+  const id = p.id
   mine = id
-  const p = byId(id)
-  if (p) choose(p)
+  choose(p)
   // the first one is a step ("back" closes it), going on to the next one is not
   write({ player: id }, { push: !openId.value })
   if (focus) void waitFor(() => !!pane.value && openId.value === id).then(() => pane.value?.focus())
@@ -150,7 +152,7 @@ function actions(p: Player): MenuItem[] {
 }
 /** Not twice: a double click on "change team" would change nothing. While one is on its way the buttons wait, but keep the focus. */
 const paneRun = (e: MouseEvent, m: MenuItem) => { if (e.detail < 2 && !dlg.value?.busyWith(openId.value)) m.run() }
-const menu = (p: Player): MenuItem[] => [{ key: 'details', label: t('players.details'), icon: PanelRight, run: () => open(p.id, true) }, ...actions(p).map((m, i) => (i ? m : { ...m, apart: true }))]
+const menu = (p: Player): MenuItem[] => [{ key: 'details', label: t('players.details'), icon: PanelRight, run: () => open(p, true) }, ...actions(p).map((m, i) => (i ? m : { ...m, apart: true }))]
 
 const canBulk = computed(() => ['players.kick', 'players.mute', 'players.ban', 'players.message', 'players.manage'].some(perms.can))
 const each = (kind: BulkKind, label: string, who: (p: Player) => boolean = () => true) => bulk.value?.show(kind, label, chosen.value.filter(who).map(target))
@@ -208,7 +210,7 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
       <div class="flex items-stretch gap-[12px]" :class="fill ? 'min-h-0 flex-auto' : ''">
         <p v-if="ctx.detail.value && !list.length" class="m-0 flex-1 self-start rounded-lg border border-border bg-surface p-8 text-center text-muted" role="status">{{ !online ? t('players.offline') : !all.length ? t('players.empty') : t('players.noMatch') }}</p>
         <DataTable v-else ref="table" class="max-h-full min-w-0 flex-1 self-start" :label="t('tabs.players')" :rows="rows" :columns="columns" :row-key="(p: Player) => p.id" :row-name="(p: Player) => p.name" :sort="sort" :selection="canBulk ? selection : undefined" :open-key="opened?.id" :menu="menu" :loading="!ctx.detail.value"
-          @sort="onSort" @update:selection="setSelection" @open="open">
+          @sort="onSort" @update:selection="setSelection" @open="(id, focus) => { const p = byId(id); if (p) open(p, focus) }">
           <template #cell="{ row: p, col }">
             <span v-if="col === 'name'" class="flex min-w-0 items-center gap-[6px]">
               <a :href="href(p)" tabindex="-1" class="max-w-[260px] truncate font-semibold text-text no-underline hover:underline">{{ p.name }}</a>
@@ -245,7 +247,7 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
               <IdList :o="opened" class="[&>dd:first-of-type]:overflow-x-auto [&>dd:first-of-type_.mono]:!break-normal [&>dd:first-of-type_.mono]:whitespace-nowrap [&>dd:first-of-type_button]:!-outline-offset-2" />
             </section>
             <section v-if="actions(opened).length"><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.actions') }}</h3>
-              <div class="flex flex-wrap gap-[8px]"><button v-for="m in actions(opened)" :key="m.key" type="button" class="ctl" :class="m.danger ? 'ctl-risk' : ''" :disabled="m.disabled" :aria-disabled="dlg?.busyWith(opened.id) || undefined" :data-testid="`pane-${m.key}`" @click="paneRun($event, m)"><component :is="m.icon" :size="16" aria-hidden="true" />{{ m.label }}</button></div>
+              <div class="flex flex-wrap gap-[8px]" @keydown="heldEnter($event) && $event.preventDefault()"><button v-for="m in actions(opened)" :key="m.key" type="button" class="ctl" :class="m.danger ? 'ctl-risk' : ''" :disabled="m.disabled" :aria-disabled="dlg?.busyWith(opened.id) || undefined" :data-testid="`pane-${m.key}`" @click="paneRun($event, m)"><component :is="m.icon" :size="16" aria-hidden="true" />{{ m.label }}</button></div>
             </section>
           </template>
           <p v-else class="m-0 text-muted" role="status" data-testid="player-gone">{{ t('players.highlightGone') }}</p>

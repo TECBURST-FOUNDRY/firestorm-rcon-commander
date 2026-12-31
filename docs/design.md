@@ -321,7 +321,8 @@ the older layout inside the new shell; they get the same table next.
   limits and audit apply to each. The question names the number of players; the
   result names those that failed and why. Only selected rows that are visible
   under the filter count. Closing the dialog while it runs stops the run and shows
-  how far it came; when the page goes, a message says it. A held Enter or a
+  how far it came; closing it again does not wait for the request on its way, and
+  a message tells the end, as when the page goes. A held Enter or a
   double click never confirms or stops one. Making admins is never offered for
   several.
 - **Keys** (`lib/shortcuts.ts`): Ctrl/Cmd+K opens the palette
