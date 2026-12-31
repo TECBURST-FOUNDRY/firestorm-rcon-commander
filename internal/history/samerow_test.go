@@ -22,13 +22,13 @@ func TestCloseAbsentDecidesPerPersonNotPerNumber(t *testing.T) {
 		wantOldOpen  bool // the first row is still open
 		wantFirstNam string
 	}{
-		{"same person", "Alice", "1.1.1.1", Who{"Alice", "1.1.1.1"}, 1, true, "Alice"},
-		{"same address, port added", "Alice", "1.1.1.1", Who{"alice", "1.1.1.1:7777"}, 1, true, "Alice"},
-		{"other name, same address", "Alice", "1.1.1.1", Who{"Bob", "1.1.1.1"}, 2, false, "Alice"},
-		{"another person, other address", "Alice", "1.1.1.1", Who{"Bob", "2.2.2.2"}, 2, false, "Alice"},
-		{"same name, other address", "Alice", "1.1.1.1", Who{"Alice", "2.2.2.2"}, 2, false, "Alice"},
-		{"no address on the list, same name", "Alice", "1.1.1.1", Who{"Alice", ""}, 1, true, "Alice"},
-		{"no address on the list, other name", "Alice", "1.1.1.1", Who{"Bob", ""}, 2, false, "Alice"},
+		{"same person", "Alice", "1.1.1.1", Who{Name: "Alice", IP: "1.1.1.1"}, 1, true, "Alice"},
+		{"same address, port added", "Alice", "1.1.1.1", Who{Name: "alice", IP: "1.1.1.1:7777"}, 1, true, "Alice"},
+		{"other name, same address", "Alice", "1.1.1.1", Who{Name: "Bob", IP: "1.1.1.1"}, 2, false, "Alice"},
+		{"another person, other address", "Alice", "1.1.1.1", Who{Name: "Bob", IP: "2.2.2.2"}, 2, false, "Alice"},
+		{"same name, other address", "Alice", "1.1.1.1", Who{Name: "Alice", IP: "2.2.2.2"}, 2, false, "Alice"},
+		{"no address on the list, same name", "Alice", "1.1.1.1", Who{Name: "Alice", IP: ""}, 1, true, "Alice"},
+		{"no address on the list, other name", "Alice", "1.1.1.1", Who{Name: "Bob", IP: ""}, 2, false, "Alice"},
 		{"nothing known: left alone", "Alice", "1.1.1.1", Who{}, 1, true, "Alice"},
 	}
 	for _, c := range cases {
@@ -129,7 +129,7 @@ func TestReplaceSessionRetryAfterALostCommitMakesNoSecondRow(t *testing.T) {
 	t0 := time.Now().Add(-time.Hour)
 	r.Track("s1", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "256", Name: "Alice", IP: "1.1.1.1"}, t0)
 	r.Wait()
-	now := Who{"Bob", "2.2.2.2"}
+	now := Who{Name: "Bob", IP: "2.2.2.2"}
 	storetest.FailCommit(t, st)
 	r.CloseAbsent("s1", map[string]Who{"256": now}, time.Now(), time.Time{})
 	time.Sleep(300 * time.Millisecond) // the recorder tries again by itself while the answers are lost
@@ -179,7 +179,7 @@ func TestFenceHoldsBackIdentifiersForOlderSessions(t *testing.T) {
 		t.Errorf("a session opened after the fence lost its identifiers: %+v", s)
 	}
 	// the list says Bob holds 256: his own row, and what the log says afterwards goes there
-	r.CloseAbsent("s1", map[string]Who{"256": {"Bob", "2.2.2.2"}, "257": {"Carl", "3.3.3.3"}, "258": {"Dora", "4.4.4.4"}}, time.Now(), time.Time{})
+	r.CloseAbsent("s1", map[string]Who{"256": {Name: "Bob", IP: "2.2.2.2"}, "257": {Name: "Carl", IP: "3.3.3.3"}, "258": {Name: "Dora", IP: "4.4.4.4"}}, time.Now(), time.Time{})
 	r.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "257", HWID: "HW-CARL"}, time.Now())
 	r.Wait()
 	if s, _ := r.Latest("s1", "256"); s.Name != "Bob" || s.HWID != "" {

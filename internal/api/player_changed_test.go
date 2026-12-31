@@ -12,6 +12,7 @@ import (
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/gamelog"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/rbac"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
 )
 
 func (e *testEnv) countCommands(prefix string) int {
@@ -107,6 +108,33 @@ func TestRowBanIgnoresOpenSessionFromAnotherAddress(t *testing.T) {
 	r := e.do("POST", "/api/servers/"+id+"/players/5/ban", map[string]any{"playerName": "Anna", "reason": "x"}, nil, c)
 	if r.Code != 400 || errCode(r.Body) != "no_identifier" {
 		t.Fatalf("banned with the identifiers of a session from another address: %d %s", r.Code, r.Body)
+	}
+}
+
+// Somebody else came with the name, address and number while the commander was away, and the database has not ended the
+// session of before yet: a ban takes her identifiers from the log and none of the other person.
+func TestRowBanIgnoresOpenSessionWithOtherIdentifiers(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	c := e.login()
+	id := e.addServer(c)
+	e.hist.Track(id, gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "5", Name: "Anna", IP: "10.0.0.5", HWID: "HW-OTHER", SteamID: "0xBAD"}, time.Now().Add(-time.Hour))
+	storetest.Fail(t, e.st, func(q string) bool { return strings.HasPrefix(q, "UPDATE player_sessions") })
+	e.rcon.Emit("PLAYER", "HWID;", "player", "GDI,5,Anna", "hwid", "HW-ANNA", "UUID", "UU-ANNA")
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		in, _ := e.fleet.Get(id)
+		if p, _ := in.Player("5"); p.HWID == "HW-ANNA" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the hardware id is not on the list")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	r := e.do("POST", "/api/servers/"+id+"/players/5/ban", map[string]any{"playerName": "Anna", "reason": "x"}, nil, c)
+	if r.Code != 201 || !strings.Contains(string(r.Body), "HW-ANNA") || strings.Contains(string(r.Body), "0xBAD") {
+		t.Fatalf("the ban: %d %s", r.Code, r.Body)
 	}
 }
 

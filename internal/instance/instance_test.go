@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -36,6 +37,7 @@ type env struct {
 
 	mu      sync.Mutex
 	players [][]string
+	noList  atomic.Bool // the game gives no player list (restart)
 }
 
 func (e *env) setPlayers(p ...[]string) {
@@ -53,8 +55,8 @@ func setup(t *testing.T, mod func(*Config, *Deps)) *env {
 	t.Cleanup(func() { st.Close() })
 	bs, _ := bans.New(st)
 	hs, _ := history.New(st)
-	t.Cleanup(hs.Close)
 	e := &env{bans: bs, hist: hs, st: st}
+	t.Cleanup(func() { e.hist.Close() }) // the one of the last restart (restartAll)
 	e.srv = rcontest.New(t, "pw")
 	e.srv.Handler = func(cmd string) ([][]string, string) {
 		switch {
