@@ -4,15 +4,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
-import type { ServerSummary } from '../api'
+import type { ServerSummary, streamEvents } from '../api'
 import { useAuth } from '../stores/auth'
 import { useFleet } from '../stores/fleet'
 import { useBulkRun } from './bulkRun'
 import { Refused } from './playerActions'
 import { runServer } from './serverRun'
 
-const { servers, server, runtime } = vi.hoisted(() => ({ servers: vi.fn(), server: vi.fn(), runtime: vi.fn() }))
-vi.mock('../api', async (load) => ({ ...(await load<object>()), api: { servers, server, runtime } }))
+const { servers, server, runtime, stream } = vi.hoisted(() => ({ servers: vi.fn(), server: vi.fn(), runtime: vi.fn(), stream: vi.fn() }))
+vi.mock('../api', async (load) => ({ ...(await load<object>()), api: { servers, server, runtime }, streamEvents: stream }))
 
 const row = (id: string, o: Partial<ServerSummary> = {}) => ({ id, name: id, runtime: 'systemd', service: 'active', pending: null, state: 'online', players: 5, playersKnown: true, updateCommandSet: true, tags: [], ...o }) as unknown as ServerSummary
 beforeEach(() => {
@@ -31,6 +31,14 @@ describe('an action for a server', () => {
     await runServer('stop', 'a', { bulk: false, seen: 7 })
     expect(runtime).toHaveBeenCalledExactlyOnceWith('a', 'stop')
     expect(useFleet().byId('a')?.service).toBe('inactive')
+  })
+  it('believes the stream when it told something newer than the answer', async () => {
+    let on: Parameters<typeof streamEvents>[0] | undefined
+    stream.mockImplementation((h: typeof on) => { on = h; return { stop() {}, suspend() {}, resume() {} } })
+    useFleet().start()
+    servers.mockImplementation(() => { on?.onServer(row('a', { players: 1 })); return Promise.resolve([row('a', { players: 0 })]) })
+    await expect(runServer('stop', 'a', { bulk: false, seen: 0 })).rejects.toBeInstanceOf(Refused)
+    expect(runtime).not.toHaveBeenCalled()
   })
   it('says so when the server is gone', async () => {
     servers.mockResolvedValue([row('b')])

@@ -9,6 +9,7 @@ import { ArrowLeftRight, Flag, Megaphone, Map as MapIcon } from 'lucide-vue-next
 import { useWide } from '../../lib/useMedia'
 import { api, type ServerAction } from '../../api'
 import { errorMessage } from '../../i18n'
+import { playersOn } from '../../lib/serverActions'
 import { useServer } from '../../lib/serverContext'
 import { useToasts } from '../../stores/toast'
 import { confirm } from '../../components/confirm'
@@ -26,8 +27,9 @@ async function run(action: ServerAction, text: string | undefined, okKey: string
   busy.value = true
   try { await api.action(ctx.id.value, { action, text }); toasts.ok(t(okKey, { map: text })); await ctx.reload() } catch (e) { toasts.error(errorMessage(e)) } finally { busy.value = false }
 }
+const here = () => (ctx.summary.value ? playersOn(ctx.summary.value) : null)
 async function changeMap(m: string) {
-  if (await confirm({ title: t('map.changeTitle', { map: m }), body: t('map.changeBody', { n: ctx.summary.value?.players ?? 0 }), confirmLabel: t('map.change') })) await run('changemap', m, 'map.changed')
+  if (await confirm({ title: t('map.changeTitle', { map: m }), body: t('map.changeBody', { n: here() ?? '–' }), confirmLabel: t('map.change') })) await run('changemap', m, 'map.changed')
 }
 async function endRound() {
   if (await confirm({ title: t('map.endTitle'), body: t('map.endBody'), confirmLabel: t('map.end'), danger: true })) await run('endmap', undefined, 'map.ended')

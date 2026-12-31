@@ -10,7 +10,8 @@ import { ChevronDown, ChevronLeft, ChevronRight, History, Info, Map as MapIcon, 
 import { provideServer } from '../lib/serverContext'
 import { playersIn } from '../lib/serverList'
 import { lazyView } from '../lib/lazyView'
-import { api } from '../api'
+import { Refused } from '../lib/playerActions'
+import { runServer } from '../lib/serverRun'
 import { errorMessage } from '../i18n'
 import { useFleet } from '../stores/fleet'
 import { useAuth } from '../stores/auth'
@@ -70,7 +71,7 @@ watch(() => [s.value?.name, tab.value.key], () => {
 watch(() => fleet.loaded && !fleet.byId(id.value) && !ctx.detail.value, (gone) => { if (gone && notFound.value) void router.replace('/') })
 
 async function cancelPending() {
-  try { await api.runtime(id.value, 'cancel_pending'); await ctx.reload() } catch (e) { toasts.error(errorMessage(e)) }
+  try { await runServer('cancel_pending', id.value, { bulk: false }); await ctx.reload() } catch (e) { toasts.error(e instanceof Refused ? e.message : errorMessage(e)) }
 }
 </script>
 

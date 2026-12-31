@@ -110,7 +110,7 @@ const scope = (b: Ban) => (b.reach === 'all' ? t('bans.allServers') : b.reach ==
 
 async function unban(b: Ban) {
   if (!(await confirm({ title: t('bans.unbanTitle', { name: b.name || t('bans.unnamed') }), body: t('bans.unbanBody'), confirmLabel: t('bans.unban') }))) return
-  try { await api.unban(b.id); toasts.ok(t('bans.unbanned')); await load() } catch (e) { toasts.error(errorMessage(e)) }
+  try { await api.unban(b.id); toasts.ok(t('bans.unbanned')); await reload() } catch (e) { toasts.error(errorMessage(e)) }
 }
 
 // add ban
