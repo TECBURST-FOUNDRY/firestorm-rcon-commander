@@ -38,13 +38,13 @@ func TestRemoveKeepsTheServerWhenTheDatabaseFails(t *testing.T) {
 
 // S13: a connection lost in the middle of reading the server list must not start the commander with some servers.
 func TestLoadRefusesAServerListThatBrokeInTheMiddle(t *testing.T) {
-	f, st, _ := newFleet(t)
+	f, st, dir := newFleet(t)
 	for _, n := range []string{"a", "b", "c"} {
 		if _, err := f.Add(input(n, 1)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	g := New(st, instance.Deps{NoJitter: true, PlayerEvery: time.Hour, GameEvery: time.Hour, InfoEvery: time.Hour, ServiceEvery: time.Hour})
+	g := New(st, testBox(t, dir), instance.Deps{NoJitter: true, PlayerEvery: time.Hour, GameEvery: time.Hour, InfoEvery: time.Hour, ServiceEvery: time.Hour})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer func() { cancel(); g.Shutdown() }()
 	storetest.FailRows(t, st, 1, func(q string) bool { return strings.Contains(q, "FROM servers") })

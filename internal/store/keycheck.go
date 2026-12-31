@@ -7,14 +7,21 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
 )
 
 // KeyMismatchError is a key file that does not fit the database: the values sealed with the key stay unreadable.
 type KeyMismatchError struct {
 	File string
-	// Missing: the file was not there and a new key was made (the database remembers another).
+	// Missing: the file is not there (MissingKey), or was not and the new key does not count (KeyGuard).
 	Missing bool
+	// Also are the other key files that are missing while the database holds values sealed with them.
+	Also []string
 	// Lost says what is lost when the program starts with a new key.
 	Lost string
 }
@@ -24,9 +31,13 @@ func (e *KeyMismatchError) Error() string {
 	if e.Missing {
 		what = "is missing from the data directory"
 	}
+	also := ""
+	if len(e.Also) > 0 {
+		also = fmt.Sprintf(" Also missing, and needed for other sealed values: %s; restore them too.", strings.Join(e.Also, ", "))
+	}
 	return fmt.Sprintf("the key file %s %s: the database holds values sealed with another key. Restore %s from your backup into the data directory "+
-		"(the data directory of the database you use; PostgreSQL does not keep it). To start anyway with a new key, run with -accept-new-keys: %s",
-		e.File, what, e.File, e.Lost)
+		"(the data directory of the database you use; PostgreSQL does not keep it).%s To start anyway with a new key, run with -accept-new-keys: %s",
+		e.File, what, e.File, also, e.Lost)
 }
 
 // ErrKeyUnchecked is returned when a key cannot be checked against the database.
@@ -56,6 +67,37 @@ func hasSealed(q interface {
 		return false, err
 	}
 	return n != 0, nil
+}
+
+// MissingKey refuses (KeyMismatchError) a data directory without the key file while the database holds values sealed
+// with it; the error also names the other files of keys that are missing in this way. It is asked before any key file
+// is loaded, so no new key is made. It works on both databases.
+func (s *Store) MissingKey(dir, file string, keys map[string]KeyInfo) error {
+	missing := func(f string) (bool, error) {
+		if _, err := os.Lstat(filepath.Join(dir, f)); !errors.Is(err, fs.ErrNotExist) {
+			return false, nil // loading the file reports what is wrong with it
+		}
+		sealed, err := hasSealed(s.DB, keys[f])
+		if err != nil {
+			return false, fmt.Errorf("%w (%s): %w", ErrKeyUnchecked, f, err)
+		}
+		return sealed, nil
+	}
+	if gone, err := missing(file); err != nil || !gone {
+		return err
+	}
+	e := &KeyMismatchError{File: file, Missing: true, Lost: keys[file].Lost}
+	for f := range keys {
+		gone, err := missing(f)
+		if err != nil {
+			return err
+		}
+		if gone && f != file {
+			e.Also = append(e.Also, f)
+		}
+	}
+	sort.Strings(e.Also)
+	return e
 }
 
 // KeyGuard returns the check that runs whenever a key file is loaded (keyfile.Guard) on PostgreSQL. The first time a

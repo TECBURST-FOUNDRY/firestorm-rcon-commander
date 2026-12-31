@@ -132,8 +132,8 @@ are still there.
 Close the commander, then copy the whole `data` folder somewhere safe. To restore, put it back (commander closed).
 Copy it only while the commander is stopped: a copy made while it runs can be unusable.
 
-The data folder holds the database with the saved RCON passwords and the player history in plain text, and the keys
-for the second-factor and login-provider secrets. Keep the backup as private as the passwords themselves. What is
+The data folder holds the database with the player history in plain text, the saved RCON passwords (sealed) and the key
+files that open them and the second-factor and login-provider secrets. Keep the backup as private as the passwords themselves. What is
 stored about players and how to remove it: [player-data.md](player-data.md).
 
 Only one commander can use a data folder at a time. If you double-click the program twice, the second window says

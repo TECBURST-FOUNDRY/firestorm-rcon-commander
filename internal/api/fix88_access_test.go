@@ -253,7 +253,7 @@ func providerInstall(t *testing.T, seed func(*auth.Service)) (*provWorld, string
 	bs, _ := bans.New(st)
 	hs, _ := history.New(st)
 	t.Cleanup(hs.Close)
-	fl := fleet.New(st, instance.Deps{Bans: bs, History: hs, NoJitter: true})
+	fl := fleet.New(st, testBox(t, dir), instance.Deps{Bans: bs, History: hs, NoJitter: true})
 	fl.Load(t.Context())
 	t.Cleanup(fl.Shutdown)
 	rb, _ := rbac.New(st)

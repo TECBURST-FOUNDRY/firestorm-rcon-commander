@@ -5,9 +5,11 @@ package keyfile
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -85,5 +87,63 @@ func TestLoadLeavesNoTemporaryFile(t *testing.T) {
 	}
 	if es, _ := os.ReadDir(fresh); len(es) != 0 {
 		t.Fatalf("%d entries after a refused key", len(es))
+	}
+}
+
+// A crash between link and remove leaves a second name of the key: the next load removes it, and no other file.
+func TestLoadRemovesTheLeftoverOfACrash(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Load(dir, "k"); err != nil {
+		t.Fatal(err)
+	}
+	same, other := filepath.Join(dir, "k.tmp1"), filepath.Join(dir, "k.tmp2")
+	if err := os.Link(filepath.Join(dir, "k"), same); err != nil {
+		t.Skip("no hard links here")
+	}
+	os.WriteFile(other, []byte("something else"), 0o600)
+	if _, err := Load(dir, "k"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(same); err == nil {
+		t.Error("the leftover is still there")
+	}
+	for _, p := range []string{other, filepath.Join(dir, "k")} {
+		if _, err := os.Stat(p); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// Many callers create the key at once: one key wins, everybody gets it, and it is the one on disk. Also where the file
+// system has no hard links.
+func TestConcurrentCreationGivesEverybodyTheKeyOnDisk(t *testing.T) {
+	defer func(l func(string, string) error) { link = l }(link)
+	for name, l := range map[string]func(string, string) error{"hard link": os.Link, "no hard links": func(string, string) error { return errors.ErrUnsupported }} {
+		t.Run(name, func(t *testing.T) {
+			link = l
+			for range 50 {
+				dir := t.TempDir()
+				keys, errs := make([][]byte, 16), make([]error, 16)
+				var wg sync.WaitGroup
+				start := make(chan struct{})
+				for i := range keys {
+					wg.Go(func() { <-start; keys[i], errs[i] = Load(dir, "k") })
+				}
+				close(start)
+				wg.Wait()
+				disk, err := os.ReadFile(filepath.Join(dir, "k"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				for i := range keys {
+					if errs[i] != nil || !bytes.Equal(keys[i], disk) {
+						t.Fatalf("caller %d: %v, a key that is not the one on disk", i, errs[i])
+					}
+				}
+				if es, _ := os.ReadDir(dir); len(es) != 1 {
+					t.Fatalf("%d entries", len(es))
+				}
+			}
+		})
 	}
 }

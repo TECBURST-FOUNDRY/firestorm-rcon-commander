@@ -241,8 +241,10 @@ UUID). The switch is in the menu on a phone and in the sidebar on a desktop
   `passwordFile` through the API only inside `-password-dir`, one line, at most
   256 bytes; without that flag the API takes no `passwordFile`. The operator's
   `-seed-server` may name any file.
-- Server RCON passwords are stored in the database and never returned by the
-  API; a server may instead point to a password file.
+- Server RCON passwords are stored sealed in the database (`servers.password_enc`,
+  AES-256-GCM, key file `server-password-key`, bound to the server id) and never
+  returned by the API. One that cannot be opened is never sent: the server stays
+  offline with that reason, the others work; a server may instead point to a password file.
 
 ### Layout
 

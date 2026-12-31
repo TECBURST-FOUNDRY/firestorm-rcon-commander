@@ -7,8 +7,8 @@
 # examples/database-secret.yaml and docs/server-setup.md. The pod does not start without it.
 #
 # What does not change: replicas stay 1 (logins, bans and open streams are held in memory, and one commander
-# takes the lock on the database), and the PersistentVolumeClaim stays: the key files for second-factor and
-# provider secrets live on it, also with PostgreSQL. Back them up with the database.
+# takes the lock on the database), and the PersistentVolumeClaim stays: the key files for second-factor
+# secrets, provider secrets and RCON passwords live on it, also with PostgreSQL. Back them up with the database.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

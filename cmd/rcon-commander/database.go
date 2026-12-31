@@ -15,9 +15,11 @@ import (
 	"time"
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/auth"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/fleet"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/idp"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/keyfile"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/privacy"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/secretbox"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 )
 
@@ -76,9 +78,26 @@ var keyFiles = map[string]store.KeyInfo{
 		Lost:   "the client secrets of the login providers become unreadable (enter them again) and so do the stored refresh tokens (people log in again)",
 		Sealed: `SELECT CASE WHEN EXISTS (SELECT 1 FROM providers WHERE secret_enc <> '') OR EXISTS (SELECT 1 FROM identities WHERE refresh_enc <> '') THEN 1 ELSE 0 END`,
 	},
+	fleet.KeyFile: {
+		Lost:   "the stored RCON passwords of the game servers become unreadable: those servers stay offline until their password is entered again",
+		Sealed: `SELECT CASE WHEN EXISTS (SELECT 1 FROM servers WHERE password_enc <> '') THEN 1 ELSE 0 END`,
+	},
 	privacy.KeyFile: {
 		Lost: "the opaque keys of players change: bans made through such a key and links people hold stop matching",
 	},
+}
+
+// checkServerPasswordKey refuses a missing key file of the RCON passwords on both databases while passwords are sealed
+// with it (SQLite has no key guard); with acceptNew a new one may be made. It runs before any key file is loaded: a
+// refused start must not leave new keys, or restoring the file it names would not be enough.
+func checkServerPasswordKey(st *store.Store, dataDir string, acceptNew bool) error {
+	if err := st.MissingKey(dataDir, fleet.KeyFile, keyFiles); err != nil {
+		if km := (*store.KeyMismatchError)(nil); !acceptNew || !errors.As(err, &km) {
+			return err
+		}
+		log.Printf("key file %s: a new key is made (-accept-new-keys); %s", fleet.KeyFile, keyFiles[fleet.KeyFile].Lost)
+	}
+	return nil
 }
 
 type openOptions struct {
@@ -142,12 +161,26 @@ func copySQLiteToPostgres(dataDir, dbURL string, out io.Writer) error {
 	if fi, err := os.Stat(path); err != nil || fi.IsDir() {
 		return fmt.Errorf("%s holds no panel.db: pass the data directory of the commander with -data", dataDir)
 	}
-	src, err := store.OpenFile(path) // brings the file to the current schema first (the normal migration)
+	// brings the file to the current schema first (the normal migration). With the lock of the data folder: a commander
+	// that runs there would go on writing to a database that is being left, and make the same key file
+	src, err := store.OpenLocked(dataDir)
+	if errors.Is(err, store.ErrDataDirInUse) {
+		return fmt.Errorf("%w (%s): stop the commander, then copy again. Nothing was written", store.ErrDataDirInUse, dataDir)
+	}
 	if err != nil {
 		return err
 	}
 	defer src.Close()
 	ctx := context.Background()
+	// clear passwords of an older version are sealed here, so that none reaches the target
+	if err := fleet.SealPasswords(ctx, src, func() (*secretbox.Box, error) {
+		if err := checkServerPasswordKey(src, dataDir, false); err != nil {
+			return nil, err
+		}
+		return fleet.NewBox(dataDir)
+	}); err != nil {
+		return err
+	}
 	// the instance lock: a commander that runs on the target would write while the copy checks it is empty
 	dst, err := store.OpenPostgres(ctx, store.PostgresOptions{URL: dbURL, Wait: dbWait, LockWait: lockWait,
 		OnLockLost: func(err error) { log.Fatalf("copy: %v", err) }})

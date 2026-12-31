@@ -46,7 +46,7 @@ never written to the log.
 
 ## The way back in, and other commands that run once
 
-These do their work and end. The commander may keep running meanwhile.
+These do their work and end. The commander may keep running meanwhile, except for `-copy-sqlite-to-postgres`.
 
 | Option | What it does |
 |---|---|
@@ -56,13 +56,13 @@ These do their work and end. The commander may keep running meanwhile.
 | `-enable-local-login` | Switches login with a password on again, when no login provider works |
 | `-check-config FILE` | Checks a configuration file and says in which line a mistake is |
 | `-healthcheck` | Asks `/api/health` of the commander that runs on the `-listen` address: ends with 0 when it answers, else with 1 and one line why. Reads `-listen`, `-lan` and `-allowed-hosts` (and their variables) only. The container image checks itself with it |
-| `-copy-sqlite-to-postgres` | Copies the data into an empty PostgreSQL database. See [database.md](database.md#moving-from-sqlite-to-postgresql) |
+| `-copy-sqlite-to-postgres` | Copies the data into an empty PostgreSQL database. Stop the commander first: the copy is refused while it runs. See [database.md](database.md#moving-from-sqlite-to-postgresql) |
 | `-version` | Prints the version |
 
 ## Rarely needed
 
 | Option | Variable | What it does |
 |---|---|---|
-| `-accept-new-keys` | | PostgreSQL only: starts although the key files of the data folder are lost. What they protected (second factors, provider secrets) must be set up again |
+| `-accept-new-keys` | | Starts although the key files of the data folder are lost (on SQLite only `server-password-key` is checked). What they protected (second factors, provider secrets, RCON passwords) must be set up again |
 | `-source-url` | `PANEL_SOURCE_URL` | Where the source code of this program is offered, shown in the web page. Set it to yours when you run a changed version for others (AGPL, section 13) |
 | `-manifest-url` | `PANEL_MANIFEST_URL` | Where the current game version is looked up |

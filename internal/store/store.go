@@ -292,6 +292,17 @@ var laterMigrations = []struct{ sqlite, postgres string }{
 	CREATE INDEX player_sessions_hwid ON player_sessions USING hash (lower(hwid)) WHERE lower(hwid)<>'';
 	ANALYZE player_sessions;`,
 	},
+	// 14: password_enc holds the RCON password sealed (internal/secretbox, key file server-password-key). Sealing the
+	// values of the column password needs the key, so the start does it (fleet.SealPasswords); the number of this
+	// migration keeps an older commander, which would read an empty password, away from the database.
+	// The clean-up is due in a database that was in use (it has an account or a server): clear passwords of servers
+	// that were deleted long ago may be in its free space. A new one has nothing to clean.
+	{
+		sqlite: `ALTER TABLE servers ADD COLUMN password_enc TEXT NOT NULL DEFAULT '';
+	INSERT INTO settings(key,value) SELECT '` + oldPasswords + `','pending' WHERE EXISTS (SELECT 1 FROM users) OR EXISTS (SELECT 1 FROM servers);`,
+		postgres: `ALTER TABLE servers ADD COLUMN password_enc TEXT COLLATE "C" NOT NULL DEFAULT '';
+	INSERT INTO settings(key,value) SELECT '` + oldPasswords + `','pending' WHERE EXISTS (SELECT 1 FROM users) OR EXISTS (SELECT 1 FROM servers);`,
+	},
 }
 
 func migrationCount() int { return len(migrations) + len(laterMigrations) }
@@ -325,7 +336,8 @@ func OpenFileWrapped(path string, wrap func(driver.Connector) driver.Connector) 
 	// _txlock=immediate: a transaction takes the writer lock when it begins (as on PostgreSQL, see pgdriver.go) and waits
 	// for it up to busy_timeout. With SQLite's default, one that reads first and writes later fails at once with
 	// SQLITE_BUSY when anything else wrote in between. A transaction that only reads says so (sql.TxOptions.ReadOnly).
-	dsn := "file:" + path + "?_txlock=immediate&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)"
+	// secure_delete(FAST): what is deleted or replaced in a page is overwritten with zeros.
+	dsn := "file:" + path + "?_txlock=immediate&_pragma=secure_delete(FAST)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(1)"
 	probe, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
