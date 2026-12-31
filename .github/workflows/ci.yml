@@ -344,15 +344,11 @@ jobs:
           persist-credentials: false
       - uses: $/.github/actions/setup-go
       - name: The image of this checkout
-        # GitHub's machines share their addresses, and the registry of the base images refuses one that asked too often
-        # (429). That passes after a moment; any other error fails at once.
+        # The base images come from Docker Hub here, the same by digest: public.ecr.aws refuses GitHub's machines, which
+        # share their addresses, for minutes at a time (429). If Docker Hub does not answer, the Dockerfile as it is.
         run: |
-          for wait in 30 90 0; do
-            docker build -q -t rcon-commander:ci . 2>"$RUNNER_TEMP/build.err" && exit 0
-            cat "$RUNNER_TEMP/build.err" >&2
-            grep -qiE '429|too ?many ?requests' "$RUNNER_TEMP/build.err" && (( wait )) || exit 1
-            echo "::notice::the registry refused the download, next try in $wait s"; sleep "$wait"
-          done
+          sed 's#public.ecr.aws/docker/library/#docker.io/library/#' Dockerfile | docker build -q -t rcon-commander:ci -f - . ||
+            docker build -q -t rcon-commander:ci .
       - name: Tools on the runner
         run: kind version && kubectl version --client
       - run: make k8s-test
