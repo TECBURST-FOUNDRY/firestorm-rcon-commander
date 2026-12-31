@@ -28,6 +28,20 @@ export function formLocks(edit: boolean, r: FormRights, tagsManaged = false) {
   }
 }
 
+export const showTags = (tags: readonly string[]) => tags.join(', ')
+/**
+ * The tags of the text in the field. A stored tag may hold a comma, the Arabic one too (the API and the configuration file
+ * allow it), and roles and bans are bound to its exact text: a text nobody edited is the stored list, and in an edited one a
+ * stored tag that still stands there as a whole stays a whole.
+ */
+export function readTags(text: string, stored: readonly string[] = []): string[] {
+  if (text === showTags(stored)) return [...stored]
+  const whole = stored.filter((x) => /[,،]/.test(x)).sort((a, b) => b.length - a.length)
+  let rest = text.toLowerCase()
+  whole.forEach((x, i) => { rest = rest.replace(new RegExp(`(^|[,،])\\s*${x.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(?=$|[,،])`, 'g'), (_, before: string) => `${before}\u0000${i}\u0000`) })
+  return [...new Set(rest.split(/[,،]/).map((x) => x.trim()).filter(Boolean).map((x) => { const i = /^\0(\d+)\0$/.exec(x)?.[1]; return i ? whole[+i]! : x }))]
+}
+
 /** A PATCH body with only what changed against the baseline: a field sent unchanged is harmless, but one the account may not change must not be sent at all. */
 export function serverChanges(cur: ServerConfig, input: ServerInput, lock: ReturnType<typeof formLocks>): Partial<ServerInput> {
   const p: Partial<ServerInput> = {}

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
-import { formLocks, serverChanges, takeBaseline, type FormRights } from './serverForm'
+import { formLocks, readTags, serverChanges, showTags, takeBaseline, type FormRights } from './serverForm'
 import type { ServerConfig, ServerInput } from '../api'
 
 const cfg = (o: Partial<ServerConfig> = {}): ServerConfig => ({ name: 'Home', host: 'a.example', rconPort: 7777, gamePort: null, passwordSet: true, runtime: 'none', unit: '', userUnit: false, updateCommand: '', updateCommandSet: false, autoUpdateWhenEmpty: false, tags: [], ...o } as ServerConfig)
@@ -27,6 +27,28 @@ describe('takeBaseline', () => {
     // against the live values the old name would count as my change and be sent back; against the baseline it is not
     expect(serverChanges(live, mine, lock)).toEqual({ name: 'Home', gamePort: 7778 })
     expect(serverChanges(base, mine, lock)).toEqual({ gamePort: 7778 })
+  })
+})
+
+describe('readTags', () => {
+  const lock = formLocks(true, all)
+  // the API and the configuration file allow a comma in a tag, and roles and bans are bound to its exact text
+  const stored = ['eu،west', 'a, b', 'ranked']
+  const text = showTags(stored)
+  it('a change of the name alone never sends the tags', () => {
+    const base = cfg({ tags: stored })
+    expect(serverChanges(base, input(base, { name: 'New', tags: readTags(text, base.tags) }), lock)).toEqual({ name: 'New' })
+  })
+  it('an edited text keeps the stored tags that still stand in it', () => {
+    expect(readTags(`${text}, new`, stored)).toEqual([...stored, 'new'])
+    expect(readTags('x،EU،West ،a, b', stored)).toEqual(['x', 'eu،west', 'a, b'])
+    expect(readTags('ranked, eu،west', stored)).toEqual(['ranked', 'eu،west'])
+    expect(readTags('eu،western', stored)).toEqual(['eu', 'western']) // no longer that tag
+    expect(readTags('a.b, a+b,c', ['a+b,c'])).toEqual(['a.b', 'a+b,c'])
+  })
+  it('new tags are split at both commas', () => {
+    expect(readTags(' EU, ranked،  test,,eu ')).toEqual(['eu', 'ranked', 'test'])
+    expect(readTags('')).toEqual([])
   })
 })
 

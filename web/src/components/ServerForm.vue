@@ -8,7 +8,7 @@ import { useI18n } from 'vue-i18n'
 import { api, ApiError, type ServerConfig, type ServerInput, type ServerSummary } from '../api'
 import { errorMessage } from '../i18n'
 import { errorField, passwordRequired } from '../lib/rules'
-import { formLocks, serverChanges, takeBaseline } from '../lib/serverForm'
+import { formLocks, readTags, serverChanges, showTags, takeBaseline } from '../lib/serverForm'
 import { maskText } from '../lib/masker'
 import { useAuth } from '../stores/auth'
 import { useFleet } from '../stores/fleet'
@@ -42,9 +42,9 @@ const f = reactive({
   password: '', gamePort: base.value?.gamePort ? String(base.value.gamePort) : '',
   runtime: base.value?.runtime ?? 'none', unit: base.value?.unit ?? '', userUnit: base.value?.userUnit ?? false,
   updateCommand: base.value?.updateCommand ?? '', autoUpdateWhenEmpty: base.value?.autoUpdateWhenEmpty ?? false,
-  tags: (base.value?.tags ?? []).join(', '),
+  tags: showTags(base.value?.tags ?? []),
 })
-const tagList = computed(() => [...new Set(f.tags.split(/[,،]/).map((x) => x.trim().toLowerCase()).filter(Boolean))])
+const tagList = computed(() => readTags(f.tags, base.value?.tags))
 // privacy mode: the address of the game server is masked until the field is focused
 const hostFocus = ref(false)
 const hostShown = computed(() => (prefs.privacy && !hostFocus.value ? maskText(f.host) : f.host))
