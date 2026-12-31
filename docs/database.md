@@ -167,7 +167,8 @@ it: a join is checked against the bans first and written to the history afterwar
 in order with the leaves and with the closing of the sessions of players who are gone. While the database is away the
 writer keeps the event it is at and waits; the queue behind it stays bounded, and what does not fit is dropped and
 counted, with one line in the log when the database works again. At a shutdown the queue is written for 10 s at most
-and the ban hit counters that wait for 5 s at most. What needs the database: creating or lifting a ban,
+and the ban hit counters that wait for 5 s at most; the clean-up of old identifiers ends after the batch it is at, and
+the stop waits for it for 20 s at most, at the same time as the other steps. What needs the database: creating or lifting a ban,
 changing roles, users or settings, logging in, and the history (the moderation log lines of a batch the database
 did not take are lost and logged; the next ones are written when it answers). After a write whose outcome is unknown
 (the connection broke before the answer), the roles and bindings in memory are marked stale: a removal is treated as
