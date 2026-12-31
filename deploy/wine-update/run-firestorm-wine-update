@@ -9,6 +9,7 @@
 # Its argument is the NAME of the game server, as in ~/.config/firestorm-wine-update/NAME.conf. Nothing else is taken, so
 # that whoever may set the update command cannot start other units with it.
 set -uo pipefail
+export LC_ALL=C
 
 [[ $# -eq 1 && $1 =~ ^[A-Za-z0-9_-]+$ ]] || { echo "usage: run-firestorm-wine-update NAME (letters, digits, _ and -)" >&2; exit 2; }
 unit=firestorm-wine-update@$1.service
