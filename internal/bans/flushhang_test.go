@@ -6,6 +6,7 @@ package bans
 import (
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -37,5 +38,35 @@ func TestFlushHitsEndsAStatementThatHangs(t *testing.T) {
 		release()
 		<-done
 		t.Fatalf("FlushHits hangs with a limit of %v", flushLimit)
+	}
+}
+
+// The writer in the background took the counters just before the shutdown: FlushHits waits for it, because the store
+// closes next.
+func TestFlushHitsWaitsForTheWriteUnderWay(t *testing.T) {
+	s, _ := newSvc(t)
+	b, err := s.Create(Input{Identity: Identity{HWID: "h"}, Reason: "r"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	began := make(chan struct{}, 8)
+	var over atomic.Bool
+	storetest.Fail(t, s.db, func(q string) bool { // a slow write that works
+		if strings.Contains(q, "UPDATE bans SET hits") {
+			began <- struct{}{}
+			time.Sleep(300 * time.Millisecond)
+			over.Store(true)
+		}
+		return false
+	})
+	s.RecordHit(b.ID)
+	<-began
+	s.FlushHits()
+	if !over.Load() {
+		t.Fatal("FlushHits came back while the counter was being written")
+	}
+	var hits int
+	if err := s.db.DB.QueryRow(`SELECT hits FROM bans WHERE id=?`, b.ID).Scan(&hits); err != nil || hits != 1 {
+		t.Fatalf("%d hits stored, %v", hits, err)
 	}
 }

@@ -160,6 +160,7 @@ type Service struct {
 	hitMu        sync.Mutex
 	dirtyHits    map[int64]struct{}
 	hitsFlushing bool
+	hitsWriting  chan struct{} // closed when the write under way ends; nil: none (writeHits)
 }
 
 // New loads the bans from the database.
@@ -503,7 +504,7 @@ func (s *Service) RecordHit(id int64) {
 var flushLimit = 5 * time.Second
 
 // FlushHits writes the waiting hit counters now (shutdown, tests), for flushLimit at most: the limit ends a statement
-// that hangs too.
+// that hangs too. A write that is under way already is waited for: its counters are on no list any more.
 func (s *Service) FlushHits() {
 	ctx, cancel := context.WithTimeout(context.Background(), flushLimit)
 	defer cancel()
@@ -527,9 +528,26 @@ func (s *Service) flushHits() {
 // writeHits writes the waiting counters until ctx ends (the rest is logged as not written).
 func (s *Service) writeHits(ctx context.Context) {
 	s.hitMu.Lock()
-	ids := s.dirtyHits
-	s.dirtyHits = nil
+	for s.hitsWriting != nil {
+		busy := s.hitsWriting
+		s.hitMu.Unlock()
+		select {
+		case <-busy:
+		case <-ctx.Done():
+			log.Printf("bans: the hit counters were not written: the database took too long")
+			return
+		}
+		s.hitMu.Lock()
+	}
+	ids, done := s.dirtyHits, make(chan struct{})
+	s.dirtyHits, s.hitsWriting = nil, done
 	s.hitMu.Unlock()
+	defer func() {
+		s.hitMu.Lock()
+		s.hitsWriting = nil
+		s.hitMu.Unlock()
+		close(done)
+	}()
 	skipped := 0
 	for id := range ids {
 		if ctx.Err() != nil {
