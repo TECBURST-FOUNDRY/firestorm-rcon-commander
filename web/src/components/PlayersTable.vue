@@ -78,7 +78,7 @@ const columns = computed<Column<SortKey | 'ip' | 'joined'>[]>(() => [
   { key: 'name', label: t('players.name'), sortable: true }, { key: 'team', label: t('players.teamCol'), sortable: true },
   { key: 'score', label: t('players.score'), sortable: true, end: true }, { key: 'kd', label: 'K/D', sortable: true, end: true },
   { key: 'kills', label: t('players.kills'), sortable: true, end: true, from: 1000 }, { key: 'deaths', label: t('players.deaths'), sortable: true, end: true, from: 1000 },
-  { key: 'ping', label: t('players.ping'), sortable: true, end: true }, { key: 'ip', label: 'IP', from: 720 }, { key: 'joined', label: t('players.joined'), from: 1200 },
+  { key: 'ping', label: t('players.ping'), sortable: true, end: true }, { key: 'ip', label: 'IP', from: all.value.some((p) => p.ip?.includes(':')) ? 860 : 720 /* an IPv6 is 130 px wider */ }, { key: 'joined', label: t('players.joined'), from: 1200 },
 ])
 const onSort = (k: SortKey | 'ip' | 'joined') => { if (k !== 'ip' && k !== 'joined') sortBy(k) }
 
@@ -250,7 +250,8 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
               <template v-if="namesOf(opened).length"><dt class="text-muted">{{ t('find.aliases') }}</dt><dd class="m-0 [overflow-wrap:anywhere]">{{ namesOf(opened).join(', ') }}</dd></template>
             </dl>
             <section v-if="!opened.bot"><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.identity') }}</h3>
-              <IdList :o="opened" />
+              <!-- an IP never breaks: an IPv6 is wider than the pane and scrolls in its line -->
+              <IdList :o="opened" class="[&>dd:first-of-type]:overflow-x-auto [&>dd:first-of-type_.mono]:!break-normal [&>dd:first-of-type_.mono]:whitespace-nowrap [&>dd:first-of-type_button]:!-outline-offset-2" />
             </section>
             <section v-if="actions(opened).length"><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.actions') }}</h3>
               <div class="flex flex-wrap gap-[8px]"><button v-for="m in actions(opened)" :key="m.key" type="button" class="ctl" :class="m.danger ? 'ctl-risk' : ''" :disabled="m.disabled" :data-testid="`pane-${m.key}`" @click="m.run()"><component :is="m.icon" :size="16" aria-hidden="true" />{{ m.label }}</button></div>
