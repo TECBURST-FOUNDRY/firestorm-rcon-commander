@@ -36,6 +36,11 @@ describe('mock behaves like the backend', () => {
     expect([...names.values()].every((n) => n.size > 1)).toBe(true)
     const joe = await t.requestPaged<Session>('/history/shared?q=joenitro')
     expect(joe.total).toBe(1)
+    // the total counts all computers, whatever the page holds, and the list shows one entry for each
+    expect((await t.requestPaged<Session>('/history/shared?limit=1')).total).toBe(all.total)
+    expect(groupPeople(all.items, 'computer')).toHaveLength(Math.min(all.total, 200))
+    // a wide search finds more computers than one answer holds: the notice about missing names shows in the mock
+    expect((await t.requestPaged<Session>('/history/shared?q=.1&limit=200')).total).toBeGreaterThan(200)
     expect(groupPeople(joe.items)[0]).toMatchObject({ name: 'Nitro_Joe', aliases: ['JoeNitro', 'xX_Joe_Xx'] })
   })
   it('player ban: 400 no_identifier for an IP-only player, ok with matchIp', async () => {

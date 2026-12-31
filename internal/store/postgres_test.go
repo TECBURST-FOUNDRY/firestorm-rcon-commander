@@ -259,9 +259,18 @@ func TestNocaseColumnsCompareCaseInsensitively(t *testing.T) {
 
 func TestPostgresMigrationIsRecordedAsTheBaseline(t *testing.T) {
 	st := openPG(t)
-	var v, n int
-	if err := st.DB.QueryRow(`SELECT MAX(version), COUNT(*) FROM schema_version`).Scan(&v, &n); err != nil || v != 12 || n != 1 {
-		t.Fatalf("version %d, rows %d, %v", v, n, err)
+	sq, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sq.Close()
+	var first, last, n, want int
+	if err := sq.DB.QueryRow(`SELECT MAX(version) FROM schema_version`).Scan(&want); err != nil {
+		t.Fatal(err)
+	}
+	// the baseline is one row, every migration after it one more
+	if err := st.DB.QueryRow(`SELECT MIN(version), MAX(version), COUNT(*) FROM schema_version`).Scan(&first, &last, &n); err != nil || first != 12 || last != want || n != want-11 {
+		t.Fatalf("versions %d to %d, rows %d, %v; SQLite has %d", first, last, n, err, want)
 	}
 	if !st.Postgres() {
 		t.Fatal("not PostgreSQL")
