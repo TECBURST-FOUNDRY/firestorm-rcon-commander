@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 TECBURST and contributors
 
-// The 13 flags, imported one by one so the build emits only these files (flag-icons, MIT; see THIRD_PARTY_LICENSES.md).
+// The flags of the languages, imported one by one so the build emits only these files (flag-icons, MIT; see THIRD_PARTY_LICENSES.md).
 import gb from 'flag-icons/flags/4x3/gb.svg'
 import de from 'flag-icons/flags/4x3/de.svg'
 import fr from 'flag-icons/flags/4x3/fr.svg'
@@ -15,6 +15,7 @@ import jp from 'flag-icons/flags/4x3/jp.svg'
 import kr from 'flag-icons/flags/4x3/kr.svg'
 import cn from 'flag-icons/flags/4x3/cn.svg'
 import inFlag from 'flag-icons/flags/4x3/in.svg'
+import arab from 'flag-icons/flags/4x3/arab.svg' // the Arab League: the language belongs to no single country
 
 /** Flag image URL by the `flag` id in languages.json. */
-export const FLAG_URLS: Record<string, string> = { gb, de, fr, it, es, br, ru, pl, tr, jp, kr, cn, in: inFlag }
+export const FLAG_URLS: Record<string, string> = { gb, de, fr, it, es, br, ru, pl, tr, jp, kr, cn, in: inFlag, arab }
