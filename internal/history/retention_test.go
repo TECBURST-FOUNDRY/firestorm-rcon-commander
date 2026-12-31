@@ -240,3 +240,17 @@ func TestPurgeEndsOnAHangingDatabase(t *testing.T) {
 		t.Fatal("the clean-up still waits for the database")
 	}
 }
+
+// The gap after a slow batch is long enough for a writer that asks for SQLite's lock every 100 ms.
+func TestPurgePauseGrowsWithTheBatch(t *testing.T) {
+	for batch, want := range map[time.Duration]time.Duration{
+		time.Millisecond: minPurgePause, 60 * time.Millisecond: 60 * time.Millisecond, 3 * time.Second: maxPurgePause,
+	} {
+		if got := purgePause(batch); got != want {
+			t.Errorf("after %s: %s, want %s", batch, got, want)
+		}
+	}
+	if maxPurgePause <= 100*time.Millisecond {
+		t.Error("a waiting writer can miss the longest pause")
+	}
+}

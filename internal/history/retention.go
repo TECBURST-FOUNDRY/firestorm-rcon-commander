@@ -32,14 +32,21 @@ func (r *Recorder) PurgeIdentifiers(before time.Time) (int, error) {
 }
 
 // Both parts of the clean-up work in batches: SQLite has one writer, and a large history must not hold it from the
-// first row to the last. purgePause is the time left to others after a batch: a writer that waits for SQLite's lock
-// asks for it only every now and then, so without a pause it could miss every gap.
+// first row to the last.
 const (
 	logPurgeBatch = 1000
 	// a visit costs more than a log line: its entry in the index by hardware id lies anywhere on the disk
 	identPurgeBatch = 250
-	purgePause      = 10 * time.Millisecond
+	minPurgePause   = 10 * time.Millisecond
+	maxPurgePause   = 200 * time.Millisecond
 )
+
+// purgePause is the time left to others after a batch that took this long. A writer that waits for SQLite's lock asks
+// for it only now and then, every 100 ms at the latest, and gives up after 5 s: on a slow disk it would miss all the
+// gaps if they were short beside the batches. The longest pause is one that it cannot miss.
+func purgePause(batch time.Duration) time.Duration {
+	return min(max(batch, minPurgePause), maxPurgePause)
+}
 
 // purgeGrace is how long the statement under way may go on after the context of the clean-up ended (a variable for
 // tests).
@@ -78,6 +85,7 @@ func inBatches(ctx context.Context, batch func() (n int, more bool, err error)) 
 		if err := ctx.Err(); err != nil {
 			return total, err
 		}
+		began := time.Now()
 		n, more, err := batch()
 		total += n
 		if err != nil || !more {
@@ -85,7 +93,7 @@ func inBatches(ctx context.Context, batch func() (n int, more bool, err error)) 
 		}
 		select {
 		case <-ctx.Done():
-		case <-time.After(purgePause):
+		case <-time.After(purgePause(time.Since(began))):
 		}
 	}
 }
