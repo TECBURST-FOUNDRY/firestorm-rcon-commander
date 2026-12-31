@@ -50,7 +50,7 @@ INPUTS = {
     "web-test": ["web/*"] + READ_BY_WEB,
     "build": GO_BUILD + ["web/*", "scripts/licenses/*", "THIRD_PARTY_LICENSES.md"],
     # reads the example configuration with the program itself
-    "deploy-check": ["Dockerfile", ".dockerignore", "deploy/*", "cmd/*", "internal/config/*", "scripts/stacktest/checkconfig/*"],
+    "deploy-check": ["Dockerfile", ".dockerignore", "deploy/*", "cmd/*", "internal/config/*", "scripts/stacktest/checkconfig/*", "scripts/stacktest/k8s/*"],
     "image": GO_BUILD + ["web/*"] + IMAGE,
     # the deployment files, the commands of the setup page, the test itself, and the parts of the program that meet
     # them: start, configuration, setup code and login, database. The rest of the API has its Go tests; the complete
