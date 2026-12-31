@@ -5,12 +5,15 @@
 // next one who joins. So a number alone is never enough: who it was is remembered from the list the user saw, and nobody
 // takes over the place of somebody who left. For a reload the browser tab keeps the number and the time of joining
 // (sessionStorage): no name, no identifier.
+// The other tables use the same rules (lib/tableState.ts): there `joinedAt` is when the ban, the visit or the account began.
 import { computed, ref, shallowRef, watch, type Ref } from 'vue'
 import { NOTHING, selectionOf, type Selection } from './dataTable'
 import { fmtKeys, parseKeys } from './urlState'
 
 export interface Person { id: string; name?: string; joinedAt?: string | null }
 type People = ReadonlyMap<string, Person>
+/** For rows whose id is never given to another one and that have no time of their own (servers). */
+export const ONE_FOR_ALL = '2000-01-01T00:00:00Z'
 
 const fold = (s: string) => s.trim().toLowerCase()
 /**
@@ -69,10 +72,10 @@ const byNumber = (list: readonly Person[]) => new Map(list.map((p) => [p.id, { i
  * The address says who is selected only when the page opens (or another server is shown), and only for those the tab
  * remembers. After that the selection is what the user made it: "back" does not bring an old one back, the address follows.
  */
-export function usePickedPlayers(src: Source & { address: () => string; write: (sel: string | undefined) => void }) {
+export function usePickedPlayers(src: Source & { address: () => string; write: (sel: string | undefined) => void; /** what a key looks like, when it is not a player's number */ form?: RegExp }) {
   const selection = ref<Selection>(NOTHING)
   let known = new Map<string, Person>()
-  const publish = () => { if (fmtKeys(parseKeys(src.address())) !== fmtKeys(selection.value.ids)) src.write(fmtKeys(selection.value.ids) || undefined) }
+  const publish = () => { const now = fmtKeys(selection.value.ids, src.form); if (fmtKeys(parseKeys(src.address(), src.form), src.form) !== now) src.write(now || undefined) }
   function apply(s: Selection) {
     selection.value = { ids: new Set([...s.ids].filter((id) => known.has(id))), anchor: s.anchor, base: new Set([...s.base].filter((id) => known.has(id))) }
     remember(src.server.value, 'sel', known)
@@ -80,7 +83,7 @@ export function usePickedPlayers(src: Source & { address: () => string; write: (
   }
   function open() {
     const memory = recall(src.server.value, 'sel')
-    known = new Map(parseKeys(src.address()).flatMap((id) => (memory.has(id) ? [[id, memory.get(id)!]] : [])))
+    known = new Map(parseKeys(src.address(), src.form).flatMap((id) => (memory.has(id) ? [[id, memory.get(id)!]] : [])))
     apply(selectionOf(known.keys()))
   }
   /** Who is new in the selection is the one the list shows at this moment, whether the stream runs or not. */

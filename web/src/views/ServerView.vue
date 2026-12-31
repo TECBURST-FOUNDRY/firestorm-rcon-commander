@@ -159,8 +159,8 @@ async function cancelPending() {
       </div>
     </template>
 
-    <!-- the players' table runs from side to side, the other sections keep a readable width -->
-    <component :is="tab.comp" v-if="!wide || tab.key === 'players'" :key="tab.key" />
+    <!-- the tables run from side to side, the other sections keep a readable width -->
+    <component :is="tab.comp" v-if="!wide || tab.key === 'players' || tab.key === 'history'" :key="tab.key" />
     <div v-else class="max-w-[1500px] px-6 pb-10 pt-4"><component :is="tab.comp" :key="tab.key" /></div>
   </section>
 </template>

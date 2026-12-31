@@ -167,7 +167,7 @@
     "end": "ラウンド終了", "endTitle": "このラウンドを終了しますか？", "endBody": "ラウンドはただちに終了し、次のマップを読み込みます。", "ended": "ラウンドを終了しました。",
     "sayHint": "全員に告知するには、チャットタブを使用してください。"
   },
-  "history": { "banAliasesLeftOut": "この人物の他の識別子のうち新しい{max}件も一緒にBANされます。古い{n}件は対象外です。それらも対象にするには、このBANの後でもう一度BANしてください。", "search": "名前または識別子で検索", "played": "プレイ時間 {d}", "intro": "このサーバーに誰がいつ参加していたかの記録です。項目をタップすると、すでに退出した人でもBANできます。", "empty": "セッションが見つかりません。", "online": "現在オンライン", "banned": "{name}をこのサーバーでBANしました。", "banned_all": "{name}を{n}台のサーバーでBANしました。", "banned_online": "{name}をこのサーバーでBANしました。まもなくキックされます。", "banned_online_all": "{name}を{n}台のサーバーでBANしました。まもなくキックされます。", "banNote": "BANはプレイヤーが参加した時点で適用されます。", "banNoteOnline": "プレイヤーは現在オンラインで、数秒以内にキックされます。", "confirmIp": "理解しました。それでもIPアドレスをBANします。" },
+  "history": { "colPlayed": "プレイ時間", "banAliasesLeftOut": "この人物の他の識別子のうち新しい{max}件も一緒にBANされます。古い{n}件は対象外です。それらも対象にするには、このBANの後でもう一度BANしてください。", "search": "名前または識別子で検索", "played": "プレイ時間 {d}", "intro": "このサーバーに誰がいつ参加していたかの記録です。項目をタップすると、すでに退出した人でもBANできます。", "empty": "セッションが見つかりません。", "online": "現在オンライン", "banned": "{name}をこのサーバーでBANしました。", "banned_all": "{name}を{n}台のサーバーでBANしました。", "banned_online": "{name}をこのサーバーでBANしました。まもなくキックされます。", "banned_online_all": "{name}を{n}台のサーバーでBANしました。まもなくキックされます。", "banNote": "BANはプレイヤーが参加した時点で適用されます。", "banNoteOnline": "プレイヤーは現在オンラインで、数秒以内にキックされます。", "confirmIp": "理解しました。それでもIPアドレスをBANします。" },
   "settings": {
     "liveTitle": "現在のサーバー設定", "liveHint": "ゲームサーバーからのライブ値です。変更するには、サーバーの UDKGame/Config フォルダにある UDKGame.ini と UDKRenegadeX.ini を編集して再起動してください。", "liveOffline": "サーバーに接続されていないため、設定を読み取れません。", "panelTitle": "Commanderでの設定", "minutes": "{n}分", "noLimit": "制限なし", "teamOnly": "チームのみ", "live_serverName": "サーバー一覧での名前", "live_map": "マップ", "live_version": "バージョン", "live_gamePort": "ゲームポート", "live_playerLimit": "プレイヤー上限", "live_vehicleLimit": "車両上限", "live_mineLimit": "地雷上限", "live_timeLimit": "制限時間", "live_bots": "ボット", "live_crates": "クレート", "live_passworded": "パスワード保護", "live_competitive": "競技モード", "live_steamRequired": "Steam必須", "live_privateMessages": "プライベートメッセージ",
     "save": "変更を保存", "saved": "設定を保存しました。", "danger": "サーバーを削除",
@@ -289,11 +289,13 @@
     "lettersOn": "1キーのショートカットをオンにする"
   },
   "table": {
+    "gone": "この項目は表示中の一覧にもうありません。", "pageSort": "並べ替えはこのページ内だけです。ページは新しい順です。", "newest": "新しい順",
     "select": "{name}を選択", "selectAll": "このページのすべての行を選択", "menu": "{name}の操作", "move": "表の行を移動",
     "range": "表の複数の行を選択", "toggle": "行を選択", "all": "ページのすべての行を選択", "open": "行を開く",
     "openMenu": "行のメニューを開く", "esc": "詳細を閉じ、次に選択を解除"
   },
   "bulk": {
+    "titleN": "{action}（{n}）", "failedN": "失敗（{n}）:", "notSentN": "途中で停止しました。未送信: {n}。", "leftOut": "対象外、またはロールの権限がないため除外: {n}",
     "selected": "{n}件を選択中", "clear": "選択を解除", "title": "{action}: プレイヤー{n}人", "noUndo": "この操作は元に戻せません。",
     "botsOut": "ボット{n}体は対象外です。", "kickNote": "プレイヤーは退出させられますが、すぐに再参加できます。締め出すにはBANを使ってください。", "banNote": "プレイヤーはすぐにキックされます。各BANは後でBAN一覧から解除できます。", "banBy": "各プレイヤーは、分かっているすべてのHWID、SteamID、UUIDでBANされます。IPアドレスは使いません。",
     "noId": "IPアドレスだけが分かっています。IPでBANするには、このプレイヤーを個別にBANしてください。", "progress": "{done} / {n}", "stop": "停止", "done": "{total}人中{n}人に実行しました。",
@@ -325,6 +327,7 @@
     "superAdminAll": "スーパー管理者は全サーバーに対してのみ付与できます。"
   },
   "users": {
+    "colLogin": "最終ログイン", "open": "アカウントを開く",
     "status_waiting": "待機中",
     "grantAccess": "アクセス権を付与",
     "grantTitle": "{name}にアクセス権を付与",
@@ -513,6 +516,7 @@
     "reason_disabled": "アカウントが無効です。"
   },
   "audit": {
+    "time": "日時", "target": "対象",
     "title": "監査ログ",
     "intro": "誰が何をしたかを新しい順に表示します。監査できるサーバーの分のみ表示され、他のサーバーやサーバーなしの記録は、全サーバーを監査できる場合を除き非表示です。識別子は、ロールで表示が許可されていない限り隠されます。",
     "actor": "実行者",
@@ -522,7 +526,6 @@
     "anyAction": "すべての操作",
     "from": "開始",
     "to": "終了",
-    "apply": "絞り込み",
     "reset": "フィルターを解除",
     "empty": "記録はまだありません。",
     "emptyFiltered": "このフィルターに一致する記録はありません。",

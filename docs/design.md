@@ -280,8 +280,9 @@ serve both; `useWide()` picks the branch where the structure differs.
 #### Desktop
 
 From 1024 px. Classes in `web/src/style.css` ("Desktop building blocks"), in
-px, because the root size is 15 px. Bans, users and the audit log still have
-the older layout inside the new shell; they get the same table next.
+px, because the root size is 15 px. Players, bans, users, the audit log and the
+history of a server are tables here; the list of servers still has the older
+layout inside the new shell.
 
 - **Shell** (`AppSidebar.vue`): no bar across the top. The sidebar is a 56 px
   icon rail below 1280 px and 224 px wide above, where Ctrl+B collapses it
@@ -304,6 +305,21 @@ the older layout inside the new shell; they get the same table next.
   which is the context menu too (Shift+F10) and starts with the name of the row.
   A column with `from` shows only from that table width on. Cells do not wrap, so an IP never breaks;
   in the narrow pane a long IPv6 scrolls in its own line.
+- **A page with a table** (`ListTable.vue`, `lib/tableState.ts`): search,
+  filters, bulk bar, table, details and pages in one piece; a page gives the
+  rows, columns, menu and details. `PlayersTable.vue` is older and does the same
+  by itself for a live list. `PageHeader` with `dense` is the 40 px head: title,
+  help behind the info button, one filled action.
+- **Lists the server cuts into pages** (`usePagedList`: bans, audit log,
+  history): the API sends them from new to old and cannot sort. The audit log
+  and the history therefore have no sortable heads and say "Newest first". The
+  heads of the bans sort the page that is shown, and a line says so as soon as
+  there are more pages. "Select all" is the page. Accounts come complete, so
+  there sorting and searching cover all of them. While another page loads, or
+  when it failed, the rows are dimmed and the pager tells the page they are from.
+  In private mode a masked column sorts by the masked text.
+- **Crossing 1024 px** (`lib/crossing.ts`): the phone's list and the table hand
+  search, filters and page to each other.
 - **Details** (`DetailPane.vue`): beside the table, not modal, 360 to 480 px.
   Escape closes it and the focus goes back to the row; a second Escape clears
   the selection.
@@ -312,8 +328,10 @@ the older layout inside the new shell; they get the same table next.
   paging are steps for the back button; typing and selecting are not. Rows are
   named only by the short number the API gives them. A search text stays out
   unless it clearly is no part of an identifier (`shareable`: no digit, dot or
-  colon, and a letter no hex number has in every word). Below 1024 px none of
-  this is written.
+  colon, and a letter no hex number has in every word). A name from a link that
+  does not pass is searched for and then taken out of the address. An actor of
+  the audit log may stand there if the log itself has just named it. What an id
+  may look like is in `KEY_FORMS`. Below 1024 px none of this is written.
 - **Who it is** (`lib/pickedPlayers.ts`): the game gives the number of a player
   who left to the next one, so a number alone selects nobody. Who was picked is
   taken from the list shown at that moment (name, and time of joining to one
@@ -323,7 +341,8 @@ the older layout inside the new shell; they get the same table next.
   and no identifier; a link from elsewhere selects nobody. The open details
   follow the same rule, except that a link to a number the tab does not know
   opens whoever has it.
-- **Several at once** (`BulkPlayers.vue`, `lib/bulk.ts`): the bar takes the
+- **Several at once** (`BulkRun.vue`, `lib/bulk.ts`; `BulkPlayers.vue` for
+  players): the bar takes the
   place of the filters. Only what the user may do on this server is offered,
   each player is one normal API call, one after the other, so permission,
   limits and audit apply to each. The question names the number of players; the
@@ -332,7 +351,8 @@ the older layout inside the new shell; they get the same table next.
   how far it came; closing it again does not wait for the request on its way, and
   a message tells the end, as when the page goes. A held Enter or a
   double click never confirms or stops one. Making admins is never offered for
-  several.
+  several. Bans can be lifted together; the bar says how many of the selected
+  ones are left out because they are not active or the right is missing.
 - **Keys** (`lib/shortcuts.ts`): Ctrl/Cmd+K opens the palette
   (`CommandPalette.vue`), `?` the list of all keys. A page adds its commands
   with `useCommands`, and the palette lists them by itself. Keys do nothing

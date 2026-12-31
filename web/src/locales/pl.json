@@ -167,7 +167,7 @@
     "end": "Zakończ rundę", "endTitle": "Zakończyć tę rundę?", "endBody": "Runda kończy się teraz i ładuje się następna mapa.", "ended": "Runda zakończona.",
     "sayHint": "Aby ogłosić coś wszystkim, użyj karty Czat."
   },
-  "history": { "banAliasesLeftOut": "Zbanowano też {max} najnowszych innych identyfikatorów tej osoby; starszych pominięto: {n}. Zbanuj ponownie po tym banie, aby je objąć.", "search": "Szukaj nicku lub identyfikatora", "played": "grał {d}", "intro": "Kto i kiedy był na tym serwerze. Dotknij wpisu, aby zbanować osobę, nawet jeśli już wyszła.", "empty": "Nie znaleziono sesji.", "online": "Teraz online", "banned": "{name} został zbanowany na tym serwerze.", "banned_all": "{name} został zbanowany na serwerach: {n}.", "banned_online": "{name} został zbanowany na tym serwerze i jest teraz wyrzucany.", "banned_online_all": "{name} został zbanowany na serwerach: {n} i jest teraz wyrzucany.", "banNote": "Ban zacznie działać, gdy tylko gracz dołączy.", "banNoteOnline": "Gracz jest teraz online i zostanie wyrzucony w ciągu kilku sekund.", "confirmIp": "Rozumiem: zbanuj mimo to adres IP." },
+  "history": { "colPlayed": "Czas gry", "banAliasesLeftOut": "Zbanowano też {max} najnowszych innych identyfikatorów tej osoby; starszych pominięto: {n}. Zbanuj ponownie po tym banie, aby je objąć.", "search": "Szukaj nicku lub identyfikatora", "played": "grał {d}", "intro": "Kto i kiedy był na tym serwerze. Dotknij wpisu, aby zbanować osobę, nawet jeśli już wyszła.", "empty": "Nie znaleziono sesji.", "online": "Teraz online", "banned": "{name} został zbanowany na tym serwerze.", "banned_all": "{name} został zbanowany na serwerach: {n}.", "banned_online": "{name} został zbanowany na tym serwerze i jest teraz wyrzucany.", "banned_online_all": "{name} został zbanowany na serwerach: {n} i jest teraz wyrzucany.", "banNote": "Ban zacznie działać, gdy tylko gracz dołączy.", "banNoteOnline": "Gracz jest teraz online i zostanie wyrzucony w ciągu kilku sekund.", "confirmIp": "Rozumiem: zbanuj mimo to adres IP." },
   "settings": {
     "liveTitle": "Bieżące ustawienia serwera", "liveHint": "Na żywo z serwera gry. Aby je zmienić, edytuj UDKGame.ini i UDKRenegadeX.ini w folderze UDKGame/Config serwera i uruchom go ponownie.", "liveOffline": "Serwer nie jest połączony, więc nie można odczytać jego ustawień.", "panelTitle": "Ustawienia w Commanderze", "minutes": "{n} min", "noLimit": "Bez limitu", "teamOnly": "Tylko drużyna", "live_serverName": "Nazwa na liście serwerów", "live_map": "Mapa", "live_version": "Wersja", "live_gamePort": "Port gry", "live_playerLimit": "Limit graczy", "live_vehicleLimit": "Limit pojazdów", "live_mineLimit": "Limit min", "live_timeLimit": "Limit czasu", "live_bots": "Boty", "live_crates": "Skrzynki", "live_passworded": "Chroniony hasłem", "live_competitive": "Tryb rywalizacji", "live_steamRequired": "Wymagany Steam", "live_privateMessages": "Wiadomości prywatne",
     "save": "Zapisz zmiany", "saved": "Ustawienia zapisane.", "danger": "Usuń serwer",
@@ -289,11 +289,13 @@
     "lettersOn": "Włącz skróty jednoklawiszowe"
   },
   "table": {
+    "gone": "Tego wpisu nie ma już na wyświetlanej liście.", "pageSort": "Posortowana jest tylko ta strona; strony biegną od najnowszych do najstarszych.", "newest": "Najnowsze najpierw",
     "select": "Zaznacz: {name}", "selectAll": "Zaznacz wszystkie wiersze na tej stronie", "menu": "Akcje: {name}", "move": "Przechodzenie między wierszami tabeli",
     "range": "Zaznaczanie kilku wierszy tabeli", "toggle": "Zaznaczanie wiersza", "all": "Zaznaczanie wszystkich wierszy na stronie", "open": "Otwieranie wiersza",
     "openMenu": "Otwieranie menu wiersza", "esc": "Zamknięcie szczegółów, potem usunięcie zaznaczenia"
   },
   "bulk": {
+    "titleN": "{action} ({n})", "failedN": "Nie udało się ({n}):", "notSentN": "Zatrzymano przed końcem. Niewysłane: {n}.", "leftOut": "Pominięte, bo działanie ich nie dotyczy lub Twoja rola na to nie pozwala: {n}",
     "selected": "Zaznaczono: {n}", "clear": "Usuń zaznaczenie", "title": "{action}: {n} gracz | {action}: {n} graczy | {action}: {n} graczy", "noUndo": "Tego nie można cofnąć.",
     "botsOut": "{n} bot zostanie pominięty. | {n} boty zostaną pominięte. | {n} botów zostanie pominiętych.", "kickNote": "Gracze zostaną usunięci i mogą od razu wrócić. Aby ich zatrzymać na zewnątrz, użyj bana.", "banNote": "Gracze zostaną teraz wyrzuceni. Każdy ban możesz zdjąć później w sekcji Bany.", "banBy": "Każdy gracz jest banowany po wszystkich znanych HWID, SteamID i UUID. Adres IP nie jest używany.",
     "noId": "Znany jest tylko adres IP. Zbanuj tego gracza osobno, aby zbanować po IP.", "progress": "{done} z {n}", "stop": "Zatrzymaj", "done": "Wykonano: {n} z {total}.",
@@ -325,6 +327,7 @@
     "superAdminAll": "Rolę Super admin można nadać tylko dla wszystkich serwerów."
   },
   "users": {
+    "colLogin": "Ostatnie logowanie", "open": "Otwórz konto",
     "status_waiting": "Oczekuje",
     "grantAccess": "Nadaj dostęp",
     "grantTitle": "Nadaj dostęp użytkownikowi {name}",
@@ -513,6 +516,7 @@
     "reason_disabled": "Konto jest wyłączone."
   },
   "audit": {
+    "time": "Czas", "target": "Cel",
     "title": "Dziennik audytu",
     "intro": "Kto co zrobił, od najnowszych. Widzisz serwery, które możesz audytować; wpisy innych serwerów i wpisy bez serwera pozostają ukryte, chyba że możesz audytować wszystkie serwery. Identyfikatory są ukryte, jeśli Twoja rola ich nie pokazuje.",
     "actor": "Kto",
@@ -522,7 +526,6 @@
     "anyAction": "Dowolna akcja",
     "from": "Od",
     "to": "Do",
-    "apply": "Filtruj",
     "reset": "Wyczyść filtry",
     "empty": "Nic jeszcze nie zapisano.",
     "emptyFiltered": "Żaden wpis nie pasuje do filtrów.",

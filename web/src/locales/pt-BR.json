@@ -167,7 +167,7 @@
     "end": "Encerrar rodada", "endTitle": "Encerrar esta rodada?", "endBody": "A rodada termina agora e o próximo mapa é carregado.", "ended": "Rodada encerrada.",
     "sayHint": "Para avisar todos, use a aba de chat."
   },
-  "history": { "banAliasesLeftOut": "Os {max} outros identificadores mais recentes desta pessoa também são banidos; {n} mais antigos ficaram de fora. Bana de novo após este para cobri-los.", "search": "Buscar nome ou identificador", "played": "jogou {d}", "intro": "Quem esteve neste servidor e quando. Toque em uma entrada para banir a pessoa mesmo que ela já tenha saído.", "empty": "Nenhuma sessão encontrada.", "online": "Online agora", "banned": "{name} foi banido neste servidor.", "banned_all": "{name} foi banido em {n} servidores.", "banned_online": "{name} foi banido neste servidor e está sendo expulso agora.", "banned_online_all": "{name} foi banido em {n} servidores e está sendo expulso agora.", "banNote": "O banimento vale assim que o jogador entrar.", "banNoteOnline": "O jogador está online agora e será expulso em segundos.", "confirmIp": "Entendo: banir o endereço IP mesmo assim." },
+  "history": { "colPlayed": "Jogado", "banAliasesLeftOut": "Os {max} outros identificadores mais recentes desta pessoa também são banidos; {n} mais antigos ficaram de fora. Bana de novo após este para cobri-los.", "search": "Buscar nome ou identificador", "played": "jogou {d}", "intro": "Quem esteve neste servidor e quando. Toque em uma entrada para banir a pessoa mesmo que ela já tenha saído.", "empty": "Nenhuma sessão encontrada.", "online": "Online agora", "banned": "{name} foi banido neste servidor.", "banned_all": "{name} foi banido em {n} servidores.", "banned_online": "{name} foi banido neste servidor e está sendo expulso agora.", "banned_online_all": "{name} foi banido em {n} servidores e está sendo expulso agora.", "banNote": "O banimento vale assim que o jogador entrar.", "banNoteOnline": "O jogador está online agora e será expulso em segundos.", "confirmIp": "Entendo: banir o endereço IP mesmo assim." },
   "settings": {
     "liveTitle": "Configurações atuais do servidor", "liveHint": "Direto do servidor de jogo. Para alterá-las, edite UDKGame.ini e UDKRenegadeX.ini na pasta UDKGame/Config do servidor e reinicie-o.", "liveOffline": "O servidor não está conectado, então suas configurações não podem ser lidas.", "panelTitle": "Configurações no Commander", "minutes": "{n} min", "noLimit": "Sem limite", "teamOnly": "Somente o time", "live_serverName": "Nome na lista de servidores", "live_map": "Mapa", "live_version": "Versão", "live_gamePort": "Porta do jogo", "live_playerLimit": "Limite de jogadores", "live_vehicleLimit": "Limite de veículos", "live_mineLimit": "Limite de minas", "live_timeLimit": "Limite de tempo", "live_bots": "Bots", "live_crates": "Caixas", "live_passworded": "Protegido por senha", "live_competitive": "Competitivo", "live_steamRequired": "Steam obrigatória", "live_privateMessages": "Mensagens privadas",
     "save": "Salvar alterações", "saved": "Configurações salvas.", "danger": "Remover servidor",
@@ -289,11 +289,13 @@
     "lettersOn": "Ativar atalhos de uma tecla"
   },
   "table": {
+    "gone": "Esta entrada não está mais na lista exibida.", "pageSort": "Só esta página está ordenada; as páginas vão do mais novo ao mais antigo.", "newest": "Mais novos primeiro",
     "select": "Selecionar {name}", "selectAll": "Selecionar todas as linhas desta página", "menu": "Ações para {name}", "move": "Mover entre as linhas de uma tabela",
     "range": "Selecionar várias linhas de uma tabela", "toggle": "Selecionar a linha", "all": "Selecionar todas as linhas da página", "open": "Abrir a linha",
     "openMenu": "Abrir o menu da linha", "esc": "Fechar os detalhes e depois limpar a seleção"
   },
   "bulk": {
+    "titleN": "{action} ({n})", "failedN": "Com falha ({n}):", "notSentN": "Parado antes do fim. Não enviados: {n}.", "leftOut": "Deixados de fora, porque a ação não se aplica ou sua função não permite: {n}",
     "selected": "{n} selecionados", "clear": "Limpar seleção", "title": "{action}: {n} jogador | {action}: {n} jogadores", "noUndo": "Isso não pode ser desfeito.",
     "botsOut": "{n} bot fica de fora. | {n} bots ficam de fora.", "kickNote": "Os jogadores são removidos e podem voltar na hora. Para mantê-los fora, use Banir.", "banNote": "Os jogadores são expulsos agora. Você pode revogar cada banimento depois em Banimentos.", "banBy": "Cada jogador é banido por todos os HWIDs, SteamIDs e UUIDs conhecidos. O endereço IP não é usado.",
     "noId": "Só o endereço IP é conhecido. Bana este jogador separadamente para banir pelo IP.", "progress": "{done} de {n}", "stop": "Parar", "done": "Feito para {n} de {total}.",
@@ -325,6 +327,7 @@
     "superAdminAll": "Super admin só pode ser concedido para todos os servidores."
   },
   "users": {
+    "colLogin": "Último acesso", "open": "Abrir conta",
     "status_waiting": "Aguardando",
     "grantAccess": "Conceder acesso",
     "grantTitle": "Conceder acesso a {name}",
@@ -513,6 +516,7 @@
     "reason_disabled": "A conta está desativada."
   },
   "audit": {
+    "time": "Hora", "target": "Alvo",
     "title": "Registro de auditoria",
     "intro": "Quem fez o quê, do mais recente ao mais antigo. Você vê os servidores que pode auditar; entradas de outros servidores e entradas sem servidor ficam ocultas, a menos que você possa auditar todos os servidores. Os identificadores ficam ocultos, a menos que sua função os mostre.",
     "actor": "Quem",
@@ -522,7 +526,6 @@
     "anyAction": "Qualquer ação",
     "from": "De",
     "to": "Até",
-    "apply": "Filtrar",
     "reset": "Limpar filtros",
     "empty": "Nada registrado ainda.",
     "emptyFiltered": "Nenhuma entrada corresponde a estes filtros.",

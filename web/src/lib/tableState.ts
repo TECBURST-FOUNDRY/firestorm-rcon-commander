@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 TECBURST and contributors
+
+// What the desktop tables of bans, accounts, audit entries, visits and servers have in common (components/ListTable.vue):
+// the search text, the open row and the pages of a list the server cuts. All of it stands in the address, without any
+// identifier (lib/urlState.ts). PlayersTable.vue does the same for a live list of its own; change both together.
+import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import { useRoute } from 'vue-router'
+import type { Paged } from '../api'
+import { errorMessage } from '../i18n'
+import { offsetOf, pageAfterLoad, parsePage } from './paging'
+import { useOpenPlayer, type Person } from './pickedPlayers'
+import { one, parseKey, shareable, type Patch, type useQueryWriter } from './urlState'
+import { usePaging } from './usePaging'
+
+export type Write = ReturnType<typeof useQueryWriter>
+
+/** A row with what makes it the one it is: its id and when it began, never its place in the list. */
+export interface Entry<T> extends Person { of: T }
+
+/** Another search or filter is another list: its first page, and nothing open. */
+export const NEW_LIST = { page: undefined, open: undefined } as const
+
+/**
+ * False from the moment another page is on its way: the address is that page's already, while this one is still shown. The
+ * watchers below would take it for a cleared filter.
+ */
+function useStillHere() {
+  const route = useRoute()
+  const mine = route.path // the tabs of a server share one route record, and so do two servers
+  return () => route.path === mine
+}
+
+/**
+ * The search. `q` is what the field shows, `needle` what is searched for (a moment after typing). The address gets it only
+ * when `safe` leaves it as it is. A link may bring any text (a player's name with digits, from the chat): it is searched
+ * for, and what may not stand in the address is taken out of it.
+ */
+export function useSearchText(write: Write, o: { key?: string; wait?: number; safe?: (text: string) => string; /** what a new search takes out of the address */ reset?: Patch; /** what is searched for already, whatever the address says */ start?: string } = {}) {
+  const { key = 'q', wait = 250, safe = shareable, reset = NEW_LIST } = o
+  const route = useRoute()
+  const here = useStillHere()
+  const q = ref('')
+  const needle = ref('')
+  let typing: ReturnType<typeof setTimeout> | undefined
+  const publish = () => { if (safe(q.value) !== one(route.query[key])) write({ [key]: safe(q.value) || undefined }) }
+  function put(text: string) { clearTimeout(typing); typing = undefined; q.value = text; needle.value = text.trim() }
+  function commit() {
+    typing = undefined
+    if (needle.value === q.value.trim()) return
+    needle.value = q.value.trim()
+    write({ [key]: safe(q.value) || undefined, ...reset })
+  }
+  function onInput() { clearTimeout(typing); typing = setTimeout(commit, wait) }
+  function clear() { put(''); write({ [key]: undefined, ...reset }) }
+  put(o.start ?? one(route.query[key]))
+  publish()
+  watch(() => one(route.query[key]), (v) => {
+    if (!here() || typing || v === safe(q.value)) return
+    put(v)
+    publish()
+  })
+  onScopeDispose(() => clearTimeout(typing))
+  return { q, needle, onInput, clear, publish }
+}
+
+/** The table and the panel beside it, as far as the focus goes. */
+export interface TableBox { focusRow: (key?: string | null) => void; showRow: (key: string) => void }
+
+/** The open row. It is the one it was opened for, whatever the list does; when it is not in the list, nothing takes its place. */
+export function useOpenRow<T>(o: { scope: Readonly<Ref<string>>; entries: Readonly<Ref<readonly Entry<T>[]>>; form: RegExp; write: Write; table: Readonly<Ref<TableBox | undefined>>; pane: Readonly<Ref<{ focus: () => void } | undefined>> }) {
+  const route = useRoute()
+  const openId = computed(() => parseKey(route.query.open, o.form))
+  const { player: opened, choose } = useOpenPlayer({ server: o.scope, players: o.entries, id: openId })
+  let mine = ''
+  async function waitFor(ok: () => boolean) { for (let i = 0; i < 20 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)) }
+  function open(e: Entry<T>, focus: boolean) {
+    mine = e.id
+    choose(e)
+    // the first one is a step ("back" closes it), going on to the next one is not
+    o.write({ open: e.id }, { push: !openId.value })
+    if (focus) void waitFor(() => !!o.pane.value && openId.value === e.id).then(() => o.pane.value?.focus())
+  }
+  function close() {
+    const id = openId.value
+    o.write({ open: undefined })
+    o.table.value?.focusRow(o.entries.value.some((e) => e.id === id) ? id : undefined)
+  }
+  // from a link or a reload: bring it into sight
+  watch([openId, opened], ([id, e]) => {
+    if (!id) { mine = ''; return }
+    if (!e || mine === id) return
+    mine = id
+    void waitFor(() => !!o.table.value).then(() => o.table.value?.showRow(id))
+  }, { immediate: true, flush: 'post' })
+  return { openId, opened, open, close }
+}
+
+/**
+ * A list the server searches, sorts and cuts into pages. `args`: what is asked for, null while nothing may be asked. Only
+ * the answer to the last question counts, and a failed one leaves the rows that are shown.
+ */
+export function usePagedList<T, A extends object, X = unknown>(o: { args: () => A | null; fetch: (a: A, page: { limit: number; offset: number }) => Promise<Paged<T> & X>; onLoad?: (r: Paged<T> & X) => void; write: Write }) {
+  const route = useRoute()
+  const here = useStillHere()
+  const { size } = usePaging()
+  const page = computed(() => parsePage(route.query.page))
+  const rows = shallowRef<T[] | null>(null)
+  const total = ref(0)
+  const error = ref('')
+  const busy = ref(false)
+  /** Which page the rows are: while another one loads, and when that failed, it is not the one in the address. */
+  const loaded = ref({ page: page.value, size: size.value })
+  let run = 0
+  let gone = false
+  async function load() {
+    if (gone) return // an action ended after the page was left: the address belongs to another one
+    const a = o.args()
+    const mine = ++run
+    if (!a) { busy.value = false; return }
+    busy.value = true; error.value = ''
+    const at = { page: page.value, size: size.value }
+    try {
+      const r = await o.fetch(a, { limit: at.size, offset: offsetOf(at.page, at.size) })
+      if (mine !== run) return
+      const fix = pageAfterLoad(at.page, r.total, at.size, r.items.length)
+      if (fix !== null) return void o.write({ page: fix > 1 ? String(fix) : undefined }) // the list got shorter: the new page loads itself
+      rows.value = r.items; total.value = r.total; loaded.value = at
+      o.onLoad?.(r)
+    } catch (e) { if (mine === run) error.value = errorMessage(e) } finally { if (mine === run) busy.value = false }
+  }
+  watch(() => (here() ? JSON.stringify([o.args(), page.value, size.value]) : null), (v) => { if (v !== null) void load() }, { immediate: true })
+  onScopeDispose(() => { gone = true; run++ })
+  return {
+    rows, total, error, busy, load,
+    /** for the pager: it tells which rows are shown */
+    paging: computed(() => ({ ...loaded.value, total: total.value })),
+    // the same page again: it failed
+    setPage: (n: number) => (n === page.value ? void load() : o.write({ ...NEW_LIST, page: n > 1 ? String(n) : undefined }, { push: true })),
+    setSize: (n: number) => { size.value = n; o.write({ ...NEW_LIST }) },
+  }
+}

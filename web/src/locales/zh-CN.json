@@ -167,7 +167,7 @@
     "end": "结束回合", "endTitle": "结束本回合？", "endBody": "回合将立即结束，并加载下一张地图。", "ended": "回合已结束。",
     "sayHint": "要向所有人发布公告，请使用“聊天”标签页。"
   },
-  "history": { "banAliasesLeftOut": "此人最新的另外 {max} 个标识符也已封禁；更早的 {n} 个未包含。请在此封禁之后再次封禁以覆盖它们。", "search": "搜索名称或标识符", "played": "游玩 {d}", "intro": "谁在什么时候在这个服务器上。点按一条记录，即使对方已离开也能封禁。", "empty": "未找到访问记录。", "online": "当前在线", "banned": "{name} 已在此服务器上被封禁。", "banned_all": "{name} 已在 {n} 台服务器上被封禁。", "banned_online": "{name} 已在此服务器上被封禁，正在被踢出。", "banned_online_all": "{name} 已在 {n} 台服务器上被封禁，正在被踢出。", "banNote": "该玩家加入时封禁即生效。", "banNoteOnline": "该玩家当前在线，几秒内将被踢出。", "confirmIp": "我明白：仍然封禁此 IP 地址。" },
+  "history": { "colPlayed": "游戏时长", "banAliasesLeftOut": "此人最新的另外 {max} 个标识符也已封禁；更早的 {n} 个未包含。请在此封禁之后再次封禁以覆盖它们。", "search": "搜索名称或标识符", "played": "游玩 {d}", "intro": "谁在什么时候在这个服务器上。点按一条记录，即使对方已离开也能封禁。", "empty": "未找到访问记录。", "online": "当前在线", "banned": "{name} 已在此服务器上被封禁。", "banned_all": "{name} 已在 {n} 台服务器上被封禁。", "banned_online": "{name} 已在此服务器上被封禁，正在被踢出。", "banned_online_all": "{name} 已在 {n} 台服务器上被封禁，正在被踢出。", "banNote": "该玩家加入时封禁即生效。", "banNoteOnline": "该玩家当前在线，几秒内将被踢出。", "confirmIp": "我明白：仍然封禁此 IP 地址。" },
   "settings": {
     "liveTitle": "服务器当前设置", "liveHint": "来自游戏服务器的实时数据。如需更改，请编辑服务器 UDKGame/Config 文件夹中的 UDKGame.ini 和 UDKRenegadeX.ini，然后重启。", "liveOffline": "服务器未连接，无法读取其设置。", "panelTitle": "Commander 中的设置", "minutes": "{n} 分钟", "noLimit": "无限制", "teamOnly": "仅队内", "live_serverName": "服务器列表中的名称", "live_map": "地图", "live_version": "版本", "live_gamePort": "游戏端口", "live_playerLimit": "玩家上限", "live_vehicleLimit": "载具上限", "live_mineLimit": "地雷上限", "live_timeLimit": "时间限制", "live_bots": "机器人", "live_crates": "补给箱", "live_passworded": "有密码保护", "live_competitive": "竞技模式", "live_steamRequired": "需要 Steam", "live_privateMessages": "私信",
     "save": "保存更改", "saved": "设置已保存。", "danger": "移除服务器",
@@ -289,11 +289,13 @@
     "lettersOn": "开启单键快捷键"
   },
   "table": {
+    "gone": "该条目已不在当前显示的列表中。", "pageSort": "仅对本页排序；各页按从新到旧排列。", "newest": "最新在前",
     "select": "选择 {name}", "selectAll": "选择本页所有行", "menu": "{name} 的操作", "move": "在表格各行之间移动",
     "range": "选择表格中的多行", "toggle": "选择该行", "all": "选择本页所有行", "open": "打开该行",
     "openMenu": "打开该行的菜单", "esc": "先关闭详情，再清除选择"
   },
   "bulk": {
+    "titleN": "{action}（{n}）", "failedN": "失败（{n}）：", "notSentN": "已提前停止。未发送：{n}。", "leftOut": "因不适用或你的角色无权限而略过：{n}",
     "selected": "已选择 {n} 项", "clear": "清除选择", "title": "{action}：{n} 名玩家", "noUndo": "此操作无法撤销。",
     "botsOut": "{n} 个机器人不包括在内。", "kickNote": "玩家会被移出，但可以立即重新加入。要阻止他们，请使用封禁。", "banNote": "这些玩家会立即被踢出。之后可在“封禁”中逐个解除。", "banBy": "每名玩家按所有已知的 HWID、SteamID 和 UUID 封禁。不使用 IP 地址。",
     "noId": "只知道 IP 地址。要按 IP 封禁，请单独封禁此玩家。", "progress": "{done} / {n}", "stop": "停止", "done": "已完成 {n} / {total}。",
@@ -325,6 +327,7 @@
     "superAdminAll": "超级管理员只能授予全部服务器。"
   },
   "users": {
+    "colLogin": "上次登录", "open": "打开账户",
     "status_waiting": "等待中",
     "grantAccess": "授予权限",
     "grantTitle": "授予 {name} 权限",
@@ -513,6 +516,7 @@
     "reason_disabled": "该账号已被禁用。"
   },
   "audit": {
+    "time": "时间", "target": "对象",
     "title": "审计日志",
     "intro": "谁做了什么，最新的在前。你能看到自己有权审计的服务器；其他服务器的条目以及不含服务器的条目会被隐藏，除非你有权审计所有服务器。标识符会被隐藏，除非你的角色可以查看。",
     "actor": "操作人",
@@ -522,7 +526,6 @@
     "anyAction": "任意操作",
     "from": "从",
     "to": "至",
-    "apply": "筛选",
     "reset": "清除筛选",
     "empty": "尚无记录。",
     "emptyFiltered": "没有符合这些筛选条件的条目。",

@@ -41,7 +41,14 @@ export const flip = (d: SortDir): SortDir => (d === 'asc' ? 'desc' : 'asc')
 /** A click on a header: the same column flips the direction, another one starts at its natural direction. */
 export const sortAfterClick = <K extends string>(cur: Sort<K>, key: K, natural: (k: K) => SortDir): Sort<K> =>
   cur.key === key ? { key, dir: flip(cur.dir) } : { key, dir: natural(key) }
-export const ariaSort = (cur: Sort, key: string) => (cur.key !== key ? 'none' : cur.dir === 'asc' ? 'ascending' : 'descending')
+export const ariaSort = (cur: Sort | undefined, key: string) => (cur?.key !== key ? 'none' : cur.dir === 'asc' ? 'ascending' : 'descending')
+
+/** A new array in the order of `value`; ties keep the order of their keys, so that a live list does not jump. */
+export function sortRows<T>(list: readonly T[], value: (x: T) => string | number, dir: SortDir, key: (x: T) => string): T[] {
+  const sign = dir === 'asc' ? 1 : -1
+  const compare = (a: string | number, b: string | number) => (typeof a === 'string' || typeof b === 'string' ? String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' }) : a === b ? 0 : a < b ? -1 : 1)
+  return list.map((x) => ({ x, v: value(x) })).sort((a, b) => sign * compare(a.v, b.v) || compare(key(a.x), key(b.x))).map((r) => r.x)
+}
 
 /* ---- Selection ---- */
 
