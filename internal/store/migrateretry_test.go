@@ -6,6 +6,7 @@ package store
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -108,22 +109,96 @@ func TestStartRetriesTheHolderValue(t *testing.T) {
 		}
 		return lockScript(q)
 	})
+	buf := logInto(t)
 	if err := openFake(f, 10*time.Second); err != nil || tries.Load() != 2 {
 		t.Errorf("%v after %d tries", err, tries.Load())
 	}
+	if strings.Contains(buf.String(), "schema") || !strings.Contains(buf.String(), "could not be recorded") {
+		t.Errorf("the log blames the wrong step: %s", buf)
+	}
 }
 
-// A migration that ran out of time is not reported as a lost connection, and the log keeps the error itself.
-func TestMigrationThatTookTooLongSaysSo(t *testing.T) {
+// logInto sends the program log to a buffer.
+func logInto(t *testing.T) *bytes.Buffer {
+	t.Helper()
 	var buf bytes.Buffer
 	old := log.Writer()
 	log.SetOutput(&buf)
-	defer log.SetOutput(old)
-	err := connDesc{Host: "h"}.lostWhileMigrating(fmt.Errorf("migration 14: %w", context.DeadlineExceeded))
+	t.Cleanup(func() { log.SetOutput(old) })
+	return &buf
+}
+
+// A migration that ran out of time is not reported as a lost connection, and the log keeps the error itself, also
+// when there is no other try, and not more often than every five seconds when there are.
+func TestFailedStepOfTheStartIsLoggedWithItsError(t *testing.T) {
+	buf, d := logInto(t), connDesc{Host: "h"}
+	step := func() error {
+		return d.wentAway("the schema could not be brought up to date", fmt.Errorf("migration 14: %w", context.DeadlineExceeded))
+	}
+	err := retryConnect(context.Background(), 0, d, step)
 	if err == nil || !strings.Contains(err.Error(), "took too long") || strings.Contains(err.Error(), "lost") {
 		t.Errorf("error: %v", err)
 	}
-	if !strings.Contains(buf.String(), "migration 14: context deadline exceeded") {
-		t.Errorf("log: %q", buf.String())
+	if n := strings.Count(buf.String(), "migration 14: context deadline exceeded"); n != 1 {
+		t.Errorf("%d lines in the log: %q", n, buf)
+	}
+	buf.Reset()
+	retryConnect(context.Background(), 2500*time.Millisecond, d, step)
+	if n := strings.Count(buf.String(), "migration 14"); n != 2 { // the first try, and the end
+		t.Errorf("%d lines for 2.5 s: %s", n, buf)
+	}
+}
+
+// The database restarts during the start and another commander that waited gets the lock: this start ends with the
+// usual error and touches nothing any more. An old session of its own that the server still keeps is no reason to end.
+func TestRetryOfTheStartNeedsTheLock(t *testing.T) {
+	const theirs, ours = "2026-12-21 11:00:00+00", "2026-12-21 10:00:00.123456+00"
+	for _, tc := range []struct {
+		name, at           string // the statement at which the database goes away
+		pid, start         string // who has the lock then
+		wantOK             bool
+		migrations, writes int32
+	}{
+		{"at the holder value", holderSetting, "777", theirs, false, 1, 1},
+		{"in the migration", "CREATE TABLE IF NOT EXISTS schema_version", "777", theirs, false, 1, 0},
+		{"our own old session has it", holderSetting, "999", ours, true, 2, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			logInto(t)
+			var migrations, writes atomic.Int32
+			var held, gone atomic.Bool
+			var f *fakePG
+			f = newFakePG(t, func(q string) fakeReply {
+				if strings.Contains(q, "CREATE TABLE IF NOT EXISTS schema_version") {
+					migrations.Add(1)
+				}
+				if strings.Contains(q, holderSetting) && strings.Contains(q, "INSERT") {
+					writes.Add(1)
+				}
+				switch {
+				case strings.Contains(q, tc.at) && gone.CompareAndSwap(false, true):
+					held.Store(true)
+					f.dropConns()
+					return fakeReply{drop: true}
+				case strings.Contains(q, "pg_try_advisory_lock") && held.Load():
+					return fakeReply{cols: []string{"l"}, oids: []uint32{16}, rows: [][]any{{"f"}}}
+				case strings.Contains(q, "pg_locks"):
+					return fakeReply{cols: []string{"pid", "start"}, oids: []uint32{23, 1184}, rows: [][]any{{tc.pid, tc.start}}}
+				case strings.Contains(q, "pg_terminate_backend"):
+					held.Store(false)
+					return fakeReply{cols: []string{"t"}, oids: []uint32{16}, rows: [][]any{{"t"}}}
+				case strings.Contains(q, "MAX(version)"):
+					return fakeReply{cols: []string{"v"}, oids: []uint32{20}, rows: [][]any{{fmt.Sprint(migrationCount())}}}
+				}
+				return lockScript(q)
+			})
+			err := openFake(f, 10*time.Second)
+			if tc.wantOK && err != nil || !tc.wantOK && !errors.Is(err, errInstanceHeld) {
+				t.Errorf("the start ended with %v", err)
+			}
+			if migrations.Load() != tc.migrations || writes.Load() != tc.writes {
+				t.Errorf("%d migrations and %d writes of the holder value, want %d and %d", migrations.Load(), writes.Load(), tc.migrations, tc.writes)
+			}
+		})
 	}
 }
