@@ -28,7 +28,7 @@ import { usePickedPlayers } from '../lib/pickedPlayers'
 import { filterPlayers, type PlayerList, type TeamFilter } from '../lib/playerList'
 import { SORT_KEYS, fmtKd, loadSort, nextSort, saveSort, sortPlayers, type SortKey } from '../lib/playerSort'
 import { useServer } from '../lib/serverContext'
-import { useSearchText, type Entry } from '../lib/tableState'
+import { useSearchText, useServerAddress, type Entry } from '../lib/tableState'
 import { fmtSort, KEY_FORMS, one, parseSort, patched, shareable, useQueryWriter } from '../lib/urlState'
 import { useFleet } from '../stores/fleet'
 import { iso, isoList } from '../i18n'
@@ -56,15 +56,7 @@ const sort = computed(() => parseSort<SortKey>(route.query.sort, SORT_KEYS) ?? s
 function sortBy(k: SortKey) { const s = nextSort(sort.value, k); saved.value = s; saveSort(s); write({ sort: fmtSort(s), page: undefined }, { push: true }) }
 
 // a link somebody made by hand: a text that could be an identifier is not taken from it
-// the players of a server stand at /servers/<id> too, and another server shows them in this same table
-let server = route.params.id
-function stays() {
-  const other = route.params.id !== server
-  server = route.params.id
-  // the view shows the players for a tab, too, that the account may not see: another server is another list, whatever its tab
-  return !!server && (other || ['', 'players'].includes(String(route.params.tab ?? '')))
-}
-const { q, onInput } = useSearchText(write, { wait: 200, reset: { page: undefined }, take: shareable, stays })
+const { q, onInput } = useSearchText(write, { wait: 200, reset: { page: undefined }, take: shareable, stays: useServerAddress('', 'players') })
 
 const list = computed(() => sortPlayers(filterPlayers(all.value, q.value, team.value), sort.value))
 const size = ref((() => { try { return parsePageSize(localStorage.getItem('panel.pageSize.players')) } catch { return DEFAULT_PAGE_SIZE } })())

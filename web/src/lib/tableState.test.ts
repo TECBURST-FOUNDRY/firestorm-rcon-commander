@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSSRApp, effectScope, nextTick, ref, watch } from 'vue'
 import { createMemoryHistory, createRouter, useRoute, type Router } from 'vue-router'
-import { useOpenRow, usePagedList, useSearchText, type Entry } from './tableState'
+import { useOpenRow, usePagedList, useSearchText, useServerAddress, type Entry } from './tableState'
 import { KEY_FORMS, shareable, useQueryWriter } from './urlState'
 
 const stub = { render: () => null }
@@ -59,10 +59,7 @@ describe('the search', () => {
   })
   describe('of the players, whose table stays for another server', () => {
     const players = (address: string) => on(address, () => {
-      const route = useRoute()
-      let server = route.params.id
-      const stays = () => { const other = route.params.id !== server; server = route.params.id; return other || ['', 'players'].includes(String(route.params.tab ?? '')) } // as PlayersTable.vue
-      return useSearchText(useQueryWriter(), { wait: 5, take: shareable, stays })
+      return useSearchText(useQueryWriter(), { wait: 5, take: shareable, stays: useServerAddress('', 'players') })
     })
     it('starts anew there, at once, and follows "back"', async () => {
       const s = await players('/servers/a/players?q=Dave')
@@ -119,7 +116,7 @@ describe('the search', () => {
     const s = await search('/list')
     await router.push('/list?q=Dave'); await settled()
     s.q.value = 'Dav'; s.onInput()
-    await router.push('/list'); s.q.value = 'Dave'; s.onInput(); await settled(25)
+    await router.push('/list?page=3&open=7'); s.q.value = 'Dave'; s.onInput(); await settled(25)
     expect([s.needle.value, query()]).toEqual(['Dave', { q: 'Dave' }])
   })
   it('follows "back", and does not take another page for a cleared search', async () => {

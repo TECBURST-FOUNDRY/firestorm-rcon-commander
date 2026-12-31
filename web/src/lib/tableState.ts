@@ -32,6 +32,20 @@ function useStillHere() {
 }
 
 /**
+ * `stays` of a table that stands under these tabs of a server and stays when another server is shown. That one is another list
+ * whatever its tab: for a tab the account may not see, the view shows this table too.
+ */
+export function useServerAddress(...tabs: string[]) {
+  const route = useRoute()
+  let server = route.params.id
+  return () => {
+    const other = route.params.id !== server
+    server = route.params.id
+    return !!server && (other || tabs.includes(String(route.params.tab ?? '')))
+  }
+}
+
+/**
  * The search. `q` is what the field shows, `needle` what is searched for (a moment after typing). The address gets it only
  * when `safe` leaves it as it is. A link may bring any text (a player's name with digits, from the chat): it is searched
  * for, and what may not stand in the address is taken out of it.
@@ -51,7 +65,7 @@ export function useSearchText(write: Write, o: { key?: string; wait?: number; sa
   function put(text: string) { clearTimeout(typing); typing = undefined; q.value = text; needle.value = text.trim() }
   function commit() {
     typing = undefined
-    if (needle.value === q.value.trim()) { if (here()) publish(); return } // "back" may have taken it out of the address meanwhile
+    if (needle.value === q.value.trim()) { if (here() && safe(q.value) !== one(route.query[key])) write({ [key]: safe(q.value) || undefined, ...reset }); return } // "back" took it out of the address meanwhile
     needle.value = q.value.trim()
     write({ [key]: safe(q.value) || undefined, ...reset })
   }
