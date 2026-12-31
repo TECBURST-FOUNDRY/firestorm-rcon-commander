@@ -88,8 +88,8 @@ func TestSharedHardwareWithAVeryLongID(t *testing.T) {
 	}
 }
 
-// planOf is the query plan of a statement as the database prints it. PostgreSQL reads a small table without an index
-// whatever there is, so that is switched off there: the test is whether the index can answer the statement.
+// planOf is the query plan of a statement as the database prints it. PostgreSQL chooses by the size of the table, so it
+// gets a large history first, which goes away with the transaction: the plan is the one it takes in use.
 func planOf(t *testing.T, st *store.Store, q string, args ...any) string {
 	t.Helper()
 	tx, err := st.DB.Begin()
@@ -100,8 +100,19 @@ func planOf(t *testing.T, st *store.Store, q string, args ...any) string {
 	explain := `EXPLAIN QUERY PLAN `
 	if st.Postgres() {
 		explain = `EXPLAIN `
-		if _, err := tx.Exec(`SET LOCAL enable_seqscan = off`); err != nil {
-			t.Fatal(err)
+		ago := func(col string) string {
+			return `to_char(timestamp '2026-12-20' - ` + col + ` * interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`
+		}
+		for _, q := range []string{
+			`INSERT INTO player_sessions(server_id,player_id,name,hwid,joined_at,left_at)
+				SELECT 's'||i%5, '1', 'player'||i%30000, 'HW'||i%20000, ` + ago(`i`) + `, ` + ago(`i`) + ` FROM generate_series(1,200000) AS i`,
+			`INSERT INTO modlog(server_id,day,ts,kind,text)
+				SELECT 's'||i%5, '2026-12-20', ` + ago(`i`) + `, 'chat', 'a line of the chat' FROM generate_series(1,200000) AS i`,
+			`ANALYZE player_sessions`, `ANALYZE modlog`,
+		} {
+			if _, err := tx.Exec(q); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	rows, err := tx.Query(explain+q, args...)
