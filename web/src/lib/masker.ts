@@ -22,7 +22,8 @@ const KEYED = /(\b(?:hwid|uuid|steamid|steam)\b\s*(?:\||:|=)\s*)(?!\s|\|)([^\s|,
 // m + 16 hex (real HWID), or any long hex run with a digit in it
 const HWID = /\b(?=[mM]?[0-9a-f]*\d)[mM]?[0-9a-f]{16,}\b/gi
 const IPV4 = /(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\w]|\.\d)/g
-const IPV6_CANDIDATE = /(?<![0-9a-zA-Z:.])[0-9a-fA-F:.]*:[0-9a-fA-F:.]*(?![0-9a-zA-Z:])/g
+// one run of its characters, not `x*:x*`: that takes minutes for a very long run
+const IPV6_CANDIDATE = /(?<![0-9a-zA-Z:.])[0-9a-fA-F:.]+(?![0-9a-zA-Z:])/g
 
 const NO_MASK_TOKENS = new Set(['nosteam', 'none', 'unknown'])
 
@@ -58,8 +59,12 @@ function hideIn(text: string, hide: (piece: string) => string): string {
   out = out.replace(DASHED_ID, hide)
   out = out.replace(STEAM_HEX, hide).replace(STEAM_DEC, hide)
   out = out.replace(IPV6_CANDIDATE, (m) => {
-    const trimmed = m.replace(/[.:]+$/, (t) => (t.startsWith('::') ? '' : t)) // keep "::" ending
-    return isIPv6(m) ? hide(m) : isIPv6(trimmed) ? hide(trimmed) + m.slice(trimmed.length) : m
+    if (!m.includes(':')) return m
+    let end = m.length
+    while (end && (m[end - 1] === '.' || m[end - 1] === ':')) end--
+    // the end of a sentence is not part of it, a "::" at the end may be
+    const it = [m, ...(m.startsWith('::', end) ? [m.slice(0, end + 2)] : []), m.slice(0, end)].find(isIPv6)
+    return it ? hide(it) + m.slice(it.length) : m
   })
   out = out.replace(IPV4, (m) => hide(m))
   out = out.replace(UUID_GAME, hide).replace(HWID, hide)
@@ -76,9 +81,19 @@ const marked = (text: string) => hideIn(text, (piece) => HIDDEN.repeat(piece.len
 /**
  * maskText for a text as the screen shows it. A character nobody sees must neither split an address so that it stays
  * readable, nor glue it to its neighbour so that it is not found: so the text is looked at with and without such characters,
- * and what either way finds is hidden.
+ * and what either way finds is hidden. Then again, until nothing is left: a hidden address may have been the neighbour that
+ * kept the next one from being found.
  */
 export function maskShown(text: string): string {
+  let out = text
+  for (let i = 0; i < 20; i++) {
+    const next = maskOnce(out)
+    if (next === out) return out
+    out = next
+  }
+  return MASK // a text made for it
+}
+function maskOnce(text: string): string {
   const safe = bidiSafe(text), seen = seenText(safe)
   if (seen === safe) return maskText(safe)
   const a = marked(safe), b = marked(seen)
@@ -86,7 +101,7 @@ export function maskShown(text: string): string {
   for (let i = 0; i < safe.length; i++) {
     // the same characters in the same order, so what `seen` does not have here is an unseen one
     if (safe[i] !== seen[at] || !seenText(safe.slice(i, i + (safe.codePointAt(i)! > 0xffff ? 2 : 1)))) { unseen += safe[i]; continue }
-    const hide = a[i] === HIDDEN || b[at] === HIDDEN
+    const hide = safe[i] !== HIDDEN && (a[i] === HIDDEN || b[at] === HIDDEN)
     if (!hide) out += unseen + safe[i]
     else if (!hidden) out += unseen + MASK
     unseen = ''; hidden = hide; at++
