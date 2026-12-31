@@ -82,7 +82,8 @@ Then, as you need it:
 - **History and search:** who was on which server and when. Ban someone who has already left.
 - **Several names, one PC:** see at a glance who plays under more than one name, by hardware ID, also in the player list.
 - **Live chat and log,** a console with suggestions, map change, end of the round.
-- **Updates:** see which game servers run an old version. On Linux the commander can also start, stop and update them.
+- **Updates:** see which game servers run an old version. On Linux the commander can also start, stop and update them
+  ([update command for a server under Wine](docs/wine-update.md)).
 - **A team with roles:** who may do what, on which servers. Every action is in a log.
 - **Private mode** hides IP addresses and player IDs with one tap, for streams and screenshots.
 - **Phone first:** can be added to the home screen, light and dark, 14 languages, Arabic from right to left.
