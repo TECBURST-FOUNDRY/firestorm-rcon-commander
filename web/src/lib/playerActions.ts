@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 TECBURST and contributors
+
+// What is sent for one player. The dialogs for a single player and the bulk action use the same calls, so both go through
+// the same checks of the server: the permission, and that the number still belongs to the player who was picked.
+import { api, type PlayerAction, type PlayerBanInput } from '../api'
+
+/** Whom the user picked, as the list showed them. */
+export interface Picked { id: string; name: string; joinedAt?: string | null }
+
+/** The game answered a command it did not carry out: with a line of text, not with an error (routes.go `refused`). */
+export class Refused extends Error {}
+const REFUSED = /^\s*Error:\s*/i
+export const refusal = (output: string): string | null => (REFUSED.test(output) ? output.replace(REFUSED, '') : null)
+
+const who = (p: Picked) => ({ playerName: p.name, playerJoinedAt: p.joinedAt ?? undefined })
+
+export async function sendAction(serverId: string, action: PlayerAction, p: Picked, text?: string, announce?: boolean): Promise<void> {
+  const { output } = await api.action(serverId, { action, playerId: p.id, text, ...who(p), announce: announce || undefined })
+  const why = refusal(output)
+  if (why !== null) throw new Refused(why)
+}
+
+export const sendBan = (serverId: string, p: Picked, input: Omit<PlayerBanInput, 'playerName' | 'playerJoinedAt'>) => api.banPlayer(serverId, p.id, { ...input, ...who(p) })
