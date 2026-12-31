@@ -88,7 +88,16 @@ func main() {
 	enableLocal := flag.Bool("enable-local-login", false, "switch password login back on in the configured database and exit: the way back in when every provider is down")
 	acceptNewKeys := flag.Bool("accept-new-keys", false, "PostgreSQL only: start with new key files although the database holds values sealed with the old ones (they are lost: second-factor secrets, provider client secrets, identifier keys)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
+	checkHealth := flag.Bool("healthcheck", false, "ask /api/health of the commander on the -listen address and exit: status 0 when it answers 200, else 1; reads the listen address and allowed hosts only, opens no database or data directory (the health check of the container image)")
 	flag.Parse()
+	// before anything that touches the disk: finding the data folder already writes a probe file
+	if *checkHealth && !*showVersion {
+		addr, err := listenAddresses(*listen, *lan)
+		if err != nil {
+			die(err)
+		}
+		os.Exit(runHealthcheck(addr, *hosts, os.Stderr, healthcheckTimeout))
+	}
 	if *data == "" {
 		*data = defaultDataDir()
 	}
@@ -130,15 +139,8 @@ func main() {
 		}
 		return
 	}
-	listenSet := os.Getenv("PANEL_LISTEN") != ""
-	flag.Visit(func(f *flag.Flag) { listenSet = listenSet || f.Name == "listen" })
-	var lanFound []netip.Addr
-	if *lan {
-		if listenSet {
-			die(errors.New("-lan cannot be combined with -listen (or PANEL_LISTEN): -lan chooses the addresses itself"))
-		}
-		lanFound = lanAddrs(systemIfaces())
-		*listen = strings.Join(lanListen(lanFound), ",")
+	if *listen, err = listenAddresses(*listen, *lan); err != nil {
+		die(err)
 	}
 	addrs, err := parseListen(*listen)
 	if err != nil {
@@ -421,6 +423,19 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 		err = *lost
 	}
 	return err
+}
+
+// listenAddresses is the -listen list of this run; with -lan it is chosen here.
+func listenAddresses(listen string, lan bool) (string, error) {
+	if !lan {
+		return listen, nil
+	}
+	listenSet := os.Getenv("PANEL_LISTEN") != ""
+	flag.Visit(func(f *flag.Flag) { listenSet = listenSet || f.Name == "listen" })
+	if listenSet {
+		return "", errors.New("-lan cannot be combined with -listen (or PANEL_LISTEN): -lan chooses the addresses itself")
+	}
+	return strings.Join(lanListen(lanAddrs(systemIfaces())), ","), nil
 }
 
 // retentionStop is how long after the end of its context the program waits for the clean-up: the batch under way and
