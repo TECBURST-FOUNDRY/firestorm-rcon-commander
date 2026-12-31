@@ -36,7 +36,7 @@ func TestRestoreDoesNotOverwriteANewPlayer(t *testing.T) {
 	})
 	release()
 	<-done
-	time.Sleep(200 * time.Millisecond)
+	e.identitiesRead(t)
 	e.in.mu.Lock()
 	d := *e.in.idents["9"]
 	e.in.mu.Unlock()
@@ -86,7 +86,10 @@ func TestRestoreNeedsTheSameAddress(t *testing.T) {
 		e.bans.Create(bans.Input{Name: "bob", Identity: bans.Identity{HWID: "HW-BOB"}, Reason: "hw"})
 		e.setPlayers([]string{"9", "Bob", "0", "50", "100", "3", "1", "3.0", "200", "10.0.0.9", "None"})
 		e.in.pollPlayers(context.Background())
-		time.Sleep(100 * time.Millisecond)
+		e.identitiesRead(t)
+		if tc.want {
+			eventually(t, "the kick", func() bool { return len(e.kicks()) == 1 })
+		}
 		p, _ := e.in.Player("9")
 		if got := p.HWID == "HW-BOB" && p.UUID == "UU-BOB"; got != tc.want {
 			t.Errorf("session from %q: restored=%v (hwid %q uuid %q)", tc.histIP, got, p.HWID, p.UUID)

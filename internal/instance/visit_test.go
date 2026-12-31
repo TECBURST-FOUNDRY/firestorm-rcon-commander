@@ -500,3 +500,111 @@ func TestLookupAndPollsShareTheList(t *testing.T) {
 	close(stop)
 	<-done
 }
+
+// lose is the state after a lost connection: the entries are kept aside until the next player list.
+func (e *env) lose() {
+	e.in.mu.Lock()
+	defer e.in.mu.Unlock()
+	e.in.before, e.in.idents, e.in.kicked = e.in.idents, map[string]*ident{}, map[string]time.Time{}
+}
+
+func hwidLine(hwid string) gamelog.Event {
+	return gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", Name: "Cheater", HWID: hwid}
+}
+
+// The identifiers in the history are those of a player before; the log says that somebody else with the name, number
+// and address is on. She gets none of them and is not kicked for the other one's ban, in whatever order it happens.
+func TestIdentifiersOfAnotherPersonAreNotLent(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		known, during bool // the visit was taken over from an entry with HW-A; the line comes during the lookup
+	}{{"taken over, line after the lookup", true, false}, {"taken over, line during the lookup", true, true}, {"line during the first lookup", false, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := quiet(t)
+			ev := enterCheater()
+			ev.HWID, ev.SteamID, ev.UUID = "HW-A", "ST-A", "UU-A"
+			e.hist.Track("s1", ev, time.Now())
+			if tc.known {
+				e.in.trackPlayer(hwidLine("HW-A"), time.Now())
+				e.hist.Wait()
+				e.lose()
+			}
+			e.setPlayers(cheater)
+			hit, release := storetest.PauseAfter(t, isLookup)
+			e.in.pollPlayers(context.Background())
+			<-hit
+			if !tc.during {
+				release()
+				e.identitiesRead(t)
+			}
+			if _, err := e.bans.Create(bans.Input{Name: "a", Identity: bans.Identity{SteamID: "ST-A"}, Reason: "r"}); err != nil {
+				t.Fatal(err)
+			}
+			e.in.trackPlayer(hwidLine("HW-B"), time.Now())
+			release()
+			e.identitiesRead(t)
+			e.in.enforce("9")
+			time.Sleep(100 * time.Millisecond)
+			e.in.mu.Lock()
+			d := *e.in.idents["9"]
+			e.in.mu.Unlock()
+			if d.hwid != "HW-B" || d.steam != "" || d.uuid != "" || len(e.kicks()) != 0 {
+				t.Errorf("hwid %q steam %q uuid %q, kicks %v", d.hwid, d.steam, d.uuid, e.kicks())
+			}
+		})
+	}
+}
+
+// Between the entry with the known hardware id and the line with another one there is an entry that never got one.
+func TestTakenOverVisitRemembersWhoHadItAcrossAnEmptyEntry(t *testing.T) {
+	e := quiet(t)
+	a, b := e.banHWID(t, "HW-A"), e.banHWID(t, "HW-B")
+	e.in.trackPlayer(hwidLine("HW-A"), time.Now())
+	e.wantHits(t, a, 1, 1)
+	e.lose()
+	e.setPlayers(cheater)
+	storetest.Hang(t, e.st, isLookup) // the identifiers are still being read
+	e.in.pollPlayers(context.Background())
+	e.in.trackPlayer(enterCheater(), time.Now())
+	e.in.trackPlayer(hwidLine("HW-B"), time.Now())
+	e.wantHits(t, b, 2, 1)
+}
+
+// The connection flickers while a lookup runs: its answer is for an entry that is gone, and the new one is looked up
+// right after, not at the next poll (here: in an hour).
+func TestLookupFollowsForWhoCameDuringOne(t *testing.T) {
+	e := quiet(t)
+	ev := enterCheater()
+	ev.HWID = "HW"
+	e.hist.Track("s1", ev, time.Now())
+	e.setPlayers(cheater)
+	hit, release := storetest.PauseAfter(t, isLookup)
+	e.in.pollPlayers(context.Background())
+	<-hit
+	entry := func() *ident { e.in.mu.Lock(); defer e.in.mu.Unlock(); return e.in.idents["9"] }
+	old := entry()
+	e.in.onState(rcon.StateOffline, rcon.Banner{})
+	e.in.onState(rcon.StateOnline, rcon.Banner{}) // wakes the poll
+	eventually(t, "the poll after the reconnect", func() bool {
+		d := entry()
+		e.in.mu.Lock()
+		defer e.in.mu.Unlock()
+		return d != nil && d != old && !e.in.syncSessions
+	})
+	time.Sleep(100 * time.Millisecond) // that poll is over
+	release()
+	eventually(t, "the hardware id", func() bool { p, _ := e.in.Player("9"); return p.HWID == "HW" })
+}
+
+// A lookup that failed is not repeated before the next poll.
+func TestFailedLookupWaitsForTheNextPoll(t *testing.T) {
+	e := quiet(t)
+	e.setPlayers(cheater)
+	var n atomic.Int32
+	storetest.Fail(t, e.st, func(q string) bool { return isLookup(q) && n.Add(1) > 0 })
+	e.in.pollPlayers(context.Background())
+	time.Sleep(300 * time.Millisecond)
+	if n.Load() != 1 {
+		t.Errorf("%d lookups after one poll", n.Load())
+	}
+}

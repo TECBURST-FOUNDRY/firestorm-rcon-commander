@@ -328,6 +328,14 @@ func (i *Instance) Start(parent context.Context) {
 	go func() { defer i.wg.Done(); i.loop(ctx) }()
 }
 
+// wakeLoop asks for a poll now; it never waits.
+func (i *Instance) wakeLoop() {
+	select {
+	case i.wake <- struct{}{}:
+	default:
+	}
+}
+
 // Stop ends the goroutines and closes log and detail subscribers.
 func (i *Instance) Stop() {
 	i.mu.Lock()
@@ -385,10 +393,7 @@ func (i *Instance) onState(s rcon.State, b rcon.Banner) {
 	switch s {
 	case rcon.StateOnline:
 		i.logPanel("RCON connected")
-		select {
-		case i.wake <- struct{}{}:
-		default:
-		}
+		i.wakeLoop()
 	case rcon.StateAuthFailed:
 		i.logPanel("RCON password rejected")
 	}
@@ -711,9 +716,14 @@ func (d *ident) samePerson(o *ident) bool {
 	return history.SamePerson(d.name, d.ip, o.name, o.ip)
 }
 
-// takeOver gives d the visit of an older entry.
+// takeOver gives d the visit of an older entry. One that never got identifiers cannot tell who had the visit: then
+// the entry before it still does.
 func (d *ident) takeOver(old *ident) {
-	d.visit, d.taken, old.taken = old.visit, old, nil
+	d.visit, d.taken = old.visit, old
+	if old.taken != nil && old.hwid == "" && old.uuid == "" && old.steam == "" {
+		d.taken = old.taken
+	}
+	old.taken = nil
 }
 
 // unseenVisit gives a player whose join was not seen her visit: the one of before the connection was lost if it is
@@ -765,6 +775,9 @@ func (i *Instance) trackPlayer(ev gamelog.Event, now time.Time) {
 			if same, known := d.taken.sameIDs(d); known {
 				if !same { // somebody else with the name and address: she came while nobody looked
 					d.visit, d.joined = &visit{seen: now, start: now}, now
+					// and nothing the history lent her, or is about to lend her, is hers
+					d.hwid, d.uuid, d.steam = ev.HWID, ev.UUID, ev.SteamID
+					d.restore, d.read, d.renamed = false, false, false
 				}
 				d.taken = nil
 			}
@@ -997,16 +1010,24 @@ func (i *Instance) restoreIdentities(id string, list []Player) {
 	}
 	i.reading = true
 	i.spawnLocked(func(ctx context.Context) {
-		i.readIdentities(ctx, id, todo)
+		answered := i.readIdentities(ctx, id, todo)
 		i.mu.Lock()
 		i.reading = false
+		if answered { // after a failure the next poll is soon enough
+			for _, d := range i.idents {
+				if d.restore && !d.read { // came while this ran, as after a short loss of the connection
+					i.wakeLoop()
+					break
+				}
+			}
+		}
 		i.mu.Unlock()
 		i.notify()
 	})
 }
 
-// readIdentities does the lookups of restoreIdentities.
-func (i *Instance) readIdentities(ctx context.Context, id string, todo map[string]*ident) {
+// readIdentities does the lookups of restoreIdentities; false: the history did not answer all of them.
+func (i *Instance) readIdentities(ctx context.Context, id string, todo map[string]*ident) bool {
 	for pid, asked := range todo {
 		settled := i.deps.History.Settled(id) // asked before the lookup: what is written meanwhile may be missing in it
 		s, ok, err := i.deps.History.LatestCtx(ctx, id, pid)
@@ -1014,12 +1035,13 @@ func (i *Instance) readIdentities(ctx context.Context, id string, todo map[strin
 			if ctx.Err() == nil { // else the instance stops
 				log.Printf("%s: the identifiers of players already on the server could not be read from the history yet: %v", i.Config().Name, err)
 			}
-			return // the database does not answer: one wait is enough, the next poll asks again
+			return false // the database does not answer: one wait is enough, the next poll asks again
 		}
 		if i.fillIdentity(pid, asked, s, ok, settled) {
 			i.enforce(pid)
 		}
 	}
+	return true
 }
 
 // fillIdentity puts what the history has into the entry of a player and into the list; false: nothing was taken.
@@ -1038,6 +1060,9 @@ func (i *Instance) fillIdentity(pid string, asked *ident, s history.Session, ok,
 	d.restore, d.read, d.renamed = !settled || d.renamed, true, false
 	if !ok || s.LeftAt != nil || !strings.EqualFold(textsafe.Clean(s.Name), d.name) || !SameIP(s.IP, d.ip) {
 		return false
+	}
+	if same, known := d.sameIDs(&ident{hwid: s.HWID, uuid: s.UUID, steam: s.SteamID}); known && !same {
+		return false // the log named somebody else with this name and address meanwhile
 	}
 	fill := func(dst *string, v string) {
 		if *dst == "" {
