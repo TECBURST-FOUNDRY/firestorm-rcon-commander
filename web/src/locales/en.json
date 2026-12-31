@@ -9,7 +9,7 @@
     "done": "Done", "fixErrors": "Please fix these first:", "skipToContent": "Skip to content",
     "remove": "Remove"
   },
-  "nav": { "primary": "Main navigation", "config": "Configuration file", "retention": "Privacy: retention", "providers": "Login providers", "groups": "Provider groups","fleet": "Servers", "bans": "Bans", "updates": "Updates", "menu": "Menu", "admin": "Administration", "users": "Users", "roles": "Roles", "access": "Check rights", "audit": "Audit log", "account": "Account", "security": "Security", "tokens": "API tokens"},
+  "nav": { "collapse": "Collapse sidebar", "expand": "Expand sidebar", "primary": "Main navigation", "config": "Configuration file", "retention": "Privacy: retention", "providers": "Login providers", "groups": "Provider groups","fleet": "Servers", "bans": "Bans", "updates": "Updates", "menu": "Menu", "admin": "Administration", "users": "Users", "roles": "Roles", "access": "Check rights", "audit": "Audit log", "account": "Account", "security": "Security", "tokens": "API tokens"},
   "menu": {
     "displayAndLanguage": "Display and language", "phoneHelp": "On your phone: type the address of your PC on the home network in the browser, for example http://192.168.1.20:8790. The Commander must be started so that it serves your home network.", "phoneHelpLabel": "Open on your phone", "language": "Language", "theme": "Theme", "themeAuto": "Automatic (like the device)", "themeNameLight": "Light", "themeNameDark": "Dark", "themeLight": "Switch to light theme", "themeDark": "Switch to dark theme",
     "password": "Change password", "logout": "Log out", "logoutFailed": "You are still signed in. Please try again.",
@@ -104,6 +104,7 @@
     "noAccess": "Your account does not give access to any server yet. Ask an administrator."
   },
   "server": {
+    "details": "Server details",
     "map": "Map", "players": "Players", "bots": "bots", "version": "Version", "service": "Service", "sections": "Server sections",
     "notFound": "This server does not exist.",
     "hint_connecting": "Connecting over RCON. Player actions are unavailable until it is connected.",
@@ -113,6 +114,7 @@
   "tabs": { "players": "Players", "chat": "Chat", "log": "Log", "console": "Console", "map": "Map and round", "service": "Start and stop", "history": "History", "settings": "Settings" },
   "kind": { "chat": "Chat", "player": "Players", "admin": "Admin", "vote": "Votes", "map": "Map", "game": "Game", "rcon": "RCON", "panel": "Commander", "other": "Other" },
   "players": {
+    "details": "Open details",
     "makeAdmin": "Make admin", "makeAdminTitle": "Make {name} an admin?", "makeAdminBody": "{name} can then run every server command inside the game: kick players, change the map, make others admin. The rights and the audit log of the Commander do not apply there. The game does not save it: it ends when the player leaves.", "makeAdminSureTitle": "Are you really sure?", "makeAdminSure": "{name} gets full control of this game server.", "makeAdminYes": "Yes, make admin",
     "done_makeadmin": "{name} is an admin now.", "revokeAdmin": "Take admin rights away", "revokeAdminTitle": "Take the admin rights of {name} away?", "revokeAdminBody": "The game can only do that by throwing the player out. {name} can join again at once, then without admin rights. Someone on the game's own list of admins gets them again.", "revokeAdminYes": "Take away and kick", "done_revokeadmin": "{name} was thrown out to take the admin rights away.",
     "targetChanged": "This player has left, or the number belongs to someone else now. Close this and pick the player again.",
@@ -276,6 +278,25 @@
   "find": {
     "truncated": "Showing people from the newest {shown} of {total} matching visits. Narrow the search to see older ones.",
     "title": "Find player", "intro": "Search the history of all servers by name, IP or identifier. Entries that share a HWID, SteamID or UUID are one person, so one ban covers every name.", "search": "Search name or identifier", "start": "Type at least 2 characters to search all servers.", "none": "Nobody found.", "count": "{n} person found | {n} people found", "lastSeen": "last seen {when}", "aliases": "Also seen as:", "names": "{n} names", "sharedTitle": "Several names, one PC", "sharedHint": "These PCs (same hardware ID) played under more than one name. It can also be a family.", "more": "+{n} more", "sessions": "{n} visit | {n} visits"
+  },
+  "keys": {
+    "ctrl": "Ctrl", "shift": "Shift", "space": "Space", "enter": "Enter"
+  },
+  "palette": {
+    "title": "Commands", "hint": "Search pages, servers and actions", "none": "Nothing found.", "keys": "Keyboard shortcuts",
+    "group_nav": "Go to", "group_server": "Servers", "group_actions": "Actions", "lettersOff": "Turn off single-key shortcuts",
+    "lettersOn": "Turn on single-key shortcuts"
+  },
+  "table": {
+    "select": "Select {name}", "selectAll": "Select all rows on this page", "menu": "Actions for {name}", "move": "Move between the rows of a table",
+    "range": "Select several rows in a table", "toggle": "Select the row", "all": "Select all rows on the page", "open": "Open the row",
+    "openMenu": "Open the row's menu", "esc": "Close the details, then clear the selection"
+  },
+  "bulk": {
+    "selected": "{n} selected", "clear": "Clear selection", "title": "{action}: {n} player | {action}: {n} players", "noUndo": "This cannot be undone.",
+    "botsOut": "{n} bot is left out. | {n} bots are left out.", "kickNote": "The players are removed and can rejoin at once. To keep them out, use Ban.", "banNote": "The players are kicked now. You can lift each ban later under Bans.", "banBy": "Each player is banned by every HWID, SteamID and UUID that is known. The IP address is not used.",
+    "noId": "Only the IP address is known. Ban this player alone to ban by IP.", "progress": "{done} of {n}", "stop": "Stop", "done": "Done for {n} of {total}.",
+    "failed": "Failed for {n} player: | Failed for {n} players:", "notSent": "Stopped: nothing was sent for {n} player. | Stopped: nothing was sent for {n} players."
   },
   "pager": { "label": "Pages", "prev": "Previous page", "next": "Next page", "range": "{from}-{to} of {total}", "page": "Page {n} of {m}", "size": "Per page" },
   "commands": { "title": "Commands", "search": "Search commands", "failed": "The command list could not be loaded.", "none": "No command matches.", "count": "{n} command | {n} commands", "risky": "Risky", "syntax": "Syntax:" },

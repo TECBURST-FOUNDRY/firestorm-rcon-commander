@@ -181,7 +181,8 @@ all mutes when a new map starts (mutes last one round).
 
 Done in the UI so a stream never shows the raw value: a `Sensitive` component
 for known fields and a masker for free text (IPv4, IPv6, HWID, SteamID hex,
-UUID). Toggle in the header (eye icon), remembered per browser.
+UUID). The switch is in the menu on a phone and in the sidebar on a desktop
+(Alt+P there), remembered per browser.
 
 ### Auth
 
@@ -265,12 +266,81 @@ serve both; `useWide()` picks the branch where the structure differs.
   zooms into anything smaller.
 - **Back:** with a sheet or dialog open, a step back closes it and stays on the
   page (`web/src/lib/openDialogs.ts`; every `Dialog.vue` takes part).
+- **Closing a dialog** is a request: Escape, the backdrop, "back" and the button
+  only emit `update:modelValue`, and the page decides (`Dialog.vue`).
 - **Actions in a sheet:** what cannot be undone (ban, kill) stands apart at the
   end and asks first; a tap next to mute must never be one of them.
 - **Theme:** follows the system until the user picks light or dark under
   Display; the choice wins (`web/src/lib/theme.ts`, `web/public/theme.js`).
 - **Sheets:** never `flex-1` in a dialog that has only a `max-height`: iOS
   collapses it. `web/src/lib/flexHeight.test.ts` checks this.
+
+#### Desktop
+
+From 1024 px. Classes in `web/src/style.css` ("Desktop building blocks"), in
+px, because the root size is 15 px. Bans, users and the audit log still have
+the older layout inside the new shell; they get the same table next.
+
+- **Shell** (`AppSidebar.vue`): no bar across the top. The sidebar is a 56 px
+  icon rail below 1280 px and 224 px wide above, where Ctrl+B collapses it
+  (remembered). Its list scrolls, its foot never does. Every icon has a name
+  and a tooltip (`v-tip`: 500 ms on hover, at once on focus, Escape closes).
+  Notices stand at the lower edge, so they never push the content down.
+- **Height:** the first table row starts at 140 px or less at 900 px height,
+  with a notice showing: head 40 px, tabs, toolbar, table head. Rows are 40 px,
+  controls are drawn 32 px. A touch laptop (`any-pointer: coarse`) hits 44 px;
+  what is drawn stays.
+- **Three looks:** navigation is underlined or tinted (`.dtabs`, `.side`), a
+  filter is a segmented control (`.dseg`), an action has a border (`.ctl`).
+- **Width:** a table uses all of it, forms and text do not. A page that brings
+  its own edges calls `useBareMain`. The page never scrolls sideways.
+- **Table** (`DataTable.vue`, rules in `lib/dataTable.ts`): give it the rows
+  already filtered, sorted and cut into pages. Heads sort. A click or Enter
+  opens a row; checkbox, Space or Ctrl+click select it, Shift+click and
+  Shift+arrow a range, Ctrl+A the page. All rows are one tab stop. At most one
+  visible action per row (slot `action`); all of them are in the row's menu,
+  which is the context menu too (Shift+F10) and starts with the name of the row.
+  A column with `from` shows only from that table width on. Cells do not wrap, so an IP never breaks;
+  in the narrow pane a long IPv6 scrolls in its own line.
+- **Details** (`DetailPane.vue`): beside the table, not modal, 360 to 480 px.
+  Escape closes it and the focus goes back to the row; a second Escape clears
+  the selection.
+- **Address** (`lib/urlState.ts`): search, filter, sort, page, selection and
+  open row are in the query (`useQueryWriter`). Opening, filtering, sorting and
+  paging are steps for the back button; typing and selecting are not. Rows are
+  named only by the short number the API gives them. A search text stays out
+  unless it clearly is no part of an identifier (`shareable`: no digit, dot or
+  colon, and a letter no hex number has in every word). Below 1024 px none of
+  this is written.
+- **Who it is** (`lib/pickedPlayers.ts`): the game gives the number of a player
+  who left to the next one, so a number alone selects nobody. Who was picked is
+  taken from the list shown at that moment (name, and time of joining to one
+  second, as `CheckPlayer` in the API). The address is read only when the page
+  opens or the server changes; "back" never brings an old selection back. For a
+  reload the tab keeps number and time of joining in `sessionStorage`, no name
+  and no identifier; a link from elsewhere selects nobody. The open details
+  follow the same rule, except that a link to a number the tab does not know
+  opens whoever has it.
+- **Several at once** (`BulkPlayers.vue`, `lib/bulk.ts`): the bar takes the
+  place of the filters. Only what the user may do on this server is offered,
+  each player is one normal API call, one after the other, so permission,
+  limits and audit apply to each. The question names the number of players; the
+  result names those that failed and why. Only selected rows that are visible
+  under the filter count. Closing the dialog while it runs stops the run and shows
+  how far it came; closing it again does not wait for the request on its way, and
+  a message tells the end, as when the page goes. A held Enter or a
+  double click never confirms or stops one. Making admins is never offered for
+  several.
+- **Keys** (`lib/shortcuts.ts`): Ctrl/Cmd+K opens the palette
+  (`CommandPalette.vue`), `?` the list of all keys. A page adds its commands
+  with `useCommands`, and the palette lists them by itself. Keys do nothing
+  while a field has the focus or a dialog is open. Two exceptions: Alt+P works
+  everywhere (`always`), Ctrl/Cmd+K in a search field too (`inSearch`).
+  Single-key shortcuts can be switched off.
+- **Menus, popovers, tooltips** are in the top layer and placed by
+  `lib/place.ts`, so a scrolling box never cuts them off.
+- **Direction:** logical classes only (`ms-`, `pe-`, `start-`, `text-start`),
+  never left or right: right-to-left languages come next.
 
 ### i18n
 

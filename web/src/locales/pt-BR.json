@@ -9,7 +9,7 @@
     "done": "Concluir", "fixErrors": "Corrija isto primeiro:", "skipToContent": "Ir para o conteúdo",
     "remove": "Remover"
   },
-  "nav": { "primary": "Navegação principal", "config": "Arquivo de configuração", "retention": "Privacidade: retenção", "providers": "Provedores de login", "groups": "Grupos do provedor","fleet": "Servidores", "bans": "Banimentos", "updates": "Updates", "menu": "Menu", "admin": "Administração", "users": "Usuários", "roles": "Funções", "access": "Verificar direitos", "audit": "Auditoria", "account": "Conta", "security": "Segurança", "tokens": "Tokens de API"},
+  "nav": { "collapse": "Recolher a barra lateral", "expand": "Expandir a barra lateral", "primary": "Navegação principal", "config": "Arquivo de configuração", "retention": "Privacidade: retenção", "providers": "Provedores de login", "groups": "Grupos do provedor","fleet": "Servidores", "bans": "Banimentos", "updates": "Updates", "menu": "Menu", "admin": "Administração", "users": "Usuários", "roles": "Funções", "access": "Verificar direitos", "audit": "Auditoria", "account": "Conta", "security": "Segurança", "tokens": "Tokens de API"},
   "menu": {
     "displayAndLanguage": "Exibição e idioma", "phoneHelp": "No celular: digite no navegador o endereço do seu PC na rede doméstica, por exemplo http://192.168.1.20:8790. O Commander precisa ter sido iniciado de modo a atender a rede doméstica.", "phoneHelpLabel": "Abrir no celular", "language": "Idioma", "theme": "Tema", "themeAuto": "Automático (como o dispositivo)", "themeNameLight": "Claro", "themeNameDark": "Escuro", "themeLight": "Mudar para o tema claro", "themeDark": "Mudar para o tema escuro",
     "password": "Alterar senha", "logout": "Sair", "logoutFailed": "Você ainda está conectado. Tente novamente.",
@@ -104,6 +104,7 @@
     "noAccess": "Sua conta ainda não dá acesso a nenhum servidor. Fale com um administrador."
   },
   "server": {
+    "details": "Detalhes do servidor",
     "map": "Mapa", "players": "Jogadores", "bots": "bots", "version": "Versão", "service": "Serviço", "sections": "Seções do servidor",
     "notFound": "Este servidor não existe.",
     "hint_connecting": "Conectando por RCON. As ações sobre jogadores ficam indisponíveis até a conexão.",
@@ -113,6 +114,7 @@
   "tabs": { "players": "Jogadores", "chat": "Chat", "log": "Log", "console": "Console", "map": "Mapa e rodada", "service": "Iniciar e parar", "history": "Histórico", "settings": "Configurações" },
   "kind": { "chat": "Chat", "player": "Jogadores", "admin": "Admin", "vote": "Votos", "map": "Mapa", "game": "Jogo", "rcon": "RCON", "panel": "Painel", "other": "Outros" },
   "players": {
+    "details": "Abrir detalhes",
     "makeAdmin": "Tornar admin", "makeAdminTitle": "Tornar {name} admin?", "makeAdminBody": "{name} poderá usar todos os comandos do servidor dentro do jogo: expulsar jogadores, trocar o mapa, tornar outros admin. As permissões e o registro do Commander não valem lá. O jogo não salva isso: termina quando o jogador sai.", "makeAdminSureTitle": "Tem certeza mesmo?", "makeAdminSure": "{name} terá controle total deste servidor de jogo.", "makeAdminYes": "Sim, tornar admin",
     "done_makeadmin": "{name} agora é admin.", "revokeAdmin": "Tirar os direitos de admin", "revokeAdminTitle": "Tirar os direitos de admin de {name}?", "revokeAdminBody": "O jogo só consegue fazer isso expulsando o jogador. {name} pode entrar de novo na hora, já sem direitos de admin. Quem está na lista de admins do próprio jogo os recebe de volta.", "revokeAdminYes": "Tirar e expulsar", "done_revokeadmin": "{name} foi expulso para tirar os direitos de admin.",
     "targetChanged": "Este jogador saiu do servidor, ou o número agora pertence a outra pessoa. Feche isto e escolha o jogador de novo.",
@@ -276,6 +278,25 @@
   "find": {
     "truncated": "Mostrando pessoas das {shown} visitas mais recentes, de {total} correspondentes. Refine a busca para ver as mais antigas.",
     "title": "Encontrar jogador", "intro": "Busque no histórico de todos os servidores por nome, IP ou identificador. Registros com o mesmo HWID, SteamID ou UUID são uma só pessoa, então um banimento cobre todos os nomes.", "search": "Buscar nome ou identificador", "start": "Digite pelo menos 2 caracteres para buscar em todos os servidores.", "none": "Ninguém encontrado.", "count": "{n} pessoa encontrada | {n} pessoas encontradas", "lastSeen": "visto por último {when}", "aliases": "Também visto como:", "names": "{n} nomes", "sharedTitle": "Vários nomes, um só PC", "sharedHint": "Estes PCs (mesmo ID de hardware) jogaram com mais de um nome. Também pode ser uma família.", "more": "+{n} mais", "sessions": "{n} visita | {n} visitas"
+  },
+  "keys": {
+    "ctrl": "Ctrl", "shift": "Shift", "space": "Espaço", "enter": "Enter"
+  },
+  "palette": {
+    "title": "Comandos", "hint": "Buscar páginas, servidores e ações", "none": "Nada encontrado.", "keys": "Atalhos de teclado",
+    "group_nav": "Ir para", "group_server": "Servidores", "group_actions": "Ações", "lettersOff": "Desativar atalhos de uma tecla",
+    "lettersOn": "Ativar atalhos de uma tecla"
+  },
+  "table": {
+    "select": "Selecionar {name}", "selectAll": "Selecionar todas as linhas desta página", "menu": "Ações para {name}", "move": "Mover entre as linhas de uma tabela",
+    "range": "Selecionar várias linhas de uma tabela", "toggle": "Selecionar a linha", "all": "Selecionar todas as linhas da página", "open": "Abrir a linha",
+    "openMenu": "Abrir o menu da linha", "esc": "Fechar os detalhes e depois limpar a seleção"
+  },
+  "bulk": {
+    "selected": "{n} selecionados", "clear": "Limpar seleção", "title": "{action}: {n} jogador | {action}: {n} jogadores", "noUndo": "Isso não pode ser desfeito.",
+    "botsOut": "{n} bot fica de fora. | {n} bots ficam de fora.", "kickNote": "Os jogadores são removidos e podem voltar na hora. Para mantê-los fora, use Banir.", "banNote": "Os jogadores são expulsos agora. Você pode revogar cada banimento depois em Banimentos.", "banBy": "Cada jogador é banido por todos os HWIDs, SteamIDs e UUIDs conhecidos. O endereço IP não é usado.",
+    "noId": "Só o endereço IP é conhecido. Bana este jogador separadamente para banir pelo IP.", "progress": "{done} de {n}", "stop": "Parar", "done": "Feito para {n} de {total}.",
+    "failed": "Falhou para {n} jogador: | Falhou para {n} jogadores:", "notSent": "Parado: nada foi enviado para {n} jogador. | Parado: nada foi enviado para {n} jogadores."
   },
   "pager": { "label": "Páginas", "prev": "Página anterior", "next": "Próxima página", "range": "{from}-{to} de {total}", "page": "Página {n} de {m}", "size": "Por página" },
   "commands": { "title": "Comandos", "search": "Buscar comandos", "failed": "Não foi possível carregar a lista de comandos.", "none": "Nenhum comando corresponde.", "count": "{n} comando | {n} comandos", "risky": "Arriscado", "syntax": "Sintaxe:" },

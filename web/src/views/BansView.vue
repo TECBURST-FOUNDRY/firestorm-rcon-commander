@@ -159,7 +159,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
       </div>
       <p v-if="blocked" class="row-sub m-0 mt-1" role="status">{{ t('privacy.searchBlocked') }}</p>
     </div>
-    <div v-else class="sticky top-14 z-20 -mx-6 mb-3 flex flex-col gap-2 bg-bg/95 px-6 pb-2 pt-1 backdrop-blur">
+    <div v-else class="sticky top-0 z-20 -mx-6 mb-3 flex flex-col gap-2 bg-bg/95 px-6 pb-2 pt-1 backdrop-blur">
       <div class="relative">
         <Search :size="18" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
         <label class="sr-only" for="ban-q">{{ t('bans.search') }}</label>

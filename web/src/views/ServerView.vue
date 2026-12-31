@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { computed, ref, toRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown, ChevronLeft, ChevronRight, History, Map as MapIcon, MessagesSquare, Power, ScrollText, Settings, Terminal, Users, TriangleAlert, X } from 'lucide-vue-next'
+import { ChevronDown, ChevronLeft, ChevronRight, History, Info, Map as MapIcon, MessagesSquare, Power, ScrollText, Settings, Terminal, Users, TriangleAlert, X } from 'lucide-vue-next'
 import { provideServer } from '../lib/serverContext'
 import { lazyView } from '../lib/lazyView'
 import { api } from '../api'
@@ -18,8 +18,10 @@ import StatePill from '../components/StatePill.vue'
 import ServerBadges from '../components/ServerBadges.vue'
 import PlayerMeter from '../components/PlayerMeter.vue'
 import Dialog from '../components/Dialog.vue'
+import Popover from '../components/Popover.vue'
+import { vTip } from '../lib/tip'
 import { useWide } from '../lib/useMedia'
-import { fillScreen, usePageTitle } from '../lib/page'
+import { fillScreen, useBareMain, usePageTitle } from '../lib/page'
 import { ApiError } from '../api'
 
 const { t } = useI18n()
@@ -52,6 +54,7 @@ const notFound = computed(() => ctx.error.value instanceof ApiError && ctx.error
 
 // phone: name in the top bar, the state in one line that opens, four sections in sight and the rest behind "More"
 const wide = useWide()
+useBareMain(wide)
 const details = ref(false)
 const moreOpen = ref(false)
 const near = computed(() => (tabs.value.length <= 5 ? tabs.value : tabs.value.slice(0, 4)))
@@ -118,47 +121,46 @@ async function cancelPending() {
     </template>
 
     <template v-else>
-    <RouterLink to="/" class="mb-2 inline-flex min-h-11 items-center gap-1 text-muted no-underline hover:text-text"><ChevronLeft :size="18" aria-hidden="true" />{{ t('nav.fleet') }}</RouterLink>
-
-    <!-- Header -->
-    <header class="card mb-3 p-4">
-      <template v-if="s">
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 class="min-w-0 break-words text-xl sm:text-2xl font-extrabold">{{ s.name }}</h1>
-          <StatePill :state="s.state" />
+      <!-- Desktop: what the server is in one line, the sections under it; everything else about it behind the info button -->
+      <div class="@container z-20 flex-none bg-bg" :class="fillScreen ? '' : 'sticky top-0'">
+        <header class="flex h-[40px] items-center gap-[12px] px-4 text-[14px]" data-testid="server-head">
+          <RouterLink v-tip="t('nav.fleet')" to="/" class="ctl ctl-icon ctl-ghost -mx-[6px]" :aria-label="t('nav.fleet')"><ChevronLeft :size="18" class="rtl:-scale-x-100" aria-hidden="true" /></RouterLink>
+          <template v-if="s">
+            <h1 class="min-w-[80px] truncate text-[18px] font-bold" :title="s.name">{{ s.name }}</h1>
+            <StatePill :state="s.state" class="flex-none" />
+            <span v-if="s.map" class="hidden min-w-0 truncate text-muted @[760px]:block" :title="s.map"><span class="sr-only">{{ t('server.map') }}: </span>{{ s.map }}</span>
+            <span v-if="s.state === 'online'" class="flex-none"><PlayerMeter :players="s.players" :max="s.maxPlayers" /><span v-if="s.bots" class="num ms-[6px] hidden text-muted @[900px]:inline">+{{ s.bots }} {{ t('server.bots') }}</span></span>
+            <span class="flex min-w-0 items-center gap-[6px]"><ServerBadges :s="{ ...s, pending: null }" hide-version /></span>
+            <span class="ms-auto flex min-w-0 items-center gap-[8px]">
+              <template v-if="s.pending"><span class="truncate text-muted" :title="t(`pending.${s.pending.kind}Long`)">{{ t(`pending.${s.pending.kind}Long`) }}</span>
+                <button v-if="holds(s.pending.kind === 'update' ? 'server.update' : 'server.runtime')" type="button" class="ctl" @click="cancelPending"><X :size="16" aria-hidden="true" />{{ t('service.cancel') }}</button></template>
+              <Popover :label="t('server.details')" class="ctl ctl-icon ctl-ghost" data-testid="server-details">
+                <template #button><Info :size="18" aria-hidden="true" /></template>
+                <dl class="m-0 grid max-w-[420px] grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[6px]">
+                  <template v-if="s.serverName && s.serverName !== s.name"><dt class="text-muted">{{ t('fleet.colName') }}</dt><dd class="m-0 [overflow-wrap:anywhere]">{{ s.serverName }}</dd></template>
+                  <dt class="text-muted">{{ t('server.map') }}</dt><dd class="m-0">{{ s.map || '–' }}</dd>
+                  <dt class="text-muted">{{ t('server.players') }}</dt><dd class="num m-0">{{ s.state === 'online' ? `${s.players}/${s.maxPlayers}` : '–' }}<template v-if="s.bots"> +{{ s.bots }} {{ t('server.bots') }}</template></dd>
+                  <dt class="text-muted">{{ t('server.version') }}</dt><dd class="num m-0">{{ s.versionName || '–' }}<span v-if="s.build" class="text-muted"> ({{ s.build }})</span></dd>
+                  <dt class="text-muted">{{ t('server.service') }}</dt><dd class="m-0">{{ s.runtime === 'none' ? t('runtime.noneShort') : t(`service.${s.service}`) }}</dd>
+                  <template v-if="s.tags.length"><dt class="text-muted">{{ t('fleet.colTags') }}</dt><dd class="m-0 flex flex-wrap gap-[4px]"><RouterLink v-for="x in s.tags" :key="x" :to="{ path: '/', query: { tag: x } }" class="badge no-underline hover:underline">#{{ x }}</RouterLink></dd></template>
+                </dl>
+              </Popover>
+            </span>
+          </template>
+          <div v-else class="skeleton h-[20px] w-[320px]" aria-busy="true" />
+        </header>
+        <div v-if="s && s.state !== 'online'" class="flex min-h-[40px] items-center gap-[12px] border-t border-border px-4 py-[4px] text-[14px]">
+          <p class="m-0 flex min-w-0 items-start gap-[8px] text-warn"><TriangleAlert :size="18" class="mt-px flex-none" aria-hidden="true" />{{ t(`server.hint_${s.state}`) }}</p>
+          <RouterLink v-if="fixable" :to="`/servers/${id}/settings`" replace class="ctl" data-testid="open-settings">{{ t('server.openSettings') }}</RouterLink>
         </div>
-        <p v-if="s.serverName && s.serverName !== s.name" class="m-0 text-muted">{{ s.serverName }}</p>
-        <p v-if="s.tags.length" class="m-0 mt-1 flex flex-wrap gap-1"><RouterLink v-for="x in s.tags" :key="x" :to="{ path: '/', query: { tag: x } }" class="badge no-underline">#{{ x }}</RouterLink></p>
-        <dl class="m-0 mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-          <div><dt class="text-muted">{{ t('server.map') }}</dt><dd class="m-0 truncate font-bold">{{ s.map || '–' }}</dd></div>
-          <div><dt class="text-muted">{{ t('server.players') }}</dt><dd class="m-0 font-bold"><PlayerMeter v-if="s.state === 'online'" :players="s.players" :max="s.maxPlayers" /><template v-else>–</template><span v-if="s.bots" class="ml-1 font-normal text-muted">+{{ s.bots }} {{ t('server.bots') }}</span></dd></div>
-          <div><dt class="text-muted">{{ t('server.version') }}</dt><dd class="m-0 flex flex-wrap items-center gap-1.5 font-bold"><span class="num">{{ s.versionName || '–' }}</span><ServerBadges :s="{ ...s, pending: null }" hide-version /></dd></div>
-          <div><dt class="text-muted">{{ t('server.service') }}</dt><dd class="m-0 font-bold">{{ s.runtime === 'none' ? t('runtime.noneShort') : t(`service.${s.service}`) }}</dd></div>
-        </dl>
-        <div v-if="s.pending" class="mt-3 flex items-center gap-2 rounded-xl bg-surface-2 p-2 pl-3">
-          <span class="flex-1">{{ t(`pending.${s.pending.kind}Long`) }}</span>
-          <button v-if="holds(s.pending.kind === 'update' ? 'server.update' : 'server.runtime')" type="button" class="btn btn-sm" @click="cancelPending"><X :size="16" aria-hidden="true" />{{ t('service.cancel') }}</button>
-        </div>
-        <div v-if="s.state !== 'online'" class="mt-3">
-          <p class="m-0 flex items-start gap-2 text-warn"><TriangleAlert :size="18" class="mt-0.5 flex-none" aria-hidden="true" />{{ t(`server.hint_${s.state}`) }}</p>
-          <RouterLink v-if="fixable" :to="`/servers/${id}/settings`" replace class="btn mt-2 no-underline" data-testid="open-settings">{{ t('server.openSettings') }}</RouterLink>
-        </div>
-      </template>
-      <div v-else class="grid gap-3" aria-busy="true"><div class="skeleton h-8 w-2/3" /><div class="skeleton h-12" /></div>
-    </header>
-
-    <!-- Tabs -->
-    <nav class="sticky top-14 z-20 -mx-6 mb-3 bg-bg/95 px-6 py-1 backdrop-blur" :aria-label="t('server.sections')">
-      <div class="scroll-x flex gap-1.5">
-        <RouterLink v-for="x in tabs" :key="x.key" :to="`/servers/${id}/${x.key}`" replace
-          class="chip flex-none no-underline" :aria-current="tab.key === x.key ? 'page' : undefined">
-          <component :is="x.icon" :size="17" aria-hidden="true" />{{ t(`tabs.${x.key}`) }}
-        </RouterLink>
+        <nav class="dtabs px-[8px]" :aria-label="t('server.sections')">
+          <RouterLink v-for="x in tabs" :key="x.key" :to="`/servers/${id}/${x.key}`" replace :aria-current="tab.key === x.key ? 'page' : undefined"><component :is="x.icon" :size="16" class="hidden flex-none @[1100px]:block" aria-hidden="true" />{{ t(`tabs.${x.key}`) }}</RouterLink>
+        </nav>
       </div>
-    </nav>
-
     </template>
 
-    <component :is="tab.comp" :key="tab.key" />
+    <!-- the players' table runs from side to side, the other sections keep a readable width -->
+    <component :is="tab.comp" v-if="!wide || tab.key === 'players'" :key="tab.key" />
+    <div v-else class="max-w-[1500px] px-6 pb-10 pt-4"><component :is="tab.comp" :key="tab.key" /></div>
   </section>
 </template>

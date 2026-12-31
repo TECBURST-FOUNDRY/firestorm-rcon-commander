@@ -16,13 +16,14 @@ const el = ref<HTMLDialogElement>()
 let gone = () => {}
 const uid = `dlg-${Math.random().toString(36).slice(2, 8)}`
 
+const ask = () => emit('update:modelValue', false)
+function present(d: HTMLDialogElement) { d.showModal(); gone = dialogOpened(ask, d) }
 watch(() => props.modelValue, async (open) => {
   await nextTick()
   const d = el.value
   if (!d) return
   if (open && !d.open) {
-    d.showModal()
-    gone = dialogOpened(() => emit('update:modelValue', false), d)
+    present(d)
     // phone: don't pop the keyboard unasked; focus the first field only on pointer devices
     if (matchMedia('(pointer: fine)').matches) d.querySelector<HTMLElement>('[data-autofocus], input:not([type=checkbox]), textarea')?.focus()
   } else if (!open && d.open) { gone(); d.close() }
@@ -30,9 +31,21 @@ watch(() => props.modelValue, async (open) => {
 
 onBeforeUnmount(() => gone())
 
-function onClose() {
+/** Escape only asks, like the button and the backdrop: whether it closes is up to the page (a running action stops first). */
+function onCancel(e: Event) {
+  if (e.target !== el.value) return // a file field inside has a cancel event of its own
+  e.preventDefault()
+  ask()
+}
+/** Closed by the page, or by the browser without asking (it does so on a second Escape in a row): then the page still has its say. */
+async function onClose() {
   gone()
-  if (props.modelValue) emit('update:modelValue', false)
+  if (props.modelValue) {
+    ask()
+    await nextTick()
+    const d = el.value
+    if (props.modelValue && d?.isConnected && !d.open) return present(d)
+  }
   emit('closed')
 }
 // closes only when the press began and ended on the backdrop (a text selection that ends there must not)
@@ -41,7 +54,7 @@ const onBackdrop = (e: MouseEvent) => { if (gesture.click(e.target === el.value)
 </script>
 
 <template>
-  <dialog ref="el" class="dlg" :class="{ 'dlg-wide': wide, 'dlg-ban': ban }" :aria-labelledby="uid" @close="onClose" @pointerdown="gesture.down($event.target === el)" @pointerup="gesture.up($event.target === el)" @click="onBackdrop">
+  <dialog ref="el" class="dlg" :class="{ 'dlg-wide': wide, 'dlg-ban': ban }" :aria-labelledby="uid" @cancel="onCancel" @close="onClose" @pointerdown="gesture.down($event.target === el)" @pointerup="gesture.up($event.target === el)" @click="onBackdrop">
     <template v-if="modelValue">
       <header class="flex gap-3 border-b border-border px-4 py-2 sm:px-5 sm:py-3" :class="description ? 'items-start' : 'items-center'">
         <div class="min-w-0 flex-1">
