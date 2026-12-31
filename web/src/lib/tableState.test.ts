@@ -2,16 +2,16 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createSSRApp, effectScope, nextTick, ref } from 'vue'
-import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+import { createSSRApp, effectScope, nextTick, ref, watch } from 'vue'
+import { createMemoryHistory, createRouter, useRoute, type Router } from 'vue-router'
 import { useOpenRow, usePagedList, useSearchText, type Entry } from './tableState'
-import { KEY_FORMS, one, useQueryWriter } from './urlState'
+import { KEY_FORMS, shareable, useQueryWriter } from './urlState'
 
 const stub = { render: () => null }
 let router: Router
 /** Runs `setup` on the page at `address`, as a component would, but without a DOM. */
 async function on<T>(address: string, setup: () => T): Promise<T> {
-  router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/list', component: stub }, { path: '/other', component: stub }, { path: '/servers/:id/:tab', component: stub }] })
+  router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/list', component: stub }, { path: '/other', component: stub }, { path: '/servers/:id/:tab?', component: stub }] })
   await router.push(address)
   const app = createSSRApp(stub).use(router)
   return effectScope().run(() => app.runWithContext(setup))!
@@ -57,15 +57,45 @@ describe('the search', () => {
     await router.push('/servers/b/history'); await settled()
     expect(s.needle.value).toBe('Dave')
   })
-  it('starts anew when the same table shows another server, and follows "back" there', async () => {
-    const s = await search('/servers/a/players?q=Dave')
-    s.q.value = 'Kan'; s.onInput() // still typing
-    await router.push('/servers/b/players'); s.renew(one(query().q)); await settled(25)
-    expect([s.q.value, query()]).toEqual(['', {}])
-    await router.push('/servers/b/players?q=Kane'); await settled()
-    expect(s.needle.value).toBe('Kane')
-    router.back(); await settled()
-    expect(s.needle.value).toBe('')
+  describe('of the players, whose table stays for another server', () => {
+    const players = (address: string) => on(address, () => {
+      const route = useRoute()
+      return useSearchText(useQueryWriter(), { wait: 5, take: shareable, stays: () => ['', 'players'].includes(String(route.params.tab ?? '')) })
+    })
+    it('starts anew there, at once, and follows "back"', async () => {
+      const s = await players('/servers/a/players?q=Dave')
+      s.q.value = 'Kan'; s.onInput() // still typing
+      const texts: string[] = []
+      watch(() => router.currentRoute.value.path, () => { texts.push(s.needle.value) }, { flush: 'sync' })
+      await router.push('/servers/b/players'); await settled(25)
+      expect([texts, s.q.value, query()]).toEqual([[''], '', {}])
+      await router.push('/servers/b/players?q=Kane'); await settled()
+      expect(s.needle.value).toBe('Kane')
+      router.back(); await settled()
+      expect(s.needle.value).toBe('')
+    })
+    it('follows the other address of the same server', async () => {
+      const s = await players('/servers/a')
+      s.q.value = 'Viper'; s.onInput(); await settled(25)
+      expect(query()).toEqual({ q: 'Viper' })
+      await router.push('/servers/a/players'); await settled()
+      expect(s.needle.value).toBe('')
+      s.q.value = 'Viper'; s.onInput(); await settled(25)
+      expect(query()).toEqual({ q: 'Viper' })
+      await router.push('/servers/a/players?q=Reaper'); await settled()
+      expect(s.needle.value).toBe('Reaper')
+      router.back(); await settled()
+      expect(s.needle.value).toBe('Viper')
+    })
+    it('takes no identifier from an address, and another tab is not a cleared search', async () => {
+      const s = await players('/servers/a/players?q=Dave')
+      await router.push('/servers/a/chat'); await settled()
+      expect(s.needle.value).toBe('Dave')
+      for (const to of ['/servers/a/players?q=192.168', '/servers/b?q=192.168', '/servers/b?q=192.169']) {
+        await router.push(to); await settled()
+        expect([s.needle.value, query()], to).toEqual(['', {}])
+      }
+    })
   })
   it('follows "back", and does not take another page for a cleared search', async () => {
     const s = await search('/list?q=Dave')

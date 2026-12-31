@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 // The players of a server on the desktop: table, details beside it, one action for several. What is shown (search, team,
 // order, page, selection, the open player) stands in the address, without any identifier (lib/urlState.ts).
 import { bidiSafe, playerShown } from '../i18n/bidi'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ArrowLeftRight, Ban as BanIcon, Bot, Eye, EyeOff, LogOut, MessageSquare, MoreHorizontal, ShieldCheck, ShieldOff, ShieldPlus, Skull, TriangleAlert, Users, Volume2, VolumeX } from 'lucide-vue-next'
@@ -56,9 +56,9 @@ const sort = computed(() => parseSort<SortKey>(route.query.sort, SORT_KEYS) ?? s
 function sortBy(k: SortKey) { const s = nextSort(sort.value, k); saved.value = s; saveSort(s); write({ sort: fmtSort(s), page: undefined }, { push: true }) }
 
 // a link somebody made by hand: a text that could be an identifier is not taken from it
-const linked = () => shareable(one(route.query.q))
-const { q, onInput, renew } = useSearchText(write, { wait: 200, reset: { page: undefined }, start: linked() })
-watch(ctx.id, () => renew(linked()), { flush: 'sync' })
+// the players of a server stand at /servers/<id> too, and another server shows them in this same table
+const stays = () => !!route.params.id && ['', 'players'].includes(String(route.params.tab ?? ''))
+const { q, onInput } = useSearchText(write, { wait: 200, reset: { page: undefined }, take: shareable, stays })
 
 const list = computed(() => sortPlayers(filterPlayers(all.value, q.value, team.value), sort.value))
 const size = ref((() => { try { return parsePageSize(localStorage.getItem('panel.pageSize.players')) } catch { return DEFAULT_PAGE_SIZE } })())

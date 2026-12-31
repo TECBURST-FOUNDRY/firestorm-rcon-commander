@@ -85,7 +85,7 @@ const refocus = () => setTimeout(() => {
   if (pane.value) pane.value.focus(); else if (shown.value.length) table.value?.focusRow(); else if (props.entries) search.value?.focus()
 }, 50)
 watch(opened, (e, was) => { if (was && !e && openId.value) refocus() })
-watch(() => props.entries?.length, (n, was) => { if (n === 0 && was) refocus() })
+watch(() => props.entries?.length, (n, was) => { if (n === 0 && was && document.activeElement !== document.body /* nothing had it */) refocus() })
 function clear() { emit('clear'); table.value?.focusRow() }
 defineExpose({ refocus })
 

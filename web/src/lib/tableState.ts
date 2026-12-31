@@ -4,7 +4,7 @@
 // What the desktop tables of players, bans, accounts, audit entries, visits and servers have in common (components/ListTable.vue):
 // the search text, the open row and the pages of a list the server cuts. All of it stands in the address, without any
 // identifier (lib/urlState.ts).
-import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { useRoute } from 'vue-router'
 import type { Paged } from '../api'
 import { errorMessage } from '../i18n'
@@ -36,8 +36,8 @@ function useStillHere() {
  * when `safe` leaves it as it is. A link may bring any text (a player's name with digits, from the chat): it is searched
  * for, and what may not stand in the address is taken out of it.
  */
-export function useSearchText(write: Write, o: { key?: string; wait?: number; safe?: (text: string) => string; /** what a new search takes out of the address */ reset?: Patch; /** what is searched for already, whatever the address says */ start?: string } = {}) {
-  const { key = 'q', wait = 250, safe = shareable, reset = NEW_LIST } = o
+export function useSearchText(write: Write, o: { key?: string; wait?: number; safe?: (text: string) => string; /** what a new search takes out of the address */ reset?: Patch; /** what is searched for already, whatever the address says */ start?: string; /** what of a text in the address is taken; everything if left out */ take?: (text: string) => string; /** says of another address whether it still shows this table, with another list (the players of another server) or under another path */ stays?: () => boolean } = {}) {
+  const { key = 'q', wait = 250, safe = shareable, reset = NEW_LIST, take = (text) => text } = o
   const route = useRoute()
   const { here, moved } = useStillHere()
   const q = ref('')
@@ -53,17 +53,18 @@ export function useSearchText(write: Write, o: { key?: string; wait?: number; sa
   }
   function onInput() { clearTimeout(typing); typing = setTimeout(commit, wait) }
   function clear() { put(''); write({ [key]: undefined, ...reset }) }
-  /** The same table shows another list now, at another address (the players of another server). */
-  function renew(text: string) { moved(); put(text) }
-  put(o.start ?? one(route.query[key]))
+  const linked = () => take(one(route.query[key]))
+  put(o.start ?? linked())
   publish()
+  // at once: until then the text of the list before would pick rows of the new one
+  if (o.stays) watch(() => route.path, () => { if (o.stays!()) { moved(); put(linked()); void nextTick(publish) } }, { flush: 'sync' })
   watch(() => one(route.query[key]), (v) => {
     if (!here() || typing || v === safe(q.value)) return
-    put(v)
+    put(take(v))
     publish()
   })
   onScopeDispose(() => clearTimeout(typing))
-  return { q, needle, onInput, clear, publish, renew }
+  return { q, needle, onInput, clear, publish }
 }
 
 /** The table and the panel beside it, as far as the focus goes. */
