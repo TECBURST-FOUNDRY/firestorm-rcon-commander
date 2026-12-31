@@ -4,9 +4,11 @@
 package instance
 
 import (
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/bans"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/privacy"
 )
 
@@ -27,6 +29,51 @@ type Config struct {
 	Tags                []string
 	// TagsManaged: the config file owns the tags.
 	TagsManaged bool
+	// TagSince says when the server got a tag, for those it got while the commander runs (TagsSince). Not stored: a
+	// tag that is missing here was there before.
+	TagSince map[string]time.Time
+}
+
+// TagsSince is Config.TagSince of a server that had the config old and has these tags from now on.
+func TagsSince(old Config, tags []string, now time.Time) map[string]time.Time {
+	had := map[string]bool{}
+	for _, t := range old.Tags {
+		had[t] = true
+	}
+	since := map[string]time.Time{}
+	for _, t := range tags {
+		if !had[t] {
+			since[t] = now
+		} else if at, ok := old.TagSince[t]; ok {
+			since[t] = at
+		}
+	}
+	return since
+}
+
+// reachedSince is when a ban began to reach the server: when it was made or, for a ban on tags, when the server got
+// the first of them that it has. In whole seconds, as the times of bans and sessions are stored.
+func (c Config) reachedSince(b *bans.Ban) time.Time {
+	if b.Reach != bans.ReachTags {
+		return b.CreatedAt
+	}
+	var first time.Time
+	for _, t := range c.Tags {
+		if !slices.Contains(b.Tags, t) {
+			continue
+		}
+		at, ok := c.TagSince[t]
+		if !ok {
+			return b.CreatedAt
+		}
+		if first.IsZero() || at.Before(first) {
+			first = at
+		}
+	}
+	if first = first.Truncate(time.Second); first.After(b.CreatedAt) {
+		return first
+	}
+	return b.CreatedAt
 }
 
 // SameConnection reports whether two configs reach the server the same way.

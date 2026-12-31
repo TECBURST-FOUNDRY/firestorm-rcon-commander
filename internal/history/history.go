@@ -74,6 +74,11 @@ type Recorder struct {
 	// never waits for the database.
 	fenceMu sync.Mutex
 	fence   map[string]time.Time
+	// waiting is, per server, how many queued items are not written yet (Settled); fenceMu guards it too
+	waiting map[string]int
+	// listed is, per server, when the newest player list CloseAbsent has looked at was asked for: it lifts the fences
+	// before it, also for events that were queued behind one. mu guards it.
+	listed map[string]time.Time
 
 	logCh chan LogEntry
 	done  chan struct{}
@@ -92,6 +97,9 @@ type trackItem struct {
 	serverID string
 	ev       gamelog.Event
 	now      time.Time
+	// fence is the fence of the server when the event was queued (zero: none): an event from before a reconnect is
+	// about the person who had the number then, however late it is written
+	fence time.Time
 	// absent, when set, ends the open sessions of serverID whose player id is not in it (CloseAbsent): it runs in
 	// order with the joins and leaves
 	absent map[string]Who
@@ -119,7 +127,7 @@ var (
 
 // New loads open sessions and starts the log writer.
 func New(db *store.Store) (*Recorder, error) {
-	r := &Recorder{db: db, open: map[string]int64{}, openedAt: map[string]time.Time{}, fence: map[string]time.Time{}, logCh: make(chan LogEntry, 4096), done: make(chan struct{}),
+	r := &Recorder{db: db, open: map[string]int64{}, openedAt: map[string]time.Time{}, fence: map[string]time.Time{}, waiting: map[string]int{}, listed: map[string]time.Time{}, logCh: make(chan LogEntry, 4096), done: make(chan struct{}),
 		trackCh: make(chan trackItem, trackQueue)}
 	rows, err := db.DB.Query(`SELECT id, server_id, player_id FROM player_sessions WHERE left_at IS NULL ORDER BY id`)
 	if err != nil {
@@ -178,6 +186,7 @@ func (r *Recorder) tracker() {
 			close(it.sync)
 			return
 		}
+		defer r.finished(it.serverID)
 		wait := trackRetryFirst
 		for {
 			err := r.apply(it)
@@ -237,18 +246,47 @@ func (r *Recorder) apply(it trackItem) error {
 	if it.absent != nil {
 		return r.closeAbsent(it.serverID, it.absent, it.now, it.leftAt)
 	}
-	return r.track(it.serverID, it.ev, it.now)
+	return r.track(it.serverID, it.ev, it.now, it.fence)
 }
 
 // TrackAsync queues Track and never waits: the caller is the log reader of a server, which must go on checking
 // players against the bans whatever the database does. The queue is bounded; an event that does not fit is dropped
 // and counted (logged once per interval).
 func (r *Recorder) TrackAsync(serverID string, ev gamelog.Event, now time.Time) {
-	select {
-	case r.trackCh <- trackItem{serverID: serverID, ev: ev, now: now}:
-	default:
+	if !r.enqueue(trackItem{serverID: serverID, ev: ev, now: now}) {
 		r.droppedTrack.Add(1)
 	}
+}
+
+// enqueue puts an item into the queue of player events unless it is full; it never waits for the database.
+func (r *Recorder) enqueue(it trackItem) bool {
+	r.fenceMu.Lock()
+	defer r.fenceMu.Unlock()
+	it.fence = r.fence[it.serverID]
+	select {
+	case r.trackCh <- it:
+		r.waiting[it.serverID]++ // the tracker takes it back under the same lock, so never before this
+		return true
+	default:
+		return false
+	}
+}
+
+// finished takes a written (or given up) item of a server off the count of waiting ones.
+func (r *Recorder) finished(serverID string) {
+	r.fenceMu.Lock()
+	defer r.fenceMu.Unlock()
+	if r.waiting[serverID]--; r.waiting[serverID] <= 0 {
+		delete(r.waiting, serverID)
+	}
+}
+
+// Settled says whether every event of a server that was queued so far is written: only then does "no session" or "no
+// hardware id" in the history mean that there is none. It never waits for the database.
+func (r *Recorder) Settled(serverID string) bool {
+	r.fenceMu.Lock()
+	defer r.fenceMu.Unlock()
+	return r.waiting[serverID] == 0
 }
 
 // Wait returns once every event queued before the call is written (tests; a database that hangs makes it wait).
@@ -395,15 +433,18 @@ func (r *Recorder) DayLog(serverID string, day time.Time) ([]LogEntry, error) {
 
 // Track follows Enter/HWID/Exit/ChangeName events of one server and writes them now (the live path is TrackAsync).
 func (r *Recorder) Track(serverID string, ev gamelog.Event, now time.Time) {
-	if err := r.track(serverID, ev, now); err != nil {
+	r.fenceMu.Lock()
+	fence := r.fence[serverID]
+	r.fenceMu.Unlock()
+	if err := r.track(serverID, ev, now, fence); err != nil {
 		log.Printf("history: a player event was not recorded: %v", err)
 	}
 }
 
 // track writes one event. It returns only an error that says the database did not answer: what it was doing is not
 // marked as done then (the open session stays open in memory), so that writing the same event again does the rest.
-// Any other failure is logged and the event is done.
-func (r *Recorder) track(serverID string, ev gamelog.Event, now time.Time) error {
+// Any other failure is logged and the event is done. fence is the fence of the server when the event happened.
+func (r *Recorder) track(serverID string, ev gamelog.Event, now, fence time.Time) error {
 	key := serverID + "/" + ev.PlayerID
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -416,8 +457,7 @@ func (r *Recorder) track(serverID string, ev gamelog.Event, now time.Time) error
 			delete(r.open, key)
 			delete(r.openedAt, key)
 		}
-		id, err := store.InsertID(r.db.DB, `INSERT INTO player_sessions(server_id,player_id,name,team,ip,hwid,uuid,steam_id,joined_at) VALUES(?,?,?,?,?,?,?,?,?)`,
-			serverID, ct(ev.PlayerID), ct(ev.Name), ct(ev.Team), ct(ev.IP), ct(ev.HWID), ct(ev.UUID), ct(ev.SteamID), store.Time(now))
+		id, err := r.openSession(serverID, ev, now)
 		switch {
 		case err == nil:
 			r.open[key], r.openedAt[key] = id, now
@@ -427,7 +467,7 @@ func (r *Recorder) track(serverID string, ev gamelog.Event, now time.Time) error
 			log.Printf("history: a player join was not recorded: %v", err)
 		}
 	case gamelog.KindHWID:
-		if id, ok := r.open[key]; ok && !r.fenced(serverID, key) {
+		if id, ok := r.open[key]; ok && !r.fenced(serverID, key, fence) {
 			if err := r.exec("store the identifiers of a player", `UPDATE player_sessions SET hwid=CASE WHEN ?<>'' THEN ? ELSE hwid END, uuid=CASE WHEN ?<>'' THEN ? ELSE uuid END, steam_id=CASE WHEN ?<>'' THEN ? ELSE steam_id END WHERE id=?`,
 				ct(ev.HWID), ct(ev.HWID), ct(ev.UUID), ct(ev.UUID), ct(ev.SteamID), ct(ev.SteamID), id); err != nil && store.Unavailable(err) {
 				return err
@@ -442,13 +482,27 @@ func (r *Recorder) track(serverID string, ev gamelog.Event, now time.Time) error
 			delete(r.openedAt, key)
 		}
 	case gamelog.KindChangeName:
-		if id, ok := r.open[key]; ok && !r.fenced(serverID, key) {
+		if id, ok := r.open[key]; ok && !r.fenced(serverID, key, fence) {
 			if err := r.exec("store a name change", `UPDATE player_sessions SET name=? WHERE id=?`, ct(ev.Name), id); err != nil && store.Unavailable(err) {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+// openSession stores a join and returns its row. An earlier try may have been stored with its answer lost: then the
+// row of this very join is there and is taken instead of a second one, which nobody would ever close. Only the tracker
+// writes joins, so the two statements need no transaction, which would keep other writers of SQLite out while it waits.
+func (r *Recorder) openSession(serverID string, ev gamelog.Event, now time.Time) (int64, error) {
+	var id int64
+	err := r.db.DB.QueryRow(`SELECT id FROM player_sessions WHERE server_id=? AND player_id=? AND left_at IS NULL AND joined_at=? AND name=? AND ip=? ORDER BY id DESC LIMIT 1`,
+		serverID, ct(ev.PlayerID), store.Time(now), ct(ev.Name), ct(ev.IP)).Scan(&id)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return id, err
+	}
+	return store.InsertID(r.db.DB, `INSERT INTO player_sessions(server_id,player_id,name,team,ip,hwid,uuid,steam_id,joined_at) VALUES(?,?,?,?,?,?,?,?,?)`,
+		serverID, ct(ev.PlayerID), ct(ev.Name), ct(ev.Team), ct(ev.IP), ct(ev.HWID), ct(ev.UUID), ct(ev.SteamID), store.Time(now))
 }
 
 // Fence says that the log of a server was connected again at at: until CloseAbsent has seen the player list, the
@@ -460,12 +514,10 @@ func (r *Recorder) Fence(serverID string, at time.Time) {
 	r.fenceMu.Unlock()
 }
 
-// fenced says whether the open session of key began before the fence of its server; r.mu is held.
-func (r *Recorder) fenced(serverID, key string) bool {
-	r.fenceMu.Lock()
-	f, ok := r.fence[serverID]
-	r.fenceMu.Unlock()
-	return ok && r.openedAt[key].Before(f) // a session loaded at start has no time: before
+// fenced says whether an event that was queued behind fence f must not go into the open session of key: the session
+// began before the fence and no player list was looked at since; r.mu is held.
+func (r *Recorder) fenced(serverID, key string, f time.Time) bool {
+	return !f.IsZero() && !r.listed[serverID].After(f) && r.openedAt[key].Before(f) // a session loaded at start has no time: before
 }
 
 // ct is store.CleanText: a player's name or identifier may hold what PostgreSQL cannot store.
@@ -645,7 +697,11 @@ func (r *Recorder) ByID(id int64) (Session, bool, error) {
 
 // one reads at most one session.
 func (r *Recorder) one(q string, args ...any) (Session, bool, error) {
-	rows, err := r.db.DB.Query(q, args...)
+	return r.oneCtx(context.Background(), q, args...)
+}
+
+func (r *Recorder) oneCtx(ctx context.Context, q string, args ...any) (Session, bool, error) {
+	rows, err := r.db.DB.QueryContext(ctx, q, args...)
 	if err != nil {
 		return Session{}, false, err
 	}
@@ -716,6 +772,14 @@ func (r *Recorder) Latest(serverID, playerID string) (Session, bool) {
 	return s, ok
 }
 
+// VisitAt returns the newest session of a player ID on a server that was open at a time (found false: there is none;
+// err: the database did not answer, or ctx ended).
+func (r *Recorder) VisitAt(ctx context.Context, serverID, playerID string, at time.Time) (Session, bool, error) {
+	t := store.Time(at)
+	return r.oneCtx(ctx, `SELECT `+cols+` FROM player_sessions WHERE server_id=? AND player_id=? AND joined_at<=? AND (left_at IS NULL OR left_at>=?) ORDER BY id DESC LIMIT 1`,
+		serverID, playerID, t, t)
+}
+
 // LatestErr is Latest with the database error.
 func (r *Recorder) LatestErr(serverID, playerID string) (Session, bool, error) {
 	return r.one(`SELECT `+cols+` FROM player_sessions WHERE server_id=? AND player_id=? ORDER BY id DESC LIMIT 1`, serverID, playerID)
@@ -763,20 +827,14 @@ func SamePerson(rowName, rowIP, name, ip string) bool {
 // with the joins and leaves, and never waits for the database. now is when the list was asked for: a player who
 // joined after that cannot be in it and keeps the session. leftAt is the end a closed session gets (zero: now): the
 // moment the panel last saw the server, not the moment it looked again, so that a visit is not made longer by the
-// outage; it is never earlier than the session's own start.
-func (r *Recorder) CloseAbsent(serverID string, present map[string]Who, now, leftAt time.Time) {
+// outage; it is never earlier than the session's own start. false means that the queue is full and nothing will be
+// done: the caller calls again, with a new list if the server still has one (names may have changed meanwhile).
+func (r *Recorder) CloseAbsent(serverID string, present map[string]Who, now, leftAt time.Time) bool {
 	keep := make(map[string]Who, len(present))
 	for k, v := range present {
 		keep[k] = v
 	}
-	select {
-	case r.trackCh <- trackItem{serverID: serverID, absent: keep, now: now, leftAt: leftAt}:
-	default:
-		r.droppedTrack.Add(1)
-		r.fenceMu.Lock()
-		delete(r.fence, serverID) // the list will not be looked at: do not hold back the log for ever
-		r.fenceMu.Unlock()
-	}
+	return r.enqueue(trackItem{serverID: serverID, absent: keep, now: now, leftAt: leftAt})
 }
 
 func (r *Recorder) closeAbsent(serverID string, present map[string]Who, now, leftAt time.Time) error {
@@ -790,6 +848,9 @@ func (r *Recorder) closeAbsent(serverID string, present map[string]Who, now, lef
 		delete(r.fence, serverID)
 	}
 	r.fenceMu.Unlock()
+	if now.After(r.listed[serverID]) {
+		r.listed[serverID] = now
+	}
 	prefix := serverID + "/"
 	for key, id := range r.open {
 		if !strings.HasPrefix(key, prefix) || r.openedAt[key].After(now) {

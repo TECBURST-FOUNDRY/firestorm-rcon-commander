@@ -91,6 +91,8 @@ CREATE DATABASE rcon OWNER rcon;
    version 12); later migrations carry a text for both databases. A database that is **newer** than the program (its stored
    version is higher than the last migration the program knows) is refused, on both databases, with a sentence that
    names both versions; an older program never writes into it. Start the newer program, or restore a backup.
+   A database that goes away during the migration is tried again within the same wait as at the first connection
+   (the migration is one transaction); any other error of a migration ends the start at once.
 
 ### The data directory is still needed
 
@@ -166,7 +168,9 @@ players kicked** without the database, and a person who is logged in keeps their
 it: a join is checked against the bans first and written to the history afterwards, through a queue of 4096 events,
 in order with the leaves and with the closing of the sessions of players who are gone. While the database is away the
 writer keeps the event it is at and waits; the queue behind it stays bounded, and what does not fit is dropped and
-counted, with one line in the log when the database works again. At a shutdown the queue is written for 10 s at most
+counted, with one line in the log when the database works again; the closing of absent sessions is asked for again
+by the next player list instead. A join whose answer was lost is looked for before it is written again. A kick is
+counted for its ban once the history could say when the visit began; the kick itself does not wait. At a shutdown the queue is written for 10 s at most
 and the ban hit counters that wait for 5 s at most. What needs the database: creating or lifting a ban,
 changing roles, users or settings, logging in, and the history (the moderation log lines of a batch the database
 did not take are lost and logged; the next ones are written when it answers). After a write whose outcome is unknown

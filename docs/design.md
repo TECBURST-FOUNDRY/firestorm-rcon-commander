@@ -137,6 +137,11 @@ game cannot unban over RCON and its format is unknown.
   (one server or all), optional expiry, created time.
 - Enforcement: on every join/HWID event, and on each player poll, the panel
   matches the player against active bans and kicks with the ban reason.
+- The hit counter of a ban counts returns, once per visit: a repeated join line,
+  a lost connection or a restart of the commander does not begin a new visit
+  (its start then comes from the history). A visit that began before the ban
+  reached the server (ban made, or server tagged) is not counted. When a server
+  got a tag is kept in memory only.
 - IP matching is opt-in per ban: behind NAT many players share one IP (on the
   home server every LAN player shows as the router).
 - Unban takes effect at once. Expired bans stop matching by themselves.

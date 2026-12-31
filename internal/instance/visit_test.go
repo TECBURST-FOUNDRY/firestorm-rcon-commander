@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 TECBURST and contributors
+
+package instance
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/bans"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/gamelog"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/rcon"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
+)
+
+// The counter of a ban (issue 20): once per visit, and only for a visit that began after the ban reached the server.
+
+var cheater = []string{"9", "Cheater", "0", "1", "0", "0", "0", "0", "0", "5.5.5.5", "None"}
+
+func enterCheater() gamelog.Event {
+	return gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "9", Name: "Cheater", Team: "GDI", IP: "5.5.5.5"}
+}
+
+// banAt makes an IP ban on the cheater that is as old as said.
+func (e *env) banAt(t *testing.T, at time.Time, reach string, tags ...string) int64 {
+	t.Helper()
+	e.bans.Now = func() time.Time { return at }
+	b, err := e.bans.Create(bans.Input{Name: "x", Identity: bans.Identity{IP: "5.5.5.5"}, MatchIP: true, Reason: "r", Reach: reach, Tags: tags})
+	e.bans.Now = time.Now
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b.ID
+}
+
+func (e *env) hits(id int64) int { b, _ := e.bans.Get(id); return b.Hits }
+
+// kickAgain is the repeated kick once kickHold is over.
+func (e *env) kickAgain() {
+	e.in.mu.Lock()
+	delete(e.in.kicked, "9")
+	e.in.mu.Unlock()
+	e.in.enforce("9")
+}
+
+// wantHits waits for n kicks and for the counting behind them, then compares the counter.
+func (e *env) wantHits(t *testing.T, id int64, kicks, hits int) {
+	t.Helper()
+	eventually(t, "the kick", func() bool { return len(e.kicks()) >= kicks })
+	eventually(t, "the counter", func() bool { return e.hits(id) >= hits })
+	time.Sleep(200 * time.Millisecond)
+	if len(e.kicks()) != kicks || e.hits(id) != hits {
+		t.Fatalf("%d kicks and %d hits, want %d and %d", len(e.kicks()), e.hits(id), kicks, hits)
+	}
+}
+
+// quiet is a server whose polls the test makes itself.
+func quiet(t *testing.T, tags ...string) *env {
+	e := setup(t, func(c *Config, d *Deps) { d.PlayerEvery, c.Tags = time.Hour, tags })
+	e.settled(t)
+	return e
+}
+
+// The commander starts while a banned player is on the server: the visit began when the history says, not now.
+func TestStartOfTheVisitIsRestoredBeforeCounting(t *testing.T) {
+	now := time.Now()
+	for _, tc := range []struct {
+		name     string
+		joined   time.Duration // ago; the ban is an hour old
+		hit      time.Duration // a hit recorded this long ago (0: none)
+		noRow    bool
+		wantHits int
+	}{
+		{name: "on the server before the ban", joined: 2 * time.Hour, wantHits: 0},
+		{name: "came back after the ban, the kick failed so far", joined: time.Minute, wantHits: 1},
+		{name: "came back after the ban and was counted already", joined: time.Minute, hit: 30 * time.Second, wantHits: 1},
+		{name: "came back after an earlier hit", joined: time.Minute, hit: 10 * time.Minute, wantHits: 2},
+		{name: "joined while the commander was away", noRow: true, wantHits: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := quiet(t)
+			if !tc.noRow {
+				e.hist.Track("s1", enterCheater(), now.Add(-tc.joined))
+			}
+			id := e.banAt(t, now.Add(-time.Hour), bans.ReachAll)
+			if tc.hit != 0 {
+				e.bans.Now = func() time.Time { return now.Add(-tc.hit) }
+				e.bans.RecordHit(id)
+				e.bans.Now = time.Now
+			}
+			e.setPlayers(cheater)
+			e.in.pollPlayers(context.Background())
+			e.wantHits(t, id, 1, tc.wantHits)
+		})
+	}
+}
+
+// The kick does not wait for the history; only the counting does, and it is right although the player has left when
+// the database answers again.
+func TestKickDoesNotWaitForTheStartOfTheVisit(t *testing.T) {
+	old := countRetry
+	countRetry = 20 * time.Millisecond
+	t.Cleanup(func() { countRetry = old }) // after the instances of the subtests have stopped
+	now := time.Now()
+	for name, tc := range map[string]struct {
+		joined time.Duration
+		hits   int
+	}{"before the ban": {2 * time.Hour, 0}, "after the ban": {time.Minute, 1}} {
+		t.Run(name, func(t *testing.T) {
+			e := quiet(t)
+			e.hist.Track("s1", enterCheater(), now.Add(-tc.joined))
+			id := e.banAt(t, now.Add(-time.Hour), bans.ReachAll)
+			e.setPlayers(cheater)
+			storetest.FailTable(t, e.st, "player_sessions")
+			e.in.pollPlayers(context.Background())
+			eventually(t, "the kick", func() bool { return len(e.kicks()) == 1 })
+			e.srv.Emit("PLAYER", "Exit;", "GDI,9,Cheater")
+			time.Sleep(100 * time.Millisecond)
+			if e.hits(id) != 0 {
+				t.Fatal("counted before the start of the visit was known")
+			}
+			storetest.Heal(e.st)
+			e.wantHits(t, id, 1, tc.hits)
+		})
+	}
+}
+
+// The Enter line comes again during a visit: the visit was counted and stays counted.
+func TestRepeatedEnterLineKeepsTheCountedMark(t *testing.T) {
+	e := quiet(t)
+	id := e.banAt(t, time.Now().Add(-time.Hour), bans.ReachAll)
+	e.in.trackPlayer(enterCheater(), time.Now())
+	e.wantHits(t, id, 1, 1)
+	e.in.trackPlayer(enterCheater(), time.Now())
+	e.kickAgain()
+	e.wantHits(t, id, 2, 1)
+	// somebody else behind the address, with the number of a player whose Exit line was missed, is a visit of her own
+	other := enterCheater()
+	other.Name = "Other"
+	e.in.trackPlayer(other, time.Now())
+	e.kickAgain()
+	e.wantHits(t, id, 3, 2)
+}
+
+// The Enter line comes again while the kick is under way: the mark set after the kick is not lost with the old entry.
+func TestEnterLineDuringTheKickKeepsTheCountedMark(t *testing.T) {
+	e := quiet(t)
+	id := e.banAt(t, time.Now().Add(-time.Hour), bans.ReachAll)
+	base, reached, release := e.srv.CurrentHandler(), make(chan struct{}, 4), make(chan struct{})
+	e.srv.SetHandler(func(cmd string) ([][]string, string) {
+		if strings.HasPrefix(cmd, "ForceKick ") {
+			reached <- struct{}{}
+			<-release
+		}
+		return base(cmd)
+	})
+	e.in.trackPlayer(enterCheater(), time.Now())
+	<-reached
+	e.in.trackPlayer(enterCheater(), time.Now())
+	close(release)
+	e.wantHits(t, id, 1, 1)
+	e.kickAgain()
+	e.wantHits(t, id, 2, 1)
+}
+
+// The Enter line comes again for a player who was there before the ban: the visit did not begin with it.
+func TestRepeatedEnterLineKeepsTheStartOfTheVisit(t *testing.T) {
+	e := quiet(t)
+	e.in.trackPlayer(enterCheater(), time.Now().Add(-2*time.Hour))
+	id := e.banAt(t, time.Now().Add(-time.Hour), bans.ReachAll)
+	e.in.trackPlayer(enterCheater(), time.Now())
+	e.wantHits(t, id, 1, 0)
+}
+
+// A lost connection replaces the entries too: the visit goes on.
+func TestReconnectKeepsTheCountedMark(t *testing.T) {
+	e := quiet(t)
+	id := e.banAt(t, time.Now().Add(-time.Hour), bans.ReachAll)
+	e.setPlayers(cheater)
+	e.in.pollPlayers(context.Background()) // the join was never seen: the history cannot tell
+	e.wantHits(t, id, 1, 1)
+	e.in.mu.Lock()
+	e.in.kicked = map[string]time.Time{}
+	e.in.mu.Unlock()
+	e.in.onState(rcon.StateOffline, rcon.Banner{})
+	e.in.onState(rcon.StateOffline, rcon.Banner{}) // and once more before a player list was seen
+	e.in.onState(rcon.StateOnline, rcon.Banner{})  // wakes the poll
+	e.wantHits(t, id, 2, 1)
+}
+
+// A server gets a tag: the bans on the tag reach it from then on. Who is on it already is removed and not counted.
+func TestBanThatReachesTheServerLaterDoesNotCountWhoIsThere(t *testing.T) {
+	e := quiet(t, "old")
+	id := e.banAt(t, time.Now().Add(-time.Hour), bans.ReachTags, "eu", "us")
+	e.in.trackPlayer(enterCheater(), time.Now().Add(-time.Minute))
+	if len(e.kicks()) != 0 {
+		t.Fatal("a ban on another tag kicked")
+	}
+	tag := func(tags ...string) {
+		c := e.in.Config()
+		c.Tags = tags
+		if err := e.in.Reconfigure(c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tag("old", "eu")
+	e.in.enforce("9")
+	e.wantHits(t, id, 1, 0)
+	time.Sleep(1100 * time.Millisecond) // times are compared in whole seconds
+	e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindExit, PlayerID: "9"}, time.Now())
+	e.in.trackPlayer(enterCheater(), time.Now())
+	e.wantHits(t, id, 2, 1)
+	tag("old", "eu", "us") // the ban reached the server before the second tag
+	e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindExit, PlayerID: "9"}, time.Now())
+	e.in.trackPlayer(enterCheater(), time.Now())
+	e.wantHits(t, id, 3, 2)
+}
+
+// A ban is made to reach further by a new, wider one: it is as old as its own time.
+func TestWiderBanDoesNotCountWhoIsThere(t *testing.T) {
+	e := quiet(t, "eu")
+	e.banAt(t, time.Now().Add(-time.Hour), bans.ReachTags, "us")
+	e.in.trackPlayer(enterCheater(), time.Now().Add(-time.Minute))
+	id := e.banAt(t, time.Now(), bans.ReachAll)
+	e.in.enforce("9")
+	e.wantHits(t, id, 1, 0)
+}
+
+// Issue 8: the connection comes back after an outage of the database, before the queue has written the join. The
+// hardware id is known during the same visit once the history has it, so a ban on it holds.
+func TestHardwareIDIsRestoredOnceTheQueueHasWrittenIt(t *testing.T) {
+	for _, away := range []struct{ name, what string }{{"the join waits", "INSERT INTO player_sessions"}, {"the hardware id waits", "SET hwid="}} {
+		t.Run(away.name, func(t *testing.T) {
+			e := quiet(t)
+			storetest.Fail(t, e.st, func(q string) bool { return strings.Contains(q, away.what) })
+			e.in.trackPlayer(enterCheater(), time.Now())
+			e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", Name: "Cheater", HWID: "HW-BAD"}, time.Now())
+			e.setPlayers(cheater)
+			time.Sleep(20 * time.Millisecond)
+			e.in.onState(rcon.StateOffline, rcon.Banner{})
+			e.in.onState(rcon.StateOnline, rcon.Banner{}) // wakes the poll
+			eventually(t, "the poll", func() bool { _, ok := e.in.Player("9"); return ok })
+			e.in.pollPlayers(context.Background())
+			if p, _ := e.in.Player("9"); p.HWID != "" {
+				t.Fatal("the hardware id cannot be known yet")
+			}
+			storetest.Heal(e.st)
+			e.hist.Wait()
+			if _, err := e.bans.Create(bans.Input{Name: "x", Identity: bans.Identity{HWID: "HW-BAD"}, Reason: "r"}); err != nil {
+				t.Fatal(err)
+			}
+			e.in.pollPlayers(context.Background())
+			if p, _ := e.in.Player("9"); p.HWID != "HW-BAD" {
+				t.Fatalf("hardware id %q after the history has it", p.HWID)
+			}
+			eventually(t, "the kick", func() bool { return len(e.kicks()) == 1 })
+		})
+	}
+}
+
+// Issue 8: the queue is full when the first player list after a connect arrives. The next poll closes the sessions of
+// the players who are gone, with the time the connection was lost.
+func TestDroppedCloseAbsentIsRepeatedByTheNextPoll(t *testing.T) {
+	e := quiet(t)
+	joined, lost := time.Now().Add(-2*time.Hour), time.Now().Add(-time.Hour)
+	e.hist.Track("s1", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "7", Name: "Gone", IP: "7.7.7.7"}, joined)
+	release := storetest.Hang(t, e.st, func(q string) bool { return strings.Contains(q, "INSERT INTO player_sessions") })
+	for k := 0; k < 5000; k++ { // more than the queue holds
+		e.hist.TrackAsync("other", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "1"}, time.Now())
+		if k == 0 {
+			e.hist.TrackAsync("other", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "1"}, time.Now())
+		}
+	}
+	e.in.mu.Lock()
+	e.in.syncSessions, e.in.lostAt = true, lost // as after a reconnect
+	e.in.mu.Unlock()
+	e.in.pollPlayers(context.Background())
+	release()
+	e.hist.Wait()
+	e.in.pollPlayers(context.Background())
+	e.hist.Wait()
+	s, _ := e.hist.Latest("s1", "7")
+	if s.LeftAt == nil || store.Time(*s.LeftAt) != store.Time(lost) {
+		t.Fatalf("the session ended %v, want %v", s.LeftAt, lost)
+	}
+}

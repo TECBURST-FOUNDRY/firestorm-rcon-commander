@@ -273,7 +273,7 @@ func OpenPostgres(ctx context.Context, o PostgresOptions) (*Store, error) {
 			return nil, err
 		}
 	}
-	if err := retryConnect(ctx, o.Wait, st.desc, s.migrate); err != nil {
+	if err := retryConnect(ctx, o.Wait, st.desc, func() error { return st.desc.lostWhileMigrating(s.migrate()) }); err != nil {
 		s.Close()
 		return nil, err
 	}
@@ -284,6 +284,26 @@ func OpenPostgres(ctx context.Context, o PostgresOptions) (*Store, error) {
 		}
 	}
 	return s, nil
+}
+
+// lostWhileMigrating makes a migration that ended because the database went away a passing connection problem, which
+// retryConnect tries again (the migration is one transaction, so nothing of it was kept, or all of it). A failed
+// connection already is one or is not (describe), and any other error is permanent and stays what it is.
+func (d connDesc) lostWhileMigrating(err error) error {
+	var pe *pgconn.PgError
+	switch {
+	case err == nil || IsConnectError(err):
+		return err
+	case errors.As(err, &pe):
+		switch {
+		case strings.HasPrefix(pe.Code, "08"), pe.Code == "57P01", pe.Code == "57P02", pe.Code == "57P03", pe.Code == "53300", pe.Code == "55P03":
+			return &ConnectError{Desc: d.String(), Reason: "the schema could not be brought up to date (SQLSTATE " + pe.Code + ")", Transient: true}
+		}
+		return err
+	case Unavailable(err):
+		return &ConnectError{Desc: d.String(), Reason: "the connection was lost while the schema was brought up to date", Transient: true}
+	}
+	return err
 }
 
 // retryConnect runs f until it succeeds, fails with something that is not a passing connection problem, or wait is

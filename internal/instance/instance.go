@@ -71,12 +71,21 @@ type ident struct {
 	name, team, ip, hwid, uuid, steam string
 	joined                            time.Time
 	seen                              time.Time
-	since                             time.Time // first in a player list, for who joined unseen (joined is empty)
 	// restore: the identifiers of a player who was here before the panel started are still to be read from the
 	// history (pollPlayers); until that worked the next poll tries again
 	restore bool
+	// visit outlives the entry: an Enter line for the same stay, or a reconnect, makes a new entry with the same visit
+	visit *visit
+}
+
+// visit is what the counter of a ban must know about one stay of a player (countReturn); i.mu guards it.
+type visit struct {
+	seen  time.Time // the first sign of the player
+	start time.Time // when the visit began; zero: the join was not seen, the history may know it
 	// hit: this visit is in the ban's counter already; a kick that has to be repeated is still one attempt
 	hit bool
+	// asking: a goroutine is finding out the start
+	asking bool
 }
 
 // Instance is one server.
@@ -98,6 +107,7 @@ type Instance struct {
 	busy     bool
 	busyKind string // restart | update while busy
 	idents   map[string]*ident
+	before   map[string]*ident // the entries of before the connection was lost, until the first player list after it
 	kicked   map[string]time.Time
 	lastJSON []byte
 	ring     []LogLine
@@ -284,6 +294,7 @@ func (i *Instance) Reconfigure(cfg Config) error {
 		return err
 	}
 	i.mu.Lock()
+	cfg.TagSince = TagsSince(i.cfg, cfg.Tags, time.Now())
 	i.cfg, i.driver = cfg, d
 	if cfg.Runtime == runtime.KindNone {
 		i.pending = nil
@@ -335,6 +346,14 @@ func (i *Instance) onState(s rcon.State, b rcon.Banner) {
 	i.state, i.banner = s, b
 	if s != rcon.StateOnline {
 		i.players, i.game, i.info, i.rotation = nil, nil, nil, nil
+		if i.before == nil {
+			i.before = map[string]*ident{}
+		}
+		for pid, d := range i.idents { // a second loss before a player list was seen keeps those of the first
+			if len(i.before) < MaxIdents {
+				i.before[pid] = d
+			}
+		}
 		i.idents = map[string]*ident{}
 		i.emptyPolls = 0
 		i.cmds, i.help = nil, map[string]string{} // the game may be another build after a reconnect
@@ -657,17 +676,54 @@ func (i *Instance) putIdent(id string, d *ident) {
 	i.idents[id] = d
 }
 
+// samePerson says whether two entries of one player number are the same person: an identifier both have decides,
+// else the name and the address do (history.SamePerson).
+func (d *ident) samePerson(o *ident) bool {
+	same := false
+	for _, v := range [][2]string{{d.hwid, o.hwid}, {d.uuid, o.uuid}, {d.steam, o.steam}} {
+		if v[0] == "" || v[1] == "" {
+			continue
+		}
+		if !strings.EqualFold(v[0], v[1]) {
+			return false
+		}
+		same = true
+	}
+	return same || history.SamePerson(d.name, d.ip, o.name, o.ip)
+}
+
+// unseenVisit is the visit of a player whose join was not seen: the one of before the connection was lost if it is
+// the same person (the connection was away, the player was not), else one whose start is not known. i.mu is held.
+func (i *Instance) unseenVisit(pid string, d *ident, now time.Time) *visit {
+	if old := i.before[pid]; old != nil && old.samePerson(d) {
+		return old.visit
+	}
+	return &visit{seen: now}
+}
+
 // trackPlayer follows who is on the server and enforces bans. Enforcing never waits for the database: the identity
 // is kept in memory and checked against the bans first, the history is written afterwards, through a queue.
 func (i *Instance) trackPlayer(ev gamelog.Event, now time.Time) {
 	i.mu.Lock()
 	switch ev.Kind {
 	case gamelog.KindEnter:
-		i.putIdent(ev.PlayerID, &ident{name: ev.Name, team: ev.Team, ip: ev.IP, hwid: ev.HWID, uuid: ev.UUID, steam: ev.SteamID, joined: now, seen: now})
+		d := &ident{name: ev.Name, team: ev.Team, ip: ev.IP, hwid: ev.HWID, uuid: ev.UUID, steam: ev.SteamID, joined: now, seen: now}
+		// The line can come again during a visit, or after a poll saw the player: without an Exit line the same person
+		// is still on the same visit. Only that is kept; the identifiers are the ones of the new line.
+		if old := i.idents[ev.PlayerID]; old != nil && old.samePerson(d) {
+			d.visit = old.visit
+			if !old.joined.IsZero() {
+				d.joined = old.joined
+			}
+		} else {
+			d.visit = &visit{seen: now, start: now}
+		}
+		i.putIdent(ev.PlayerID, d)
 	case gamelog.KindHWID:
 		d := i.idents[ev.PlayerID]
 		if d == nil {
 			d = &ident{name: ev.Name, team: ev.Team, joined: now, seen: now}
+			d.visit = i.unseenVisit(ev.PlayerID, d, now)
 			i.putIdent(ev.PlayerID, d)
 		}
 		if ev.HWID != "" {
@@ -681,6 +737,7 @@ func (i *Instance) trackPlayer(ev gamelog.Event, now time.Time) {
 		}
 	case gamelog.KindExit:
 		delete(i.idents, ev.PlayerID)
+		delete(i.before, ev.PlayerID)
 		delete(i.kicked, ev.PlayerID)
 	case gamelog.KindChangeName:
 		if d := i.idents[ev.PlayerID]; d != nil {
@@ -808,7 +865,8 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 		if d == nil {
 			// a player who joined before the panel started: the identifiers come from the history after the
 			// bans were checked with what the list says (restoreIdentities)
-			d = &ident{seen: now, since: now, restore: i.deps.History != nil}
+			d = &ident{name: p.Name, ip: p.IP, seen: now, restore: i.deps.History != nil}
+			d.visit = i.unseenVisit(p.ID, d, now)
 			i.putIdent(p.ID, d)
 		}
 		d.seen = now
@@ -821,6 +879,7 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 			p.JoinedAt = &j
 		}
 	}
+	i.before = nil
 	present := map[string]bool{}
 	who := map[string]history.Who{}
 	for _, p := range list {
@@ -860,7 +919,14 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 		i.restoreIdentities(id, list, nameOf, ipOf)
 		if doSync {
 			// players that left while the log was not readable: close their sessions
-			i.deps.History.CloseAbsent(id, who, asked, lostAt)
+			if !i.deps.History.CloseAbsent(id, who, asked, lostAt) { // the queue is full: the next poll asks again
+				i.mu.Lock()
+				i.syncSessions = true
+				if !lostAt.IsZero() {
+					i.lostAt = lostAt
+				}
+				i.mu.Unlock()
+			}
 		}
 	}
 	i.checkPending()
@@ -871,7 +937,9 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 // checks them against the bans again. Only the open session of the same person counts: an ID is reused by the game,
 // and an old session of someone else must not lend its identifiers. A history that cannot be read leaves the player
 // marked, so the next poll asks again (a failed read is not "no history"). The session must also have the address the
-// player list shows: after a restart of the game the same name and number can be another person.
+// player list shows: after a restart of the game the same name and number can be another person. While events of the
+// server still wait to be written (after an outage of the database), the history may not have the join or the hardware id
+// yet: what is there is taken, and the next poll asks again.
 func (i *Instance) restoreIdentities(id string, list []Player, nameOf, ipOf map[string]string) {
 	type task struct {
 		pid string
@@ -888,6 +956,7 @@ func (i *Instance) restoreIdentities(id string, list []Player, nameOf, ipOf map[
 	var restored []string
 	for _, tk := range todo {
 		pid := tk.pid
+		settled := i.deps.History.Settled(id) // asked before the lookup: what is written meanwhile may be missing in it
 		s, ok, err := i.deps.History.LatestErr(id, pid)
 		if err != nil {
 			log.Printf("%s: the identifiers of players already on the server could not be read from the history yet: %v", i.Config().Name, err)
@@ -898,7 +967,7 @@ func (i *Instance) restoreIdentities(id string, list []Player, nameOf, ipOf map[
 		// *ident), or the log may have delivered her identifiers meanwhile. Only the same person's entry that is
 		// still waiting is filled, and only where it is empty.
 		if d := i.idents[pid]; d == tk.d && d.restore {
-			d.restore = false
+			d.restore = !settled
 			if ok && s.LeftAt == nil && strings.EqualFold(textsafe.Clean(s.Name), nameOf[pid]) && SameIP(s.IP, ipOf[pid]) {
 				fill := func(dst *string, v string) {
 					if *dst == "" {
@@ -956,9 +1025,9 @@ func (i *Instance) enforce(playerID string) {
 	}
 	idn := bans.Identity{HWID: d.hwid, SteamID: d.steam, UUID: d.uuid, IP: d.ip}
 	sid := i.cfg.ID
-	tags := append([]string(nil), i.cfg.Tags...) // live: tag bans follow the server's current tags
+	cfg := i.cfg // live: tag bans follow the server's current tags (a change replaces the slice)
 	i.mu.Unlock()
-	b := i.deps.Bans.Match(sid, tags, idn)
+	b := i.deps.Bans.Match(sid, cfg.Tags, idn)
 	if b == nil {
 		return
 	}
@@ -975,35 +1044,91 @@ func (i *Instance) enforce(playerID string) {
 			}
 		}
 	}
-	name := d.name
-	// The counter says how often a banned person came back. Who was on the server already when the ban was made is
-	// only removed.
-	since := d.joined
-	if since.IsZero() {
-		since = d.since
-	}
-	cameBack := since.Truncate(time.Second).After(b.CreatedAt) // the ban's time has whole seconds
+	name, ip, v := d.name, d.ip, d.visit
 	i.mu.Unlock()
 	i.spawn(func(parent context.Context) {
 		ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 		defer cancel()
 		out, err := i.Kick(ctx, playerID, "Banned: "+b.Reason)
+		kicked := false
 		msg := "ban #" + strconv.FormatInt(b.ID, 10) + " kicked " + name + " (pid" + playerID + ")"
 		if err != nil {
 			msg += ": " + err.Error()
 		} else if Refused(out) {
 			msg = "ban #" + strconv.FormatInt(b.ID, 10) + " did not kick " + name + " (pid" + playerID + "), the game refused: " + Clean(out)
-		} else if cameBack {
-			i.mu.Lock()
-			first := !d.hit
-			d.hit = true
-			i.mu.Unlock()
-			if first {
-				i.deps.Bans.RecordHit(b.ID)
-			}
+		} else {
+			kicked = true
 		}
 		i.logPanel(msg)
+		if kicked {
+			i.countReturn(parent, playerID, name, ip, v, b, cfg.reachedSince(b))
+		}
 	})
+}
+
+// countRetry is the wait before the history is asked again for the start of a visit (a variable for tests).
+var countRetry = time.Second
+
+// countReturn puts a kick into the counter of its ban if the player came back: the counter says how often a banned
+// person did, once per visit. Who was on the server already when the ban began to reach it (since) is only removed.
+// A visit whose join was not seen has its start in the history. That may take as long as the database does, so this
+// runs after the kick, in the goroutine of the kick, and ends with the instance.
+func (i *Instance) countReturn(ctx context.Context, playerID, name, ip string, v *visit, b *bans.Ban, since time.Time) {
+	i.mu.Lock()
+	if v.hit || v.asking {
+		i.mu.Unlock()
+		return
+	}
+	v.asking = true
+	start, seen, sid := v.start, v.seen, i.cfg.ID
+	i.mu.Unlock()
+	counted := false // before this entry existed, by an earlier run of the commander
+	if start.IsZero() {
+		start = seen
+		s, ok, err := i.visitAt(ctx, sid, playerID, name, ip, seen)
+		if err != nil {
+			i.mu.Lock()
+			v.asking = false
+			i.mu.Unlock()
+			return // the instance stops: the start is not known, so nothing is counted
+		}
+		if ok {
+			start = s.JoinedAt
+			// The mark of a visit does not outlive the program, the time of the last hit does: a hit since the visit
+			// began was this visit's (or, rarely, somebody else's under the same ban: then one is missing).
+			counted = b.LastHitAt != nil && !b.LastHitAt.Before(start)
+		}
+	}
+	hit := !counted && start.Truncate(time.Second).After(since) // the ban's time has whole seconds
+	i.mu.Lock()
+	v.asking, v.start = false, start
+	v.hit = hit || counted
+	i.mu.Unlock()
+	if hit {
+		i.deps.Bans.RecordHit(b.ID)
+	}
+}
+
+// visitAt finds the session of a person that was open at a time. It waits until the history answers and has written
+// what was queued; the error is only that ctx ended.
+func (i *Instance) visitAt(ctx context.Context, sid, playerID, name, ip string, at time.Time) (history.Session, bool, error) {
+	if i.deps.History == nil {
+		return history.Session{}, false, nil
+	}
+	for {
+		settled := i.deps.History.Settled(sid)
+		s, ok, err := i.deps.History.VisitAt(ctx, sid, playerID, at)
+		if err == nil {
+			if ok = ok && history.SamePerson(s.Name, s.IP, name, ip); ok || settled {
+				return s, ok, nil
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return history.Session{}, false, ctx.Err()
+		case <-time.After(countRetry):
+		}
+	}
 }
 
 // ---- summary ----
