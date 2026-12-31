@@ -75,18 +75,15 @@ func (r *Recorder) SharedHardware(ctx context.Context, qy SharedQuery) ([]Sessio
 // index has them. The empty text after server_id keeps SQLite, which has no statistics here, from taking the index by
 // server instead. A computer has more than one name when its first and its last differ: that needs no sorting.
 func sharedSQL(db *store.Store, all bool) (count, page, newest string) {
-	in := func(expr, value string) string {
-		return ` AND ` + expr + ` IN (SELECT ` + value + ` FROM ` + db.JSONEach(`?`) + `)`
-	}
-	from := ` FROM player_sessions WHERE lower(hwid)<>''` + in(`server_id||''`, `value`)
+	from := ` FROM player_sessions WHERE lower(hwid)<>'' AND ` + db.AmongEach(`server_id||''`, `value`)
 	computers := from
 	if !all {
-		computers += in(`lower(hwid)`, `lower(value)`)
+		computers += ` AND ` + db.AmongEach(`lower(hwid)`, `lower(value)`)
 	}
 	computers += ` GROUP BY lower(hwid) HAVING MIN(lower(name))<>MAX(lower(name))`
 	return `SELECT COUNT(*) FROM (SELECT MIN(lower(hwid)) AS h` + computers + `) AS c`,
 		`SELECT MIN(lower(hwid)) AS h` + computers + ` ORDER BY MAX(joined_at) DESC, h LIMIT ? OFFSET ?`,
-		`SELECT ` + cols + ` FROM player_sessions WHERE id IN (SELECT MAX(id)` + from + in(`lower(hwid)`, `value`) + `
+		`SELECT ` + cols + ` FROM player_sessions WHERE id IN (SELECT MAX(id)` + from + ` AND ` + db.AmongEach(`lower(hwid)`, `value`) + `
 			GROUP BY lower(hwid), lower(name), server_id) ORDER BY joined_at DESC, id DESC LIMIT ?`
 }
 

@@ -62,7 +62,7 @@ func TestMigration12OnPopulatedV11(t *testing.T) {
 func TestMigration13AddsTheIndexes(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "panel.db")
-	db, err := sql.Open("sqlite", "file:"+path)
+	db, err := rawSQLite(path)
 	if err != nil {
 		t.Fatal(err)
 	}
