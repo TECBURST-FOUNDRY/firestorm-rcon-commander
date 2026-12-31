@@ -121,14 +121,14 @@ const badge = (b: Ban) => ({ active: 'badge-danger', lifted: 'badge-info', expir
     </template>
     <template #bulk><button type="button" class="ctl" :disabled="!chosen.some(liftable)" data-testid="bulk-lift" @click="liftChosen"><Undo2 :size="16" aria-hidden="true" />{{ t('bans.unban') }}</button></template>
     <template #cell="{ row: b, col, width }">
-      <span v-if="col === 'name'" class="flex items-center gap-[6px]"><span class="max-w-[220px] truncate font-semibold" :class="b.active ? '' : 'text-muted'">{{ nameOf(b) }}</span></span>
-      <span v-else-if="col === 'reason'" class="block max-w-[clamp(140px,18vw,420px)] truncate"><MaskedText :text="b.reason" /></span>
-      <span v-else-if="col === 'scope'" class="block max-w-[220px] truncate">{{ scopeOf(b) }}</span>
+      <span v-if="col === 'name'" class="flex items-center gap-[6px]"><span class="max-w-[220px] truncate font-semibold" :class="b.active ? '' : 'text-muted'" dir="auto">{{ nameOf(b) }}</span></span>
+      <span v-else-if="col === 'reason'" class="block max-w-[clamp(140px,18vw,420px)] truncate" dir="auto"><MaskedText plain :text="b.reason" /></span>
+      <span v-else-if="col === 'scope'" class="block max-w-[220px] truncate" dir="auto">{{ scopeOf(b) }}</span>
       <span v-else-if="col === 'status'" class="badge" :class="badge(b)">{{ t(`bans.s_${banStatus(b)}`) }}</span>
       <template v-else-if="col === 'until' && width < STATUS_FROM && !b.active">{{ t(`bans.s_${banStatus(b)}`) }}</template>
       <template v-else-if="col === 'until'">{{ b.expiresAt ? fmtDateTime(b.expiresAt) : t('duration.perm') }}</template>
       <template v-else-if="col === 'created'">{{ fmtDateTime(b.createdAt) }}</template>
-      <template v-else-if="col === 'by'">{{ b.createdBy || '–' }}</template>
+      <bdi v-else-if="col === 'by'">{{ b.createdBy || '–' }}</bdi>
       <template v-else>{{ fmtNumber(b.hits) }}</template>
     </template>
     <template v-if="canLift" #action="{ row: b, width }"><button v-if="width >= 1060 && liftable(b)" type="button" tabindex="-1" class="ctl" :aria-disabled="lifting(b) || undefined" data-testid="row-lift" @click="lift(b)">{{ t('bans.unban') }}</button></template>

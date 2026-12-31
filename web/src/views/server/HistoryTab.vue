@@ -8,7 +8,7 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Ban as BanIcon, ChevronRight } from 'lucide-vue-next'
 import { api, type Session } from '../../api'
-import { errorMessage } from '../../i18n'
+import { errorMessage, iso, isoList } from '../../i18n'
 import { useServer } from '../../lib/serverContext'
 import { containsSensitive } from '../../lib/masker'
 import { fmtDateTime, fmtDuration, zoneHint } from '../../lib/format'
@@ -81,14 +81,14 @@ const ban = (s: Session) => dlg.value?.show(banTargetOf(s))
     <ul class="list">
       <li v-for="(s, i) in rows" :key="s.playerId + s.joinedAt + i" class="[content-visibility:auto] [contain-intrinsic-size:auto_54px]">
         <button type="button" class="row row-2" :class="s.team === 'GDI' ? 'row-gdi' : s.team === 'Nod' ? 'row-nod' : 'row-spec'" aria-haspopup="dialog" data-testid="history-row" @click="picked = s">
-          <span class="min-w-0 flex-1"><span class="row-title block truncate">{{ s.name }}</span><span class="row-sub num block truncate">{{ fmtDateTime(s.joinedAt) }} · {{ t('history.played', { d: fmtDuration(s.joinedAt, s.leftAt) }) }}</span></span>
+          <span class="min-w-0 flex-1"><span class="row-title block truncate" dir="auto">{{ s.name }}</span><span class="row-sub num block truncate">{{ fmtDateTime(s.joinedAt) }} · {{ t('history.played', { d: fmtDuration(s.joinedAt, s.leftAt) }) }}</span></span>
           <span v-if="!s.leftAt" class="dot dot-online" role="img" :aria-label="t('history.online')" /><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
         </button>
       </li>
     </ul>
     <Pager class="mt-3" id-prefix="hist-b" :page="page" :size="size" :total="total" :shown="rows.length" :busy="busy" @update:page="setPage" @update:size="setSize" />
     </template>
-    <Dialog v-model="pickedOpen" :title="picked?.name ?? ''" :description="picked ? [picked.team, fmtDateTime(picked.joinedAt) + (zoneHint() ? ` ${zoneHint()}` : ''), fmtDuration(picked.joinedAt, picked.leftAt)].filter(Boolean).join(' · ') : ''">
+    <Dialog v-model="pickedOpen" :title="iso(picked?.name ?? '')" :description="picked ? isoList([picked.team, fmtDateTime(picked.joinedAt) + (zoneHint() ? ` ${zoneHint()}` : ''), fmtDuration(picked.joinedAt, picked.leftAt)].filter(Boolean), ' · ') : ''">
       <div v-if="picked" class="grid gap-3">
         <IdList :o="picked" />
         <div v-if="perms.can('players.ban')" class="list"><button type="button" class="row row-danger" @click="then(ban)"><BanIcon :size="20" class="flex-none" aria-hidden="true" /><span class="row-title">{{ t('players.ban') }}</span><ChevronRight :size="18" class="row-end" aria-hidden="true" /></button></div>

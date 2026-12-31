@@ -35,6 +35,7 @@ import { useServer } from '../lib/serverContext'
 import { useCommands } from '../lib/shortcuts'
 import { fmtSort, one, parseKey, parseSort, patched, shareable, useQueryWriter } from '../lib/urlState'
 import { useFleet } from '../stores/fleet'
+import { iso, isoList } from '../i18n'
 
 const props = defineProps<{ live: PlayerList }>()
 const { all, counts, namesOf, byId, target } = props.live
@@ -214,8 +215,8 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
           @sort="onSort" @update:selection="setSelection" @open="(id, focus) => { const p = byId(id); if (p) open(p, focus) }">
           <template #cell="{ row: p, col }">
             <span v-if="col === 'name'" class="flex min-w-0 items-center gap-[6px]">
-              <a :href="href(p)" tabindex="-1" class="max-w-[260px] truncate font-semibold text-text no-underline hover:underline">{{ p.name }}</a>
-              <span v-if="namesOf(p).length" class="flex flex-none items-center gap-[2px] font-semibold text-warn" role="img" :aria-label="t('find.names', { n: namesOf(p).length + 1 })" :title="`${t('find.aliases')} ${namesOf(p).join(', ')}`" data-testid="other-names"><Users :size="15" aria-hidden="true" /><span class="num">{{ namesOf(p).length + 1 }}</span></span>
+              <a :href="href(p)" tabindex="-1" class="max-w-[260px] truncate font-semibold text-text no-underline hover:underline" dir="auto">{{ p.name }}</a>
+              <span v-if="namesOf(p).length" class="flex flex-none items-center gap-[2px] font-semibold text-warn" role="img" :aria-label="t('find.names', { n: namesOf(p).length + 1 })" :title="`${t('find.aliases')} ${isoList(namesOf(p))}`" data-testid="other-names"><Users :size="15" aria-hidden="true" /><span class="num">{{ namesOf(p).length + 1 }}</span></span>
               <span v-if="p.admin" class="flex-none text-accent-text" role="img" :aria-label="t('players.admin')" :title="t('players.admin')"><ShieldCheck :size="16" aria-hidden="true" /></span>
               <span v-if="p.bot" class="flex-none text-muted" role="img" :aria-label="t('players.bot')" :title="t('players.bot')"><Bot :size="16" aria-hidden="true" /></span>
               <span v-if="p.muted" class="flex-none text-warn" role="img" :aria-label="t('players.muted')" :title="t('players.muted')"><VolumeX :size="16" aria-hidden="true" /></span>
@@ -239,9 +240,9 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
             <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[4px]">
               <dt class="text-muted">{{ t('players.score') }}</dt><dd class="num m-0">{{ fmtNumber(opened.score) }}</dd>
               <dt class="text-muted">K/D</dt><dd class="num m-0">{{ fmtKd(opened) }} ({{ opened.kills }}/{{ opened.deaths }})</dd>
-              <dt class="text-muted">{{ t('players.ping') }}</dt><dd class="num m-0">{{ opened.bot ? '–' : `${opened.ping} ms` }}</dd>
+              <dt class="text-muted">{{ t('players.ping') }}</dt><dd class="num m-0">{{ opened.bot ? '–' : iso(`${opened.ping} ms`) }}</dd>
               <dt class="text-muted">{{ t('players.joined') }}</dt><dd class="m-0">{{ fmtRelative(opened.joinedAt) || '–' }}</dd>
-              <template v-if="namesOf(opened).length"><dt class="text-muted">{{ t('find.aliases') }}</dt><dd class="m-0 [overflow-wrap:anywhere]">{{ namesOf(opened).join(', ') }}</dd></template>
+              <template v-if="namesOf(opened).length"><dt class="text-muted">{{ t('find.aliases') }}</dt><dd class="m-0 [overflow-wrap:anywhere]">{{ isoList(namesOf(opened)) }}</dd></template>
             </dl>
             <section v-if="!opened.bot"><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.identity') }}</h3>
               <!-- an IP never breaks: an IPv6 is wider than the pane and scrolls in its line -->

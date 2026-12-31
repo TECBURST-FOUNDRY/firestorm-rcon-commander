@@ -13,7 +13,7 @@ import { reauthed } from '../../lib/adminReauth'
 import { usePicked } from '../../lib/usePicked'
 import { ChevronRight, Copy, Pencil, Plus, Power, Trash2, FlaskConical } from 'lucide-vue-next'
 import { api, ApiError, isMock, type Provider, type ProviderInput, type ProviderKind, type ProvidersAnswer, type TestLoginResult } from '../../api'
-import { errorMessage } from '../../i18n'
+import { errorMessage, iso, isoList } from '../../i18n'
 import { scopeText } from '../../lib/useAdminData'
 import Dialog from '../../components/Dialog.vue'
 import ManagedBadge from '../../components/ManagedBadge.vue'
@@ -142,13 +142,13 @@ const where = (sc: TestLoginResult['bindings'][number]['scope']) => scopeText(sc
       <p v-if="!data.providers.length" class="card m-0 p-4 text-muted" role="status">{{ t('providers.empty') }}</p>
       <ul v-else-if="!wide" class="list" data-testid="provider-list">
         <li v-for="p in data.providers" :key="p.id" :data-testid="`provider-row-${p.id}`">
-          <button type="button" class="row row-2" aria-haspopup="dialog" @click="picked = p"><span class="min-w-0 flex-1"><span class="row-title flex items-center gap-2"><span class="truncate">{{ p.name }}</span><ManagedBadge compact v-if="p.managed" :id="`managed-provider-${p.id}`" /></span><span class="row-sub block truncate">{{ t(`providers.kind_${p.kind}`) }} · {{ t('providers.linked', { n: p.users }) }}</span></span><span class="badge" :class="p.enabled ? 'badge-ok' : ''">{{ p.enabled ? t('providers.enabled') : t('providers.disabled') }}</span><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" /></button>
+          <button type="button" class="row row-2" aria-haspopup="dialog" @click="picked = p"><span class="min-w-0 flex-1"><span class="row-title flex items-center gap-2"><span class="truncate" dir="auto">{{ p.name }}</span><ManagedBadge compact v-if="p.managed" :id="`managed-provider-${p.id}`" /></span><span class="row-sub block truncate">{{ t(`providers.kind_${p.kind}`) }} · {{ t('providers.linked', { n: p.users }) }}</span></span><span class="badge" :class="p.enabled ? 'badge-ok' : ''">{{ p.enabled ? t('providers.enabled') : t('providers.disabled') }}</span><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" /></button>
         </li>
       </ul>
       <ul v-else class="m-0 flex list-none flex-col gap-2 p-0" data-testid="provider-list">
         <li v-for="p in data.providers" :key="p.id" class="card flex flex-wrap items-center gap-x-4 gap-y-2 p-3" :data-testid="`provider-row-${p.id}`">
           <div class="min-w-0 flex-1 basis-56">
-            <p class="m-0 flex flex-wrap items-center gap-x-2 font-bold">{{ p.name }}<ManagedBadge v-if="p.managed" :id="`managed-provider-${p.id}`" /></p>
+            <p class="m-0 flex flex-wrap items-center gap-x-2 font-bold"><bdi>{{ p.name }}</bdi><ManagedBadge v-if="p.managed" :id="`managed-provider-${p.id}`" /></p>
             <p class="m-0 mono text-muted">{{ t(`providers.kind_${p.kind}`) }} · {{ p.id }}</p>
             <p class="m-0 text-muted">{{ t('providers.linked', { n: p.users }) }}</p>
           </div>
@@ -181,7 +181,7 @@ const where = (sc: TestLoginResult['bindings'][number]['scope']) => scopeText(sc
         <button type="button" class="row" data-testid="add-discord" @click="addOpen = false; openForm('discord', null)"><span class="row-title">Discord</span><ChevronRight :size="18" class="row-end" aria-hidden="true" /></button>
       </div>
     </Dialog>
-    <Dialog v-model="pickedOpen" :title="picked?.name ?? ''" :description="picked ? `${t(`providers.kind_${picked.kind}`)} · ${picked.id}` : ''">
+    <Dialog v-model="pickedOpen" :title="iso(picked?.name ?? '')" :description="picked ? isoList([t(`providers.kind_${picked.kind}`), picked.id], ' · ') : ''">
       <div v-if="picked" class="grid gap-3">
         <p v-if="picked.managed" class="m-0"><ManagedBadge id="managed-picked" /></p>
         <div class="list">
@@ -255,8 +255,8 @@ const where = (sc: TestLoginResult['bindings'][number]['scope']) => scopeText(sc
         <p v-if="result.error" class="field-error !mt-0" role="alert">{{ t('test.failed', { code: result.error }) }}</p>
         <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
           <dt class="text-muted">{{ t('test.subject') }}</dt><dd class="m-0 mono break-all">{{ result.subject || '–' }}</dd>
-          <dt class="text-muted">{{ t('test.name') }}</dt><dd class="m-0">{{ result.name || '–' }}</dd>
-          <dt class="text-muted">{{ t('test.email') }}</dt><dd class="m-0 break-all">{{ result.email || '–' }}</dd>
+          <dt class="text-muted">{{ t('test.name') }}</dt><dd class="m-0" dir="auto">{{ result.name || '–' }}</dd>
+          <dt class="text-muted">{{ t('test.email') }}</dt><dd class="m-0 break-all" dir="ltr">{{ result.email || '–' }}</dd>
           <dt v-if="result.linkedUser" class="text-muted">{{ t('test.linked') }}</dt><dd v-if="result.linkedUser" class="m-0 mono">{{ result.linkedUser }}</dd>
         </dl>
         <div>
@@ -267,7 +267,7 @@ const where = (sc: TestLoginResult['bindings'][number]['scope']) => scopeText(sc
         <div>
           <h3 class="m-0 text-base font-bold">{{ t('test.bindings') }}</h3>
           <p v-if="!result.bindings.length" class="m-0 text-muted" role="status">{{ t('test.noBindings') }}</p>
-          <ul v-else class="m-0 flex list-none flex-col gap-1 p-0"><li v-for="(b, i) in result.bindings" :key="i">{{ b.roleName }} · {{ where(b.scope) }} <span class="mono text-muted">({{ b.subject }})</span></li></ul>
+          <ul v-else class="m-0 flex list-none flex-col gap-1 p-0"><li v-for="(b, i) in result.bindings" :key="i"><bdi>{{ b.roleName }}</bdi> · {{ where(b.scope) }} <span class="mono text-muted">({{ b.subject }})</span></li></ul>
         </div>
         <p class="hint !mt-0">{{ t('test.nothingStored') }}</p>
       </div>

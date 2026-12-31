@@ -13,6 +13,7 @@ import HistoryBanDialog from './HistoryBanDialog.vue'
 import { api, type Session } from '../api'
 import { useServer } from '../lib/serverContext'
 import { useServerPerms } from '../lib/perms'
+import { iso } from '../i18n'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -52,7 +53,7 @@ defineExpose({ show })
 </script>
 
 <template>
-  <Dialog v-model="open" :title="target?.name ?? ''">
+  <Dialog v-model="open" :title="iso(target?.name ?? '')">
     <div class="flex flex-col gap-3" data-testid="offline-sheet">
       <p class="m-0 font-semibold">{{ t('offline.title') }}</p>
       <p v-if="loading" class="m-0 text-muted" aria-busy="true">{{ t('offline.looking') }}</p>

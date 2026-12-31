@@ -19,6 +19,6 @@ const line = computed(() => announceLine(props.kind, props.name, gameReason(prop
 <template>
   <div class="flex flex-col gap-1" data-testid="announce">
     <label class="check"><input v-model="on" type="checkbox" :aria-describedby="on ? id : undefined" />{{ t('announce.tell') }}</label>
-    <p v-if="on" :id="id" class="hint m-0"><template v-if="line">{{ t('announce.reads') }} <span lang="en" class="font-semibold text-text [overflow-wrap:anywhere]" data-testid="announce-line">{{ line }}</span></template><template v-else>{{ t('announce.noName') }}</template></p>
+    <p v-if="on" :id="id" class="hint m-0"><template v-if="line">{{ t('announce.reads') }} <span lang="en" dir="ltr" class="font-semibold text-text [overflow-wrap:anywhere]" data-testid="announce-line">{{ line }}</span></template><template v-else>{{ t('announce.noName') }}</template></p>
   </div>
 </template>

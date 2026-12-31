@@ -18,8 +18,8 @@ const matchesOn = (b: Ban) => [(b.hwid || b.known?.hwid) && 'HWID', (b.steamId |
 
 <template>
   <dl class="m-0 grid grid-cols-[5.2rem_1fr] gap-x-2 gap-y-0.5">
-    <dt class="text-muted">{{ t('bans.scope') }}</dt><dd class="m-0"><span class="badge" :class="b.reach === 'all' ? 'badge-accent' : ''" data-testid="ban-reach">{{ scope }}</span></dd>
-    <template v-if="b.createdBy"><dt class="text-muted">{{ t('bans.by') }}</dt><dd class="m-0 break-words">{{ b.createdBy }}<span v-if="b.liftedBy" class="text-muted"> · {{ t('bans.liftedBy', { name: b.liftedBy }) }}</span></dd></template>
+    <dt class="text-muted">{{ t('bans.scope') }}</dt><dd class="m-0"><span class="badge" :class="b.reach === 'all' ? 'badge-accent' : ''" data-testid="ban-reach" dir="auto">{{ scope }}</span></dd>
+    <template v-if="b.createdBy"><dt class="text-muted">{{ t('bans.by') }}</dt><dd class="m-0 break-words"><bdi>{{ b.createdBy }}</bdi><span v-if="b.liftedBy" class="text-muted"> · {{ t('bans.liftedBy', { name: b.liftedBy }) }}</span></dd></template>
     <dt class="text-muted">{{ t('bans.created') }}</dt><dd class="m-0">{{ fmtDateTime(b.createdAt) }}<span v-if="zoneHint()" class="text-muted"> {{ zoneHint() }}</span></dd>
     <dt class="text-muted">{{ t('bans.until') }}</dt><dd class="m-0">{{ b.expiresAt ? fmtDateTime(b.expiresAt) : t('duration.perm') }}</dd>
     <dt class="text-muted">{{ t('bans.hits') }}</dt><dd class="m-0 num">{{ b.hits }}<span v-if="b.lastHitAt" class="text-muted"> · {{ fmtRelative(b.lastHitAt) }}</span></dd>

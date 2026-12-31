@@ -133,8 +133,8 @@ async function remove(id: number, subj: string) {
     <ul v-else-if="!wide" class="list" data-testid="group-list">
       <li v-for="b in data.bindings" :key="b.id" class="flex min-h-[54px] items-center gap-2 py-1.5 ps-3.5 pe-1.5">
         <span class="min-w-0 flex-1">
-          <span class="block break-words font-semibold">{{ readable(b.subject).provider }} · <span :class="{ mono: readable(b.subject).id }">{{ readable(b.subject).label }}</span></span>
-          <span class="row-sub block">{{ b.roleName }} · {{ where(b.scope) }}</span>
+          <span class="block break-words font-semibold"><bdi>{{ readable(b.subject).provider }}</bdi> · <span :class="{ mono: readable(b.subject).id }" dir="auto">{{ readable(b.subject).label }}</span></span>
+          <span class="row-sub block"><bdi>{{ b.roleName }}</bdi> · {{ where(b.scope) }}</span>
           <span class="row-sub mono block break-all text-[12px]" data-testid="group-raw">{{ b.subject }}</span>
         </span>
         <ManagedBadge v-if="b.managed" :id="`managed-binding-${b.id}`" compact class="me-2 flex-none" />
@@ -144,8 +144,8 @@ async function remove(id: number, subj: string) {
     <ul v-else class="m-0 flex list-none flex-col gap-2 p-0" data-testid="group-list">
       <li v-for="b in data.bindings" :key="b.id" class="card flex flex-wrap items-center gap-x-4 gap-y-2 p-3">
         <div class="min-w-0 flex-1 basis-56">
-          <p class="m-0 flex flex-wrap items-center gap-x-2 font-bold"><span class="break-words">{{ readable(b.subject).provider }} · <span :class="{ mono: readable(b.subject).id }">{{ readable(b.subject).label }}</span></span><ManagedBadge v-if="b.managed" :id="`managed-binding-${b.id}`" /></p>
-          <p class="m-0 text-muted">{{ b.roleName }} · {{ where(b.scope) }}</p>
+          <p class="m-0 flex flex-wrap items-center gap-x-2 font-bold"><span class="break-words"><bdi>{{ readable(b.subject).provider }}</bdi> · <span :class="{ mono: readable(b.subject).id }" dir="auto">{{ readable(b.subject).label }}</span></span><ManagedBadge v-if="b.managed" :id="`managed-binding-${b.id}`" /></p>
+          <p class="m-0 text-muted"><bdi>{{ b.roleName }}</bdi> · {{ where(b.scope) }}</p>
           <p class="mono m-0 break-all text-[12px] text-muted" data-testid="group-raw">{{ b.subject }}</p>
         </div>
         <button type="button" class="btn btn-icon" :aria-label="t('groups.remove')" :disabled="b.managed" :aria-describedby="b.managed ? `managed-binding-${b.id}` : undefined" @click="remove(b.id, b.subject)"><Trash2 :size="18" aria-hidden="true" /></button>

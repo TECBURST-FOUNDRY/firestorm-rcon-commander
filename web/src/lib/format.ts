@@ -2,10 +2,10 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 import { reactive } from 'vue'
-import { currentLocale } from '../i18n'
+import { currentLocale, intlTag } from '../i18n'
 
 export function fmtNumber(n: number): string {
-  return new Intl.NumberFormat(currentLocale()).format(n)
+  return new Intl.NumberFormat(intlTag(currentLocale())).format(n)
 }
 // ---- Display preferences for times (the only place that formats dates and times) ----
 export type TimeFormat = 'auto' | '24' | '12'
@@ -56,7 +56,7 @@ export function zoneHint(zone: TimeZonePref = timePrefs.zone): string { return z
 const cache = new Map<string, Intl.DateTimeFormat>()
 function dtf(kind: 'time' | 'datetime', o: TimeOptions): Intl.DateTimeFormat {
   const zone = o.zone === 'local' || !isValidZone(o.zone) ? undefined : o.zone
-  const locale = o.locale ?? currentLocale()
+  const locale = intlTag(o.locale ?? currentLocale())
   const key = `${kind}|${locale}|${o.format}|${zone ?? ''}`
   let f = cache.get(key)
   if (!f) {
@@ -74,6 +74,8 @@ export function formatDateTime(iso: string | null, o: TimeOptions): string { ret
 export function fmtDateTime(iso: string | null): string {
   return formatDateTime(iso, { format: timePrefs.format, zone: timePrefs.zone })
 }
+/** The day alone, for a narrow row: what stands before the comma of the full date (Arabic has a comma of its own). */
+export const fmtDay = (iso: string | null): string => fmtDateTime(iso).split(/[,،]/)[0]!
 export function fmtTime(iso: string): string {
   return formatTime(iso, { format: timePrefs.format, zone: timePrefs.zone })
 }
@@ -83,7 +85,7 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 export function fmtRelative(iso: string | null, now = Date.now()): string {
   if (!iso) return ''
   const diff = Math.round((new Date(iso).getTime() - now) / 1000)
-  const rtf = new Intl.RelativeTimeFormat(currentLocale(), { numeric: 'auto' })
+  const rtf = new Intl.RelativeTimeFormat(intlTag(currentLocale()), { numeric: 'auto' })
   for (const [unit, secs] of UNITS) {
     if (Math.abs(diff) >= secs || unit === 'second') return rtf.format(Math.round(diff / secs), unit)
   }
@@ -94,7 +96,7 @@ export function fmtDuration(fromIso: string, toIso: string | null, locale: strin
   const ms = (toIso ? new Date(toIso).getTime() : Date.now()) - new Date(fromIso).getTime()
   const m = Math.max(0, Math.round(ms / 60000))
   const h = Math.floor(m / 60)
-  const unit = (n: number, u: 'hour' | 'minute') => new Intl.NumberFormat(locale, { style: 'unit', unit: u, unitDisplay: u === 'hour' ? 'narrow' : 'short' }).formatToParts(n)
+  const unit = (n: number, u: 'hour' | 'minute') => new Intl.NumberFormat(intlTag(locale), { style: 'unit', unit: u, unitDisplay: u === 'hour' ? 'narrow' : 'short' }).formatToParts(n)
   if (!h) return unit(m, 'minute').map((p) => p.value).join('')
   const label = unit(h, 'hour').filter((p) => p.type === 'unit').map((p) => p.value).join('').trim()
   return `${h}:${String(m % 60).padStart(2, '0')} ${label}`

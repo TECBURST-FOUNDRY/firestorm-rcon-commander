@@ -15,6 +15,7 @@ import { groupCatalogue, lockedPerms, permKey, togglePerm } from '../../lib/rbac
 import { errorField } from '../../lib/rules'
 import ManagedBadge from '../../components/ManagedBadge.vue'
 import { useToasts } from '../../stores/toast'
+import { plainText } from '../../i18n/bidi'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -49,7 +50,7 @@ onMounted(async () => {
     perms.value = [...(src?.permissions ?? [])]
     requireTwoFactor.value = !!src?.requireTwoFactor && !isNew.value
     if (isNew.value) requireTwoFactor.value = !!src?.requireTwoFactor
-    name.value = isNew.value ? (src ? t('roles.copyName', { name: src.name }) : '') : src!.name
+    name.value = isNew.value ? (src ? plainText(t('roles.copyName', { name: src.name })) : '') : src!.name
   } catch (e) { toasts.error(errorMessage(e)) } finally { loaded.value = true }
 })
 

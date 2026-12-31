@@ -18,9 +18,9 @@ import { usePicked } from '../lib/usePicked'
 import { ChevronRight, Gavel, Plus, Undo2, UserSearch } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Ban, type BanInput } from '../api'
-import { errorMessage } from '../i18n'
+import { errorMessage, iso, isoList } from '../i18n'
 import { containsSensitive } from '../lib/masker'
-import { fmtDateTime, fmtNumber } from '../lib/format'
+import { fmtDay, fmtNumber } from '../lib/format'
 import { usePaging } from '../lib/usePaging'
 import { offsetOf, pageAfterLoad } from '../lib/paging'
 import Pager from '../components/Pager.vue'
@@ -106,7 +106,7 @@ watch(view, () => void load())
 onMounted(load)
 
 const list = computed(() => bans.value ?? [])
-const scope = (b: Ban) => (b.reach === 'all' ? t('bans.allServers') : b.reach === 'tags' ? [...b.tags.map((x) => `#${x}`), ...(b.hiddenTags ? [t('find.more', { n: b.hiddenTags })] : [])].join(' ') : fleet.byId(b.serverId ?? '')?.name ?? b.serverId ?? '')
+const scope = (b: Ban) => (b.reach === 'all' ? t('bans.allServers') : b.reach === 'tags' ? isoList([...b.tags.map((x) => `#${x}`), ...(b.hiddenTags ? [t('find.more', { n: b.hiddenTags })] : [])], ' ') : fleet.byId(b.serverId ?? '')?.name ?? b.serverId ?? '')
 
 async function unban(b: Ban) {
   if (!(await confirm({ title: t('bans.unbanTitle', { name: b.name || t('bans.unnamed') }), body: t('bans.unbanBody'), confirmLabel: t('bans.unban') }))) return
@@ -188,9 +188,9 @@ const FILTERS = ['active', 'inactive', 'all'] as const
     <ul class="list">
       <li v-for="b in list" :key="b.id" class="[content-visibility:auto] [contain-intrinsic-size:auto_54px]">
         <button type="button" class="row row-2" aria-haspopup="dialog" data-testid="ban-row" @click="picked = b">
-          <span class="min-w-0 flex-1"><span class="flex items-center gap-2"><span class="row-title truncate" :class="b.active ? '' : 'text-muted'">{{ b.name || t('bans.unnamed') }}</span><span v-if="!b.active" class="badge flex-none">{{ t(`bans.s_${status(b)}`) }}</span></span>
-            <span class="row-sub block truncate"><MaskedText :text="b.reason" /> · {{ scope(b) }}</span></span>
-          <span class="row-sub num flex-none">{{ b.expiresAt ? fmtDateTime(b.expiresAt).split(',')[0] : t('duration.perm') }}</span><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
+          <span class="min-w-0 flex-1"><span class="flex items-center gap-2"><span class="row-title truncate" :class="b.active ? '' : 'text-muted'" dir="auto">{{ b.name || t('bans.unnamed') }}</span><span v-if="!b.active" class="badge flex-none">{{ t(`bans.s_${status(b)}`) }}</span></span>
+            <span class="row-sub block truncate" dir="auto"><MaskedText plain :text="b.reason" /> · <bdi>{{ scope(b) }}</bdi></span></span>
+          <span class="row-sub num flex-none">{{ b.expiresAt ? fmtDay(b.expiresAt) : t('duration.perm') }}</span><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
         </button>
       </li>
     </ul>
@@ -198,7 +198,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
     </template>
     </template>
 
-    <Dialog v-model="pickedOpen" :title="picked?.name || t('bans.unnamed')">
+    <Dialog v-model="pickedOpen" :title="iso(picked?.name || t('bans.unnamed'))">
       <div v-if="picked" class="grid gap-3">
         <p class="m-0 break-words"><span class="badge me-2" :class="picked.active ? 'badge-danger' : ''">{{ t(`bans.s_${status(picked)}`) }}</span><MaskedText :text="picked.reason" /></p>
         <BanDetails :b="picked" :scope="scope(picked)" />

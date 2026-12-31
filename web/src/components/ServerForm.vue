@@ -44,7 +44,7 @@ const f = reactive({
   updateCommand: base.value?.updateCommand ?? '', autoUpdateWhenEmpty: base.value?.autoUpdateWhenEmpty ?? false,
   tags: (base.value?.tags ?? []).join(', '),
 })
-const tagList = computed(() => [...new Set(f.tags.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean))])
+const tagList = computed(() => [...new Set(f.tags.split(/[,،]/).map((x) => x.trim().toLowerCase()).filter(Boolean))])
 // privacy mode: the address of the game server is masked until the field is focused
 const hostFocus = ref(false)
 const hostShown = computed(() => (prefs.privacy && !hostFocus.value ? maskText(f.host) : f.host))
@@ -120,7 +120,7 @@ defineExpose({ submit, busy })
       <input id="sf-name" v-model="f.name" class="input" autocomplete="off" :disabled="lock.settings" :aria-invalid="!!err('sf-name')" />
       <p class="hint">{{ t('serverForm.nameHint') }}</p>
       <p v-if="serverName && serverName !== f.name" class="hint flex flex-wrap items-center gap-2">
-        <span>{{ t('serverForm.listName') }} <b class="text-text">{{ serverName }}</b></span>
+        <span>{{ t('serverForm.listName') }} <b class="text-text" dir="auto">{{ serverName }}</b></span>
         <button type="button" class="btn btn-sm" @click="f.name = serverName">{{ t('serverForm.useListName') }}</button>
       </p>
     </div>
@@ -153,7 +153,7 @@ defineExpose({ submit, busy })
       <ManagedBadge v-if="tagsManaged" id="managed-tags" class="mb-1" />
       <input id="sf-tags" v-model="f.tags" :disabled="lock.tags" :aria-describedby="tagsManaged ? 'managed-tags' : undefined" class="input" autocomplete="off" autocapitalize="off" placeholder="eu, ranked" />
       <p class="hint">{{ fleet.all.length > 1 ? `${t('serverForm.tagsHint')} ${t('serverForm.tagsGrant')}` : t('serverForm.tagsHint') }}</p>
-      <p v-if="tagList.length" class="m-0 mt-1 flex flex-wrap gap-1"><span v-for="x in tagList" :key="x" class="badge">#{{ x }}</span></p>
+      <p v-if="tagList.length" class="m-0 mt-1 flex flex-wrap gap-1"><span v-for="x in tagList" :key="x" class="badge" dir="auto">#{{ x }}</span></p>
     </div>
 
     <details class="rounded-xl border border-border" :open="advancedOpen" @toggle="advancedOpen = ($event.target as HTMLDetailsElement).open">

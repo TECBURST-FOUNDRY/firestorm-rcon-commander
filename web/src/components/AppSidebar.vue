@@ -22,6 +22,7 @@ import { sidebarCollapsed } from '../lib/sidebar'
 import { useSidebarRoom } from '../lib/useMedia'
 import { caps, isMac } from '../lib/shortcuts'
 import { vTip } from '../lib/tip'
+import { iso } from '../i18n'
 
 /** `reminder`: the generated password is still in use and its banner was closed. */
 defineProps<{ reminder: boolean }>()
@@ -50,8 +51,8 @@ const badge = (to: string) => (to === '/updates' ? fleet.totals.outdated : 0)
     </div>
     <div class="flex flex-none flex-col px-[12px] pb-[6px]">
       <button v-if="room && rail" v-tip.end="t('nav.expand')" type="button" class="side justify-center !px-0" :aria-label="t('nav.expand')" data-testid="sidebar-toggle" @click="sidebarCollapsed = false"><PanelLeftOpen :size="18" aria-hidden="true" /></button>
-      <button v-tip.end="rail ? `${t('palette.title')} (${paletteKeys})` : undefined" type="button" class="side" :class="rail ? 'justify-center !px-0' : 'border border-border-strong'" :aria-label="t('palette.title')" aria-haspopup="dialog" data-testid="palette-open" @click="emit('palette')">
-        <Search :size="18" class="flex-none" aria-hidden="true" /><template v-if="!rail"><span class="min-w-0 flex-1 truncate">{{ t('palette.title') }}</span><span class="flex-none font-normal" aria-hidden="true">{{ paletteKeys }}</span></template>
+      <button v-tip.end="rail ? `${t('palette.title')} (${iso(paletteKeys)})` : undefined" type="button" class="side" :class="rail ? 'justify-center !px-0' : 'border border-border-strong'" :aria-label="t('palette.title')" aria-haspopup="dialog" data-testid="palette-open" @click="emit('palette')">
+        <Search :size="18" class="flex-none" aria-hidden="true" /><template v-if="!rail"><span class="min-w-0 flex-1 truncate">{{ t('palette.title') }}</span><span class="flex-none font-normal" aria-hidden="true" dir="ltr">{{ paletteKeys }}</span></template>
       </button>
     </div>
 
@@ -73,7 +74,7 @@ const badge = (to: string) => (to === '/updates' ? fleet.totals.outdated : 0)
         <EyeOff v-if="prefs.privacy" :size="18" class="flex-none" aria-hidden="true" /><Eye v-else :size="18" class="flex-none" aria-hidden="true" /><span v-if="!rail" class="truncate">{{ prefs.privacy ? t('privacy.on') : t('privacy.off') }}</span>
       </button>
       <Popover :label="t('menu.displayAndLanguage')" side="end" class="side" :class="rail ? 'justify-center !px-0' : ''" :plain="!rail" data-testid="display-prefs-d">
-        <template #button><CircleUserRound :size="18" class="flex-none" aria-hidden="true" /><span v-if="!rail" class="min-w-0 truncate" data-testid="signed-in-d">{{ auth.username }}</span></template>
+        <template #button><CircleUserRound :size="18" class="flex-none" aria-hidden="true" /><span v-if="!rail" class="min-w-0 truncate" data-testid="signed-in-d" dir="auto">{{ auth.username }}</span></template>
         <div class="flex w-[280px] flex-col gap-3">
           <p class="m-0 text-muted [overflow-wrap:anywhere]">{{ t('menu.signedInAs', { name: auth.username }) }}</p>
           <DisplayPrefs id-prefix="dp-d" />

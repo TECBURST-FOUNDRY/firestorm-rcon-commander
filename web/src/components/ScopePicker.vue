@@ -48,7 +48,7 @@ function toggle(list: 'servers' | 'tags', v: string) {
       <fieldset class="m-0 max-h-60 min-w-0 overflow-y-auto rounded-xl border border-border p-1" :aria-label="t('scope.pickServers')" tabindex="-1">
         <label v-for="s in shown" :key="s.id" class="check !min-h-[var(--tap)] px-2">
           <input type="checkbox" :checked="modelValue.servers?.includes(s.id)" :data-testid="`scope-server-${s.id}`" @change="toggle('servers', s.id)" />
-          <span class="min-w-0 truncate">{{ s.name }}</span>
+          <span class="min-w-0 truncate" dir="auto">{{ s.name }}</span>
         </label>
         <p v-if="!shown.length" class="m-0 p-2 text-muted">{{ t('scope.noServers') }}</p>
       </fieldset>

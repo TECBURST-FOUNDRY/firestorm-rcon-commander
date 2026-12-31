@@ -91,9 +91,9 @@ watch([focusId, focused, wide], () => { if (!focusId.value) scrolled = ''; void 
       <li v-for="p in list" :id="`pl-row-${p.id}`" :key="p.id" class="scroll-mt-28" :aria-current="p.id === focusId ? 'true' : undefined">
         <button type="button" class="row row-2" :class="[p.team === 'GDI' ? 'row-gdi' : p.team === 'Nod' ? 'row-nod' : 'row-spec', p.id === focusId ? 'row-mark' : '']" aria-haspopup="dialog" data-testid="player-row" @click="dlg?.show('quick', tp(p))">
           <span class="min-w-0 flex-1">
-            <span class="flex items-center gap-1.5"><span class="row-title truncate">{{ p.name }}</span>
+            <span class="flex items-center gap-1.5"><span class="row-title truncate" dir="auto">{{ p.name }}</span>
               <span v-if="namesOf(p).length" class="flex flex-none items-center gap-0.5 text-sm font-semibold text-warn" role="img" :aria-label="t('find.names', { n: namesOf(p).length + 1 })" data-testid="other-names"><Users :size="15" aria-hidden="true" /><span class="num">{{ namesOf(p).length + 1 }}</span></span><ShieldCheck v-if="p.admin" :size="15" class="flex-none text-accent-text" role="img" :aria-label="t('players.admin')" /><Bot v-if="p.bot" :size="15" class="flex-none text-muted" role="img" :aria-label="t('players.bot')" /><VolumeX v-if="p.muted" :size="15" class="flex-none text-warn" role="img" :aria-label="t('players.muted')" /></span>
-            <span class="row-sub num block truncate"><span :class="p.team === 'GDI' ? 'text-gdi' : p.team === 'Nod' ? 'text-nod' : ''">{{ p.team }}</span> · {{ fmtKd(p) }} K/D · {{ p.bot ? '–' : `${p.ping} ms` }}</span>
+            <span class="row-sub num block truncate"><span :class="p.team === 'GDI' ? 'text-gdi' : p.team === 'Nod' ? 'text-nod' : ''">{{ p.team }}</span> · <bdi>{{ fmtKd(p) }} K/D</bdi> · <bdi>{{ p.bot ? '–' : `${p.ping} ms` }}</bdi></span>
           </span>
           <span class="num flex-none font-semibold">{{ fmtNumber(p.score) }}</span><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
         </button>

@@ -48,7 +48,7 @@ async function swap() {
       <ul v-else class="list">
         <li v-for="m in rotation" :key="m">
           <button type="button" class="row" :class="m === current ? 'row-on !opacity-100' : ''" :disabled="busy || m === current" :aria-current="m === current ? 'true' : undefined" @click="changeMap(m)">
-            <span class="row-title truncate">{{ m }}</span><span v-if="m === current" class="badge badge-accent row-end">{{ t('map.now') }}</span>
+            <span class="row-title truncate" dir="auto">{{ m }}</span><span v-if="m === current" class="badge badge-accent row-end">{{ t('map.now') }}</span>
           </button>
         </li>
       </ul>
@@ -65,14 +65,14 @@ async function swap() {
   <div v-else class="grid grid-cols-[1fr_22rem] gap-4">
     <section class="card p-4">
       <h2 class="mb-1 text-lg font-bold">{{ t('map.rotation') }}</h2>
-      <p class="mb-1 mt-0 text-muted">{{ t('map.current') }}: <strong class="text-text">{{ current || '–' }}</strong></p>
+      <p class="mb-1 mt-0 text-muted">{{ t('map.current') }}: <strong class="text-text" dir="auto">{{ current || '–' }}</strong></p>
       <p v-if="online && rotation.length" class="mb-3 mt-0 text-muted">{{ t('map.rotationHint') }}</p>
       <p v-if="!online" class="m-0 text-muted">{{ t('map.offline') }}</p>
       <p v-else-if="!rotation.length" class="m-0 text-muted">{{ t('map.noRotation') }}</p>
       <ul v-else class="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
         <li v-for="m in rotation" :key="m">
           <button type="button" class="btn w-full justify-start" :class="m === current ? '!border-accent !text-accent-text' : ''" :disabled="busy || m === current" :aria-current="m === current ? 'true' : undefined" @click="changeMap(m)">
-            <MapIcon :size="18" aria-hidden="true" /><span class="truncate">{{ m }}</span><span v-if="m === current" class="badge badge-accent ms-auto">{{ t('map.now') }}</span>
+            <MapIcon :size="18" aria-hidden="true" /><span class="truncate" dir="auto">{{ m }}</span><span v-if="m === current" class="badge badge-accent ms-auto">{{ t('map.now') }}</span>
           </button>
         </li>
       </ul>

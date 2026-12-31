@@ -185,7 +185,7 @@ const methodText = (m: string) => (['password', 'password+totp', 'password+recov
           <p v-else-if="!webauthnSupported()" class="m-0 rounded-xl border border-border p-3" role="note">{{ t('passkey.unsupported') }}</p>
           <ul v-if="sec.passkeys.length" class="m-0 flex list-none flex-col gap-2 p-0" data-testid="passkey-list">
             <li v-for="k in sec.passkeys" :key="k.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border p-3" :data-testid="`passkey-${k.id}`">
-              <span class="min-w-0 flex-1 basis-40"><span class="font-semibold">{{ k.name }}</span><span class="block text-muted">{{ t('passkey.created', { when: fmtDateTime(k.createdAt) }) }} · {{ k.lastUsedAt ? t('passkey.lastUsed', { when: fmtRelative(k.lastUsedAt) }) : t('passkey.neverUsed') }}</span></span>
+              <span class="min-w-0 flex-1 basis-40"><span class="font-semibold" dir="auto">{{ k.name }}</span><span class="block text-muted">{{ t('passkey.created', { when: fmtDateTime(k.createdAt) }) }} · {{ k.lastUsedAt ? t('passkey.lastUsed', { when: fmtRelative(k.lastUsedAt) }) : t('passkey.neverUsed') }}</span></span>
               <button type="button" class="btn" :disabled="busy" @click="renamePasskey(k.id, k.name)">{{ t('passkey.rename') }}</button>
               <button type="button" class="btn btn-outline-danger" :disabled="busy" :aria-label="t('passkey.removeAria', { name: k.name })" @click="removePasskey(k.id, k.name)"><Trash2 :size="18" aria-hidden="true" /></button>
             </li>

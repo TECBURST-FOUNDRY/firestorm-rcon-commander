@@ -10,6 +10,7 @@ import { fmtNumber } from './format'
 import { useServerPerms } from './perms'
 import { fmtKd } from './playerSort'
 import { useServer } from './serverContext'
+import { isoList } from '../i18n'
 
 export type TeamFilter = 'all' | 'GDI' | 'Nod'
 
@@ -41,10 +42,10 @@ export function usePlayerList() {
   onBeforeUnmount(() => { clearTimeout(askTimer); asked++ })
 
   const counts = computed(() => ({ GDI: all.value.filter((p) => p.team === 'GDI').length, Nod: all.value.filter((p) => p.team === 'Nod').length }))
-  const stats = (p: Player) => [p.team, `${fmtNumber(p.score)} ${t('players.pts')}`, `${fmtKd(p)} K/D (${p.kills}/${p.deaths})`, p.bot ? '' : `${p.ping} ms`].filter(Boolean).join(' · ')
+  const stats = (p: Player) => isoList([p.team, `${fmtNumber(p.score)} ${t('players.pts')}`, `${fmtKd(p)} K/D (${p.kills}/${p.deaths})`, p.bot ? '' : `${p.ping} ms`].filter(Boolean), ' · ')
   const byId = (id: string) => all.value.find((p) => p.id === id)
   /** The player as the dialogs take her. */
-  const target = (p: Player): TargetPlayer => ({ note: namesOf(p).length ? `${stats(p)} · ${t('find.aliases')} ${namesOf(p).join(', ')}` : stats(p), bot: p.bot, id: p.id, name: p.name, joinedAt: p.joinedAt, team: p.team, muted: p.muted, admin: p.admin, spectator: p.team === 'Spectator', hwid: p.hwid, steamId: p.steamId, uuid: p.uuid, ip: p.ip, keys: p.keys })
+  const target = (p: Player): TargetPlayer => ({ note: namesOf(p).length ? `${stats(p)} · ${t('find.aliases')} ${isoList(namesOf(p))}` : stats(p), bot: p.bot, id: p.id, name: p.name, joinedAt: p.joinedAt, team: p.team, muted: p.muted, admin: p.admin, spectator: p.team === 'Spectator', hwid: p.hwid, steamId: p.steamId, uuid: p.uuid, ip: p.ip, keys: p.keys })
   return { all, counts, namesOf, stats, byId, target }
 }
 export type PlayerList = ReturnType<typeof usePlayerList>

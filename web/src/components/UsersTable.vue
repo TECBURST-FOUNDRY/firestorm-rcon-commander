@@ -17,6 +17,7 @@ import { sortAfterClick, sortRows, type Column, type MenuItem } from '../lib/dat
 import { fmtDateTime, fmtRelative } from '../lib/format'
 import { useSearchText, type Entry } from '../lib/tableState'
 import { fmtSort, KEY_FORMS, parseSort, useQueryWriter } from '../lib/urlState'
+import { isoList } from '../i18n'
 
 const props = defineProps<{ users: AdminUser[] | null; error: string; accessOf: (u: AdminUser) => string[]; canBind: boolean }>()
 const emit = defineEmits<{ grant: [AdminUser]; retry: [] }>()
@@ -52,10 +53,10 @@ const menu = (u: AdminUser): MenuItem[] => [
   <ListTable id="users" ref="list" v-model:q="q" :label="t('users.title')" :search-label="t('users.search')" :entries="entries" :known="known" :name-of="(u: AdminUser) => u.displayName" :columns="columns" :sort="sort" :menu="menu" :empty="t('users.empty')" :error="error" :stale="!!error" scope="@users" :form="KEY_FORMS.user" :write="write"
     @search="onInput" @sort="(k) => { if (k !== 'access' && k !== 'twofactor') setSort(k) }" @retry="emit('retry')">
     <template #cell="{ row: u, col }">
-      <RouterLink v-if="col === 'name'" :to="page(u)" tabindex="-1" class="inline-block max-w-[260px] truncate align-middle font-semibold text-text no-underline hover:underline" @click.stop>{{ u.displayName }}</RouterLink>
+      <RouterLink v-if="col === 'name'" :to="page(u)" tabindex="-1" class="inline-block max-w-[260px] truncate align-middle font-semibold text-text no-underline hover:underline" @click.stop dir="auto">{{ u.displayName }}</RouterLink>
       <span v-else-if="col === 'username'" class="mono block max-w-[220px] truncate">{{ u.username }}</span>
       <UserStatus v-else-if="col === 'status'" :status="u.status" />
-      <span v-else-if="col === 'access'" class="block max-w-[clamp(180px,24vw,560px)] truncate" :class="accessOf(u).length ? '' : 'text-warn'">{{ accessOf(u).join(', ') || t('users.noAccess') }}</span>
+      <span v-else-if="col === 'access'" class="block max-w-[clamp(180px,24vw,560px)] truncate" :class="accessOf(u).length ? '' : 'text-warn'" dir="auto">{{ isoList(accessOf(u)) || t('users.noAccess') }}</span>
       <template v-else-if="col === 'login'">{{ u.lastLoginAt ? fmtRelative(u.lastLoginAt) : t('users.neverLoggedIn') }}</template>
       <template v-else-if="col === 'twofactor'">{{ twoFactor(u) }}</template>
       <template v-else>{{ fmtDateTime(u.createdAt) }}</template>
@@ -75,7 +76,7 @@ const menu = (u: AdminUser): MenuItem[] => [
       </dl>
       <p v-if="u.pendingInvite" class="m-0">{{ t('users.inviteUntil', { when: fmtDateTime(u.pendingInvite.expiresAt) }) }}</p>
       <section><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('user.access') }}</h3>
-        <ul v-if="accessOf(u).length" class="m-0 flex list-none flex-wrap gap-[4px] p-0"><li v-for="s in accessOf(u)" :key="s" class="badge [overflow-wrap:anywhere]">{{ s }}</li></ul>
+        <ul v-if="accessOf(u).length" class="m-0 flex list-none flex-wrap gap-[4px] p-0"><li v-for="s in accessOf(u)" :key="s" class="badge [overflow-wrap:anywhere]" dir="auto">{{ s }}</li></ul>
         <p v-else class="m-0 text-warn">{{ t('users.noAccess') }}</p>
       </section>
     </template>

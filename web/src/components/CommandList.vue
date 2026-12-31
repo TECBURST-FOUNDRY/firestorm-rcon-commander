@@ -38,7 +38,7 @@ const shown = computed(() => filterCommands(props.commands ?? [], q.value))
               <span class="mono font-bold">{{ c.name }}</span>
               <span v-if="isRiskyName(c.name)" class="badge badge-warn"><ShieldAlert :size="14" aria-hidden="true" />{{ t('commands.risky') }}</span>
             </span>
-            <span v-if="c.help" :class="describe ? 'text-muted' : 'sr-only'">{{ c.help }}</span>
+            <span v-if="c.help" :class="describe ? 'text-muted' : 'sr-only'" dir="auto">{{ c.help }}</span>
             <span v-if="describe && c.syntax" class="mono break-words text-muted">{{ c.syntax }}</span>
           </button>
         </li>

@@ -53,7 +53,7 @@ defineExpose({ show, hide })
 
 <template>
   <div ref="el" popover="manual" class="pop menu" role="menu" :aria-label="label" data-testid="row-menu" @keydown="onKey" @focusout="onOut" @contextmenu.prevent>
-    <p class="m-0 max-w-[280px] truncate px-[10px] pb-[4px] pt-[6px] font-bold" aria-hidden="true" data-testid="menu-head" @mousedown.prevent>{{ heading }}</p>
+    <p class="m-0 max-w-[280px] truncate px-[10px] pb-[4px] pt-[6px] font-bold" aria-hidden="true" data-testid="menu-head" @mousedown.prevent dir="auto">{{ heading }}</p>
     <template v-for="{ m, i } in parts" :key="m.key">
       <hr v-if="m.apart && i" role="separator" />
       <button type="button" role="menuitem" tabindex="-1" :aria-disabled="m.disabled || undefined" :class="m.danger ? 'text-danger-text' : ''" :data-testid="`menu-${m.key}`" @click="pick(m)"><component :is="m.icon" v-if="m.icon" :size="16" class="flex-none" aria-hidden="true" />{{ m.label }}</button>

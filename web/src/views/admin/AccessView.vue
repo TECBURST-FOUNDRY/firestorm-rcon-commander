@@ -9,7 +9,7 @@ import { useI18n } from 'vue-i18n'
 import PageHeader from '../../components/PageHeader.vue'
 import { CircleCheck, CircleX, UserCheck } from 'lucide-vue-next'
 import { api, type AccessCheck, type AccessTargets, type CatalogueEntry } from '../../api'
-import { errorMessage } from '../../i18n'
+import { errorMessage, iso } from '../../i18n'
 import { groupCatalogue } from '../../lib/rbacUi'
 import { scopeText } from '../../lib/useAdminData'
 
@@ -104,7 +104,7 @@ const why = (c: AccessCheck) => (c.reason ? t(`access.reason_${c.reason}`) : '')
               <tr v-for="c in result.checks" :key="c.permission" class="border-t border-border" :data-testid="`row-${c.permission}`">
                 <th scope="row" class="mono p-2 text-start font-semibold">{{ c.permission }}</th>
                 <td class="p-2"><span class="inline-flex items-center gap-1 font-semibold" :class="c.allowed ? 'text-ok' : 'text-muted'"><CircleCheck v-if="c.allowed" :size="16" aria-hidden="true" /><CircleX v-else :size="16" aria-hidden="true" />{{ c.allowed ? t('access.yes') : t('access.no') }}</span></td>
-                <td class="p-2 text-muted">{{ c.allowed ? c.via.map((v) => `${v.roleName} (${scopeText(v.scope, serverName, t('scope.kind_all'))})`).join('; ') : why(c) }}</td>
+                <td class="p-2 text-muted">{{ c.allowed ? c.via.map((v) => `${iso(v.roleName)} (${scopeText(v.scope, serverName, t('scope.kind_all'))})`).join('; ') : why(c) }}</td>
               </tr>
             </tbody>
           </table>

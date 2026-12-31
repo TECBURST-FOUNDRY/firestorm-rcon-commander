@@ -8,7 +8,7 @@ import { useI18n } from 'vue-i18n'
 import PageHeader from '../../components/PageHeader.vue'
 import { CircleCheck, Download, RefreshCw, Save, TriangleAlert, Upload } from 'lucide-vue-next'
 import { api, configExportUrl, isMock, type ConfigAnswer, type ConfigChange, type ConfigPending, type ConfigProblem } from '../../api'
-import { errorMessage } from '../../i18n'
+import { errorMessage, isoList } from '../../i18n'
 import { confirm } from '../../components/confirm'
 import { byteLength, CONFIG_MAX_BYTES, offsetOf } from '../../lib/configText'
 import { fmtDateTime } from '../../lib/format'
@@ -186,7 +186,7 @@ async function exportMock() {
             <span class="badge">{{ t('config.managedTags') }} {{ cfg.managed.serverTags }}</span>
           </dd>
           <dt class="text-muted">{{ t('config.ownedSettings') }}</dt>
-          <dd class="m-0" data-testid="config-owned">{{ owned.length ? owned.map((o) => word(OWNED, o)).join(', ') : t('config.ownedNone') }}</dd>
+          <dd class="m-0" data-testid="config-owned">{{ owned.length ? isoList(owned.map((o) => word(OWNED, o))) : t('config.ownedNone') }}</dd>
         </dl>
       </div>
 

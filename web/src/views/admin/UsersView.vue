@@ -13,7 +13,7 @@ import { useWide } from '../../lib/useMedia'
 import { reauthed } from '../../lib/adminReauth'
 import { ChevronRight, Plus, UserPlus, X } from 'lucide-vue-next'
 import { api, type AdminUser, type InviteResult, type Scope } from '../../api'
-import { errorMessage, grantErrorMessage } from '../../i18n'
+import { errorMessage, grantErrorMessage, iso, isoList } from '../../i18n'
 import { scopeText, useAccessData } from '../../lib/useAdminData'
 import { validUsername } from '../../lib/rbacUi'
 import { errorField } from '../../lib/rules'
@@ -49,7 +49,7 @@ onMounted(async () => { await load(); try { await loadAccess() } catch { /* the 
 
 const shown = computed(() => filterUsers(users.value ?? [], q.value))
 const serverName = (id: string) => targets.value.servers.find((s) => s.id === id)?.name ?? id
-const summaryOf = (u: AdminUser) => u.bindings.map((b) => `${b.roleName}${b.scope.kind === 'all' ? '' : ` (${scopeText(b.scope, serverName, '', (k) => t(`scope.kind_${k}`))})`}`)
+const summaryOf = (u: AdminUser) => u.bindings.map((b) => `${iso(b.roleName)}${b.scope.kind === 'all' ? '' : ` (${scopeText(b.scope, serverName, '', (k) => t(`scope.kind_${k}`))})`}`)
 const accessOf = (u: AdminUser) => [...summaryOf(u), ...u.groups]
 const roleName = (id: string) => roles.value.find((r) => r.id === id)?.name ?? id
 
@@ -97,7 +97,7 @@ async function create() {
     <ul v-else class="list" data-testid="user-list">
       <li v-for="u in shown" :key="u.id" class="flex items-center" :data-testid="`user-${u.username}`">
         <RouterLink :to="`/users/${u.id}`" class="row row-2 min-w-0">
-          <span class="min-w-0 flex-1"><span class="row-title block truncate">{{ u.displayName }}</span><span class="row-sub block truncate" :class="u.bindings.length || u.groups.length ? '' : '!text-warn'">{{ accessOf(u).join(', ') || t('users.noAccess') }}</span></span>
+          <span class="min-w-0 flex-1"><span class="row-title block truncate" dir="auto">{{ u.displayName }}</span><span class="row-sub block truncate" :class="u.bindings.length || u.groups.length ? '' : '!text-warn'" dir="auto">{{ isoList(accessOf(u)) || t('users.noAccess') }}</span></span>
           <UserStatus v-if="u.status !== 'active'" :status="u.status" /><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
         </RouterLink>
         <button v-if="u.status === 'waiting' && canBind" type="button" class="btn btn-primary btn-sm me-2 flex-none" :data-testid="`grant-${u.username}`" @click="grantTo = u; grantOpen = true">{{ t('users.grantAccess') }}</button>
@@ -126,7 +126,7 @@ async function create() {
             <p class="hint !mt-0">{{ t('users.initialAccessHint') }}</p>
             <ul v-if="staged.length" class="m-0 mt-2 flex list-none flex-wrap gap-2 p-0" data-testid="staged-bindings">
               <li v-for="(b, i) in staged" :key="i" class="badge !py-1">
-                {{ roleName(b.roleId) }}{{ b.scope.kind === 'all' ? '' : ` (${scopeText(b.scope, serverName, '')})` }}
+                <bdi>{{ roleName(b.roleId) }}</bdi>{{ b.scope.kind === 'all' ? '' : ` (${scopeText(b.scope, serverName, '')})` }}
                 <button type="button" class="btn btn-ghost btn-icon !min-h-0 !h-7 !w-7" :aria-label="t('users.unstage', { role: roleName(b.roleId) })" @click="staged.splice(i, 1)"><X :size="16" aria-hidden="true" /></button>
               </li>
             </ul>

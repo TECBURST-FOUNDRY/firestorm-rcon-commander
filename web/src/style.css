@@ -223,8 +223,17 @@ details[open] > summary > .fold { transform: rotate(180deg); }
 
 /* ---- Right-to-left (docs/design.md "Direction") ----
    Icons that point along the line turn round with it. This list is the only place: an icon in a view needs nothing. Not in
-   it: what shows a thing or a time (play, clock, check, refresh, undo of a clock), brands and flags. */
-[dir=rtl] :is(.lucide-chevron-left, .lucide-chevron-right, .lucide-log-in, .lucide-log-out, .lucide-undo-2, .lucide-send, .lucide-corner-down-left, .lucide-external-link, .lucide-list, .lucide-panel-left, .lucide-panel-left-open, .lucide-panel-left-close, .lucide-panel-right) { scale: -1 1; }
+   it: what shows a thing or a time (play, clock, check, refresh), the sign on the Enter key, brands and flags. */
+[dir=rtl] :is(.lucide-chevron-left, .lucide-chevron-right, .lucide-log-in, .lucide-log-out, .lucide-undo-2, .lucide-send, .lucide-external-link, .lucide-list, .lucide-panel-left, .lucide-panel-left-open, .lucide-panel-left-close, .lucide-panel-right) { scale: -1 1; }
+/* Values run from left to right in every language: addresses, ids, commands, paths, keys. What people type (a name, a
+   reason) runs as its own first letter does: dir="auto" or <bdi> in the templates. Both stand at the side of the page. */
+.mono, code, kbd, pre { direction: ltr; unicode-bidi: isolate; }
+@layer base { :is(.mono, pre, [dir=auto], [dir=ltr]):not(html, input, textarea) { text-align: -webkit-match-parent; text-align: match-parent; } }
+.logbox { direction: ltr; text-align: start; }
+/* A field reads its text the same way; its padding, icon and placeholder stay as the page runs. */
+[dir=rtl] :is(input, textarea) { unicode-bidi: plaintext; }
+[dir=rtl] :is(input, textarea):is(.mono, .num, [type=password], [type=url], [inputmode=url], [inputmode=numeric], [autocomplete=username]) { direction: ltr; unicode-bidi: isolate; }
+[dir=rtl] :is(input, textarea)::placeholder { unicode-bidi: plaintext; }
 
 .scroll-x { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .scroll-x::-webkit-scrollbar { display: none; }
@@ -293,4 +302,8 @@ a:not([class]) { color: var(--accent-text); }
 :lang(ko) { font-family: var(--font-sans), "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR", sans-serif; }
 :lang(zh-CN) { font-family: var(--font-sans), "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", "WenQuanYi Micro Hei", sans-serif; }
 :lang(hi) { font-family: var(--font-sans), "Kohinoor Devanagari", "Nirmala UI", "Mangal", "Noto Sans Devanagari", sans-serif; }
+/* Arabic: its own fonts before Arial. The letters are joined and reach far up and down, so no letter-spacing and more room in a line. */
+:lang(ar) { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Noto Naskh Arabic UI", Tahoma, Arial, sans-serif; }
+html:lang(ar) { line-height: 1.6; }
+@layer base { :lang(ar):is(h1, h2, h3) { letter-spacing: 0; } }
 .mono, code, kbd, pre { font-family: var(--font-mono); }

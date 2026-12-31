@@ -17,7 +17,7 @@ import PlayerMeter from './PlayerMeter.vue'
 import RowMenu from './RowMenu.vue'
 import ServerBadges from './ServerBadges.vue'
 import StatePill from './StatePill.vue'
-import { errorMessage } from '../i18n'
+import { errorMessage, iso, isoList } from '../i18n'
 import { targetsOf } from '../lib/bulk'
 import { NOTHING, selectionOf, sortAfterClick, sortRows, type Column, type MenuItem } from '../lib/dataTable'
 import { store } from '../lib/format'
@@ -172,16 +172,16 @@ function openMore(e: MouseEvent) {
       <button type="button" class="ctl ctl-icon" aria-haspopup="menu" :aria-label="t('players.more')" data-testid="bulk-more" @click="openMore"><MoreHorizontal :size="18" aria-hidden="true" /></button>
     </template>
     <template #cell="{ row: s, col }">
-      <RouterLink v-if="col === 'name'" :to="page(s)" tabindex="-1" class="inline-block max-w-[clamp(210px,18vw,420px)] truncate align-middle font-semibold text-text no-underline hover:underline" @click.stop>{{ s.name }}</RouterLink>
+      <RouterLink v-if="col === 'name'" :to="page(s)" tabindex="-1" class="inline-block max-w-[clamp(210px,18vw,420px)] truncate align-middle font-semibold text-text no-underline hover:underline" @click.stop dir="auto">{{ s.name }}</RouterLink>
       <span v-else-if="col === 'state'" class="flex max-w-[clamp(112px,11vw,260px)] items-center font-semibold"><StatePill :state="s.state" compact /><span class="ms-[8px] truncate" aria-hidden="true">{{ t(`state.${s.state}`) }}</span></span>
-      <span v-else-if="col === 'map'" class="block max-w-[200px] truncate">{{ s.map || '–' }}</span>
+      <span v-else-if="col === 'map'" class="block max-w-[200px] truncate" dir="auto">{{ s.map || '–' }}</span>
       <template v-else-if="col === 'players'"><PlayerMeter v-if="s.state === 'online'" :players="playersIn(s)" :max="s.maxPlayers" /><span v-else class="text-muted">–</span></template>
-      <template v-else-if="col === 'fill'">{{ s.playersKnown ? `${fillOf(s)} %` : '–' }}</template>
-      <span v-else-if="col === 'version'" class="flex items-center gap-[6px]">{{ s.versionName || s.build || '–' }}
+      <template v-else-if="col === 'fill'">{{ s.playersKnown ? iso(`${fillOf(s)} %`) : '–' }}</template>
+      <span v-else-if="col === 'version'" class="flex items-center gap-[6px]"><bdi>{{ s.versionName || s.build || '–' }}</bdi>
         <!-- the words are in the details: three badges side by side would push the other columns out -->
         <span v-if="s.updateAvailable" v-tip="t('fleet.fUpdate')" class="text-warn"><ArrowUpCircle :size="16" aria-hidden="true" /><span class="sr-only">{{ t('fleet.fUpdate') }}</span></span>
         <span v-if="s.pending" v-tip="t(`pending.${s.pending.kind}`)" class="text-info"><Clock :size="16" aria-hidden="true" /><span class="sr-only">{{ t(`pending.${s.pending.kind}`) }}</span></span></span>
-      <span v-else-if="col === 'tags'" class="block max-w-[200px] truncate text-muted">{{ s.tags.map((x) => `#${x}`).join(' ') || '–' }}</span>
+      <span v-else-if="col === 'tags'" class="block max-w-[200px] truncate text-muted" dir="auto">{{ isoList(s.tags.map((x) => `#${x}`), ' ') || '–' }}</span>
       <template v-else-if="col === 'service'">{{ s.runtime === 'systemd' ? t(`service.${s.service}`) : '–' }}</template>
       <span v-else class="mono"><MaskedText :text="s.host" /></span>
     </template>
@@ -193,10 +193,10 @@ function openMore(e: MouseEvent) {
       </div>
       <p v-if="s.pending" class="m-0" role="status">{{ t(`pending.${s.pending.kind}Long`) }}</p>
       <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[4px] [&>dd]:m-0 [&>dd]:[overflow-wrap:anywhere]">
-        <dt class="text-muted">{{ t('fleet.colMap') }}</dt><dd>{{ s.map || '–' }}</dd>
+        <dt class="text-muted">{{ t('fleet.colMap') }}</dt><dd dir="auto">{{ s.map || '–' }}</dd>
         <dt class="text-muted">{{ t('server.service') }}</dt><dd>{{ s.runtime === 'systemd' ? t(`service.${s.service}`) : '–' }}</dd>
         <dt class="text-muted">{{ t('fleet.colHost') }}</dt><dd class="mono"><MaskedText :text="s.host" /></dd>
-        <dt class="text-muted">{{ t('fleet.colTags') }}</dt><dd>{{ s.tags.map((x) => `#${x}`).join(' ') || '–' }}</dd>
+        <dt class="text-muted">{{ t('fleet.colTags') }}</dt><dd>{{ isoList(s.tags.map((x) => `#${x}`), ' ') || '–' }}</dd>
       </dl>
     </template>
     <template #note><p v-if="fleet.loaded" class="m-0 text-muted" role="status">{{ t('fleet.shown', { n: entries?.length ?? 0, total: fleet.totals.servers }) }}</p></template>
