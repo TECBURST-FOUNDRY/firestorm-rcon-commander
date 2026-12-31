@@ -4,7 +4,7 @@ Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
 // The bans on the desktop: table, details beside it, several lifted at once (docs/design.md "Desktop").
-import { bidiSafe } from '../i18n/bidi'
+import { bidiSafe, nameShown } from '../i18n/bidi'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -67,7 +67,7 @@ const sorted = computed(() => rows.value && (sort.value === BAN_ORDER ? rows.val
 const entries = computed<Entry<Ban>[] | null>(() => sorted.value && sorted.value.map((of) => ({ id: String(of.id), joinedAt: of.createdAt, of })))
 const pageOnly = computed(() => onlyThisPage(sort.value, BAN_ORDER, rows.value?.length ?? 0, total.value))
 /** Typed by hand it is free text, and it is read out and shown in menus and questions. */
-const nameOf = (b: Ban) => (prefs.privacy ? maskShown(b.name) : bidiSafe(b.name)) || t('bans.unnamed')
+const nameOf = (b: Ban) => nameShown(prefs.privacy ? maskShown(b.name) : b.name, t('bans.unnamed'))
 
 /** Below it the column of the states goes, and "Until" says in words that a ban does not hold any more. */
 const STATUS_FROM = 800
@@ -106,7 +106,7 @@ function onSettled(ok: Ban[]) {
   setSelection(selectionOf([...selection.value.ids].filter((id) => !gone.has(id))))
 }
 /** Several bans can have no name: the number tells them apart. */
-const nameInList = (b: Ban) => (bidiSafe(b.name) ? nameOf(b) : `${t('bans.unnamed')} #${b.id}`)
+const nameInList = (b: Ban) => (nameShown(b.name, '') ? nameOf(b) : `${t('bans.unnamed')} #${b.id}`)
 const menu = (b: Ban): MenuItem[] => (liftable(b) ? [{ key: 'lift', label: t('bans.unban'), icon: Undo2, disabled: lifting(b), run: () => void lift(b) }] : [])
 const badge = (b: Ban) => ({ active: 'badge-danger', lifted: 'badge-info', expired: '' })[banStatus(b)]
 </script>

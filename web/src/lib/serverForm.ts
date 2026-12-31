@@ -36,10 +36,11 @@ export const showTags = (tags: readonly string[]) => tags.join(', ')
  */
 export function readTags(text: string, stored: readonly string[] = []): string[] {
   if (text === showTags(stored)) return [...stored]
-  const known = (x: string) => stored.find((s) => s === x) ?? stored.find((s) => s.toLowerCase() === x.toLowerCase()) ?? x.toLowerCase()
+  const known = (x: string) => stored.find((s) => s.trim() === x) ?? stored.find((s) => s.trim().toLowerCase() === x.toLowerCase()) ?? x.toLowerCase()
   const read = (whole: readonly string[]) => {
     let rest = text
-    whole.forEach((x, i) => { rest = rest.replace(new RegExp(`(^|[,،])\\s*${x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(?=$|[,،])`, 'gi'), (_, before: string) => `${before}\u0000${i}\u0000`) })
+    // first what is written exactly so: two tags may differ in capitals alone
+    for (const flags of ['g', 'gi']) whole.forEach((x, i) => { rest = rest.replace(new RegExp(`(^|[,،])\\s*${x.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(?=$|[,،])`, flags), (_, before: string) => `${before}\u0000${i}\u0000`) })
     return [...new Set(rest.split(/[,،]/).map((x) => x.trim()).filter(Boolean).map((x) => { const i = /^\0(\d+)\0$/.exec(x)?.[1]; return i ? whole[+i]! : known(x) }))]
   }
   const kept = (tags: string[]) => tags.filter((x) => stored.includes(x)).length

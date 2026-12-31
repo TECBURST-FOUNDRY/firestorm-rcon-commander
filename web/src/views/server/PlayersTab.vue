@@ -79,7 +79,7 @@ watch([focusId, focused, wide], () => { if (!focusId.value) scrolled = ''; void 
     </div>
     <p v-if="!perms.sees.value" class="mb-3 mt-0 text-muted" role="note" data-testid="no-identifiers">{{ t('privacy.noPermission') }}</p>
     <div v-if="focusId && ctx.detail.value && ctx.summary.value?.state === 'online'" class="mb-3 flex items-center gap-2 rounded-xl px-3 py-1" :class="focused ? 'bg-surface-2' : 'border border-warn'" role="status" data-testid="player-focus">
-      <span class="flex-1">{{ focused ? t('players.highlighted', { name: focused.name }) : t('players.highlightGone') }}</span>
+      <span class="flex-1">{{ focused ? t('players.highlighted', { name: playerShown(focused) }) : t('players.highlightGone') }}</span>
       <button type="button" class="btn btn-ghost btn-icon" :aria-label="t('common.close')" @click="clearFocus"><X :size="18" aria-hidden="true" /></button>
     </div>
     <div v-if="!ctx.detail.value" class="grid gap-2" aria-busy="true"><div v-for="i in 5" :key="i" class="skeleton h-24" /></div>

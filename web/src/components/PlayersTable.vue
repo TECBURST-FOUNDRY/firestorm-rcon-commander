@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 // The players of a server on the desktop: table, details beside it, one action for several. What is shown (search, team,
 // order, page, selection, the open player) stands in the address, without any identifier (lib/urlState.ts).
 // The other tables share the same for their lists in lib/tableState.ts and ListTable.vue; change both together.
-import { bidiSafe, playerShown } from '../i18n/bidi'
+import { bidiSafe, nameShown, playerShown } from '../i18n/bidi'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -212,7 +212,7 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
 
       <div class="flex items-stretch gap-[12px]" :class="fill ? 'min-h-0 flex-auto' : ''">
         <p v-if="ctx.detail.value && !list.length" class="m-0 flex-1 self-start rounded-lg border border-border bg-surface p-8 text-center text-muted" role="status">{{ !online ? t('players.offline') : !all.length ? t('players.empty') : t('players.noMatch') }}</p>
-        <DataTable v-else ref="table" class="max-h-full min-w-0 flex-1 self-start" :label="t('tabs.players')" :rows="rows" :columns="columns" :row-key="(p: Player) => p.id" :row-name="(p: Player) => p.name" :sort="sort" :selection="canBulk ? selection : undefined" :open-key="opened?.id" :menu="menu" :loading="!ctx.detail.value"
+        <DataTable v-else ref="table" class="max-h-full min-w-0 flex-1 self-start" :label="t('tabs.players')" :rows="rows" :columns="columns" :row-key="(p: Player) => p.id" :row-name="playerShown" :sort="sort" :selection="canBulk ? selection : undefined" :open-key="opened?.id" :menu="menu" :loading="!ctx.detail.value"
           @sort="onSort" @update:selection="setSelection" @open="(id, focus) => { const p = byId(id); if (p) open(p, focus) }">
           <template #cell="{ row: p, col }">
             <span v-if="col === 'name'" class="flex min-w-0 items-center gap-[6px]">
@@ -235,7 +235,7 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
           </template>
         </DataTable>
 
-        <DetailPane v-if="openId && ctx.detail.value" ref="pane" :title="openName ?? t('players.details')" @close="close">
+        <DetailPane v-if="openId && ctx.detail.value" ref="pane" :title="openName === undefined ? t('players.details') : nameShown(openName, `#${openId}`)" @close="close">
           <template v-if="opened">
             <p class="m-0 flex flex-wrap items-center gap-[6px]"><TeamBadge :team="opened.team" /><span v-if="opened.admin" class="badge badge-accent"><ShieldCheck :size="14" aria-hidden="true" />{{ t('players.admin') }}</span><span v-if="opened.bot" class="badge"><Bot :size="14" aria-hidden="true" />{{ t('players.bot') }}</span><span v-if="opened.muted" class="badge badge-warn"><VolumeX :size="14" aria-hidden="true" />{{ t('players.muted') }}</span></p>
             <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[4px]">

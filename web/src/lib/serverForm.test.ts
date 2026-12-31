@@ -52,6 +52,12 @@ describe('readTags', () => {
     expect(readTags('EU, eu, new', ['EU', 'eu'])).toEqual(['EU', 'eu', 'new'])
     expect(readTags('EU، West, new', ['EU، West'])).toEqual(['EU، West', 'new'])
   })
+  it('tells tags with a comma apart that differ in capitals alone, and keeps spaces around a stored one', () => {
+    const two = ['EU, West', 'eu, west']
+    expect(readTags(`${showTags(two)}, new`, two)).toEqual([...two, 'new'])
+    expect(readTags('eu, west', two)).toEqual(['eu, west'])
+    expect(readTags(' EU, new', [' EU'])).toEqual([' EU', 'new'])
+  })
   it('a tag with a comma does not swallow the two others it looks like', () => {
     const three = ['eu', 'eu, west', 'west']
     expect(readTags('eu, west', three)).toEqual(['eu', 'west'])

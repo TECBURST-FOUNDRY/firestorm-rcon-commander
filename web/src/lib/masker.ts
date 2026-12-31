@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 TECBURST and contributors
 
-import { bidiSafe } from '../i18n/bidi'
+import { bidiSafe, seenText } from '../i18n/bidi'
 
 // Masks identifiers that must not appear on a stream: IPv4, IPv6, UUIDs,
 // SteamIDs, HWIDs. Formats come from docs/design.md and real game log lines:
@@ -67,12 +67,20 @@ export function maskText(text: string, mask: string = MASK): string {
   return out
 }
 
-/** maskText for a text as the screen shows it: a character nobody sees must not split an address so that it stays readable. */
+/**
+ * maskText for a text as the screen shows it: a character nobody sees must not split an address so that it stays readable.
+ * So the text without such characters is masked too. Where both find the same, the first is shown: it keeps the isolates of
+ * our own messages.
+ */
 export function maskShown(text: string): string {
-  const shown = maskText(bidiSafe(text))
-  const bare = shown.replace(/\p{Cf}/gu, '')
-  const masked = maskText(bare)
-  return masked === bare ? shown : masked
+  const safe = bidiSafe(text), masked = maskText(safe)
+  const seen = seenText(safe)
+  if (seen === safe) return masked
+  const full = maskText(seen)
+  if (full === seen || full === seenText(masked)) return masked
+  // a piece that only the first one hid ("abc" and an address behind an unseen character) would come back: hide it all
+  const first = new Set(seenText(masked).split(/\s+/)), second = new Set(full.split(/\s+/))
+  return seen.split(/\s+/).some((x) => second.has(x) && !first.has(x)) ? MASK : full
 }
 
 export function containsSensitive(text: string): boolean {

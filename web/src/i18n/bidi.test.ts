@@ -98,7 +98,8 @@ describe('a name with characters that turn text', () => {
   })
   it('a player whose name shows nothing is named by the number', () => {
     expect(playerShown({ id: '7', name: NASTY })).toBe('Xabc')
-    for (const name of ['', ' ', `${RLO}${PDI}`, '\u200e\u200b']) expect(playerShown({ id: '7', name })).toBe('#7')
+    for (const name of ['', ' ', `${RLO}${PDI}`, '\u200e\u200b', '\u3164', '\ufe0f\u034f', '\u2800', '\u0001']) expect(playerShown({ id: '7', name })).toBe('#7')
+    for (const name of ['👩\u200d🚀', '.', 'خادم']) expect(playerShown({ id: '7', name })).toBe(name)
   })
   it('every template shows a name through bidiSafe(), t(), iso() or <MaskedText>', () => {
     const src = new URL('..', import.meta.url)
@@ -106,7 +107,7 @@ describe('a name with characters that turn text', () => {
     for (const f of readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((x) => x.endsWith('.vue') && !x.endsWith('MaskedText.vue'))) {
       for (const m of readFileSync(new URL(f, src), 'utf8').matchAll(/<[\w-]+\b(?:"[^"]*"|[^>"])*(?:dir="auto"|<bdi)(?:"[^"]*"|[^>"])*>[^<{]*\{\{((?:(?!\}\}).)*)\}\}|<bdi>\{\{((?:(?!\}\}).)*)\}\}/g)) {
         const x = (m[1] ?? m[2])!
-        if (!/\b(?:bidiSafe|playerShown|iso|isoList|t|fmtKd)\(/.test(x) && !x.includes(' ms`')) bad.push(`${f}: ${x}`)
+        if (!/\b(?:bidiSafe|nameShown|playerShown|iso|isoList|t|fmtKd)\(/.test(x) && !x.includes(' ms`')) bad.push(`${f}: ${x}`)
       }
     }
     expect(bad).toEqual([])

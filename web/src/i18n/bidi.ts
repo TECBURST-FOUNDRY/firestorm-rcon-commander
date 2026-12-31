@@ -53,8 +53,14 @@ export function bidiSafe(s: string | number | null | undefined) {
   drop()
   return out.join('')
 }
-/** The name of a player on the server. One made only of such characters shows nothing: then her number, so that a question names somebody. */
-export const playerShown = (p: { id: string | number; name: string }) => (/[^\p{Cf}\s]/u.test(p.name) ? bidiSafe(p.name) : `#${p.id}`)
+/** Every character that takes no room on the screen, but not the line breaks. */
+const UNSEEN = /(?![\t\n\r])[\p{Cf}\p{DI}\p{Cc}]/gu
+/** The text without them: what somebody reads, when it matters that nothing hides between two letters (lib/masker.ts). */
+export const seenText = (s: string) => s.replace(UNSEEN, '')
+/** A name as it is shown; `none` for one that shows nothing (U+2800 is an empty braille cell). */
+export const nameShown = (name: string | undefined, none: string) => (name && /[^\s\u2800]/.test(seenText(name)) ? bidiSafe(name) : none)
+/** A player on the server: without a visible name her number, so that a question names somebody. */
+export const playerShown = (p: { id: string | number; name: string }) => nameShown(p.name, `#${p.id}`)
 /** The parameters of a message, safe to stand in it. */
 export const safeParams = <T>(p: T): T => (!p || typeof p !== 'object' ? p
   : Array.isArray(p) ? p.map((v) => (typeof v === 'string' ? bidiSafe(v) : v)) : Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === 'string' ? bidiSafe(v) : v]))) as T
