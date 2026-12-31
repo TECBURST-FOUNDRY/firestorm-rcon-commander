@@ -39,6 +39,8 @@ const props = defineProps<{
   error?: string
   /** other rows are on their way */
   busy?: boolean
+  /** the rows are not what the search and filters ask for (usePagedList) */
+  stale?: boolean
   paging?: { page: number; size: number; total: number }
   /** keeps the memory of the tab apart from the other tables' */
   scope: string
@@ -48,7 +50,7 @@ const props = defineProps<{
 }>()
 const q = defineModel<string>('q', { required: true })
 const emit = defineEmits<{ search: []; sort: [K]; 'update:selection': [Selection]; clear: []; retry: []; page: [number]; size: [number] }>()
-defineSlots<{ filters?(): unknown; bulk?(): unknown; cell(p: { row: T; col: K }): unknown; action?(p: { row: T; width: number }): unknown; pane(p: { row: T }): unknown; note?(): unknown }>()
+defineSlots<{ filters?(): unknown; bulk?(): unknown; cell(p: { row: T; col: K; width: number }): unknown; action?(p: { row: T; width: number }): unknown; pane(p: { row: T }): unknown; note?(): unknown }>()
 
 const { t } = useI18n()
 const fill = useTableFill()
@@ -100,9 +102,9 @@ useCommands(() => [{ id: 'search', group: 'actions', label: props.searchLabel, i
 
     <div class="flex items-stretch gap-[12px]" :class="fill ? 'min-h-0 flex-auto' : ''">
       <p v-if="entries && !entries.length" class="m-0 min-w-0 flex-1 self-start rounded-lg border border-border bg-surface p-8 text-center text-muted" role="status" data-testid="list-empty">{{ empty }}</p>
-      <DataTable v-else-if="entries || !error" ref="table" class="max-h-full min-w-0 flex-1 self-start" :label="label" :rows="shown" :columns="columns" :row-key="(e: Entry<T>) => e.id" :row-name="(e: Entry<T>) => nameOf(e.of)" :row-class="rowClass ? (e: Entry<T>) => rowClass!(e.of) : undefined" :sort="sort" :selection="selection" :open-key="opened?.id" :menu="menu ? menuOf : undefined" :loading="!entries" :busy="busy" :stale="busy || !!error"
+      <DataTable v-else-if="entries || !error" ref="table" class="max-h-full min-w-0 flex-1 self-start" :label="label" :rows="shown" :columns="columns" :row-key="(e: Entry<T>) => e.id" :row-name="(e: Entry<T>) => nameOf(e.of)" :row-class="rowClass ? (e: Entry<T>) => rowClass!(e.of) : undefined" :sort="sort" :selection="selection" :open-key="opened?.id" :menu="menu ? menuOf : undefined" :loading="!entries" :busy="busy" :stale="stale"
         @sort="emit('sort', $event)" @update:selection="emit('update:selection', $event)" @open="(key, focus) => { const e = byId.get(key); if (e) open(e, focus) }">
-        <template #cell="{ row, col }"><slot name="cell" :row="row.of" :col="col" /></template>
+        <template #cell="{ row, col, width }"><slot name="cell" :row="row.of" :col="col" :width="width" /></template>
         <template v-if="$slots.action" #action="{ row, width }"><slot name="action" :row="row.of" :width="width" /></template>
       </DataTable>
       <DetailPane v-if="openId && entries" ref="pane" :title="paneTitle" @close="close">

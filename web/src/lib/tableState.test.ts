@@ -114,8 +114,13 @@ describe('a list the server cuts into pages', () => {
   it('asks nothing while the search may not be sent', async () => {
     const fetch = vi.fn().mockResolvedValue({ items: [], total: 0 })
     const l = await list('/list', fetch)
-    await settled(); l.q.value = null; await settled()
+    await settled()
+    expect(l.stale.value).toBe(false)
+    l.q.value = null; await settled()
     expect(fetch).toHaveBeenCalledTimes(1)
+    expect(l.stale.value).toBe(true) // the rows are those of the search before
+    l.q.value = ''; await settled()
+    expect([fetch.mock.calls.length, l.stale.value]).toEqual([2, false])
   })
   it('does not ask again for an opened row, nor for another page of the app', async () => {
     const fetch = vi.fn().mockResolvedValue({ items: [1], total: 80 })

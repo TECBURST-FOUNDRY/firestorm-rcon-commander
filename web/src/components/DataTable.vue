@@ -38,7 +38,7 @@ const props = defineProps<{
   stale?: boolean
 }>()
 const emit = defineEmits<{ sort: [K]; 'update:selection': [Selection]; /** `focus`: opened with the keyboard, the focus may follow */ open: [key: string, focus: boolean] }>()
-defineSlots<{ cell(p: { row: T; col: K }): unknown; /** one visible action at most */ action?(p: { row: T; width: number }): unknown }>()
+defineSlots<{ cell(p: { row: T; col: K; width: number }): unknown; /** one visible action at most */ action?(p: { row: T; width: number }): unknown }>()
 
 const { t } = useI18n()
 const box = ref<HTMLElement>()
@@ -152,7 +152,7 @@ useCommands(() => [
         <tr v-for="r in rows" :key="rowKey(r)" :data-key="rowKey(r)" :tabindex="rowKey(r) === active ? 0 : -1" :aria-selected="selection ? selection.ids.has(rowKey(r)) : undefined" :aria-current="rowKey(r) === openKey ? 'true' : undefined" :class="rowClass?.(r)" data-testid="data-row"
           @focus="active = rowKey(r)" @mousedown="$event.shiftKey && $event.preventDefault()" @click="onClick($event, rowKey(r))" @contextmenu="onContext($event, r)">
           <td v-if="selection" class="!p-0" @click.stop><label class="flex h-[39px] w-[36px] cursor-pointer items-center justify-center"><input type="checkbox" tabindex="-1" :checked="selection.ids.has(rowKey(r))" :aria-label="t('table.select', { name: rowName(r) })" @click="onCheck($event, rowKey(r))" /></label></td>
-          <component :is="c.head ? 'th' : 'td'" v-for="c in cols" :key="c.key" :scope="c.head ? 'row' : undefined" :class="[c.cls, c.end ? 'num text-end' : '']"><slot name="cell" :row="r" :col="c.key" /></component>
+          <component :is="c.head ? 'th' : 'td'" v-for="c in cols" :key="c.key" :scope="c.head ? 'row' : undefined" :class="[c.cls, c.end ? 'num text-end' : '']"><slot name="cell" :row="r" :col="c.key" :width="width" /></component>
           <td v-if="menu || $slots.action" class="!pe-[4px]" @click.stop><div class="flex items-center justify-end gap-[4px]">
             <slot name="action" :row="r" :width="width" />
             <button v-if="menu" type="button" tabindex="-1" class="ctl ctl-icon ctl-ghost" aria-haspopup="menu" :aria-label="t('table.menu', { name: rowName(r) })" data-testid="row-more" @click="openMenu(r, ($event.currentTarget as HTMLElement).getBoundingClientRect())"><MoreHorizontal :size="18" aria-hidden="true" /></button>

@@ -38,7 +38,7 @@ const dlg = ref<InstanceType<typeof HistoryBanDialog>>()
 const { q, needle, onInput } = useSearchText(write, { start: props.start }) // linked from the chat: ?q=<name>
 // With privacy on, a query that looks like an IP/HWID/UUID is not sent: matches would leak what the mask hides.
 const blocked = computed(() => prefs.privacy && containsSensitive(needle.value))
-const { rows, error, busy, load, paging, setPage, setSize } = usePagedList({
+const { rows, error, busy, stale, load, paging, setPage, setSize } = usePagedList({
   write,
   args: () => (blocked.value ? null : { q: needle.value }),
   fetch: (a, p) => api.history(server, a.q, p),
@@ -56,7 +56,7 @@ const menu = (s: Session): MenuItem[] => (canBan.value ? [{ key: 'ban', label: t
 </script>
 
 <template>
-  <ListTable id="hist" ref="list" v-model:q="q" :label="t('tabs.history')" :search-label="t('history.search')" :entries="entries" :name-of="(s: Session) => s.name" :columns="columns" :menu="menu" :empty="t('history.empty')" :error="error" :busy="busy" :paging="paging" :scope="`@history.${server}`" :form="KEY_FORMS.number" :write="write"
+  <ListTable id="hist" ref="list" v-model:q="q" :label="t('tabs.history')" :search-label="t('history.search')" :entries="entries" :name-of="(s: Session) => s.name" :columns="columns" :menu="menu" :empty="t('history.empty')" :error="error" :busy="busy" :stale="stale" :paging="paging" :scope="`@history.${server}`" :form="KEY_FORMS.number" :write="write"
     @search="onInput" @retry="load" @page="setPage" @size="setSize">
     <template #filters><p v-if="blocked" class="m-0 text-muted" role="status">{{ t('privacy.searchBlocked') }}</p></template>
     <template #cell="{ row: s, col }">

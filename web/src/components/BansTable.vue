@@ -15,7 +15,7 @@ import ListTable from './ListTable.vue'
 import MaskedText from './MaskedText.vue'
 import { confirm } from './confirm'
 import { errorMessage } from '../i18n'
-import { BAN_FILTERS, BAN_ORDER, BAN_SORTS, banDir, banStatus, banValue, liftable, liftTargets, onlyThisPage, parseBanFilter, type BanFilterKey, type BanSort, type BanStart } from '../lib/banList'
+import { BAN_FILTERS, BAN_ORDER, BAN_SORTS, banDir, banPatch, banStatus, banValue, liftable, liftTargets, onlyThisPage, parseBanFilter, type BanFilterKey, type BanSort, type BanStart } from '../lib/banList'
 import { NOTHING, selectionOf, sortAfterClick, sortRows, type Column, type MenuItem } from '../lib/dataTable'
 import { fmtDateTime, fmtNumber } from '../lib/format'
 import { containsSensitive, maskText } from '../lib/masker'
@@ -28,7 +28,7 @@ import { useFleet } from '../stores/fleet'
 import { usePrefs } from '../stores/prefs'
 import { useToasts } from '../stores/toast'
 
-const props = defineProps<{ scopeOf: (b: Ban) => string; /** what the phone's layout showed until now (lib/crossing.ts) */ start?: BanStart }>()
+const props = defineProps<{ scopeOf: (b: Ban) => string; /** what the phone's layout showed until now (lib/crossing.ts) */ start?: BanStart; /** after a run: the page reads its list again, whichever layout it has by then */ reload: () => unknown }>()
 const { t } = useI18n()
 const route = useRoute()
 const auth = useAuth()
@@ -41,7 +41,7 @@ const bulk = ref<{ ask: () => void; running: () => boolean }>()
 
 /* ---- What is shown ---- */
 const { q, needle, onInput } = useSearchText(write, { start: props.start?.q })
-if (props.start) write({ state: props.start.filter === 'active' ? undefined : props.start.filter, server: props.start.server || undefined })
+if (props.start) write(banPatch(props.start))
 const filter = computed(() => parseBanFilter(one(route.query.state)))
 const setFilter = (v: BanFilterKey) => write({ ...NEW_LIST, state: v === 'active' ? undefined : v }, { push: true })
 const server = computed(() => one(route.query.server)) // '' any, '*' all servers only, otherwise a server id
@@ -49,7 +49,7 @@ const setServer = (v: string) => write({ ...NEW_LIST, server: v || undefined }, 
 const blocked = computed(() => prefs.privacy && containsSensitive(needle.value))
 const counts = ref<Record<BanFilterKey, number> | null>(null)
 const ACTIVE = { active: 'true', inactive: 'false', all: 'all' } as const
-const { rows, error, busy, load, paging, total, setPage, setSize } = usePagedList({
+const { rows, error, busy, stale, load, paging, total, setPage, setSize } = usePagedList({
   write,
   args: () => (blocked.value ? null : { q: needle.value || undefined, active: ACTIVE[filter.value], serverId: server.value || undefined }),
   fetch: async (a, p) => {
@@ -68,9 +68,11 @@ const pageOnly = computed(() => onlyThisPage(sort.value, BAN_ORDER, rows.value?.
 /** Typed by hand it is free text, and it is read out and shown in menus and questions. */
 const nameOf = (b: Ban) => (prefs.privacy ? maskText(b.name) : b.name) || t('bans.unnamed')
 
+/** Below it the column of the states goes, and "Until" says in words that a ban does not hold any more. */
+const STATUS_FROM = 800
 const columns = computed<Column<BanSort>[]>(() => [
   { key: 'name', label: t('players.name'), sortable: true, head: true }, { key: 'reason', label: t('players.reason'), sortable: true },
-  { key: 'scope', label: t('bans.scope'), sortable: true, from: 640 }, { key: 'status', label: t('fleet.colStatus'), sortable: true, from: 800 },
+  { key: 'scope', label: t('bans.scope'), sortable: true, from: 640 }, { key: 'status', label: t('fleet.colStatus'), sortable: true, from: STATUS_FROM },
   { key: 'until', label: t('bans.until'), sortable: true }, { key: 'created', label: t('bans.created'), sortable: true, from: 960 },
   { key: 'by', label: t('bans.by'), sortable: true, from: 1160 }, { key: 'hits', label: t('bans.hits'), sortable: true, end: true, from: 1280 },
 ])
@@ -101,7 +103,6 @@ function liftChosen() {
 function onSettled(ok: Ban[]) {
   const gone = new Set(ok.map((b) => String(b.id)))
   setSelection(selectionOf([...selection.value.ids].filter((id) => !gone.has(id))))
-  void load()
 }
 /** Several bans can have no name: the number tells them apart. */
 const nameInList = (b: Ban) => (b.name ? nameOf(b) : `${t('bans.unnamed')} #${b.id}`)
@@ -110,7 +111,7 @@ const badge = (b: Ban) => ({ active: 'badge-danger', lifted: 'badge-info', expir
 </script>
 
 <template>
-  <ListTable id="bans" ref="list" v-model:q="q" :label="t('nav.bans')" :search-label="t('bans.search')" :entries="entries" :name-of="nameOf" :columns="columns" :sort="sort" :menu="menu" :selection="canLift ? selection : undefined" :chosen="chosen.length" :empty="t('bans.empty')" :error="error" :busy="busy" :paging="paging" scope="@bans" :form="KEY_FORMS.number" :write="write"
+  <ListTable id="bans" ref="list" v-model:q="q" :label="t('nav.bans')" :search-label="t('bans.search')" :entries="entries" :name-of="nameOf" :columns="columns" :sort="sort" :menu="menu" :selection="canLift ? selection : undefined" :chosen="chosen.length" :empty="t('bans.empty')" :error="error" :busy="busy" :stale="stale" :paging="paging" scope="@bans" :form="KEY_FORMS.number" :write="write"
     @search="onInput" @sort="setSort(sortAfterClick(sort, $event, banDir))" @update:selection="setSelection" @clear="setSelection(NOTHING)" @retry="load" @page="setPage" @size="setSize">
     <template #filters>
       <div class="dseg" role="group" :aria-label="t('fleet.colStatus')"><button v-for="x in BAN_FILTERS" :key="x" type="button" :aria-pressed="filter === x" @click="setFilter(x)">{{ t(`bans.f_${x}`) }} <span v-if="counts" class="num">{{ fmtNumber(counts[x]) }}</span></button></div>
@@ -119,11 +120,12 @@ const badge = (b: Ban) => ({ active: 'badge-danger', lifted: 'badge-info', expir
       <p v-if="blocked" class="m-0 text-muted" role="status">{{ t('privacy.searchBlocked') }}</p>
     </template>
     <template #bulk><button type="button" class="ctl" :disabled="!chosen.some(liftable)" data-testid="bulk-lift" @click="liftChosen"><Undo2 :size="16" aria-hidden="true" />{{ t('bans.unban') }}</button></template>
-    <template #cell="{ row: b, col }">
+    <template #cell="{ row: b, col, width }">
       <span v-if="col === 'name'" class="flex items-center gap-[6px]"><span class="max-w-[220px] truncate font-semibold" :class="b.active ? '' : 'text-muted'">{{ nameOf(b) }}</span></span>
       <span v-else-if="col === 'reason'" class="block max-w-[clamp(140px,18vw,420px)] truncate"><MaskedText :text="b.reason" /></span>
       <span v-else-if="col === 'scope'" class="block max-w-[220px] truncate">{{ scopeOf(b) }}</span>
       <span v-else-if="col === 'status'" class="badge" :class="badge(b)">{{ t(`bans.s_${banStatus(b)}`) }}</span>
+      <template v-else-if="col === 'until' && width < STATUS_FROM && !b.active">{{ t(`bans.s_${banStatus(b)}`) }}</template>
       <template v-else-if="col === 'until'">{{ b.expiresAt ? fmtDateTime(b.expiresAt) : t('duration.perm') }}</template>
       <template v-else-if="col === 'created'">{{ fmtDateTime(b.createdAt) }}</template>
       <template v-else-if="col === 'by'">{{ b.createdBy || '–' }}</template>
@@ -137,7 +139,7 @@ const badge = (b: Ban) => ({ active: 'badge-danger', lifted: 'badge-info', expir
     </template>
     <template v-if="pageOnly" #note><p class="m-0 flex items-center gap-[8px] text-muted" role="note" data-testid="page-sorted">{{ t('table.pageSort') }}<button type="button" class="ctl" @click="setSort(BAN_ORDER)">{{ t('table.newest') }}</button></p></template>
   </ListTable>
-  <BulkRun ref="bulk" :title="t('bulk.titleN', { action: t('bans.unban'), n: targets.length })" :targets="targets" :name-of="nameInList" :sender="() => (b: Ban) => api.unban(b.id)" @settled="onSettled" @closed="list?.refocus()">
+  <BulkRun ref="bulk" :title="t('bulk.titleN', { action: t('bans.unban'), n: targets.length })" :targets="targets" :name-of="nameInList" :sender="() => (b: Ban) => api.unban(b.id)" :after="reload" @settled="onSettled" @closed="list?.refocus()">
     <template #before><p v-if="leftOut" class="m-0 text-muted">{{ t('bulk.leftOut', { n: leftOut }) }}</p><p class="m-0 text-muted">{{ t('bans.unbanBody') }}</p></template>
   </BulkRun>
 </template>

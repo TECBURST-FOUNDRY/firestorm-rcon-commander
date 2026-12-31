@@ -34,7 +34,7 @@ const f = computed(() => Object.fromEntries(FILTERS.map((k) => [k, one(route.que
 const set = (k: (typeof FILTERS)[number], e: Event) => write({ ...NEW_LIST, [k]: (e.target as HTMLInputElement).value || undefined }, { push: k === 'server' || k === 'action' })
 const filtered = computed(() => !!actor.value || Object.values(f.value).some(Boolean))
 function reset() { clear(); write(Object.fromEntries(FILTERS.map((k) => [k, undefined])), { push: true }); list.value?.refocus() }
-const { rows, error, busy, load, paging, setPage, setSize } = usePagedList({
+const { rows, error, busy, stale, load, paging, setPage, setSize } = usePagedList({
   write,
   args: () => ({ actor: needle.value || undefined, server: f.value.server || undefined, action: f.value.action || undefined, from: localToInstant(f.value.from), to: localToInstant(f.value.to) }),
   fetch: (a, p) => api.audit({ ...a, ...p }),
@@ -52,7 +52,7 @@ const columns = computed<Column<Col>[]>(() => [
 </script>
 
 <template>
-  <ListTable id="audit" ref="list" v-model:q="actor" :label="t('audit.title')" :search-label="t('audit.actor')" :entries="entries" :name-of="(e: AuditEntry) => `${who(e)}, ${actionName(e.action)}`" :columns="columns" :empty="filtered ? t('audit.emptyFiltered') : t('audit.empty')" :error="error" :busy="busy" :paging="paging" scope="@audit" :form="KEY_FORMS.number" :write="write"
+  <ListTable id="audit" ref="list" v-model:q="actor" :label="t('audit.title')" :search-label="t('audit.actor')" :entries="entries" :name-of="(e: AuditEntry) => `${who(e)}, ${actionName(e.action)}`" :columns="columns" :empty="filtered ? t('audit.emptyFiltered') : t('audit.empty')" :error="error" :busy="busy" :stale="stale" :paging="paging" scope="@audit" :form="KEY_FORMS.number" :write="write"
     @search="onInput" @retry="load" @page="setPage" @size="setSize">
     <template #filters>
       <label class="sr-only" for="af-server">{{ t('audit.server') }}</label>
