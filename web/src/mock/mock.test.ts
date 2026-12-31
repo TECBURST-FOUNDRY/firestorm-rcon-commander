@@ -36,6 +36,11 @@ describe('mock behaves like the backend', () => {
     expect([...names.values()].every((n) => n.size > 1)).toBe(true)
     const joe = await t.requestPaged<Session>('/history/shared?q=joenitro')
     expect(joe.total).toBe(1)
+    // the total counts all computers, whatever the page holds, and the list shows one entry for each
+    expect((await t.requestPaged<Session>('/history/shared?limit=1')).total).toBe(all.total)
+    expect(groupPeople(all.items, 'computer')).toHaveLength(Math.min(all.total, 200))
+    // a wide search finds more computers than one answer holds: the notice about missing names shows in the mock
+    expect((await t.requestPaged<Session>('/history/shared?q=.1&limit=200')).total).toBeGreaterThan(200)
     expect(groupPeople(joe.items)[0]).toMatchObject({ name: 'Nitro_Joe', aliases: ['JoeNitro', 'xX_Joe_Xx'] })
   })
   it('player ban: 400 no_identifier for an IP-only player, ok with matchIp', async () => {
@@ -146,8 +151,6 @@ describe('mock paging, commands and identifiers', () => {
 
 describe('mock role: moderator bound to one tag', () => {
   const m = createMockTransport('moderator')
-  /** The players come and go with the time: on a nearly empty server nobody may have a hardware id. */
-  const fullest = (list: ServerSummary[]) => list.filter((s) => s.state === 'online').sort((a, b) => b.players - a.players)[0]!
   it('sees only servers with the tag, and no identifier value anywhere', async () => {
     await m.request('POST', '/auth/login', { username: 'mod', password: 'x' })
     const me = await m.request<{ user: string; servers: Record<string, string[]>; globalPermissions: string[]; ban: { all: boolean } }>('GET', '/auth/me')
@@ -159,7 +162,7 @@ describe('mock role: moderator bound to one tag', () => {
     expect(list.length).toBeLessThan(130)
     expect(list.every((s) => s.tags.includes('eu'))).toBe(true)
     expect(Object.keys(me.servers).sort()).toEqual(list.map((s) => s.id).sort())
-    const on = fullest(list)
+    const on = list.find((s) => s.state === 'online' && s.players > 0)!
     const d = await m.request<ServerDetail>('GET', `/servers/${on.id}`)
     expect(JSON.stringify(d.playerList.map((p) => [p.ip, p.hwid, p.uuid, p.steamId]).flat().filter(Boolean))).toBe('[]')
     expect(d.playerList.some((p) => p.keys?.hwid?.startsWith('k_'))).toBe(true)
@@ -176,7 +179,7 @@ describe('mock role: moderator bound to one tag', () => {
     expect(await code(m.request('POST', '/bans', { reason: 'x', reach: 'tags', tags: ['nowhere'] }))).toBe('forbidden')
     expect(await code(m.request('POST', '/bans', { reason: 'x', reach: 'server', serverId: 'no-such-server' }))).toBe('forbidden')
     expect(await code(m.request('POST', '/bans', { reason: 'x', hwid: 'h1', reach: 'tags', tags: ['eu'] }))).toBe('forbidden')
-    const on = fullest(list)
+    const on = list.find((s) => s.state === 'online' && s.players > 0)!
     const hist = await m.requestPaged<Session>(`/servers/${on.id}/history`)
     const known = hist.items.find((s) => s.keys?.hwid)! // the players are random: not everyone has a hardware id
     expect(await code(m.request('POST', '/bans', { reason: 'x', sessionId: known.id, identifiers: ['hwid'], reach: 'tags', tags: ['eu'] }))).toBe('ok')
