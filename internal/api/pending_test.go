@@ -6,25 +6,34 @@ package api
 import (
 	"context"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/audit"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/fleet"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/idp"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/instance"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/rbac"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/runtime"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
 )
 
 // countService counts the actions it gets.
-type countService struct{ n atomic.Int32 }
+type countService struct {
+	n    atomic.Int32
+	hold chan struct{} // an action lasts until it is closed (nil: no time)
+}
 
 func (*countService) Kind() string                           { return runtime.KindSystemd }
 func (*countService) Status(context.Context) (string, error) { return runtime.Active, nil }
 func (c *countService) Do(context.Context, string) (string, error) {
 	c.n.Add(1)
+	if c.hold != nil {
+		<-c.hold
+	}
 	return "", nil
 }
 
@@ -33,16 +42,30 @@ func queueEnv(t *testing.T) (e *testEnv, svc *countService, empty *atomic.Bool) 
 	svc, empty = &countService{}, &atomic.Bool{}
 	var fl *fleet.Fleet
 	e = setup(t, func(d *Deps) {
-		fl = fleet.New(d.Config.Engine.DB, instance.Deps{Bans: d.Bans, History: d.History, Audit: d.Audit, Driver: svc, NoJitter: true,
-			PlayerEvery: 40 * time.Millisecond, GameEvery: time.Second, InfoEvery: time.Second, ServiceEvery: 40 * time.Millisecond})
-		ctx, cancel := context.WithCancel(context.Background())
-		t.Cleanup(func() { cancel(); fl.Shutdown() })
-		if err := fl.Load(ctx); err != nil {
-			t.Fatal(err)
-		}
+		fl = serviceFleet(t, d, svc)
 		d.Fleet = fl
 	})
 	e.fleet = fl
+	e.leaveWhen(empty)
+	return e, svc, empty
+}
+
+// serviceFleet loads the servers of the database as a start of the commander does; each has the service svc.
+func serviceFleet(t *testing.T, d *Deps, svc *countService) *fleet.Fleet {
+	t.Helper()
+	fl := fleet.New(d.Config.Engine.DB, instance.Deps{Bans: d.Bans, History: d.History, Audit: d.Audit, Driver: svc, NoJitter: true,
+		PlayerEvery: 40 * time.Millisecond, GameEvery: time.Second, InfoEvery: time.Second, ServiceEvery: 40 * time.Millisecond,
+		RunCommand: func(context.Context, []string) (string, error) { return "", nil }})
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(func() { cancel(); fl.Shutdown() })
+	if err := fl.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	return fl
+}
+
+// leaveWhen takes the player off the game while empty is set.
+func (e *testEnv) leaveWhen(empty *atomic.Bool) {
 	orig := e.rcon.CurrentHandler()
 	e.rcon.SetHandler(func(cmd string) ([][]string, string) {
 		rows, errText := orig(cmd)
@@ -51,7 +74,30 @@ func queueEnv(t *testing.T) (e *testEnv, svc *countService, empty *atomic.Bool) 
 		}
 		return rows, errText
 	})
-	return e, svc, empty
+}
+
+// A cancel that comes too late is 409 and leaves no audit row.
+func TestCancelOfARunningActionIs409(t *testing.T) {
+	e, svc, empty := queueEnv(t)
+	svc.hold = make(chan struct{})
+	var once sync.Once
+	letGo := func() { once.Do(func() { close(svc.hold) }) }
+	t.Cleanup(letGo)
+	c := e.login()
+	path := "/api/servers/" + e.addServer(c) + "/runtime"
+	if r := e.do("POST", path, m{"action": "restart_when_empty"}, nil, c); r.Code != 200 {
+		t.Fatalf("queue: %d %s", r.Code, r.Body)
+	}
+	empty.Store(true)
+	e.waitFor("the restart", func() bool { return svc.n.Load() == 1 })
+	if r := e.do("POST", path, m{"action": "cancel_pending"}, nil, c); r.Code != 409 || errCode(r.Body) != "server_busy" {
+		t.Fatalf("cancel: %d %s", r.Code, r.Body)
+	}
+	for _, r := range e.auditRows(audit.Runtime) {
+		if r.Target == "cancel_pending" {
+			t.Fatal("audited as cancelled")
+		}
+	}
 }
 
 // Queueing and cancelling need the database: 503, and the answer does not claim anything.
@@ -83,9 +129,11 @@ func TestWhenEmptyWithoutTheDatabaseIs503(t *testing.T) {
 // A queued action runs under the rights its account has when it starts.
 func TestQueuedActionNeedsTheRightAtItsStart(t *testing.T) {
 	for name, tc := range map[string]struct {
-		lose func(e *testEnv, uid string, tk madeToken, admin string)
-		tok  bool
-		runs bool
+		lose   func(e *testEnv, uid string, tk madeToken, admin string)
+		tok    bool
+		own    bool // the token belongs to olga
+		update bool
+		runs   bool
 	}{
 		"right kept":       {lose: func(*testEnv, string, madeToken, string) {}, runs: true},
 		"token, kept":      {lose: func(*testEnv, string, madeToken, string) {}, tok: true, runs: true},
@@ -96,6 +144,32 @@ func TestQueuedActionNeedsTheRightAtItsStart(t *testing.T) {
 				e.rbac.RemoveBinding(b.ID)
 			}
 		}},
+		"update, kept": {lose: func(*testEnv, string, madeToken, string) {}, update: true, runs: true},
+		"update, only the restart left": {lose: func(e *testEnv, uid string, _ madeToken, _ string) {
+			if err := e.rbac.PutRole(rbac.Role{ID: "restarter", Name: "Restarter", Perms: []rbac.Perm{rbac.ServersView, rbac.ServerRuntime}}); err != nil {
+				e.t.Fatal(err)
+			}
+			if _, err := e.rbac.AddBinding("restarter", rbac.UserSubject(uid), rbac.AllScope); err != nil {
+				e.t.Fatal(err)
+			}
+			for _, b := range e.rbac.BindingsOf(rbac.UserSubject(uid)) {
+				if b.RoleID == rbac.RoleAdmin {
+					e.rbac.RemoveBinding(b.ID)
+				}
+			}
+		}, update: true},
+		"token expired": {lose: func(e *testEnv, _ string, tk madeToken, _ string) {
+			if _, err := e.st.DB.Exec(`UPDATE api_tokens SET expires_at=? WHERE id=?`, store.Time(time.Now().Add(-time.Minute)), tk.ID); err != nil {
+				e.t.Fatal(err)
+			}
+		}, tok: true},
+		"token of an account, kept": {lose: func(*testEnv, string, madeToken, string) {}, tok: true, own: true, runs: true},
+		// only the flag: SetDisabled revokes the token as well
+		"token of a disabled account": {lose: func(e *testEnv, uid string, _ madeToken, _ string) {
+			if _, err := e.st.DB.Exec(`UPDATE users SET disabled=1 WHERE id=?`, uid); err != nil {
+				e.t.Fatal(err)
+			}
+		}, tok: true, own: true},
 		"token revoked": {lose: func(e *testEnv, _ string, tk madeToken, _ string) { e.au.RevokeToken(tk.ID) }, tok: true},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -107,10 +181,25 @@ func TestQueuedActionNeedsTheRightAtItsStart(t *testing.T) {
 			var tk madeToken
 			hdr, actorID := map[string]string(nil), uid
 			if tc.tok {
-				tk = e.mkToken(admin, "ci", bind(rbac.RoleAdmin, rbac.AllScope))
+				by := admin
+				if tc.own {
+					by = c
+				}
+				tk = e.mkToken(by, "ci", bind(rbac.RoleAdmin, rbac.AllScope))
 				hdr, c, actorID = bearer(tk.Secret), "", "token:"+tk.ID
 			}
-			if r := e.do("POST", "/api/servers/"+id+"/runtime", m{"action": "restart_when_empty"}, hdr, c); r.Code != 200 {
+			action, calls := "restart_when_empty", int32(1)
+			if tc.update {
+				action, calls = "update_when_empty", 2 // stop and start
+				sum, err := e.fleet.Add(fleet.Input{Name: "Updated", Host: "127.0.0.1", RconPort: e.rcon.Port(), Password: "pw",
+					Runtime: "systemd", Unit: "u.service", UpdateCommand: "/opt/update.sh"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				id = sum.ID
+				e.waitFor("the player", func() bool { in, _ := e.fleet.Get(id); return in.Summary().Players == 1 })
+			}
+			if r := e.do("POST", "/api/servers/"+id+"/runtime", m{"action": action}, hdr, c); r.Code != 200 {
 				t.Fatalf("queue: %d %s", r.Code, r.Body)
 			}
 			tc.lose(e, uid, tk, admin)
@@ -121,14 +210,17 @@ func TestQueuedActionNeedsTheRightAtItsStart(t *testing.T) {
 			}
 			e.waitFor("the audit row "+want, func() bool {
 				for _, r := range e.auditRows(audit.Runtime) {
-					if r.ActorID == actorID && r.Target == "restart_when_empty" && strings.HasPrefix(r.Detail, want) {
+					if r.ActorID == actorID && r.Target == action && strings.HasPrefix(r.Detail, want) {
 						return true
 					}
 				}
 				return false
 			})
 			time.Sleep(150 * time.Millisecond)
-			if got := svc.n.Load() == 1; got != tc.runs {
+			if !tc.runs {
+				calls = 0
+			}
+			if svc.n.Load() != calls {
 				t.Fatalf("service actions: %d, should run: %v", svc.n.Load(), tc.runs)
 			}
 			if in, _ := e.fleet.Get(id); in.Summary().Pending != nil {
@@ -162,4 +254,115 @@ func TestQueuedActionWaitsWhileTheRightsAreStale(t *testing.T) {
 	}
 	storetest.Heal(e.st)
 	e.waitFor("the restart", func() bool { return svc.n.Load() == 1 })
+}
+
+// The right comes from a group of the login provider, and the commander was down until the groups ran out: the action
+// waits for the provider's answer instead of being dropped for groups nobody asked for.
+func TestQueuedActionWaitsForTheGroupsAfterALongDowntime(t *testing.T) {
+	type start struct {
+		p     *provWorld
+		ip    *idp.Service
+		ahead *atomic.Int64 // the clock of ip runs ahead by this
+	}
+	sweep := func(s start) { s.ip.Sweep(context.Background()) }
+	for name, tc := range map[string]struct {
+		valid     bool // the groups are still valid at the start
+		noRefresh bool
+		waits     bool // for the provider, until then is called
+		then      func(start)
+		runs      bool
+	}{
+		"groups still valid": {valid: true, runs: true},
+		"provider confirms":  {waits: true, then: sweep, runs: true},
+		"provider refuses": {waits: true, then: func(s start) {
+			s.p.oidc.RefreshFail, s.p.oidc.RefreshError = 400, "invalid_grant"
+			sweep(s)
+		}},
+		"group taken away": {waits: true, then: func(s start) {
+			s.p.oidc.Groups["g"] = []string{}
+			sweep(s)
+		}},
+		"provider never answers": {waits: true, then: func(s start) {
+			s.p.oidc.RefreshFail = 503
+			sweep(s)
+			time.Sleep(200 * time.Millisecond)
+			if in, _ := s.p.fleet.Get("gamma"); in.Summary().Pending == nil {
+				s.p.t.Fatal("an error of the provider was read as a refusal")
+			}
+			s.ahead.Store(int64(idp.Grace + time.Minute))
+		}},
+		"no refresh token": {noRefresh: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newProvWorld(t)
+			p.oidc.Groups["g"] = []string{"ops"}
+			p.expect(p.groupBinding("group:keycloak:ops", rbac.RoleAdmin, m{"kind": "all"}), 201, "")
+			session, _ := p.oidcLogin("g")
+			uid := p.meOf(session)["userId"].(string)
+			p.fleet.Shutdown()
+
+			svc, empty := &countService{}, &atomic.Bool{}
+			p.leaveWhen(empty)
+			d := p.srv.d
+			before := serviceFleet(t, &d, svc)
+			if _, err := before.Add(fleet.Input{Name: "Gamma", Host: "127.0.0.1", RconPort: p.rcon.Port(), Password: "pw", Runtime: "systemd", Unit: "g.service"}); err != nil {
+				t.Fatal(err)
+			}
+			in, _ := before.Get("gamma")
+			if err := in.SetPendingBy(instance.Queuer{ID: uid, Name: "g"}, "restart"); err != nil {
+				t.Fatal(err)
+			}
+			before.Shutdown()
+
+			if !tc.valid {
+				if _, err := p.st.DB.Exec(`UPDATE identities SET last_ok_at=?,valid_until=? WHERE user_id=?`,
+					store.Time(time.Now().Add(-9*time.Hour)), store.Time(time.Now().Add(-5*time.Hour)), uid); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.noRefresh {
+				if _, err := p.st.DB.Exec(`UPDATE identities SET refresh_enc='' WHERE user_id=?`, uid); err != nil {
+					t.Fatal(err)
+				}
+			}
+			box, err := idp.NewBox(d.Config.DataDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ip, err := idp.New(p.st, box, p.idp.PublicURL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ahead := &atomic.Int64{}
+			ip.Now = func() time.Time { return time.Now().Add(time.Duration(ahead.Load())) }
+			ip.HTTP = p.idp.HTTP
+			empty.Store(true)
+			p.fleet = serviceFleet(t, &d, svc)
+			d.IDP, d.Fleet, d.RBAC.Servers = ip, p.fleet, p.fleet.Refs
+			newServer(d) // wires the rights
+
+			if tc.waits {
+				time.Sleep(400 * time.Millisecond)
+				if in, _ := p.fleet.Get("gamma"); svc.n.Load() != 0 || in.Summary().Pending == nil {
+					t.Fatalf("decided before the provider was asked: %d actions, pending %v", svc.n.Load(), in.Summary().Pending)
+				}
+				tc.then(start{p, ip, ahead})
+			}
+			want := "cancelled: "
+			if tc.runs {
+				want = "started: "
+			}
+			p.waitFor("the audit row "+want, func() bool {
+				for _, r := range p.auditRows(audit.Runtime) {
+					if r.ActorID == uid && strings.HasPrefix(r.Detail, want) {
+						return true
+					}
+				}
+				return false
+			})
+			if !tc.runs && svc.n.Load() != 0 {
+				t.Fatal("ran without the right")
+			}
+		})
+	}
 }

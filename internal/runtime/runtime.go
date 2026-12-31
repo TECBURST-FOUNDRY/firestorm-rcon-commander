@@ -34,6 +34,10 @@ const (
 // ErrUnavailable is returned by drivers that cannot control a service.
 var ErrUnavailable = errors.New("runtime: unavailable")
 
+// ErrDeactivating comes with the state Inactive while the service is still on its way down (a restart passes through
+// it): shown as stopped, but no proof that it stays so.
+var ErrDeactivating = errors.New("runtime: deactivating")
+
 // ActionError carries the command output of a failed action.
 type ActionError struct {
 	Output string
@@ -133,8 +137,10 @@ func (s *Systemd) Status(ctx context.Context) (string, error) {
 	switch out {
 	case "active", "reloading":
 		return Active, nil
-	case "inactive", "deactivating":
+	case "inactive":
 		return Inactive, nil
+	case "deactivating":
+		return Inactive, ErrDeactivating
 	case "failed":
 		return Failed, nil
 	case "activating":

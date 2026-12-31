@@ -174,6 +174,8 @@ type Service struct {
 	mu    sync.RWMutex
 	provs map[string]Provider
 
+	started time.Time // when the identities were loaded (GroupsUnread)
+
 	gmu    sync.RWMutex
 	idents map[string]ident
 	ulocks sync.Map // user id -> *sync.Mutex (one refresh or login save at a time)
@@ -187,7 +189,7 @@ type Service struct {
 
 // New loads the providers.
 func New(db *store.Store, box *Box, publicURL string) (*Service, error) {
-	s := &Service{db: db, box: box, Now: time.Now, PublicURL: publicURL, provs: map[string]Provider{}, idents: map[string]ident{}, flows: map[string]Flow{}, disc: map[string]*oidcState{}}
+	s := &Service{db: db, box: box, Now: time.Now, started: time.Now(), PublicURL: publicURL, provs: map[string]Provider{}, idents: map[string]ident{}, flows: map[string]Flow{}, disc: map[string]*oidcState{}}
 	if err := s.load(); err != nil {
 		return nil, err
 	}

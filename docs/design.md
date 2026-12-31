@@ -178,12 +178,19 @@ all mutes when a new map starts (mutes last one round).
     log line and an audit row, when its reason is gone: the address, the service or
     (for an update) the update command is not the one it was queued for, the
     game runs a newer build than when the update was queued, or the service
-    was stopped (after a restart: the first known state is `inactive`; a host that
-    boots the commander before the game therefore drops it too).
+    was stopped. An admin's stop drops it at once; a service that was not
+    running when the commander started drops it only if it is still `inactive`
+    5 minutes later, so a host that boots the commander before the game keeps it.
+  - Whether the game was restarted by other means is not checked: a restart
+    queued before the host rebooted runs once more when the server is empty.
   - The account that queued it must still be able to log in and hold the
     permission when it starts (a token: be live; a right through a provider
     group: the group still valid). If not, it is dropped. If the database cannot
-    say, or the bindings in memory are stale, it waits.
+    say, or the bindings in memory are stale, it waits. It also waits when the
+    groups ran out while the commander was not running, until the provider
+    answers (at most 3 hours after the start). An identity without a refresh
+    token cannot be asked: its action is dropped once its groups expire.
+  - A cancel wins until the action begins; after that it is refused.
   - The audit log gets the start or the drop under that account.
 - The automatic update is not stored: its flag queues it again.
 - An automatic update is queued once per target build. After a failure or a

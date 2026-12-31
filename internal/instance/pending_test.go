@@ -27,7 +27,14 @@ type stateDriver struct {
 	state atomic.Value
 }
 
-func (d *stateDriver) Status(context.Context) (string, error) { return d.state.Load().(string), nil }
+const deactivating = "deactivating"
+
+func (d *stateDriver) Status(context.Context) (string, error) {
+	if st := d.state.Load().(string); st != deactivating {
+		return st, nil
+	}
+	return runtime.Inactive, runtime.ErrDeactivating
+}
 
 func newStateDriver() *stateDriver {
 	d := &stateDriver{fakeDriver: fakeDriver{kind: "systemd"}}
@@ -42,7 +49,7 @@ func pendEnv(t *testing.T, mod func(*Config, *Deps)) (*env, *stateDriver) {
 	e := setup(t, func(c *Config, deps *Deps) {
 		deps.Driver, c.Runtime, c.Unit = d, "systemd", "game.service"
 		c.UpdateCommand = "/opt/update.sh"
-		deps.ServiceEvery = 50 * time.Millisecond
+		deps.ServiceEvery, deps.StoppedGrace = 50*time.Millisecond, 100*time.Millisecond
 		deps.RunCommand = func(context.Context, []string) (string, error) { return "", nil }
 		if mod != nil {
 			mod(c, deps)
@@ -448,3 +455,152 @@ func TestNoRowForARemovedServer(t *testing.T) {
 }
 
 const rcontestBuild = 18775 // the banner of rcontest
+
+// A host that boots starts the commander before the game: the action waits for the grace, and longer while the service
+// is only on its way down.
+func TestServiceThatIsNotRunningYetKeepsTheAction(t *testing.T) {
+	e, d := pendEnv(t, func(_ *Config, deps *Deps) { deps.StoppedGrace = 400 * time.Millisecond })
+	if err := e.in.SetPendingBy(olga, "update"); err != nil {
+		t.Fatal(err)
+	}
+	e.restart(t, func() { d.state.Store(runtime.Inactive) })
+	time.Sleep(150 * time.Millisecond)
+	if e.in.Summary().Pending == nil {
+		t.Fatal("dropped although the game may still start")
+	}
+	d.state.Store(deactivating)
+	time.Sleep(500 * time.Millisecond) // past the grace
+	if e.in.Summary().Pending == nil {
+		t.Fatal("a service on its way down was read as stopped")
+	}
+	d.state.Store(runtime.Active)
+	time.Sleep(150 * time.Millisecond)
+	d.state.Store(runtime.Inactive) // it was seen running: from now on only an admin's stop counts
+	time.Sleep(150 * time.Millisecond)
+	if e.in.Summary().Pending == nil {
+		t.Fatal("dropped although the service ran after the start")
+	}
+}
+
+func TestServiceThatStaysStoppedDropsTheActionWithTheTrueReason(t *testing.T) {
+	e, d := pendEnv(t, func(_ *Config, deps *Deps) { deps.StoppedGrace = 200 * time.Millisecond })
+	e.in.SetPendingBy(olga, "restart")
+	e.restart(t, func() { d.state.Store(runtime.Inactive) })
+	eventually(t, "dropped", func() bool { return e.in.Summary().Pending == nil && !e.stored(t) })
+	eventually(t, "audit row", func() bool { return e.audited("cancelled: the service was not running when the commander started") })
+}
+
+func TestAdminStopWithinTheGraceDropsAtOnce(t *testing.T) {
+	e, d := pendEnv(t, func(_ *Config, deps *Deps) { deps.StoppedGrace = time.Hour })
+	e.in.SetPendingBy(olga, "restart")
+	e.restart(t, func() { d.state.Store(runtime.Inactive) })
+	if _, err := e.in.Runtime(context.Background(), "stop"); err != nil {
+		t.Fatal(err)
+	}
+	if e.in.Summary().Pending != nil {
+		t.Fatal("still queued after the stop")
+	}
+}
+
+// A cancel that comes while the start is still being checked wins.
+func TestCancelDuringTheStartWins(t *testing.T) {
+	asked, goOn := make(chan struct{}, 10), make(chan struct{})
+	e, d := pendEnv(t, func(_ *Config, deps *Deps) {
+		deps.MayRun = func(string, string, string) (bool, error) {
+			asked <- struct{}{}
+			<-goOn
+			return true, nil
+		}
+	})
+	var once sync.Once
+	letGo := func() { once.Do(func() { close(goOn) }) }
+	t.Cleanup(letGo)
+	if err := e.in.SetPendingBy(olga, "restart"); err != nil {
+		t.Fatal(err)
+	}
+	e.setPlayers()
+	select {
+	case <-asked:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the start was never checked")
+	}
+	done := make(chan error, 1)
+	go func() { done <- e.in.CancelPendingBy(olga) }()
+	eventually(t, "the cancel waits", func() bool {
+		e.in.mu.Lock()
+		defer e.in.mu.Unlock()
+		return e.in.pending != nil && e.in.pending.cancelling
+	})
+	letGo()
+	if err := <-done; err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if c := d.done(); len(c) != 0 || e.in.Summary().Pending != nil || e.stored(t) {
+		t.Fatalf("ran %v, pending %v, stored %v", c, e.in.Summary().Pending, e.stored(t))
+	}
+}
+
+// A cancel after the action began is refused and says nothing of a cancel.
+func TestCancelAfterTheStartIsRefused(t *testing.T) {
+	d := &blockDriver{release: make(chan struct{})}
+	e := busyEnv(t, d)
+	var once sync.Once
+	letGo := func() { once.Do(func() { close(d.release) }) }
+	t.Cleanup(letGo)
+	if err := e.in.SetPendingBy(olga, "restart"); err != nil {
+		t.Fatal(err)
+	}
+	e.setPlayers()
+	eventually(t, "restart under way", func() bool { return len(d.calls()) == 1 })
+	if err := e.in.CancelPendingBy(olga); !errors.Is(err, ErrBusy) {
+		t.Fatalf("cancel of a running action: %v", err)
+	}
+	if strings.Contains(sharedLog(e), "cancelled") {
+		t.Fatal("the log claims a cancel")
+	}
+	letGo()
+	eventually(t, "done", func() bool { return !e.in.isBusy() })
+	if err := e.in.CancelPendingBy(olga); err != nil {
+		t.Fatalf("nothing waits and nothing runs: %v", err)
+	}
+}
+
+// An update queued while the game was offline takes the first build it shows.
+func TestUpdateQueuedWithoutABuildTakesTheFirstOne(t *testing.T) {
+	e, _ := pendEnv(t, nil)
+	set := func(build int) {
+		e.in.mu.Lock()
+		e.in.banner.Build = build
+		e.in.mu.Unlock()
+	}
+	set(0)
+	if err := e.in.SetPendingBy(olga, "update"); err != nil {
+		t.Fatal(err)
+	}
+	set(rcontestBuild)
+	eventually(t, "build stored", func() bool {
+		q, err := LoadPending(e.st, "s1")
+		return err == nil && q != nil && q.build == rcontestBuild
+	})
+	set(rcontestBuild + 1)
+	eventually(t, "dropped after the update", func() bool { return e.in.Summary().Pending == nil })
+}
+
+func TestOnlyARowThatMakesNoSenseIsRemoved(t *testing.T) {
+	e, _ := pendEnv(t, nil)
+	rows := func() (n int) {
+		e.st.DB.QueryRow(`SELECT COUNT(*) FROM settings WHERE key=?`, PendingKey("s1")).Scan(&n)
+		return n
+	}
+	if err := e.st.SetSetting(PendingKey("s1"), "{broken"); err != nil {
+		t.Fatal(err)
+	}
+	storetest.FailNth(t, e.st, 1, func(q string) bool { return strings.HasPrefix(q, "SELECT value FROM settings") })
+	if _, err := LoadPending(e.st, "s1"); err == nil || rows() != 1 {
+		t.Fatalf("database away: %v, %d rows", err, rows())
+	}
+	if q, err := LoadPending(e.st, "s1"); q != nil || err != nil || rows() != 0 {
+		t.Fatalf("unreadable: %+v %v, %d rows", q, err, rows())
+	}
+}

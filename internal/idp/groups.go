@@ -85,6 +85,18 @@ func (s *Service) Groups(userID string) []string {
 	return append([]string(nil), i.Groups...)
 }
 
+// GroupsUnread says that the groups of a user ran out while the commander was not running and the provider has not
+// answered since: no groups then means "not known", for a decision that can wait. It is over with an answer (groups or
+// a refusal) and at the latest Grace after the start; it is never so for an identity without a refresh token.
+func (s *Service) GroupsUnread(userID string) bool {
+	s.gmu.RLock()
+	i, ok := s.idents[userID]
+	s.gmu.RUnlock()
+	now := s.Now()
+	return ok && i.Refreshable && !i.Refused && !now.Before(i.ValidUntil) && i.LastOK.Before(s.started) &&
+		now.Before(s.started.Add(Grace)) && s.Usable(i.ProviderID)
+}
+
 // Holders returns the users that hold a group subject now.
 func (s *Service) Holders(subject string) []string {
 	s.gmu.RLock()

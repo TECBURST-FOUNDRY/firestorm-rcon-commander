@@ -73,7 +73,9 @@ type Deps struct {
 	Driver runtime.Driver
 	// Intervals overrides the poll intervals (tests); zero values = defaults.
 	PlayerEvery, GameEvery, InfoEvery, ServiceEvery time.Duration
-	NoJitter                                        bool
+	// StoppedGrace overrides StoppedGrace (tests).
+	StoppedGrace time.Duration
+	NoJitter     bool
 }
 
 type ident struct {
@@ -159,6 +161,7 @@ type Instance struct {
 	pendClaiming bool // a goroutine is about to start the action
 	pendClosed   bool // handed over to the instance that replaces this one
 	pendNoted    bool // the program log has the reason why it waits
+	pendRunning  bool // a waiting action was started and is not done
 
 	mutes   *Mutes
 	wake    chan struct{}
@@ -222,6 +225,9 @@ func New(cfg Config, deps Deps) (*Instance, error) {
 	}
 	if deps.InfoEvery == 0 {
 		deps.InfoEvery = InfoEvery
+	}
+	if deps.StoppedGrace == 0 {
+		deps.StoppedGrace = StoppedGrace
 	}
 	if deps.ServiceEvery == 0 {
 		deps.ServiceEvery = ServiceEvery
@@ -529,16 +535,18 @@ func (i *Instance) refreshService() {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	st, err := d.Status(ctx)
-	if err != nil {
+	settled := !errors.Is(err, runtime.ErrDeactivating)
+	if err != nil && settled {
 		st = runtime.Unknown
 	}
 	i.mu.Lock()
 	i.service = st
 	tell := func() {}
-	if p := i.pending; p != nil && p.restored && st != runtime.Unknown {
-		p.restored = false
-		if st == runtime.Inactive { // stopped while the commander was not running: as an admin's stop does
-			tell = i.dropPending("the server was stopped")
+	if p := i.pending; p != nil && !p.stoppedAt.IsZero() && st != runtime.Unknown && settled {
+		if st != runtime.Inactive {
+			p.stoppedAt = time.Time{}
+		} else if !time.Now().Before(p.stoppedAt) { // stopped while the commander was not running: as an admin's stop does
+			tell = i.dropPending("the service was not running when the commander started")
 		}
 	}
 	i.mu.Unlock()

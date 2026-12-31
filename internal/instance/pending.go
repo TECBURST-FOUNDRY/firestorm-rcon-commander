@@ -34,9 +34,16 @@ type Queued struct {
 	target string // targetOf the config it was queued for
 	// auto: queued by the "update automatically when empty" flag, which queues it again after a restart: not stored
 	auto bool
-	// restored: from before a restart, and the state of the service is not known yet (refreshService)
-	restored bool
+	// stoppedAt: from before a restart, and the service was not seen running since. When it is still stopped at this
+	// time the action is dropped (refreshService). Zero: it was seen.
+	stoppedAt time.Time
+	// cancelling: a cancel is waiting for pendMu, the action must not start any more; started: it did. i.mu guards both.
+	cancelling, started bool
 }
+
+// StoppedGrace is how long after the start of the commander a service may be stopped before the action that waited is
+// dropped: a host that boots starts the commander before the game.
+const StoppedGrace = 5 * time.Minute
 
 // storedPending is the row in the settings table.
 type storedPending struct {
@@ -63,7 +70,8 @@ func targetOf(c Config, kind string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// LoadPending reads the stored action of a server (nil: none).
+// LoadPending reads the stored action of a server at the start of the commander (nil: none). A row that makes no sense
+// is removed; a database that does not answer is an error.
 func LoadPending(db *store.Store, serverID string) (*Queued, error) {
 	raw, found, err := db.SettingErr(PendingKey(serverID))
 	if err != nil || !found {
@@ -71,22 +79,28 @@ func LoadPending(db *store.Store, serverID string) (*Queued, error) {
 	}
 	var s storedPending
 	if err := json.Unmarshal([]byte(raw), &s); err != nil || (s.Kind != "restart" && s.Kind != "update") {
-		log.Printf("instance %s: the stored when-empty action cannot be read and is ignored", serverID)
+		log.Printf("instance %s: the stored when-empty action makes no sense and is removed", serverID)
+		if _, err := db.DB.Exec(`DELETE FROM settings WHERE key=? AND value=?`, PendingKey(serverID), raw); err != nil {
+			log.Printf("instance %s: it could not be removed, the next start tries again: %v", serverID, err)
+		}
 		return nil, nil
 	}
 	return &Queued{PendingAction: PendingAction{Kind: s.Kind, When: "empty", Since: s.Since},
 		by: Queuer{s.ByID, s.By}, build: s.Build, target: s.Target}, nil
 }
 
-// Restore puts an action of before a restart back, before Start. stored says that its row is as it should be;
-// otherwise it is written again (or removed, for nil).
+// Restore puts a waiting action back, before Start. stored: it was just loaded, so its row is as it should be, and
+// whether the service runs is not known yet; otherwise it comes from HandOver and its row is written again (or removed,
+// for nil).
 func (i *Instance) Restore(q *Queued, stored bool) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	i.pendDirty = !stored
 	if q != nil {
 		c := *q
-		c.restored = true
+		if stored {
+			c.stoppedAt = time.Now().Add(i.deps.StoppedGrace)
+		}
 		i.pending = &c
 	}
 }
@@ -102,7 +116,9 @@ func (i *Instance) HandOver() *Queued {
 	if i.pending == nil || i.pending.auto {
 		return nil
 	}
-	return i.pending
+	c := *i.pending
+	c.cancelling = false // that cancel gets ErrBusy
+	return &c
 }
 
 // writePending makes the row say p (nil: no row); pendMu held. A row is only written for a server that is still
@@ -116,7 +132,10 @@ func (i *Instance) writePending(p *Queued) error {
 		_, err := i.deps.Store.DB.Exec(`DELETE FROM settings WHERE key=?`, PendingKey(id))
 		return err
 	}
-	raw, err := json.Marshal(storedPending{p.Kind, p.Since, p.by.ID, p.by.Name, p.build, p.target})
+	i.mu.Lock()
+	row := storedPending{p.Kind, p.Since, p.by.ID, p.by.Name, p.build, p.target}
+	i.mu.Unlock()
+	raw, err := json.Marshal(row)
 	if err != nil {
 		return err
 	}
@@ -210,29 +229,43 @@ func (i *Instance) SetPendingBy(by Queuer, kind string) error {
 func (i *Instance) CancelPending() error { return i.CancelPendingBy(Queuer{}) }
 
 // CancelPendingBy is CancelPending for an account. After an error the action still waits (it cannot start without the
-// database either).
+// database either), or with ErrBusy: it has begun, or something else waits now. A cancel wins over a start that is
+// still being checked.
 func (i *Instance) CancelPendingBy(by Queuer) error {
+	i.mu.Lock()
+	p := i.pending
+	if p == nil {
+		defer i.mu.Unlock()
+		if i.pendRunning {
+			return ErrBusy
+		}
+		return nil
+	}
+	p.cancelling = true
+	i.mu.Unlock()
+
 	i.pendMu.Lock()
 	defer i.pendMu.Unlock()
 	i.mu.Lock()
-	p, closed := i.pending, i.pendClosed
+	var err error
+	gone := i.pending == nil && !p.started // cancelled by somebody else, or dropped
+	if !gone && (i.pending != p || i.pendClosed) {
+		err = ErrBusy
+	}
 	i.mu.Unlock()
-	if p == nil {
+	if gone {
 		return nil
 	}
-	if closed {
-		return ErrBusy
-	}
-	if !p.auto {
-		if err := i.writePending(nil); err != nil {
+	if err == nil && !p.auto {
+		if err = i.writePending(nil); err != nil {
 			i.mu.Lock()
 			i.pendDirty = true
 			i.mu.Unlock()
-			return err
 		}
 	}
 	i.mu.Lock()
-	had := i.pending == p
+	p.cancelling = false
+	had := err == nil && i.pending == p
 	if had {
 		i.pending = nil
 	}
@@ -241,7 +274,7 @@ func (i *Instance) CancelPendingBy(by Queuer) error {
 		i.logPanelBy(by.Name, "pending action cancelled")
 	}
 	i.notify()
-	return nil
+	return err
 }
 
 // dropPending removes the waiting action because its reason is gone; i.mu held. In memory it is gone at once, the row
@@ -306,6 +339,9 @@ func (i *Instance) checkPending() {
 			i.pending = &Queued{PendingAction: PendingAction{Kind: "update", When: "empty", Since: time.Now().UTC().Truncate(time.Second)}, auto: true}
 		}
 	}
+	if p := i.pending; p != nil && !p.auto && p.Kind == "update" && p.build == 0 && i.banner.Build > 0 {
+		p.build, i.pendDirty = i.banner.Build, true // queued while the game was offline: the first build it shows
+	}
 	if i.pending != nil {
 		if why := i.goneReason(); why != "" {
 			defer i.dropPending(why)() // the logs, after the unlock below
@@ -326,7 +362,7 @@ func (i *Instance) checkPending() {
 		})
 	}
 	p := i.pending
-	if p == nil || i.pendClaiming || !i.provenEmpty() {
+	if p == nil || p.cancelling || i.pendClaiming || !i.provenEmpty() {
 		return
 	}
 	if p.auto {
@@ -339,6 +375,7 @@ func (i *Instance) checkPending() {
 // startPending takes the action out of the queue and runs it; i.mu held.
 func (i *Instance) startPending(p *Queued) {
 	i.pending, i.busy, i.busyKind = nil, true, p.Kind
+	p.started, i.pendRunning = true, true
 	d, cmdline := i.driver, i.cfg.UpdateCommand
 	i.spawnLocked(func(ctx context.Context) { i.runPending(ctx, p, d, cmdline) })
 }
@@ -354,7 +391,7 @@ func (i *Instance) claimPending(ctx context.Context, p *Queued) {
 		i.mu.Unlock()
 	}()
 	i.mu.Lock()
-	mine := i.pending == p && !i.pendClosed
+	mine := i.pending == p && !i.pendClosed && !p.cancelling
 	i.mu.Unlock()
 	if !mine {
 		return // cancelled, replaced or handed over
@@ -387,7 +424,7 @@ func (i *Instance) claimPending(ctx context.Context, p *Queued) {
 	}
 	i.notePending(nil)
 	i.mu.Lock()
-	if i.pending != p { // the server was stopped meanwhile
+	if i.pending != p || p.cancelling { // the server was stopped meanwhile, or a cancel waits for pendMu
 		i.mu.Unlock()
 		return
 	}

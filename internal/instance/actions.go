@@ -380,7 +380,7 @@ func (i *Instance) Runtime(ctx context.Context, action string) (string, error) {
 func (i *Instance) runPending(parent context.Context, p *Queued, d runtime.Driver, cmdline string) {
 	defer func() {
 		i.mu.Lock()
-		i.busy, i.busyKind = false, ""
+		i.busy, i.busyKind, i.pendRunning = false, "", false
 		i.mu.Unlock()
 		i.refreshService()
 		i.notify()

@@ -701,8 +701,14 @@ func (s *Server) mayRunQueued(serverID, kind, actorID string) (bool, error) {
 		}
 		p = s.d.RBAC.Principal(actorID, "")
 	}
-	return s.d.RBAC.Can(p, rbac.ServersView, serverID) && s.d.RBAC.Can(p, need, serverID), nil
+	may := s.d.RBAC.Can(p, rbac.ServersView, serverID) && s.d.RBAC.Can(p, need, serverID)
+	if !may && s.d.IDP != nil && s.d.IDP.GroupsUnread(actorID) {
+		return false, errGroupsUnread
+	}
+	return may, nil
 }
+
+var errGroupsUnread = errors.New("api: the login provider has not been asked for the groups of the account since the start")
 
 // pageParams reads limit (default 50, max 200) and offset (default 0).
 func pageParams(r *http.Request) (limit, offset int) {
