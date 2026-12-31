@@ -4,7 +4,7 @@
 // What the desktop tables of players, bans, accounts, audit entries, visits and servers have in common (components/ListTable.vue):
 // the search text, the open row and the pages of a list the server cuts. All of it stands in the address, without any
 // identifier (lib/urlState.ts).
-import { computed, nextTick, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { useRoute } from 'vue-router'
 import type { Paged } from '../api'
 import { errorMessage } from '../i18n'
@@ -44,10 +44,14 @@ export function useSearchText(write: Write, o: { key?: string; wait?: number; sa
   const needle = ref('')
   let typing: ReturnType<typeof setTimeout> | undefined
   const publish = () => { if (safe(q.value) !== one(route.query[key])) write({ [key]: safe(q.value) || undefined }) }
+  /** After the page was drawn: if this table is gone with it, the address belongs to what came. */
+  const due = ref(0)
+  const publishSoon = () => { due.value++ }
+  watch(due, publish, { flush: 'post' })
   function put(text: string) { clearTimeout(typing); typing = undefined; q.value = text; needle.value = text.trim() }
   function commit() {
     typing = undefined
-    if (needle.value === q.value.trim()) return
+    if (needle.value === q.value.trim()) { if (here()) publish(); return } // "back" may have taken it out of the address meanwhile
     needle.value = q.value.trim()
     write({ [key]: safe(q.value) || undefined, ...reset })
   }
@@ -57,11 +61,11 @@ export function useSearchText(write: Write, o: { key?: string; wait?: number; sa
   put(o.start ?? linked())
   publish()
   // at once: until then the text of the list before would pick rows of the new one
-  if (o.stays) watch(() => route.path, () => { if (o.stays!()) { moved(); put(linked()); void nextTick(publish) } }, { flush: 'sync' })
+  if (o.stays) watch(() => route.path, () => { if (o.stays!()) { moved(); put(linked()); publishSoon() } }, { flush: 'sync' })
   watch(() => one(route.query[key]), (v) => {
     if (!here() || typing || v === safe(q.value)) return
     put(take(v))
-    publish()
+    publishSoon()
   })
   onScopeDispose(() => clearTimeout(typing))
   return { q, needle, onInput, clear, publish }

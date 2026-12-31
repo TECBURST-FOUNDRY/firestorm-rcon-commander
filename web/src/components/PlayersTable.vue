@@ -57,7 +57,13 @@ function sortBy(k: SortKey) { const s = nextSort(sort.value, k); saved.value = s
 
 // a link somebody made by hand: a text that could be an identifier is not taken from it
 // the players of a server stand at /servers/<id> too, and another server shows them in this same table
-const stays = () => !!route.params.id && ['', 'players'].includes(String(route.params.tab ?? ''))
+let server = route.params.id
+function stays() {
+  const other = route.params.id !== server
+  server = route.params.id
+  // the view shows the players for a tab, too, that the account may not see: another server is another list, whatever its tab
+  return !!server && (other || ['', 'players'].includes(String(route.params.tab ?? '')))
+}
 const { q, onInput } = useSearchText(write, { wait: 200, reset: { page: undefined }, take: shareable, stays })
 
 const list = computed(() => sortPlayers(filterPlayers(all.value, q.value, team.value), sort.value))
