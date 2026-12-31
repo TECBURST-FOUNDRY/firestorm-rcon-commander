@@ -782,7 +782,12 @@ func (r *Recorder) VisitAt(ctx context.Context, serverID, playerID string, at ti
 
 // LatestErr is Latest with the database error.
 func (r *Recorder) LatestErr(serverID, playerID string) (Session, bool, error) {
-	return r.one(`SELECT `+cols+` FROM player_sessions WHERE server_id=? AND player_id=? ORDER BY id DESC LIMIT 1`, serverID, playerID)
+	return r.LatestCtx(context.Background(), serverID, playerID)
+}
+
+// LatestCtx is LatestErr that ends with ctx.
+func (r *Recorder) LatestCtx(ctx context.Context, serverID, playerID string) (Session, bool, error) {
+	return r.oneCtx(ctx, `SELECT `+cols+` FROM player_sessions WHERE server_id=? AND player_id=? ORDER BY id DESC LIMIT 1`, serverID, playerID)
 }
 
 // Who is what the player list says of one player: the name and the address.

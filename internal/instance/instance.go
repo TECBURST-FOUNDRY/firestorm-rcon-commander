@@ -74,6 +74,8 @@ type ident struct {
 	// restore: the identifiers of a player who was here before the panel started are still to be read from the
 	// history (pollPlayers); until that worked the next poll tries again
 	restore bool
+	// read: that worked once, but events still waited to be written: it is read once more when they are (restore stays)
+	read bool
 	// visit outlives the entry: an Enter line for the same stay, or a reconnect, makes a new entry with the same visit
 	visit *visit
 }
@@ -107,6 +109,7 @@ type Instance struct {
 	busy     bool
 	busyKind string // restart | update while busy
 	idents   map[string]*ident
+	rereads  bool              // a goroutine reads identifiers a second time (restoreIdentities)
 	before   map[string]*ident // the entries of before the connection was lost, until the first player list after it
 	kicked   map[string]time.Time
 	lastJSON []byte
@@ -722,7 +725,8 @@ func (i *Instance) trackPlayer(ev gamelog.Event, now time.Time) {
 	case gamelog.KindHWID:
 		d := i.idents[ev.PlayerID]
 		if d == nil {
-			d = &ident{name: ev.Name, team: ev.Team, joined: now, seen: now}
+			// with the identifiers: they tell her from somebody else with the name and number of before
+			d = &ident{name: ev.Name, team: ev.Team, hwid: ev.HWID, uuid: ev.UUID, steam: ev.SteamID, joined: now, seen: now}
 			d.visit = i.unseenVisit(ev.PlayerID, d, now)
 			i.putIdent(ev.PlayerID, d)
 		}
@@ -916,7 +920,7 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 		i.enforce(p.ID)
 	}
 	if i.deps.History != nil {
-		i.restoreIdentities(id, list, nameOf, ipOf)
+		i.restoreIdentities(ctx, id, list, nameOf, ipOf)
 		if doSync {
 			// players that left while the log was not readable: close their sessions
 			if !i.deps.History.CloseAbsent(id, who, asked, lostAt) { // the queue is full: the next poll asks again
@@ -939,26 +943,54 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 // marked, so the next poll asks again (a failed read is not "no history"). The session must also have the address the
 // player list shows: after a restart of the game the same name and number can be another person. While events of the
 // server still wait to be written (after an outage of the database), the history may not have the join or the hardware id
-// yet: what is there is taken, and the next poll asks again.
-func (i *Instance) restoreIdentities(id string, list []Player, nameOf, ipOf map[string]string) {
-	type task struct {
-		pid string
-		d   *ident
-	}
-	var todo []task
+// yet: what is there is taken, and it is read once more when they are written. That second read has a goroutine of its
+// own: the polls, which enforce bans, do not wait for it.
+func (i *Instance) restoreIdentities(ctx context.Context, id string, list []Player, nameOf, ipOf map[string]string) {
+	settled := i.deps.History.Settled(id)
+	var first, again []restoreTask
 	i.mu.Lock()
 	for _, p := range list {
-		if d := i.idents[p.ID]; d != nil && d.restore {
-			todo = append(todo, task{p.ID, d})
+		switch d := i.idents[p.ID]; {
+		case d == nil || !d.restore:
+		case !d.read:
+			first = append(first, restoreTask{p.ID, d})
+		case settled && !i.rereads:
+			again = append(again, restoreTask{p.ID, d})
 		}
 	}
+	if len(again) > 0 {
+		i.rereads = true
+	}
 	i.mu.Unlock()
+	if len(again) > 0 {
+		i.spawn(func(ctx context.Context) {
+			i.readIdentities(ctx, id, again, nameOf, ipOf)
+			i.mu.Lock()
+			i.rereads = false
+			i.mu.Unlock()
+			i.notify()
+		})
+	}
+	i.readIdentities(ctx, id, first, nameOf, ipOf)
+}
+
+// restoreTask is a player whose identifiers are to be read from the history.
+type restoreTask struct {
+	pid string
+	d   *ident
+}
+
+// readIdentities does the lookups of restoreIdentities.
+func (i *Instance) readIdentities(ctx context.Context, id string, todo []restoreTask, nameOf, ipOf map[string]string) {
 	var restored []string
 	for _, tk := range todo {
 		pid := tk.pid
 		settled := i.deps.History.Settled(id) // asked before the lookup: what is written meanwhile may be missing in it
-		s, ok, err := i.deps.History.LatestErr(id, pid)
+		s, ok, err := i.deps.History.LatestCtx(ctx, id, pid)
 		if err != nil {
+			if ctx.Err() != nil {
+				break // the instance stops
+			}
 			log.Printf("%s: the identifiers of players already on the server could not be read from the history yet: %v", i.Config().Name, err)
 			break // the database does not answer: one wait is enough, the next poll asks again
 		}
@@ -967,7 +999,7 @@ func (i *Instance) restoreIdentities(id string, list []Player, nameOf, ipOf map[
 		// *ident), or the log may have delivered her identifiers meanwhile. Only the same person's entry that is
 		// still waiting is filled, and only where it is empty.
 		if d := i.idents[pid]; d == tk.d && d.restore {
-			d.restore = !settled
+			d.restore, d.read = !settled, true
 			if ok && s.LeftAt == nil && strings.EqualFold(textsafe.Clean(s.Name), nameOf[pid]) && SameIP(s.IP, ipOf[pid]) {
 				fill := func(dst *string, v string) {
 					if *dst == "" {

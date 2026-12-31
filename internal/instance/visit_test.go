@@ -253,9 +253,7 @@ func TestHardwareIDIsRestoredOnceTheQueueHasWrittenIt(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.in.pollPlayers(context.Background())
-			if p, _ := e.in.Player("9"); p.HWID != "HW-BAD" {
-				t.Fatalf("hardware id %q after the history has it", p.HWID)
-			}
+			eventually(t, "the hardware id", func() bool { p, _ := e.in.Player("9"); return p.HWID == "HW-BAD" })
 			eventually(t, "the kick", func() bool { return len(e.kicks()) == 1 })
 		})
 	}
@@ -286,4 +284,62 @@ func TestDroppedCloseAbsentIsRepeatedByTheNextPoll(t *testing.T) {
 	if s.LeftAt == nil || store.Time(*s.LeftAt) != store.Time(lost) {
 		t.Fatalf("the session ended %v, want %v", s.LeftAt, lost)
 	}
+}
+
+// A poll does not wait for the second read of identifiers the queue had not written yet, neither while events wait nor
+// when they are written: with a history that hangs it still enforces a ban made meanwhile.
+func TestPollDoesNotWaitForTheSecondReadOfTheHistory(t *testing.T) {
+	for _, written := range []bool{false, true} {
+		t.Run(map[bool]string{false: "an event waits", true: "all is written"}[written], func(t *testing.T) {
+			e := quiet(t)
+			storetest.Fail(t, e.st, func(q string) bool { return strings.Contains(q, "SET hwid=") })
+			e.hist.TrackAsync("s1", enterCheater(), time.Now())
+			e.hist.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", Name: "Cheater", HWID: "HW"}, time.Now())
+			eventually(t, "the join in the history", func() bool { _, ok := e.hist.Latest("s1", "9"); return ok })
+			e.setPlayers(cheater)
+			e.in.pollPlayers(context.Background()) // reads the join, the hardware id still waits
+			if written {
+				storetest.Heal(e.st)
+				e.hist.Wait()
+			}
+			e.banAt(t, time.Now(), bans.ReachAll)
+			storetest.Hang(t, e.st, func(q string) bool { return strings.HasPrefix(q, "SELECT") && strings.Contains(q, "player_sessions") })
+			for k := 1; k <= 2; k++ {
+				start := time.Now()
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				e.in.pollPlayers(ctx)
+				cancel()
+				if d := time.Since(start); d > time.Second {
+					t.Fatalf("poll %d took %v", k, d)
+				}
+			}
+			eventually(t, "the kick", func() bool { return len(e.kicks()) == 1 })
+		})
+	}
+}
+
+// The connection was away and the number belongs to somebody else with the same name, told by the hardware id: her
+// visit is her own, and her own ban counts it.
+func TestReusedNumberAndNameIsAVisitOfItsOwn(t *testing.T) {
+	e := quiet(t)
+	ban := func(hwid string) int64 {
+		e.bans.Now = func() time.Time { return time.Now().Add(-time.Hour) }
+		defer func() { e.bans.Now = time.Now }()
+		b, err := e.bans.Create(bans.Input{Name: "x", Identity: bans.Identity{HWID: hwid}, Reason: "r"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b.ID
+	}
+	a, b := ban("HW-A"), ban("HW-B")
+	line := func(hwid string) gamelog.Event {
+		return gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", Name: "Player", HWID: hwid}
+	}
+	e.in.trackPlayer(line("HW-A"), time.Now())
+	e.wantHits(t, a, 1, 1)
+	e.in.mu.Lock()
+	e.in.before, e.in.idents, e.in.kicked = e.in.idents, map[string]*ident{}, map[string]time.Time{} // as after a loss
+	e.in.mu.Unlock()
+	e.in.trackPlayer(line("HW-B"), time.Now())
+	e.wantHits(t, b, 2, 1)
 }
