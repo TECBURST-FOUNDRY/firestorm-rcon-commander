@@ -9,7 +9,7 @@ import { computed, ref, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ArrowUpCircle, Clock, Download, ExternalLink, MoreHorizontal, Play, RotateCw, Square, Timer, X } from 'lucide-vue-next'
-import { api, type ServerSummary } from '../api'
+import { type ServerSummary } from '../api'
 import BulkRun from './BulkRun.vue'
 import ListTable from './ListTable.vue'
 import MaskedText from './MaskedText.vue'
@@ -23,8 +23,9 @@ import { NOTHING, selectionOf, sortAfterClick, sortRows, type Column, type MenuI
 import { store } from '../lib/format'
 import { ONE_FOR_ALL, usePickedPlayers } from '../lib/pickedPlayers'
 import { Refused, useInFlight } from '../lib/playerActions'
-import { controllable, crowdLines, endsGames, mayRun, mayRunBulk, playersKnown, refusalOf, runTargets, SERVER_ACTIONS, type ServerRun } from '../lib/serverActions'
-import { ALL_SERVERS, fillOf, filterServers, fmtServerFilter, isFiltered, parseServerFilter, savedServerSort, SERVER_SORTS, serverDir, serverValue, type ServerFilter, type ServerSort, type ServerStart } from '../lib/serverList'
+import { controllable, crowdLines, endsGames, mayRun, mayRunBulk, playersOn, runTargets, SERVER_ACTIONS, type ServerRun } from '../lib/serverActions'
+import { runServer } from '../lib/serverRun'
+import { ALL_SERVERS, fillOf, filterServers, fmtServerFilter, isFiltered, parseServerFilter, playersIn, savedServerSort, SERVER_SORTS, serverDir, serverValue, type ServerFilter, type ServerSort, type ServerStart } from '../lib/serverList'
 import { useSearchText, type Entry } from '../lib/tableState'
 import { vTip } from '../lib/tip'
 import { fmtSort, KEY_FORMS, one, parseSort, useQueryWriter } from '../lib/urlState'
@@ -93,21 +94,10 @@ const LOOK: Record<ServerRun, { label: string; icon: Component }> = {
 }
 const flight = useInFlight()
 const busy = (s: ServerSummary) => flight.busy('servers', s.id)
-const REFUSED = { changed: 'fleet.changed', joined: 'fleet.joined', noCommand: 'service.updateNeedsCommand' } as const
-/** What was asked for may not fit any more, and the list may be old: a hidden tab has no stream. So the API is asked first. */
-async function send(a: ServerRun, s: ServerSummary, o: { bulk: boolean; seen?: number | null }) {
-  const asked = fleet.mark()
-  const { game: _g, info: _i, rotation: _r, playerList: _p, config, ...now } = await api.server(s.id)
-  fleet.upsert(now, asked)
-  const why = refusalOf(a, { ...now, config }, auth.can, o)
-  if (why) throw new Refused(t(REFUSED[why]))
-  const mark = fleet.mark()
-  fleet.upsert(await api.runtime(s.id, a), mark)
-}
 /** What throws nobody out runs at once for one server, as on its own page. */
 async function runOne(a: ServerRun, s: ServerSummary) {
   if (endsGames(a)) return ask(a, s)
-  try { if (await flight.once('servers', s.id, a, () => send(a, s, { bulk: false }))) toasts.ok(t(`service.done_${a}`), s.name) } catch (e) { toasts.error(e instanceof Refused ? e.message : errorMessage(e), (e as { params?: { output?: string } }).params?.output) }
+  try { if (await flight.once('servers', s.id, a, () => runServer(a, s.id, { bulk: false }))) toasts.ok(t(`service.done_${a}`), s.name) } catch (e) { toasts.error(e instanceof Refused ? e.message : errorMessage(e), (e as { params?: { output?: string } }).params?.output) }
   list.value?.refocus()
 }
 /** The answer changes the buttons: the second click of a double click would hit "cancel" where "restart when empty" was. */
@@ -131,14 +121,13 @@ function ask(a: ServerRun, one?: ServerSummary) {
   bulk.value?.ask()
 }
 function onSettled(ok: ServerSummary[]) {
-  if (single.value) return // the selection was not asked for
   const done = new Set(ok.map((s) => s.id))
   setSelection(selectionOf([...selection.value.ids].filter((id) => !done.has(id))))
 }
 const sender = () => {
   const a = action.value, bulk = !single.value
-  const seen = new Map(targets.value.map((s) => { const now = fleet.byId(s.id); return [s.id, now ? playersKnown(now) : null] }))
-  return (s: ServerSummary) => send(a, s, { bulk, seen: seen.get(s.id) })
+  const seen = new Map(targets.value.map((s) => { const now = fleet.byId(s.id); return [s.id, now ? playersOn(now) : null] }))
+  return (s: ServerSummary, stopped: () => boolean) => runServer(a, s.id, { bulk, seen: seen.get(s.id), stopped })
 }
 
 const offered = (s: ServerSummary) => SERVER_ACTIONS.filter((a) => mayRun(a, s, auth.can))
@@ -184,8 +173,8 @@ function openMore(e: MouseEvent) {
       <RouterLink v-if="col === 'name'" :to="page(s)" tabindex="-1" class="inline-block max-w-[clamp(210px,18vw,420px)] truncate align-middle font-semibold text-text no-underline hover:underline" @click.stop>{{ s.name }}</RouterLink>
       <span v-else-if="col === 'state'" class="flex max-w-[clamp(112px,11vw,260px)] items-center font-semibold"><StatePill :state="s.state" compact /><span class="ms-[8px] truncate" aria-hidden="true">{{ t(`state.${s.state}`) }}</span></span>
       <span v-else-if="col === 'map'" class="block max-w-[200px] truncate">{{ s.map || '–' }}</span>
-      <template v-else-if="col === 'players'"><PlayerMeter v-if="s.state === 'online'" :players="s.players" :max="s.maxPlayers" /><span v-else class="text-muted">–</span></template>
-      <template v-else-if="col === 'fill'">{{ s.state === 'online' ? `${fillOf(s)} %` : '–' }}</template>
+      <template v-else-if="col === 'players'"><PlayerMeter v-if="s.state === 'online'" :players="playersIn(s)" :max="s.maxPlayers" /><span v-else class="text-muted">–</span></template>
+      <template v-else-if="col === 'fill'">{{ s.playersKnown ? `${fillOf(s)} %` : '–' }}</template>
       <span v-else-if="col === 'version'" class="flex items-center gap-[6px]">{{ s.versionName || s.build || '–' }}
         <!-- the words are in the details: three badges side by side would push the other columns out -->
         <span v-if="s.updateAvailable" v-tip="t('fleet.fUpdate')" class="text-warn"><ArrowUpCircle :size="16" aria-hidden="true" /><span class="sr-only">{{ t('fleet.fUpdate') }}</span></span>
@@ -195,7 +184,7 @@ function openMore(e: MouseEvent) {
       <span v-else class="mono"><MaskedText :text="s.host" /></span>
     </template>
     <template #pane="{ row: s }">
-      <p class="m-0 flex flex-wrap items-center gap-x-[12px] gap-y-[6px]"><StatePill :state="s.state" /><PlayerMeter v-if="s.state === 'online'" :players="s.players" :max="s.maxPlayers" /><ServerBadges :s="s" /></p>
+      <p class="m-0 flex flex-wrap items-center gap-x-[12px] gap-y-[6px]"><StatePill :state="s.state" /><PlayerMeter v-if="s.state === 'online'" :players="playersIn(s)" :max="s.maxPlayers" /><ServerBadges :s="s" /></p>
       <div class="flex flex-wrap gap-[8px]">
         <RouterLink :to="page(s)" class="ctl" data-testid="pane-server"><ExternalLink :size="16" aria-hidden="true" />{{ t('fleet.open') }}</RouterLink>
         <button v-for="a in offered(s)" :key="a" type="button" class="ctl" :aria-disabled="busy(s) || undefined" :data-testid="`pane-${a}`" @click="paneRun($event, a, s)"><component :is="LOOK[a].icon" :size="16" :class="a === 'stop' ? 'text-danger-text' : ''" aria-hidden="true" />{{ t(LOOK[a].label) }}</button>
@@ -211,7 +200,7 @@ function openMore(e: MouseEvent) {
     <template #note><p v-if="fleet.loaded" class="m-0 text-muted" role="status">{{ t('fleet.shown', { n: entries?.length ?? 0, total: fleet.totals.servers }) }}</p></template>
   </ListTable>
   <RowMenu ref="more" />
-  <BulkRun ref="bulk" :title="title" :targets="targets" :name-of="(s: ServerSummary) => s.name" :sender="sender" :danger="endsGames(action)" @settled="onSettled" @closed="list?.refocus()">
+  <BulkRun ref="bulk" :title="title" :targets="targets" :name-of="(s: ServerSummary) => s.name" :sender="sender" :single="single" :danger="endsGames(action)" @settled="onSettled" @closed="list?.refocus()">
     <template #before>
       <p v-if="leftOut" class="m-0 text-muted">{{ t('bulk.leftOut', { n: leftOut }) }}</p>
       <div v-if="endsGames(action)" class="flex flex-col gap-1 font-semibold" data-testid="players-on"><p v-for="l in crowd" :key="l.key" class="m-0">{{ t(l.key, { n: l.n }) }}</p></div>

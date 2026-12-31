@@ -5,12 +5,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { useBulkRun } from './bulkRun'
 
-function run(send: (x: string) => Promise<unknown>) {
+function run(send: (x: string, stopped: () => boolean) => Promise<unknown>, more: { single?: boolean } = {}) {
   const scope = effectScope()
   const f = { after: vi.fn(), settled: vi.fn(), closed: vi.fn(), tell: vi.fn(), sender: vi.fn(() => send) }
   const r = scope.run(() => useBulkRun<string>({
-    action: () => ({ title: 'Stop (3)', targets: ['a', 'b', 'c'], ready: true, nameOf: (x) => x.toUpperCase(), sender: f.sender, after: f.after }),
-    words: { done: (n, all) => `${n}/${all}`, failed: (n) => `failed ${n}:`, unsent: (n) => `unsent ${n}` }, tell: f.tell, settled: f.settled, closed: f.closed,
+    action: () => ({ title: 'Stop (3)', targets: ['a', 'b', 'c'], ready: true, nameOf: (x) => x.toUpperCase(), sender: f.sender, after: f.after, ...more }),
+    words: { done: (n, all) => `${n}/${all}`, failed: (n) => `failed ${n}:`, unsent: (n) => `unsent ${n}`, why: (e) => (e as Error).message }, tell: f.tell, settled: f.settled, closed: f.closed,
   }))!
   return { ...f, ...r, scope }
 }
@@ -31,6 +31,22 @@ describe('a bulk run', () => {
     expect(r.phase.value).toBe('end')
     expect(r.result.value.failed.map((f) => f.target)).toEqual(['b'])
     expect(r.settled).toHaveBeenCalledWith(['a', 'c'])
+    expect(r.after).toHaveBeenCalledTimes(1)
+  })
+  it('says why the only one failed when its dialog is gone', async () => {
+    const some = async (bad: string[]) => {
+      const r = run((x) => (bad.includes(x) ? Promise.reject(new Error('no reach')) : Promise.resolve()))
+      r.ask(); const end = r.go()
+      r.open.value = false; r.open.value = false // the second close leaves it
+      await end
+      return r.tell.mock.calls[0]
+    }
+    expect(await some(['a'])).toEqual(['info', 'Stop (3). 0/3 unsent 2', 'failed 1: A: no reach'])
+  })
+  it('leaves the selection alone when it was asked for one row, whatever is asked next', async () => {
+    const r = run(() => Promise.resolve(), { single: true })
+    r.ask(); await r.go()
+    expect(r.settled).not.toHaveBeenCalled()
     expect(r.after).toHaveBeenCalledTimes(1)
   })
   it('starts once, however often it is confirmed', async () => {

@@ -6,32 +6,34 @@ Copyright (C) 2026 TECBURST and contributors
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Download, Info, Play, RotateCw, Square, Timer, X } from 'lucide-vue-next'
-import { api, type RuntimeAction } from '../../api'
 import { errorMessage } from '../../i18n'
 import { useServer } from '../../lib/serverContext'
 import { useServerPerms } from '../../lib/perms'
-import { crowdLines } from '../../lib/serverActions'
-import { useFleet } from '../../stores/fleet'
+import { Refused } from '../../lib/playerActions'
+import { crowdLines, endsGames, playersOn, type ServerRun } from '../../lib/serverActions'
+import { runServer } from '../../lib/serverRun'
 import { useToasts } from '../../stores/toast'
 import { confirm } from '../../components/confirm'
 
 const { t } = useI18n()
 const ctx = useServer()
 const perms = useServerPerms()
-const fleet = useFleet()
 const toasts = useToasts()
 const busy = ref(false)
 const s = computed(() => ctx.summary.value)
 const enabled = computed(() => s.value?.runtime === 'systemd')
-// the update button only works with an update command; the summary does not carry it, the detail's config does
-const canUpdate = computed(() => { const c = ctx.detail.value?.config; return !!(c?.updateCommandSet ?? c?.updateCommand?.trim()) })
+// the update button only works with an update command
+const canUpdate = computed(() => !!s.value?.updateCommandSet)
 
 const crowd = computed(() => crowdLines([s.value ?? undefined], true).map((l) => t(l.key, { n: l.n })).join(' '))
 
-async function run(action: RuntimeAction, ask?: { title: string; body: string; label: string; danger?: boolean }) {
+async function run(action: ServerRun, ask?: { title: string; body: string; label: string; danger?: boolean }) {
+  const id = ctx.id.value
+  // the question says who is on it now, and does not change while it is open
+  const seen = endsGames(action) && s.value ? playersOn(s.value) : undefined
   if (ask && !(await confirm({ title: ask.title, body: ask.body, confirmLabel: ask.label, danger: ask.danger }))) return
   busy.value = true
-  try { const mark = fleet.mark(); fleet.upsert(await api.runtime(ctx.id.value, action), mark); toasts.ok(t(`service.done_${action}`)); await ctx.reload() } catch (e) { toasts.error(errorMessage(e), (e as { params?: { output?: string } }).params?.output) } finally { busy.value = false }
+  try { await runServer(action, id, { bulk: false, seen }); toasts.ok(t(`service.done_${action}`)); await ctx.reload() } catch (e) { toasts.error(e instanceof Refused ? e.message : errorMessage(e), (e as { params?: { output?: string } }).params?.output) } finally { busy.value = false }
 }
 </script>
 
@@ -61,7 +63,7 @@ async function run(action: RuntimeAction, ask?: { title: string; body: string; l
         <div v-else class="grid gap-2 sm:grid-cols-2">
           <button v-if="perms.can('server.runtime')" type="button" class="btn" :disabled="busy" @click="run('restart_when_empty')"><RotateCw :size="18" aria-hidden="true" />{{ t('service.restartEmpty') }}</button>
           <button v-if="perms.can('server.update')" type="button" class="btn" :class="s.updateAvailable && canUpdate ? 'btn-primary' : ''" :disabled="busy || !canUpdate" :aria-describedby="canUpdate ? undefined : 'update-why'" @click="run('update_when_empty')"><Download :size="18" aria-hidden="true" />{{ t('service.updateEmpty') }}</button>
-          <p v-if="ctx.detail.value && !canUpdate && perms.can('server.update')" id="update-why" class="hint m-0 sm:col-span-2">{{ t('service.updateNeedsCommand') }}</p>
+          <p v-if="!canUpdate && perms.can('server.update')" id="update-why" class="hint m-0 sm:col-span-2">{{ t('service.updateNeedsCommand') }}</p>
         </div>
       </section>
     </template>

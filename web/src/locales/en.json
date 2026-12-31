@@ -76,7 +76,7 @@
     "restartLong": "Restart queued: runs as soon as the server is empty.", "updateLong": "Update queued: runs as soon as the server is empty."
   },
   "service": {
-    "stopUnknown": "How many players are connected is not known: the Commander has no connection to the server. Everyone on it will be disconnected.", "stopUnknownN": "Running servers without a connection, so the number of players is not known: {n}. Everyone on them will be disconnected too.",
+    "stopUnknown": "How many players are connected is not known: the Commander has no connection to the server, or has only just got one. Everyone on it will be disconnected.", "stopUnknownN": "Running servers whose number of players is not known: {n}. Everyone on them will be disconnected too.",
     "updateNeedsCommand": "Needs an update command. Add one under Settings, Advanced.",
     "title": "Service", "active": "Running", "inactive": "Stopped", "failed": "Failed", "activating": "Starting", "unknown": "Unknown",
     "updating": "Updating",
@@ -94,6 +94,8 @@
   "runtime": { "noneShort": "None (RCON only)", "none": "None (remote control over RCON only)", "systemd": "Linux service (systemd)" },
   "fleet": {
     "joined": "Players have joined since you were asked. Nothing was sent.",
+    "counted": "The number of players was not known when you were asked. It is {n} now. Nothing was sent.",
+    "lost": "Nobody was on the server when you were asked. Now the number of players is not known, because the connection to the server was interrupted. Nothing was sent.",
     "open": "Open server", "colFill": "Full", "colHost": "Address", "cancelQueued": "Cancel the queued action", "changed": "The server's state has changed meanwhile. Nothing was sent.",
     "add": "Add server", "addIntro": "Connect your game server. The Commander controls it through RCON, the game server's remote control. You need the PC's address, the RCON port and the RCON password.", "addSubmit": "Add server",
     "added": "{name} added.", "totals": "Fleet totals", "statServers": "Servers online", "statPlayers": "Players online",

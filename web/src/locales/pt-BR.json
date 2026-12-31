@@ -76,7 +76,7 @@
     "restartLong": "Reinício na fila: executa assim que o servidor estiver vazio.", "updateLong": "Update na fila: executa assim que o servidor estiver vazio."
   },
   "service": {
-    "stopUnknown": "Não se sabe quantos jogadores estão conectados: o Commander não tem conexão com o servidor. Todos que estiverem nele serão desconectados.", "stopUnknownN": "Servidores em execução sem conexão, com número de jogadores desconhecido: {n}. Todos neles também serão desconectados.",
+    "stopUnknown": "Não se sabe quantos jogadores estão conectados: o Commander não tem conexão com o servidor ou acabou de obtê-la. Todos que estiverem nele serão desconectados.", "stopUnknownN": "Servidores em execução cujo número de jogadores não é conhecido: {n}. Neles também todos serão desconectados.",
     "updateNeedsCommand": "Requer um comando de update. Adicione um em Configurações, Avançado.",
     "title": "Serviço", "active": "Em execução", "inactive": "Parado", "failed": "Falhou", "activating": "Iniciando", "unknown": "Desconhecido",
     "updating": "Atualizando",
@@ -94,6 +94,8 @@
   "runtime": { "noneShort": "Nenhum (somente RCON)", "none": "Nenhum (apenas controle remoto por RCON)", "systemd": "Serviço Linux (systemd)" },
   "fleet": {
     "joined": "Jogadores entraram depois da pergunta. Nada foi enviado.",
+    "counted": "No momento da pergunta, o número de jogadores não era conhecido. Agora é {n}. Nada foi enviado.",
+    "lost": "No momento da pergunta, não havia ninguém no servidor. Agora o número de jogadores não é conhecido, porque a conexão com o servidor foi interrompida. Nada foi enviado.",
     "open": "Abrir servidor", "colFill": "Cheio", "colHost": "Endereço", "cancelQueued": "Cancelar a ação na fila", "changed": "O estado do servidor mudou nesse meio-tempo. Nada foi enviado.",
     "add": "Adicionar servidor", "addIntro": "Conecte seu servidor de jogo. O Commander o controla por RCON, o controle remoto do servidor de jogo. Você precisa do endereço do PC, da porta RCON e da senha RCON.", "addSubmit": "Adicionar servidor",
     "added": "{name} adicionado.", "totals": "Totais da frota", "statServers": "Servidores online", "statPlayers": "Jogadores online",

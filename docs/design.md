@@ -387,14 +387,19 @@ and the history of a server are tables here.
   several. Bans can be lifted together. Servers (`lib/serverActions.ts`, the
   rules of the server's own page) can be started, stopped, restarted and queued
   together. The question says how many of the selected ones are left out because
-  the action does not apply or the right is missing; restarting several never
-  starts one that is stopped. Stopping and restarting always asks, for one server
+  the action does not apply, the right is missing or an update has no command;
+  restarting several never starts one that is stopped. Stopping and restarting always asks, for one server
   too, with the number of players who are on at that moment. Without its RCON
-  connection the API sends 0 players for a server that may well be full: that
-  number is called unknown (`crowdLines`), on the server's own page too. Right
-  before each request the server is read from the API (a hidden tab has no
-  stream), and left out by name when its state has changed, when somebody joined
-  a server that was confirmed as empty or unknown, or when an update has no command.
+  connection, and until the first player list after it, the API sends 0 players
+  for a server that may well be full, and `playersKnown: false`: the question
+  calls that number unknown (`crowdLines`), and where players are shown stands a
+  dash. Right before each request the list of servers is read from the API (a
+  hidden tab has no stream; the detail would be an entry in the audit log), and
+  the server is left out by name when its state has changed, when it was confirmed
+  as empty and is not or may not be any more, when its number was unknown and is
+  not 0 now, or when an update has no command. A run stopped while that answer is
+  on its way sends nothing more. The server's own page sends through the same
+  function (`lib/serverRun.ts`).
 - **Keys** (`lib/shortcuts.ts`): Ctrl/Cmd+K opens the palette
   (`CommandPalette.vue`), `?` the list of all keys. A page adds its commands
   with `useCommands`, and the palette lists them by itself. Keys do nothing

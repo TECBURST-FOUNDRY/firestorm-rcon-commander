@@ -24,6 +24,8 @@ export interface ServerSummary {
   gamePort: number | null
   map: string
   players: number
+  /** false: `players` is 0 and says nothing */
+  playersKnown: boolean
   maxPlayers: number
   bots: number
   build: number | null
@@ -35,6 +37,8 @@ export interface ServerSummary {
   tags: string[]
   /** the configuration file owns the tags of this server */
   tagsManaged?: boolean
+  /** there is an update command; the command itself is in the config of the detail, for who may see it */
+  updateCommandSet: boolean
 }
 
 /** Opaque keys of a person's identifiers (sent instead of the values without players.view_identifiers); a missing key = unknown. */

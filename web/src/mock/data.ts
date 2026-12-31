@@ -107,14 +107,14 @@ export function makeServers(count: number, now: number): Row[] {
       bots: players.filter((p) => p.bot).length, build: state === 'offline' || state === 'auth_failed' ? null : version.build,
       versionName: state === 'offline' || state === 'auth_failed' ? '' : version.name, updateAvailable: outdated && state !== 'offline',
       service: local ? (state === 'offline' ? 'inactive' : updating ? 'activating' : 'active') : 'unknown', runtime: config.runtime,
-      pending: null, tags: config.tags,
+      pending: null, tags: config.tags, playersKnown: online, updateCommandSet: !!config.updateCommand,
     }
     if (local && online && outdated && r.chance(0.5)) summary.pending = { kind: 'update', when: 'empty', since: new Date(now - 600000).toISOString() }
     rows.push({ summary, config, players, rotation, nextPlayerId: nid })
   }
   // a pair of servers in the middle of an update
   for (const row of rows.filter((x) => x.config.runtime === 'systemd').slice(0, 2)) {
-    row.summary.service = 'activating'; row.summary.state = 'connecting'; row.summary.players = 0; row.players = []
+    row.summary.service = 'activating'; row.summary.state = 'connecting'; row.summary.players = 0; row.summary.playersKnown = false; row.players = []
   }
   rows.sort((a, b) => a.summary.name.localeCompare(b.summary.name))
   return rows

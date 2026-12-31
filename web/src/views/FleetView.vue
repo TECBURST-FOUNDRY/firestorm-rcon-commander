@@ -9,7 +9,7 @@ import { useI18n } from 'vue-i18n'
 import { Check, Plus, Search, Server } from 'lucide-vue-next'
 import { useFleet } from '../stores/fleet'
 import { useCrossing } from '../lib/crossing'
-import { parseServerFilter, type ServerStart } from '../lib/serverList'
+import { parseServerFilter, playersIn, type ServerStart } from '../lib/serverList'
 import { fillScreen, useBareMain } from '../lib/page'
 import { useWide } from '../lib/useMedia'
 import { fmtNumber } from '../lib/format'
@@ -162,7 +162,7 @@ async function saved(s: ServerSummary) {
             <span class="row-title block truncate" :class="s.state === 'offline' ? 'text-muted' : ''">{{ s.name }}</span>
             <span class="row-sub flex min-w-0 items-center gap-1.5"><span class="shrink-[100000] truncate"><template v-if="s.state === 'online'">{{ s.map }}<MaskedText v-if="!s.map" :text="s.host" /></template><template v-else>{{ t(`state.${s.state}`) }}</template><template v-if="s.tags.length"> · {{ s.tags.map((x) => `#${x}`).join(' ') }}</template></span><ServerBadges :s="s" hide-version /></span>
           </span>
-          <PlayerMeter v-if="s.state === 'online'" :players="s.players" :max="s.maxPlayers" />
+          <PlayerMeter v-if="s.state === 'online'" :players="playersIn(s)" :max="s.maxPlayers" />
         </RouterLink>
       </li>
     </ul>

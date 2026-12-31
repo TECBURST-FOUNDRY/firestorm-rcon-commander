@@ -88,7 +88,7 @@ const lifting = (b: Ban) => flight.busy('bans', String(b.id))
 async function lift(b: Ban) {
   if (lifting(b) || !(await confirm({ title: t('bans.unbanTitle', { name: nameOf(b) }), body: t('bans.unbanBody'), confirmLabel: t('bans.unban') }))) return
   try { if (await flight.once('bans', String(b.id), 'lift', () => api.unban(b.id))) toasts.ok(t('bans.unbanned')) } catch (e) { toasts.error(errorMessage(e)) }
-  await load()
+  await props.reload() // the layout may have changed meanwhile
   list.value?.refocus()
 }
 const targets = ref<Ban[]>([])

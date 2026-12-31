@@ -32,15 +32,17 @@ export const SERVER_SORTS = ['name', 'state', 'map', 'players', 'fill', 'version
 export type ServerSort = (typeof SERVER_SORTS)[number]
 export const serverDir = (k: ServerSort): SortDir => (k === 'players' || k === 'fill' ? 'desc' : 'asc')
 const RANK: Record<ServerState, number> = { online: 0, connecting: 1, auth_failed: 2, offline: 3 }
-/** In percent. 0 when the server is not online: its numbers are old. */
-export const fillOf = (s: Pick<ServerSummary, 'state' | 'players' | 'maxPlayers'>) => (s.state === 'online' && s.maxPlayers ? Math.round((s.players / s.maxPlayers) * 100) : 0)
+/** null: not known (docs/api.md `playersKnown`), so nothing that looks like an empty server may be shown. */
+export const playersIn = (s: Pick<ServerSummary, 'players' | 'playersKnown'>) => (s.playersKnown ? s.players : null)
+/** In percent. 0 when the players are not known. */
+export const fillOf = (s: Pick<ServerSummary, 'playersKnown' | 'players' | 'maxPlayers'>) => (s.playersKnown && s.maxPlayers ? Math.round((s.players / s.maxPlayers) * 100) : 0)
 export function serverValue(s: ServerSummary, k: ServerSort): string | number {
   switch (k) {
     case 'name': return s.name
     case 'state': return RANK[s.state]
     case 'map': return s.map
-    case 'players': return s.state === 'online' ? s.players : -1
-    case 'fill': return s.state === 'online' ? fillOf(s) : -1
+    case 'players': return playersIn(s) ?? -1
+    case 'fill': return s.playersKnown ? fillOf(s) : -1
     case 'version': return s.build ?? 0
     case 'service': return s.runtime === 'systemd' ? s.service : '~'
   }

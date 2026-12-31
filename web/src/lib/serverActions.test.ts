@@ -3,9 +3,9 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ServerSummary } from '../api'
-import { controllable, crowdLines, endsGames, mayRun, mayRunBulk, permOf, playersKnown, refusalOf, runTargets, SERVER_ACTIONS } from './serverActions'
+import { controllable, crowdLines, endsGames, mayRun, mayRunBulk, permOf, playersOn, refusalOf, runTargets, SERVER_ACTIONS } from './serverActions'
 
-const server = (o: Partial<ServerSummary> = {}) => ({ id: 'eu-1', runtime: 'systemd', service: 'active', pending: null, state: 'online', players: 5, ...o }) as ServerSummary
+const server = (o: Partial<ServerSummary> = {}) => ({ id: 'eu-1', runtime: 'systemd', service: 'active', pending: null, state: 'online', players: 5, playersKnown: true, updateCommandSet: true, ...o }) as ServerSummary
 const queued = (kind: 'restart' | 'update') => ({ kind, when: 'empty' as const, since: '' })
 const all = () => true
 const offered = (s: ServerSummary, can: (p: string, id: string) => boolean = all) => SERVER_ACTIONS.filter((a) => mayRun(a, s, can))
@@ -47,11 +47,15 @@ describe('what can be done with a server', () => {
 })
 
 // without its RCON connection the backend sends 0 players, whatever the game does (Instance.onState clears them)
-const cut = (o: Partial<ServerSummary> = {}) => server({ state: 'connecting', players: 0, ...o })
+const cut = (o: Partial<ServerSummary> = {}) => server({ state: 'connecting', players: 0, playersKnown: false, ...o })
 describe('the question before a stop or restart', () => {
   it('does not call an unknown number 0', () => {
-    expect([server(), cut(), cut({ state: 'auth_failed' }), cut({ state: 'offline', service: 'unknown' })].map(playersKnown)).toEqual([5, null, null, null])
-    expect([cut({ service: 'inactive' }), cut({ service: 'failed' }), cut({ service: 'updating' })].map(playersKnown)).toEqual([0, 0, 0])
+    expect([server(), cut(), cut({ state: 'auth_failed' }), cut({ state: 'offline', service: 'unknown' })].map(playersOn)).toEqual([5, null, null, null])
+    expect([cut({ service: 'inactive' }), cut({ service: 'failed' }), cut({ service: 'updating' })].map(playersOn)).toEqual([0, 0, 0])
+  })
+  it('knows no number between the connection and the first player list', () => {
+    expect(playersOn(server({ players: 0, playersKnown: false }))).toBeNull()
+    expect(crowdLines([server({ players: 0, playersKnown: false })], true)).toEqual([{ key: 'service.stopUnknown', n: 1 }])
   })
   it('sums what is known and says of how many servers it is not', () => {
     expect(crowdLines([server(), server({ players: 7 }), cut(), undefined], false)).toEqual([{ key: 'service.stopBody', n: 12 }, { key: 'service.stopUnknownN', n: 1 }])
@@ -61,21 +65,28 @@ describe('the question before a stop or restart', () => {
 })
 
 describe('right before the request', () => {
-  const now = (o: Partial<ServerSummary> = {}, updateCommandSet = true) => ({ ...server(o), config: { updateCommand: '', updateCommandSet } })
   it('leaves out a server that was confirmed as empty or unknown and has players now', () => {
-    expect(refusalOf('stop', now(), all, { bulk: true, seen: 0 })).toBe('joined')
-    expect(refusalOf('restart', now(), all, { bulk: true, seen: null })).toBe('joined')
-    expect(refusalOf('stop', now(), all, { bulk: true, seen: 3 })).toBeNull()
-    expect(refusalOf('stop', now({ players: 0 }), all, { bulk: true, seen: 0 })).toBeNull()
-    expect(refusalOf('restart_when_empty', now(), all, { bulk: true, seen: 0 })).toBeNull()
+    expect(refusalOf('stop', server(), all, { bulk: true, seen: 0 })).toBe('joined')
+    expect(refusalOf('restart', server(), all, { bulk: true, seen: null })).toBe('counted')
+    expect(refusalOf('restart', cut(), all, { bulk: true, seen: null })).toBeNull()
+    expect(refusalOf('stop', server(), all, { bulk: true, seen: 3 })).toBeNull()
+    expect(refusalOf('stop', server({ players: 0 }), all, { bulk: true, seen: 0 })).toBeNull()
+    expect(refusalOf('restart_when_empty', server(), all, { bulk: true, seen: 0 })).toBeNull()
+  })
+  it('leaves out one that was confirmed as empty and is not known to be any more', () => {
+    expect(refusalOf('stop', cut(), all, { bulk: true, seen: 0 })).toBe('lost')
+    expect(refusalOf('stop', server({ players: 0, playersKnown: false }), all, { bulk: false, seen: 0 })).toBe('lost')
+    expect(refusalOf('stop', cut(), all, { bulk: true, seen: 3 })).toBeNull()
   })
   it('leaves out one that somebody stopped meanwhile, from a bulk restart only', () => {
-    expect(refusalOf('restart', now({ service: 'inactive' }), all, { bulk: true, seen: 5 })).toBe('changed')
-    expect(refusalOf('restart', now({ service: 'inactive' }), all, { bulk: false })).toBeNull()
-    expect(refusalOf('stop', now(), () => false, { bulk: false })).toBe('changed')
+    expect(refusalOf('restart', server({ service: 'inactive' }), all, { bulk: true, seen: 5 })).toBe('changed')
+    expect(refusalOf('restart', server({ service: 'inactive' }), all, { bulk: false })).toBeNull()
+    expect(refusalOf('stop', server(), () => false, { bulk: false })).toBe('changed')
   })
   it('queues no update without a command, and tells so', () => {
-    expect(refusalOf('update_when_empty', now({}, false), all, { bulk: true })).toBe('noCommand')
-    expect(refusalOf('update_when_empty', now(), all, { bulk: true })).toBeNull()
+    const none = server({ updateCommandSet: false })
+    expect([mayRun('update_when_empty', none, all), mayRunBulk('update_when_empty', none, all)]).toEqual([true, false])
+    expect(refusalOf('update_when_empty', server({ updateCommandSet: false }), all, { bulk: true })).toBe('noCommand')
+    expect(refusalOf('update_when_empty', server(), all, { bulk: true })).toBeNull()
   })
 })

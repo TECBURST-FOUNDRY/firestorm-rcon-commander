@@ -8,7 +8,7 @@ import { sortRows } from './dataTable'
 import { ALL_SERVERS, filterServers, fmtServerFilter, isFiltered, parseServerFilter, savedServerSort, serverValue, type ServerSort } from './serverList'
 import { patched } from './urlState'
 
-const server = (name: string, o: Partial<ServerSummary> = {}) => ({ id: name.toLowerCase(), name, serverName: '', state: 'online', host: '192.0.2.7', map: 'CQ-Field', players: 0, maxPlayers: 32, build: 1, tags: [], runtime: 'none', service: 'unknown', updateAvailable: false, ...o }) as unknown as ServerSummary
+const server = (name: string, o: Partial<ServerSummary> = {}) => ({ id: name.toLowerCase(), name, serverName: '', state: 'online', playersKnown: (o.state ?? 'online') === 'online', host: '192.0.2.7', map: 'CQ-Field', players: 0, maxPlayers: 32, build: 1, tags: [], runtime: 'none', service: 'unknown', updateAvailable: false, ...o }) as unknown as ServerSummary
 const list = [server('EU 2', { players: 4, maxPlayers: 8, tags: ['eu'] }), server('EU 10', { players: 10, updateAvailable: true, tags: ['eu'] }), server('US 1', { state: 'offline', players: 30 })]
 const names = (l: ServerSummary[]) => l.map((s) => s.name)
 const order = (k: ServerSort, dir: 'asc' | 'desc') => names(sortRows(list, (s) => serverValue(s, k), dir, (s) => s.name))

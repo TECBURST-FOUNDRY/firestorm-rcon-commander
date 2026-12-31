@@ -21,7 +21,9 @@ const props = withDefaults(defineProps<{
   targets: readonly T[]
   nameOf: (x: T) => string
   /** called once before the first request, so that everything typed is the same for all */
-  sender: () => (x: T) => Promise<unknown>
+  sender: () => (x: T, stopped: () => boolean) => Promise<unknown>
+  /** not asked for the selection: `settled` is not told */
+  single?: boolean
   ready?: boolean
   danger?: boolean
   /** the wide dialog of a ban */
@@ -39,13 +41,13 @@ const toasts = useToasts()
 
 const failed = (n: number) => props.failedText?.(n) ?? t('bulk.failedN', { n })
 const unsent = (n: number) => props.unsentText?.(n) ?? t('bulk.notSentN', { n })
+const why = (e: unknown) => (e instanceof Refused ? e.message : errorMessage(e))
 const { phase, done, result, can, open, ask, go, stopped, stop } = useBulkRun<T>({
   action: () => props,
-  words: { done: (n, total) => t('bulk.done', { n, total }), failed, unsent },
+  words: { done: (n, total) => t('bulk.done', { n, total }), failed, unsent, why },
   tell: (kind, text, detail) => toasts[kind](text, detail),
   settled: (ok) => emit('settled', ok), closed: () => emit('closed'),
 })
-const why = (e: unknown) => (e instanceof Refused ? e.message : errorMessage(e))
 /** What the command itself said (systemctl, for example). */
 const output = (e: unknown) => (e as { params?: { output?: string } } | null)?.params?.output?.trim() ?? ''
 /**
