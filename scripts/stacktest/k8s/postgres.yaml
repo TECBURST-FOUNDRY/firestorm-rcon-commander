@@ -35,7 +35,7 @@ spec:
           ports:
             - {name: pg, containerPort: 5432}
           readinessProbe:
-            exec: {command: [pg_isready, -U, rcon, -d, rcon]}
+            exec: {command: [pg_isready, -h, 127.0.0.1, -U, rcon, -d, rcon]}
             periodSeconds: 3
           securityContext:
             allowPrivilegeEscalation: false
