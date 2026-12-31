@@ -102,10 +102,14 @@ systemctl --user start firestorm-wine-update-prepare@home                # once,
 systemctl --user enable --now firestorm-wine-update-prepare@home.timer   # or look every ten minutes
 ```
 
-This copies and patches with low priority. An update then takes the prepared copy if it is still right, that is, if it
-has the newest build and was made from the installation that is there now; otherwise it goes on with the copy or
-starts again (also when a folder of yours became a link since, or the other way round). If a preparation is under way when the update starts, the update waits for it for up to 20 minutes
-(`LOCK_WAIT`).
+This copies and patches with low priority. An update takes the prepared copy when it is of the newest build and of the
+product that is installed, no file of it is missing, and none of your folders became a link since (or the other way
+round). What you changed otherwise is carried over. A copy of an older build is patched further; one that does not fit,
+or one the patcher was cut off in, is made again. The output says which.
+
+If a preparation is under way when the update starts, the update waits for it for up to 20 minutes (`LOCK_WAIT`).
+After a failure the timer leaves that build alone for six hours, so that it does not download the same again and again.
+To try at once: `~/.local/lib/firestorm-wine-update/firestorm-wine-update prepare home`.
 
 **Disk space under a running server.** While the copy is patched, the patches and the new files lie beside it: at worst
 as much as the game itself, 20 GB for the client. `SPARE_GB` is only what must be free at the start. If the disk fills
@@ -128,9 +132,11 @@ replaced. `check` and the update name such files, and your version of them is in
 `ta-manifest.json` (the patcher never ran there) they cannot be told apart, and both say so. Two settings change the
 rule; each takes one pattern and may be there several times:
 
-- `KEEP_MINE`: files of the game where yours wins, for example `KEEP_MINE=UDKGame/Config/CQ-*.ini`. You then miss what the
-  update changed in them.
+- `KEEP_MINE`: files of the game where yours wins, for example `KEEP_MINE=UDKGame/Config/CQ-*.ini`, also when the update
+  removes them. You then miss what the update changed in them.
 - `LEAVE_BEHIND`: files that are not taken over from your installation since the copy.
+
+The output names every file of yours that changed since the copy and is not taken over.
 
 Files that the server package keeps elsewhere (outside the game folder, such as the Wine prefix) are not touched.
 
@@ -163,8 +169,8 @@ journalctl --user -u firestorm-wine-update@home -n 50
   hand.
 - **A crash or a power cut in the middle.** The swap is a single step where the file system can exchange two folders
   (ext4, XFS, btrfs). Elsewhere it is two renames, and a cut exactly between them leaves no folder with the game's
-  name. The script notes in its folder what it is doing, and the next run finishes or undoes it. After a power cut you
-  can do that at once: `~/.local/lib/firestorm-wine-update/firestorm-wine-update recover home`.
+  name. A rollback always uses two renames. The script notes in its folder what it is doing, and the next run finishes
+  or undoes it. After a power cut you can do that at once: `~/.local/lib/firestorm-wine-update/firestorm-wine-update recover home`.
 - **"There is no installation"** although nothing was cut off: somebody moved or deleted the game folder. The script
   does not guess; it lists what its folder holds, and `rollback` puts the previous version in place.
 - **Nothing to do.** The commander and the patcher ask different addresses for the newest version. If the commander
@@ -179,14 +185,15 @@ systemctl --user stop firestorm-wine-update-prepare@home.service firestorm-serve
 ~/.local/lib/firestorm-wine-update/firestorm-wine-update rollback home && systemctl --user start firestorm-server
 ```
 
-This also works when the game folder is damaged or gone. If it refuses, nothing has changed and the server stays off:
+This also works when the game folder is damaged or gone. After an update or rollback that was cut off, it only finishes
+or undoes that, says so and ends well; run it again if you want to go back one version further. If it refuses, nothing has changed and the server stays off:
 start it again yourself. The version you leave becomes `newer` in the script's folder, with everything the server wrote
 since the update (settings, logs, match records). Take what you need from it and delete it; another rollback is refused
 while it is there.
 
 **The build you left is not installed again by itself**, although the commander still offers it: the update command
 then ends with code 2 and says so. A newer build is installed as usual. To install the same one after all, stop the
-server and run `firestorm-wine-update apply home --again`. Only when the game folder was so damaged that its build could
+server and run `~/.local/lib/firestorm-wine-update/firestorm-wine-update apply home --again`. Only when the game folder was so damaged that its build could
 not be read, the script cannot know which build to leave out: switch *update automatically when empty* off then.
 
 Players with the newer version of the game cannot be expected to join an older server.

@@ -9,7 +9,7 @@ Description=Prepare an update of the Firestorm game server %i under Wine
 
 [Service]
 Type=oneshot
-ExecStart="%h/.local/lib/firestorm-wine-update/firestorm-wine-update" prepare %i
+ExecStart="%h/.local/lib/firestorm-wine-update/firestorm-wine-update" prepare %i --timer
 # deletes the patches of a run that was killed
 ExecStopPost=-"%h/.local/lib/firestorm-wine-update/firestorm-wine-update" recover %i
 TimeoutStartSec=6h

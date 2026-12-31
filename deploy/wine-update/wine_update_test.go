@@ -51,10 +51,13 @@ here = os.path.dirname(os.path.abspath(__file__))
 read = lambda n: open(os.path.join(here, n)).read().strip()
 with open(os.path.join(here, "calls"), "a") as f: f.write(" ".join(sys.argv[1:]) + "\n")
 assert os.environ["LC_ALL"] == "C"
-assert sys.argv[1:3] == ["update", "firestorm"] and sys.argv[4] == "-U"
+assert sys.argv[1] == "update" and sys.argv[4] == "-U"
 root, how, build = sys.argv[3], read("behaviour"), read("build")
 os.makedirs(os.path.join(root, "patch"), exist_ok=True)
 if how == "fail": sys.exit("Patcher process failed: no network")
+if how == "killed": os.kill(os.getppid(), 9); sys.exit(1)
+listed = os.path.join(root, "ta-manifest.json")
+if os.path.exists(listed) and json.load(open(listed))["Product"] != sys.argv[2]: sys.exit("manifest contains wrong product")
 if how == "wrong build": build = "7"
 files = {"` + version + `": "[RenX_Game.Rx_Game]\nGameVersionNumber=%s\n" % build, "` + mapIni + `": "map %s\n" % build, "Binaries/Win64/UDK.exe": "exe " + build}
 entries = {}
@@ -68,7 +71,7 @@ if how == "file to folder" and os.path.isfile(turned):
     os.unlink(turned); os.mkdir(turned); open(os.path.join(turned, "part"), "w").close()
 if how != "patches left": shutil.rmtree(os.path.join(root, "patch"))
 if how == "no list": sys.exit(0)   # tapatcher ends with 0 after an interruption, too
-with open(os.path.join(root, "ta-manifest.json"), "w") as f: json.dump({"Product": "firestorm", "Entries": entries}, f)
+with open(os.path.join(root, "ta-manifest.json"), "w") as f: json.dump({"Product": sys.argv[2], "Entries": entries}, f)
 `
 
 // systemctl answers from the files "active" and "load"; "start" runs what the unit would run.
@@ -185,9 +188,10 @@ func (e *env) patcher(behaviour, build string) {
 }
 func (e *env) newest(build string) {
 	release := filepath.Join(e.home, "release.json")
+	url := "file://" + strings.ReplaceAll(release, " ", "%20")
 	write(e.t, release, `{"launcher":{"version_number":999},"game":{"version_number":`+build+`}}`, 0o644)
 	write(e.t, filepath.Join(e.home, "products.json"),
-		`{"games":[{"tag":"other","legacy_data_path":"file:///nowhere"},{"tag":"firestorm","legacy_data_path":"file://`+strings.ReplaceAll(release, " ", "%20")+`"}]}`, 0o644)
+		`{"games":[{"tag":"other","legacy_data_path":"file:///nowhere"},{"tag":"firestorm","legacy_data_path":"`+url+`"},{"tag":"tsserver","legacy_data_path":"`+url+`"}]}`, 0o644)
 }
 
 // config writes the settings; a line of more replaces the setting of the same name.
@@ -321,7 +325,7 @@ func TestPreparedCopyIsUsedAndDataCarriedOver(t *testing.T) {
 	if e.calls() != 1 {
 		t.Fatalf("the patcher ran %d times", e.calls())
 	}
-	if !strings.Contains(out, "yours is in the previous version: 'Binaries/Win64/UDK.exe'") {
+	if !strings.Contains(out, "so the update decides; yours is in the previous version: 'Binaries/Win64/UDK.exe'") {
 		t.Fatalf("a changed file of the game is not named:\n%s", out)
 	}
 	e.updated()
@@ -366,7 +370,7 @@ func TestFailuresLeaveTheInstallation(t *testing.T) {
 		{"patcher fails", "fail", "", "the patcher failed", 7},
 		{"patcher left its patches", "patches left", "", "did not finish", 8},
 		{"patcher wrote no list", "no list", "", "did not finish", 8},
-		{"wrong build", "wrong build", "", "is build 7, not 200", 8},
+		{"wrong build", "wrong build", "", "it is build 7", 8},
 		{"no space", "ok", "SPARE_GB=99999999", "not enough space", 5},
 		{"no version", "ok", "PRODUCTS_URL=file:///nowhere", "cannot read the newest version", 6},
 		{"wrong checksum of the patcher", "ok", "PATCHER_SHA256=" + strings.Repeat("0", 64), "checksum", 2},
@@ -532,7 +536,6 @@ func TestFoldersOfOthersAreLeftAlone(t *testing.T) {
 		e.has(e.game+ext, "letter.txt", "keep me")
 	}
 
-	e = &env{t: t, home: e.home, bin: e.bin, tools: e.tools, game: e.game, scripts: e.scripts, path: e.path, own: e.own}
 	if err := os.Remove(filepath.Join(e.own, marker)); err != nil {
 		t.Fatal(err)
 	}
@@ -695,7 +698,7 @@ func TestInterruptedRollback(t *testing.T) {
 			}
 			e.has(e.game, version, after)
 			os.Remove(filepath.Join(e.bin, "python3"))
-			e.want(2, "run 'firestorm-wine-update recover home'", "check")
+			e.want(2, "firestorm-wine-update recover home'", "check")
 			e.want(0, "build 100 is in place", "recover")
 			e.has(e.game, version, "=100")
 			e.has(e.own+"/newer", version, "=200")
@@ -921,6 +924,209 @@ func TestFailedPatchLeavesNoPatches(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The prepared copy is of the client, then the server package is put in its place.
+func TestAnotherProductIsPutInPlace(t *testing.T) {
+	for _, behaviour := range []string{"ok", "fail"} { // prepared, and copied but not patched
+		t.Run(behaviour, func(t *testing.T) {
+			e := setup(t)
+			e.patcher(behaviour, "200")
+			e.run(script, "prepare")
+			e.patcher("ok", "200")
+			e.write("ta-manifest.json", `{"Product":"tsserver","Entries":{"Binaries/Win64/Server.dll":{"last_checksum":"00"}}}`)
+			e.write("Binaries/Win64/Server.dll", "only in the server package")
+			e.want(0, "another product than tsserver", "apply")
+			e.has(e.game, version, "=200")
+			e.has(e.game, "ta-manifest.json", "tsserver")
+			e.has(e.game, "Binaries/Win64/Server.dll", "only in the server package")
+		})
+	}
+	t.Run("while the update runs", func(t *testing.T) {
+		e := setup(t)
+		e.want(0, "is prepared", "prepare")
+		e.stub("python3", "#!/usr/bin/env bash\nPATH=$REAL_PATH python3 \"$@\"; code=$?\n"+
+			`[[ ${3:-} != carry ]] || printf '{"Product":"tsserver"}' >"$GAME/ta-manifest.json"`+"\nexit $code\n")
+		e.want(2, "but the installation is 'tsserver'", "apply")
+		e.has(e.game, version, "=100")
+	})
+}
+
+func TestSkippedFilesAreNamed(t *testing.T) {
+	e := setup(t)
+	if err := os.Remove(filepath.Join(e.game, "ta-manifest.json")); err != nil { // what belongs to the game is not known
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(e.game, mapIni)); err != nil {
+		t.Fatal(err)
+	}
+	e.config("PRODUCT=firestorm")
+	e.want(0, "is prepared", "prepare")
+	e.write(mapIni, "put back after the copy")
+	out := e.want(0, "updated", "apply")
+	if !strings.Contains(out, "previous version: '"+oldMap+"'") || !strings.Contains(out, "previous version: '"+mapIni+"'") {
+		t.Fatalf("a file is dropped without a word:\n%s", out)
+	}
+	e.has(e.game, mapIni, "map 200")
+	e.has(e.game, oldMap, "")
+
+	e.write(oldMap, "mine, whatever the update says")
+	e.config("KEEP_MINE=UDKGame/CookedPC/Old.upk")
+	e.newest("300")
+	e.patcher("ok", "300")
+	e.want(0, "updated", "apply")
+	e.has(e.game, oldMap, "mine, whatever")
+}
+
+func TestRollbackAfterACutOffRun(t *testing.T) {
+	for name, c := range map[string]struct{ cut, kill, build string }{
+		"a rollback":                 {"rollback", `"$GAME.wine-update/newer"`, "=100"},
+		"an update before the swap":  {"apply", `"$GAME.wine-update/older"`, "=200"},
+		"an update after the rename": {"apply", `"$GAME"`, "=300"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := setup(t)
+			e.want(0, "updated", "apply")
+			e.newest("300")
+			e.patcher("ok", "300")
+			e.stub("python3", "#!/usr/bin/env bash\n"+fmt.Sprintf(killAfter, c.kill))
+			if code, out := e.run(script, c.cut); code != -1 {
+				t.Skipf("not cut off: %d\n%s", code, out)
+			}
+			os.Remove(filepath.Join(e.bin, "python3"))
+			e.want(0, "nothing else was done", "rollback") // so that "rollback && start" starts the server
+			e.has(e.game, version, c.build)
+		})
+	}
+}
+
+func TestLinksInTheScriptsFolderAreRefused(t *testing.T) {
+	e := setup(t)
+	mine := filepath.Join(e.home, "mine")
+	write(t, mine+"/patch/letter.txt", "keep me", 0o644)
+	e.want(0, "is prepared", "prepare")
+	if err := errors.Join(os.RemoveAll(e.own+"/work"), os.Remove(e.own+"/ready"), os.Symlink(mine, e.own+"/work")); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"check", "prepare", "apply", "rollback", "recover"} {
+		e.want(2, "wine-update/work is a link", mode)
+	}
+	e.has(mine, "patch/letter.txt", "keep me")
+}
+
+func TestCopyThatCannotBeTrusted(t *testing.T) {
+	t.Run("the patcher was cut off", func(t *testing.T) {
+		e := setup(t)
+		e.patcher("killed", "200")
+		if code, out := e.run(script, "prepare"); code != -1 {
+			t.Fatalf("%d\n%s", code, out)
+		}
+		e.patcher("ok", "200")
+		if out := e.want(0, "the patcher was cut off", "apply"); !strings.Contains(out, "copying build 100") {
+			t.Fatal(out)
+		}
+		e.updated()
+	})
+	t.Run("a file is missing", func(t *testing.T) {
+		e := setup(t)
+		e.want(0, "is prepared", "prepare")
+		if err := os.Remove(e.own + "/work/UDKGame/CookedPC/Own Map.upk"); err != nil {
+			t.Fatal(err)
+		}
+		e.want(0, "are missing", "apply")
+		e.updated()
+		e.has(e.game, "UDKGame/CookedPC/Own Map.upk", "own map")
+	})
+}
+
+func TestGameStartsDuringTheUpdate(t *testing.T) {
+	e := setup(t)
+	e.want(0, "is prepared", "prepare")
+	// "sync" is what takes long before the first rename
+	e.stub("sync", "#!/usr/bin/env bash\n[[ ! -f \"$GAME.wine-update/swap.new\" ]] || echo active >\"$(dirname \"$0\")/active\"\nPATH=$REAL_PATH exec sync \"$@\"\n")
+	e.want(3, "is active: stop it first", "apply")
+	e.has(e.game, version, "=100")
+	os.Remove(filepath.Join(e.bin, "sync"))
+	e.stub("active", "inactive\n")
+	if e.want(0, "updated", "apply"); e.calls() != 1 {
+		t.Fatalf("patched %d times", e.calls())
+	}
+	e.updated()
+}
+
+func TestDamagedSwapFile(t *testing.T) {
+	e := setup(t)
+	e.want(0, "is prepared", "prepare")
+	for _, text := range []string{"", "update\n", "update x\n", "something 200\n"} {
+		write(t, e.own+"/swap", text, 0o644)
+		e.want(1, "swap is empty or damaged", "apply")
+		e.has(e.game, version, "=100")
+		e.has(e.own+"/work", version, "=200")
+	}
+}
+
+func TestTimerWaitsAfterAFailure(t *testing.T) {
+	e := setup(t)
+	e.patcher("fail", "200")
+	e.want(7, "the patcher failed", "prepare", "--timer")
+	e.want(0, "the timer waits", "prepare", "--timer")
+	if e.calls() != 1 {
+		t.Fatalf("%d calls", e.calls())
+	}
+	e.want(7, "the patcher failed", "prepare") // by hand it tries
+	long := time.Now().Add(-7 * time.Hour)
+	if err := os.Chtimes(e.own+"/failed", long, long); err != nil {
+		t.Fatal(err)
+	}
+	e.want(7, "the patcher failed", "prepare", "--timer")
+	e.patcher("ok", "300")
+	e.newest("300")
+	e.want(0, "build 300 is prepared", "prepare", "--timer") // another build does not wait
+	unit, err := os.ReadFile("firestorm-wine-update-prepare@.service")
+	if err != nil || !strings.Contains(string(unit), "prepare %i --timer\n") {
+		t.Fatalf("the unit does not say that it is the timer: %v", err)
+	}
+}
+
+// The old version is gone after a cut: the one before it is not deleted then.
+func TestOlderStaysWithoutAPrevious(t *testing.T) {
+	e := setup(t)
+	e.want(0, "updated", "apply")
+	if err := os.Rename(e.own+"/previous", e.own+"/older"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, e.own+"/swap", "update 200\n", 0o644)
+	e.want(0, "build 200 is in place", "recover")
+	e.has(e.own+"/previous", version, "=100")
+}
+
+func TestBracketInThePath(t *testing.T) {
+	e := setup(t)
+	game := filepath.Join(e.home, "ga[m]e *")
+	logs := filepath.Join(e.home, "logs")
+	if err := errors.Join(os.Rename(e.game, game), os.Rename(game+"/UDKGame/Logs", logs), os.Symlink(logs, game+"/UDKGame/Logs")); err != nil {
+		t.Fatal(err)
+	}
+	e.game, e.own = game, game+".wine-update"
+	e.config("")
+	e.want(0, "updated", "apply")
+	e.updated()
+}
+
+// Carried over by an apply that then fails, then deleted by its owner: it does not come back.
+func TestCarriedFileDeletedAfterAFailedApply(t *testing.T) {
+	e := setup(t)
+	e.want(0, "is prepared", "prepare")
+	e.write("UDKGame/CookedPC/New.upk", "new")
+	e.stub("sync", "#!/usr/bin/env bash\n[[ ! -f \"$GAME.wine-update/swap.new\" ]] || echo active >\"$(dirname \"$0\")/active\"\nPATH=$REAL_PATH exec sync \"$@\"\n")
+	e.want(3, "stop it first", "apply")
+	os.Remove(filepath.Join(e.bin, "sync"))
+	e.stub("active", "inactive\n")
+	if err := os.Remove(filepath.Join(e.game, "UDKGame/CookedPC/New.upk")); err != nil {
+		t.Fatal(err)
+	}
+	e.want(0, "updated", "apply")
+	e.has(e.game, "UDKGame/CookedPC/New.upk", "")
 }
 
 func TestStarterReturnsTheResult(t *testing.T) {
