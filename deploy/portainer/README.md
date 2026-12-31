@@ -53,7 +53,7 @@ the secrets in files.
 
 ## Backup and restore
 
-The database and the data volume (the key files for second-factor and provider secrets) belong together: back up both
+The database and the data volume (the key files for second-factor secrets, provider secrets and RCON passwords) belong together: back up both
 (why: [server-setup.md](../../docs/server-setup.md#backup-and-restore)). On the host, with the stack named
 `rcon-commander` (Portainer's *Containers* list shows the names; they are `<stack>-<service>-1`):
 

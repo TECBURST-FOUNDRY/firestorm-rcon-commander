@@ -17,14 +17,15 @@ import (
 
 // A server removed while players are on keeps their sessions open forever, and the retention never clears them.
 func TestRemovedServersSessionsAreClosedSoTheRetentionReachesThem(t *testing.T) {
-	st, err := storetest.Open(t.TempDir())
+	dir := t.TempDir()
+	st, err := storetest.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
 	hs, _ := history.New(st)
 	t.Cleanup(hs.Close)
-	f := New(st, instance.Deps{History: hs, NoJitter: true, PlayerEvery: 50 * time.Millisecond, GameEvery: 50 * time.Millisecond, InfoEvery: time.Second, ServiceEvery: time.Hour})
+	f := New(st, testBox(t, dir), instance.Deps{History: hs, NoJitter: true, PlayerEvery: 50 * time.Millisecond, GameEvery: 50 * time.Millisecond, InfoEvery: time.Second, ServiceEvery: time.Hour})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(func() { cancel(); f.Shutdown() })
 	f.Load(ctx)

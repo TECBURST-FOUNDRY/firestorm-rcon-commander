@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 TECBURST and contributors
 
-// Package secretbox encrypts secrets at rest with AES-256-GCM (provider secrets, two-factor secrets).
+// Package secretbox encrypts secrets at rest with AES-256-GCM (provider secrets, two-factor secrets, RCON passwords).
 package secretbox
 
 import (
@@ -14,7 +14,7 @@ import (
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/keyfile"
 )
 
-// Box encrypts secrets at rest (provider client secrets, refresh tokens) with
+// Box encrypts secrets at rest (provider client secrets, refresh tokens, RCON passwords) with
 // AES-256-GCM. The additional data names the row and field, so a ciphertext
 // cannot be moved to another row.
 type Box struct{ aead cipher.AEAD }

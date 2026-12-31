@@ -124,7 +124,8 @@ interface ServerConfig {
   host: string
   rconPort: number
   gamePort: number | null
-  passwordSet: boolean          // read-only; the password is never returned
+  passwordSet: boolean          // read-only; the password is never returned. Also true for a stored
+                                // one that cannot be opened (another key file): the server stays offline
   runtime: RuntimeKind
   unit: string                  // systemd unit name, when runtime = systemd
   userUnit: boolean             // systemctl --user

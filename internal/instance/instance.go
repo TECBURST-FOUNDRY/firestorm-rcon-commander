@@ -241,7 +241,11 @@ func (i *Instance) onProblem(cause rcon.Cause, detail error) {
 	i.problem = string(cause)
 	name := i.cfg.Name
 	i.mu.Unlock()
-	i.logPanel("offline: " + problemText[cause])
+	text := problemText[cause]
+	if errors.Is(detail, errPasswordUnreadable) {
+		text = "the stored RCON password cannot be opened (enter it again in the settings of the server, or restore the key file)"
+	}
+	i.logPanel("offline: " + text)
 	if detail != nil {
 		log.Printf("instance %s: offline (%s): %v", name, cause, detail)
 	}
@@ -256,12 +260,17 @@ func (i *Instance) Problem() string {
 	return i.problem
 }
 
+var errPasswordUnreadable = errors.New("the stored RCON password cannot be opened with the key file server-password-key of the data directory: restore that file from your backup, or enter the password of this server again")
+
 func (i *Instance) password() (string, error) {
 	i.mu.Lock()
-	pw, file := i.cfg.Password, i.cfg.PasswordFile
+	pw, file, unreadable := i.cfg.Password, i.cfg.PasswordFile, i.cfg.PasswordUnreadable
 	i.mu.Unlock()
 	if file != "" {
 		return ReadPasswordFile(file)
+	}
+	if unreadable {
+		return "", errPasswordUnreadable
 	}
 	return pw, nil
 }
@@ -1312,7 +1321,7 @@ func (i *Instance) detailLocked() Detail {
 	d := Detail{Summary: i.summaryLocked(), Game: cp(i.game), Info: cp(i.info),
 		Rotation: append([]string{}, i.rotation...), PlayerList: append([]Player{}, i.players...),
 		Config: ServerConfig{Name: c.Name, Host: c.Host, RconPort: c.RconPort, GamePort: c.GamePort,
-			PasswordSet: c.Password != "" || c.PasswordFile != "", Runtime: c.Runtime, Unit: c.Unit, UserUnit: c.UserUnit,
+			PasswordSet: c.Password != "" || c.PasswordUnreadable || c.PasswordFile != "", Runtime: c.Runtime, Unit: c.Unit, UserUnit: c.UserUnit,
 			UpdateCommand: c.UpdateCommand, UpdateCommandSet: c.UpdateCommand != "", AutoUpdateWhenEmpty: c.AutoUpdateWhenEmpty, Tags: append([]string{}, c.Tags...)}}
 	if d.Config.Runtime == "" {
 		d.Config.Runtime = runtime.KindNone

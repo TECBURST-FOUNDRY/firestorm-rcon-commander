@@ -74,8 +74,8 @@ What the file sets, so you do not have to:
 - **Live streams:** Caddy does not buffer or time out `/api/events`.
 - **Hardening:** read-only root file systems, all capabilities dropped (Caddy keeps `NET_BIND_SERVICE`),
   `no-new-privileges`, memory and process limits, rotated logs (10 MB, 5 files), `stop_grace_period: 60s`.
-- **Data:** the volume `data` holds the key files (`mfa-secret-key`, `provider-secret-key`, `identifier-key`) and
-  `caddy_data` the certificates. Keep both.
+- **Data:** the volume `data` holds the key files (`mfa-secret-key`, `provider-secret-key`, `server-password-key`,
+  `identifier-key`) and `caddy_data` the certificates. Keep both.
 
 **Your own Traefik or nginx.** In `.env` set `COMPOSE_FILE=compose.server.yaml:compose.external-proxy.yaml` and
 `PROXY_TRUSTED` (the proxy's address as the commander sees it). The override turns Caddy off, joins the commander to
@@ -166,7 +166,7 @@ Compose add a read-only mount of the folder and the variable in a `compose.overr
 ## Backup and restore
 
 **The database and the data directory belong together.** The database holds the accounts, bans, roles and history,
-and the sealed values in it (second-factor secrets, provider client secrets) can only be read with the key files in
+and the sealed values in it (second-factor secrets, provider client secrets, RCON passwords) can only be read with the key files in
 the data directory. A database backup without the key files cannot be used fully, and the commander refuses to start
 on it; the key files without the database are an empty install. Back up both, at the same time, and keep them like
 secrets.
@@ -195,11 +195,11 @@ Never restore into a database a commander is using: stop it first. If you restor
 directory the commander says so and does not start:
 
 ```text
-the key file mfa-secret-key is missing from the data directory: the database holds values sealed with another key.
-Restore mfa-secret-key from your backup into the data directory ...
+the key file server-password-key is missing from the data directory: the database holds values sealed with another key.
+Restore server-password-key from your backup into the data directory ...
 ```
 
-(`-accept-new-keys` starts anyway and loses the second-factor secrets and provider secrets; use it only when the data
+(`-accept-new-keys` starts anyway and loses the second-factor secrets, provider secrets and RCON passwords; use it only when the data
 directory is really gone.) Kubernetes: `kubectl exec` into the database pod for `pg_dump`/`pg_restore`, or the backup
 of CloudNativePG; copy the key files out of the volume with a pod that mounts the claim (the image has no shell). Try
 a restore before you need it.
@@ -210,7 +210,9 @@ a restore before you need it.
 2. Set the new tag in `.env` (`RCON_COMMANDER_VERSION=0.3.1`), `docker compose pull`, `docker compose up -d`.
    Kubernetes: change `newTag` in `base/kustomization.yaml` and apply the overlay again. Portainer: change the variable
    and *Update the stack*, with *Re-pull image*.
-3. The commander migrates the database at start. Check `https://<DOMAIN>/api/health` and the log.
+3. The commander migrates the database at start. The first version that seals the RCON passwords makes the key file
+   `server-password-key` in the data directory then: it belongs in every backup from now on
+   ([database.md](database.md#rcon-passwords)). Check `https://<DOMAIN>/api/health` and the log.
 
 Going back to an older version after a release that changed the database is **not supported**: restore the backup
 from step 1 into an empty stack running the old version. Without a schema change only the tag moves back.

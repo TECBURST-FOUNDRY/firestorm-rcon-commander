@@ -83,10 +83,10 @@ func main() {
 	checkConfig := flag.String("check-config", "", "check this configuration file (syntax, fields, secret references, rules that need no database) and exit: status 1 and file:line:column messages when it is wrong")
 	resetTwoFactor := flag.String("reset-two-factor", "", "remove every second factor (authenticator app, passkeys, recovery codes) of this user in the data directory, end its sessions and API tokens, and exit: the way back in for a break-glass admin who lost the authenticator; run it on the host, with the commander stopped or running")
 	dbURLFile := flag.String("database-url-file", env("PANEL_DATABASE_URL_FILE", ""), "use PostgreSQL: a file that holds the connection URL, postgres://user:password@host:5432/database (a secret, so never a flag; the environment variable PANEL_DATABASE_URL holds it instead; both is an error); without either the commander uses SQLite in the data directory (env PANEL_DATABASE_URL_FILE)")
-	copyToPG := flag.Bool("copy-sqlite-to-postgres", false, "copy <data>/panel.db into the EMPTY PostgreSQL database named by -database-url-file or PANEL_DATABASE_URL in one transaction, compare the row counts, print them and exit; the SQLite file is only read")
+	copyToPG := flag.Bool("copy-sqlite-to-postgres", false, "stop the commander first: copy <data>/panel.db into the EMPTY PostgreSQL database named by -database-url-file or PANEL_DATABASE_URL in one transaction, compare the row counts, print them and exit; the SQLite file is brought to the current version (RCON passwords sealed), else only read")
 	restoreAdmin := flag.Bool("restore-admin", false, "give the local account admin its Super admin binding back and enable it, in the configured database, and exit: the way back in after the binding was removed")
 	enableLocal := flag.Bool("enable-local-login", false, "switch password login back on in the configured database and exit: the way back in when every provider is down")
-	acceptNewKeys := flag.Bool("accept-new-keys", false, "PostgreSQL only: start with new key files although the database holds values sealed with the old ones (they are lost: second-factor secrets, provider client secrets, identifier keys)")
+	acceptNewKeys := flag.Bool("accept-new-keys", false, "start with new key files although the database holds values sealed with the old ones (they are lost: second-factor secrets, provider client secrets, RCON passwords, identifier keys); on SQLite only the key file of the RCON passwords is checked")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	checkHealth := flag.Bool("healthcheck", false, "ask /api/health of the commander on the -listen address and exit: status 0 when it answers 200, else 1; reads the listen address and allowed hosts only, opens no database or data directory (the health check of the container image)")
 	flag.Parse()
@@ -314,6 +314,9 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 		return err
 	}
 	defer st.Close()
+	if err := checkServerPasswordKey(st, dataDir, opts.acceptNewKeys); err != nil {
+		return err
+	}
 	waitRetention := func() {}
 	defer func() { waitRetention() }() // last before the database closes: the other steps of a stop run meanwhile
 	au, err := setupAuth(st, dataDir, opts.initialPassword, opts.setupCode)
@@ -348,7 +351,11 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 	defer hist.Close()
 
 	upd := updates.New(manifestURL, nil)
-	fl := fleet.New(st, instance.Deps{Bans: bs, History: hist, LatestBuild: upd.LatestBuild})
+	pwBox, err := fleet.NewBox(dataDir)
+	if err != nil {
+		return err
+	}
+	fl := fleet.New(st, pwBox, instance.Deps{Bans: bs, History: hist, LatestBuild: upd.LatestBuild})
 	fl.Policy = opts.policy
 	upd.Src = fl
 	upd.OnChange = fl.RecheckAll

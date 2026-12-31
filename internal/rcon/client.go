@@ -80,7 +80,7 @@ type Options struct {
 type Cause string
 
 const (
-	CausePassword  Cause = "password_unreadable" // the password file cannot be read or is not one line
+	CausePassword  Cause = "password_unreadable" // the password file cannot be read or is not one line, or the stored password cannot be opened
 	CauseResolve   Cause = "name_lookup"         // the host name does not resolve
 	CauseRefused   Cause = "refused"             // nothing listens on the port
 	CauseTimeout   Cause = "timeout"             // no answer in time
