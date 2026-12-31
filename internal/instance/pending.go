@@ -313,8 +313,7 @@ func (i *Instance) checkPending() {
 	}
 	defer i.mu.Unlock()
 	if i.pendDirty && !i.pendSyncing && !i.pendClosed {
-		i.pendSyncing = true
-		i.spawnLocked(func(context.Context) {
+		i.pendSyncing = i.spawnLocked(func(context.Context) {
 			i.pendMu.Lock()
 			defer i.pendMu.Unlock()
 			i.mu.Lock()
@@ -334,8 +333,7 @@ func (i *Instance) checkPending() {
 		i.startPending(p)
 		return
 	}
-	i.pendClaiming = true
-	i.spawnLocked(func(ctx context.Context) { i.claimPending(ctx, p) })
+	i.pendClaiming = i.spawnLocked(func(ctx context.Context) { i.claimPending(ctx, p) })
 }
 
 // startPending takes the action out of the queue and runs it; i.mu held.

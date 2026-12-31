@@ -181,10 +181,10 @@ func (i *Instance) spawn(f func(ctx context.Context)) {
 	i.spawnLocked(f)
 }
 
-// spawnLocked is spawn for a caller that holds i.mu.
-func (i *Instance) spawnLocked(f func(ctx context.Context)) {
+// spawnLocked is spawn for a caller that holds i.mu; it says whether f runs.
+func (i *Instance) spawnLocked(f func(ctx context.Context)) bool {
 	if i.stopped || i.ctx == nil {
-		return
+		return false
 	}
 	ctx := i.ctx
 	i.wg.Add(1)
@@ -192,6 +192,7 @@ func (i *Instance) spawnLocked(f func(ctx context.Context)) {
 		defer i.wg.Done()
 		f(ctx)
 	}()
+	return true
 }
 
 // newEpoch is a random name for one run of an instance.

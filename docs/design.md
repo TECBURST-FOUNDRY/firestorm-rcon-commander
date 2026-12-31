@@ -181,8 +181,9 @@ all mutes when a new map starts (mutes last one round).
     was stopped (after a restart: the first known state is `inactive`; a host that
     boots the commander before the game therefore drops it too).
   - The account that queued it must still be able to log in and hold the
-    permission when it starts (a token: be live). If not, it is dropped. If the
-    database cannot say, it waits.
+    permission when it starts (a token: be live; a right through a provider
+    group: the group still valid). If not, it is dropped. If the database cannot
+    say, or the bindings in memory are stale, it waits.
   - The audit log gets the start or the drop under that account.
 - The automatic update is not stored: its flag queues it again.
 - An automatic update is queued once per target build. After a failure or a

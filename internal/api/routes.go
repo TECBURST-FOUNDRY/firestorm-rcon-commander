@@ -677,6 +677,9 @@ func (s *Server) runtimeAction(w http.ResponseWriter, r *http.Request, in *insta
 // mayRunQueued says whether the account that queued a restart or update may still do it now: it is not deleted or
 // disabled (a token: not revoked or expired, its owner usable) and holds the permission on the server.
 func (s *Server) mayRunQueued(serverID, kind, actorID string) (bool, error) {
+	if s.d.RBAC.Stale() { // the bindings in memory may miss one or hold one too many: not known
+		return false, rbac.ErrStale
+	}
 	need := rbac.ServerRuntime
 	if kind == "update" {
 		need = rbac.ServerUpdate

@@ -245,12 +245,14 @@ func (f *Fleet) Load(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, c := range cfgs {
-		q, err := instance.LoadPending(f.db, c.ID)
-		if err != nil { // not read is not "nothing waits"
+	queued := map[string]*instance.Queued{}
+	for _, c := range cfgs { // before any server starts, see above; not read is not "nothing waits"
+		if queued[c.ID], err = instance.LoadPending(f.db, c.ID); err != nil {
 			return err
 		}
-		if err := f.start(c, q, true); err != nil {
+	}
+	for _, c := range cfgs {
+		if err := f.start(c, queued[c.ID], true); err != nil {
 			return err
 		}
 	}

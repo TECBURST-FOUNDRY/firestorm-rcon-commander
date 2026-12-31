@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -356,6 +357,9 @@ func TestPlayerWhoJoinsDuringTheStartStopsIt(t *testing.T) {
 			return true, nil
 		}
 	})
+	var once sync.Once
+	letGo := func() { once.Do(func() { close(goOn) }) }
+	t.Cleanup(letGo) // before the Stop of pendEnv, which waits for the answer
 	if err := e.in.SetPendingBy(olga, "restart"); err != nil {
 		t.Fatal(err)
 	}
@@ -367,7 +371,7 @@ func TestPlayerWhoJoinsDuringTheStartStopsIt(t *testing.T) {
 	}
 	e.setPlayers(anna)
 	eventually(t, "player seen", func() bool { return e.in.Summary().Players == 1 })
-	close(goOn)
+	letGo()
 	time.Sleep(200 * time.Millisecond)
 	if c := d.done(); len(c) != 0 || e.in.Summary().Pending == nil || !e.stored(t) {
 		t.Fatalf("ran %v, pending %v, stored %v", c, e.in.Summary().Pending, e.stored(t))

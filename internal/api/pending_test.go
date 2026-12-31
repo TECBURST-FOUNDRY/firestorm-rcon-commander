@@ -137,3 +137,29 @@ func TestQueuedActionNeedsTheRightAtItsStart(t *testing.T) {
 		})
 	}
 }
+
+// After a removal of a binding whose outcome is unknown, memory misses the binding although it may still be there: the
+// action waits until the bindings are read again, it is not dropped.
+func TestQueuedActionWaitsWhileTheRightsAreStale(t *testing.T) {
+	e, svc, empty := queueEnv(t)
+	id := e.addServer(e.login())
+	c := e.newUser("olga", rbac.RoleAdmin, rbac.AllScope)
+	if r := e.do("POST", "/api/servers/"+id+"/runtime", m{"action": "restart_when_empty"}, nil, c); r.Code != 200 {
+		t.Fatalf("queue: %d %s", r.Code, r.Body)
+	}
+	storetest.Fail(t, e.st, func(q string) bool {
+		return strings.Contains(q, "DELETE FROM bindings") || strings.Contains(q, "FROM bindings ORDER BY id")
+	})
+	b := e.rbac.BindingsOf(rbac.UserSubject(e.userIDByName("olga")))
+	if len(b) != 1 || e.rbac.RemoveBinding(b[0].ID) == nil || !e.rbac.Stale() {
+		t.Fatal("the rights are not stale")
+	}
+	empty.Store(true)
+	time.Sleep(400 * time.Millisecond)
+	in, _ := e.fleet.Get(id)
+	if svc.n.Load() != 0 || in.Summary().Pending == nil {
+		t.Fatalf("decided on unknown rights: %d actions, pending %v", svc.n.Load(), in.Summary().Pending)
+	}
+	storetest.Heal(e.st)
+	e.waitFor("the restart", func() bool { return svc.n.Load() == 1 })
+}
