@@ -814,7 +814,9 @@ func TestOldVersionThatCannotBeDeleted(t *testing.T) {
 		}
 		t.Cleanup(func() { exec.Command("chmod", "-R", "u+rwX", e.home).Run() })
 		update(e, "200", "300", "400")
-		e.has(e.own+"/older", version, "")
+		if left, _ := filepath.Glob(e.game + ".wine-update/undeletable.*"); len(left) > 0 {
+			t.Fatal(left)
+		}
 	})
 	t.Run("not at all", func(t *testing.T) {
 		e := setup(t)
@@ -914,7 +916,7 @@ func TestFailedPatchLeavesNoPatches(t *testing.T) {
 			if code, _ := e.run(script, "prepare"); code != 7 && code != 8 {
 				t.Fatal(code)
 			}
-			if _, err := os.Stat(e.own + "/new/patch"); !os.IsNotExist(err) {
+			if _, err := os.Stat(e.own + "/work/patch"); !os.IsNotExist(err) {
 				t.Fatal("the patches are still there")
 			}
 		})

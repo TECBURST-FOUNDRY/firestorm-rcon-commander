@@ -9,9 +9,19 @@ ready-made one for a Firestorm server that runs under Wine on Linux. The files a
 [`deploy/wine-update/`](../deploy/wine-update/) of the repository; they are not in the release downloads.
 
 What it does: it copies the installation, patches the copy with the official patcher, checks it, takes over what your
-server wrote meanwhile and swaps the two folders. The installation in use is never changed, and the version before
-stays as `<game folder>.previous`. The script deletes only folders it made itself. Copying and patching can happen while the server is still up, so that it is only
-offline for the last part.
+server wrote meanwhile and swaps the two folders. The installation in use is never changed, and the version before is
+kept. Copying and patching can happen while the server is still up, so that it is only offline for the last part.
+
+Everything of the script lies in **one folder beside the game, `<game folder>.wine-update`**. It writes and deletes
+only in there, so keep nothing of your own in it. Outside of it, it renames the game folder and touches nothing else:
+a backup beside the game is safe, whatever its name is.
+
+| In that folder | |
+|---|---|
+| `previous` | the version before the last update; the next update replaces it |
+| `newer` | the version a rollback took out; only you delete it |
+| `work` | the copy that is being patched |
+| `undeletable.*` | rests of an old version that could not be deleted; delete them by hand |
 
 > The method was used once by hand, from build 18775 to 18847 with patcher `v1.1.0-beta3`: about 90 seconds offline.
 > The scripts here are tested with a fake game and a fake patcher only. Keep a backup of the game folder until your
@@ -34,11 +44,9 @@ It does **not** fit, and the script refuses it where it can see it:
 - a game folder that is a mount point or a btrfs subvolume itself, or that has **anything mounted below it**, bind
   mounts of a file or folder included;
 - folders of the game replaced by links, except `UDKGame/Logs` and `UDKGame/Stats`;
-- a file system that does not record when a folder was made. ext4, XFS and btrfs do.
+- two servers with the same game folder, or with one inside the other's.
 
-**A folder `<game folder>.previous` or `<game folder>.update` that you or another script made** is refused, too: an
-update would delete it. Move it away or give it another name. The script knows its own folders by their inode and the
-moment they were made, so a copy of them (a restored backup, a move to another disk) counts as somebody else's.
+A folder with the name `<game folder>.wine-update` that is not from the script is refused, too.
 
 ## Set it up
 
@@ -66,7 +74,7 @@ install -m 755 tapatcher-linux-amd64 ~/.local/lib/firestorm-wine-update/tapatche
 **The settings** are in `~/.config/firestorm-wine-update/home.conf`, with an explanation of each. Set `GAME_DIR` (the
 folder that holds `Binaries`, `Engine` and `UDKGame`) and `GAME_UNIT`, and `PATCHER_SHA256` when you took another
 release than the one in the file. The file is not a shell script: one `KEY=value` per line, the value as it is, without
-quotes. A line that does not fit stops the script and is named. Then let it look, which changes nothing:
+quotes or a remark behind it. A line that does not fit stops the script and is named. Then let it look, which changes nothing:
 
 ```sh
 ~/.local/lib/firestorm-wine-update/firestorm-wine-update check home
@@ -116,7 +124,7 @@ update off and press *update when empty* once the copy is prepared.
 | Everything else, as it is when the server has stopped: your settings (`UDK*.ini` directly in `UDKGame/Config`), logs (`UDKGame/Logs`), match records (`UDKGame/Stats`), maps you added | yours |
 
 So a setting you made in a `UDK*.ini` directly in `UDKGame/Config` stays, and one you made in a file of the game is
-replaced. `check` and the update name such files, and your version of them is in `<game folder>.previous`. Without
+replaced. `check` and the update name such files, and your version of them is in `previous`. Without
 `ta-manifest.json` (the patcher never ran there) they cannot be told apart, and both say so. Two settings change the
 rule; each takes one pattern and may be there several times:
 
@@ -155,27 +163,33 @@ journalctl --user -u firestorm-wine-update@home -n 50
   hand.
 - **A crash or a power cut in the middle.** The swap is a single step where the file system can exchange two folders
   (ext4, XFS, btrfs). Elsewhere it is two renames, and a cut exactly between them leaves no folder with the game's
-  name. The next run puts that right. After a power cut you can do it at once:
-  `~/.local/lib/firestorm-wine-update/firestorm-wine-update recover home`.
+  name. The script notes in its folder what it is doing, and the next run finishes or undoes it. After a power cut you
+  can do that at once: `~/.local/lib/firestorm-wine-update/firestorm-wine-update recover home`.
+- **"There is no installation"** although nothing was cut off: somebody moved or deleted the game folder. The script
+  does not guess; it lists what its folder holds, and `rollback` puts the previous version in place.
 - **Nothing to do.** The commander and the patcher ask different addresses for the newest version. If the commander
   offers an update and the script says that the newest is installed, the patcher does not have it yet.
 
 ## Go back to the version before
 
-Only one version back is kept. First switch *update automatically when empty* off, or the update comes right back.
-Then:
+Only one version back is kept.
 
 ```sh
-systemctl --user stop firestorm-wine-update-prepare@home.timer firestorm-wine-update-prepare@home.service
-systemctl --user stop firestorm-server
+systemctl --user stop firestorm-wine-update-prepare@home.service firestorm-server
 ~/.local/lib/firestorm-wine-update/firestorm-wine-update rollback home && systemctl --user start firestorm-server
 ```
 
-`rollback` makes the same checks as an update and swaps only when there is a previous version from this script. If it
-refuses, nothing has changed and the server stays off: start it again yourself. The version you leave becomes
-`<game folder>.newer`, with everything the server wrote since the update (settings, logs, match records). Take what you
-need from it and delete it yourself; the script never does, and refuses another rollback while it is there. Players
-with the newer version of the game cannot be expected to join an older server.
+This also works when the game folder is damaged or gone. If it refuses, nothing has changed and the server stays off:
+start it again yourself. The version you leave becomes `newer` in the script's folder, with everything the server wrote
+since the update (settings, logs, match records). Take what you need from it and delete it; another rollback is refused
+while it is there.
+
+**The build you left is not installed again by itself**, although the commander still offers it: the update command
+then ends with code 2 and says so. A newer build is installed as usual. To install the same one after all, stop the
+server and run `firestorm-wine-update apply home --again`. Only when the game folder was so damaged that its build could
+not be read, the script cannot know which build to leave out: switch *update automatically when empty* off then.
+
+Players with the newer version of the game cannot be expected to join an older server.
 
 ## What is known about the patcher
 
