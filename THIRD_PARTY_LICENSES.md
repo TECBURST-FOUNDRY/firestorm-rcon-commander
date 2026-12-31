@@ -10,7 +10,7 @@ as their licences require. The program itself is under the AGPL-3.0 (`LICENSE`).
 
 The Go modules are those linked into the program on the release platforms (`go list -deps`). The npm packages are
 the production dependencies of the UI and what they need; the UI bundle contains the part of them that the UI uses.
-The 13 country flags of the language menu are SVG files of flag-icons.
+The 14 flags of the language menu are SVG files of flag-icons.
 
 ## Go standard library
 

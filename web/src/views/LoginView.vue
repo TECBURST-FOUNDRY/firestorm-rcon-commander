@@ -101,14 +101,14 @@ function startOver() { second.value = null; error.value = ''; code.value = '' }
 <template>
   <main class="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-10">
     <div class="pointer-events-none absolute inset-0 -z-10 opacity-70" style="background: radial-gradient(60rem 30rem at 50% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%)" aria-hidden="true" />
-    <div class="absolute right-3 top-3">
+    <div class="absolute end-3 top-3">
       <LanguageMenu id="lang-l" align="end" />
     </div>
     <div class="flex w-full max-w-md flex-col items-center gap-6">
     <div class="w-full text-center"><h1 class="m-0"><BrandLogo class="mx-auto h-auto w-full max-w-[min(26rem,100%)]" /></h1><p class="m-0 mt-2 text-muted">{{ t('login.subtitle') }}</p></div>
     <div class="card w-full max-w-sm p-6 shadow-[var(--shadow)]">
     <form v-if="second" novalidate data-testid="second-step" @submit.prevent="submitSecond(kind)">
-      <h2 class="m-0 mb-1 text-lg font-bold"><ShieldCheck :size="20" class="mr-1 inline" aria-hidden="true" />{{ t('login.secondTitle') }}</h2>
+      <h2 class="m-0 mb-1 text-lg font-bold"><ShieldCheck :size="20" class="me-1 inline" aria-hidden="true" />{{ t('login.secondTitle') }}</h2>
       <p class="m-0 mb-3 text-muted">{{ kind === 'totp' ? t('login.secondTotp') : t('login.secondRecovery') }}</p>
       <label class="label" for="code">{{ kind === 'totp' ? t('twofactor.code') : t('twofactor.recoveryCode') }}</label>
       <input id="code" v-model="code" class="input mono" type="text" name="code" :inputmode="kind === 'totp' ? 'numeric' : 'text'" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" enterkeyhint="go" autofocus :aria-invalid="!!error" :aria-describedby="error ? 'pw-err' : undefined" data-testid="second-code" />

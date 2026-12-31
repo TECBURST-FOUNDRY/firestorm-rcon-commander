@@ -5,6 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 // The menu of a table row: under its "..." button, and at the pointer as the context menu. Arrow keys move, Escape and Tab
 // close, and the focus goes back to where it was.
+import { bidiSafe } from '../i18n/bidi'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { menuKey, menuTakes, type MenuItem } from '../lib/dataTable'
 import { placeAt, type Box } from '../lib/place'
@@ -53,10 +54,10 @@ defineExpose({ show, hide })
 
 <template>
   <div ref="el" popover="manual" class="pop menu" role="menu" :aria-label="label" data-testid="row-menu" @keydown="onKey" @focusout="onOut" @contextmenu.prevent>
-    <p class="m-0 max-w-[280px] truncate px-[10px] pb-[4px] pt-[6px] font-bold" aria-hidden="true" data-testid="menu-head" @mousedown.prevent>{{ heading }}</p>
+    <p class="m-0 max-w-[280px] truncate px-[10px] pb-[4px] pt-[6px] font-bold" aria-hidden="true" data-testid="menu-head" @mousedown.prevent dir="auto">{{ bidiSafe(heading) }}</p>
     <template v-for="{ m, i } in parts" :key="m.key">
       <hr v-if="m.apart && i" role="separator" />
-      <button type="button" role="menuitem" tabindex="-1" :aria-disabled="m.disabled || undefined" :class="m.danger ? 'text-danger-text' : ''" :data-testid="`menu-${m.key}`" @click="pick(m)"><component :is="m.icon" v-if="m.icon" :size="16" class="flex-none" aria-hidden="true" />{{ m.label }}</button>
+      <button type="button" role="menuitem" tabindex="-1" :aria-disabled="m.disabled || undefined" :class="m.danger ? 'text-danger-text' : ''" :data-testid="`menu-${m.key}`" @click="pick(m)"><component :is="m.icon" v-if="m.icon" :size="16" class="flex-none" aria-hidden="true" />{{ bidiSafe(m.label) }}</button>
     </template>
   </div>
 </template>

@@ -4,6 +4,7 @@ Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
 // The invite link opens here: /invite#<token>. The invitee chooses a password and is logged in.
+import { bidiSafe } from '../i18n/bidi'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -64,9 +65,9 @@ const err = (id: string) => errors.value.find((e) => e.id === id)?.msg
     <form v-else class="flex flex-col gap-3" novalidate @submit.prevent="submit">
       <div v-if="errors.length" ref="summary" tabindex="-1" role="alert" class="rounded-xl border border-danger-text p-3">
         <p class="m-0 font-bold text-danger-text">{{ t('common.fixErrors') }}</p>
-        <ul class="m-0 mt-1 list-disc pl-5"><li v-for="e in errors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
+        <ul class="m-0 mt-1 list-disc ps-5"><li v-for="e in errors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
       </div>
-      <p class="m-0">{{ t('invite.yourUsername') }} <strong class="mono" data-testid="invite-username">{{ info?.username }}</strong></p>
+      <p class="m-0">{{ t('invite.yourUsername') }} <strong class="mono" data-testid="invite-username">{{ bidiSafe(info?.username) }}</strong></p>
       <input type="text" name="username" :value="info?.username" autocomplete="username" class="sr-only" tabindex="-1" aria-hidden="true" readonly />
       <div><label class="label" for="iv-pw">{{ t('password.new') }}</label><input id="iv-pw" v-model="password" class="input" type="password" autocomplete="new-password" :aria-invalid="!!err('iv-pw')" aria-describedby="iv-pw-h" autofocus /><p id="iv-pw-h" class="hint">{{ t('password.hint') }}</p></div>
       <div><label class="label" for="iv-again">{{ t('password.repeat') }}</label><input id="iv-again" v-model="again" class="input" type="password" autocomplete="new-password" :aria-invalid="!!err('iv-again')" /></div>

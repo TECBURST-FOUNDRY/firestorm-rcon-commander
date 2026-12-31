@@ -3,13 +3,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { searchText } from '../../i18n/bidi'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePageFill } from '../../lib/page'
 import { ArrowDown, Maximize2, Minimize2, Pause, Play } from 'lucide-vue-next'
 import { useServer } from '../../lib/serverContext'
 import { LOG_KINDS, viewKind } from '../../lib/logparse'
-import { maskText } from '../../lib/masker'
+import { maskShown } from '../../lib/masker'
 import { fmtTime, zoneHint } from '../../lib/format'
 import { useStickyScroll } from '../../lib/useStickyScroll'
 import { usePrefs } from '../../stores/prefs'
@@ -34,14 +35,14 @@ const RENDER_MAX = 1000
 
 const source = computed(() => (paused.value ? frozen.value : ctx.lines.value))
 const lines = computed(() => {
-  const needle = q.value.trim().toLowerCase()
+  const needle = searchText(q.value.trim())
   const out: LogLine[] = []
   const src = source.value
   for (let i = src.length - 1; i >= 0 && out.length < RENDER_MAX; i--) {
     const l = src[i]!
     if (kinds.value.size && !kinds.value.has(viewKind(l))) continue
     // match against what is displayed, so privacy mode cannot be probed by searching
-    if (needle && !(prefs.privacy ? maskText(l.text) : l.text).toLowerCase().includes(needle)) continue
+    if (needle && !searchText(prefs.privacy ? maskShown(l.text) : l.text).includes(needle)) continue
     out.push(l)
   }
   return out.reverse()
@@ -71,7 +72,7 @@ watch(full, (v) => { document.body.style.overflow = v ? 'hidden' : ''; void toBo
       </FilterSheet>
       <button type="button" class="btn max-lg:!px-0" :aria-pressed="paused" :class="paused ? 'btn-primary' : ''" :aria-label="paused ? t('log.resume') : t('log.pause')" @click="togglePause">
         <Play v-if="paused" :size="18" aria-hidden="true" /><Pause v-else :size="18" aria-hidden="true" /><span class="max-lg:hidden">{{ paused ? t('log.resume') : t('log.pause') }}</span>
-        <span v-if="newCount" class="badge num max-lg:mr-1">+{{ newCount }}</span>
+        <span v-if="newCount" class="badge num max-lg:me-1"><bdi dir="ltr">+{{ newCount }}</bdi></span>
       </button>
       <button type="button" class="btn btn-icon" :aria-label="full ? t('log.exitFullscreen') : t('log.fullscreen')" :aria-pressed="full" @click="full = !full">
         <Minimize2 v-if="full" :size="18" aria-hidden="true" /><Maximize2 v-else :size="18" aria-hidden="true" />
@@ -85,13 +86,13 @@ watch(full, (v) => { document.body.style.overflow = v ? 'hidden' : ''; void toBo
     </div>
     <div class="relative" :class="full || fill ? 'flex min-h-0 flex-auto flex-col' : ''">
       <div ref="box" class="logbox card overflow-y-auto overscroll-contain py-1.5" :class="full || fill ? 'min-h-0 flex-auto' : 'h-[58dvh] min-h-56 lg:h-[66dvh]'" role="log" :aria-label="t('tabs.log')" tabindex="0" @scroll.passive="onScroll">
-        <p v-if="!lines.length" class="m-0 p-6 text-center font-sans text-muted">{{ ctx.lines.value.length ? t('log.noMatch') : t('log.waiting') }}</p>
+        <p v-if="!lines.length" class="m-0 p-6 text-center font-sans text-muted" dir="auto">{{ ctx.lines.value.length ? t('log.noMatch') : t('log.waiting') }}</p>
         <div v-for="l in lines" :key="l.seq" class="logline">
           <time class="t num" :datetime="l.ts">{{ fmtTime(l.ts) }}</time>
-          <span class="min-w-0 break-words" :class="`k-${viewKind(l)}`"><MaskedText :text="l.text" /></span>
+          <span class="min-w-0 break-words" :class="`k-${viewKind(l)}`"><MaskedText dir="ltr" :text="l.text" /></span>
         </div>
       </div>
-      <button v-if="!atBottom && !paused" type="button" class="btn btn-primary absolute bottom-3 right-3 shadow-[var(--shadow)]" @click="toBottom"><ArrowDown :size="18" aria-hidden="true" />{{ t('log.jump') }}</button>
+      <button v-if="!atBottom && !paused" type="button" class="btn btn-primary absolute bottom-3 end-3 shadow-[var(--shadow)]" @click="toBottom"><ArrowDown :size="18" aria-hidden="true" />{{ t('log.jump') }}</button>
     </div>
     <p class="row-sub m-0 mt-1.5 flex items-center gap-2">
       <span class="dot" :class="ctx.logStatus.value === 'open' ? 'dot-online' : 'dot-connecting'" aria-hidden="true" />

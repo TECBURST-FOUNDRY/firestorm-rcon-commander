@@ -3,12 +3,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../../i18n/bidi'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../../components/PageHeader.vue'
 import { CircleCheck, Download, RefreshCw, Save, TriangleAlert, Upload } from 'lucide-vue-next'
 import { api, configExportUrl, isMock, type ConfigAnswer, type ConfigChange, type ConfigPending, type ConfigProblem } from '../../api'
-import { errorMessage } from '../../i18n'
+import { errorMessage, isoList } from '../../i18n'
 import { confirm } from '../../components/confirm'
 import { byteLength, CONFIG_MAX_BYTES, offsetOf } from '../../lib/configText'
 import { fmtDateTime } from '../../lib/format'
@@ -186,7 +187,7 @@ async function exportMock() {
             <span class="badge">{{ t('config.managedTags') }} {{ cfg.managed.serverTags }}</span>
           </dd>
           <dt class="text-muted">{{ t('config.ownedSettings') }}</dt>
-          <dd class="m-0" data-testid="config-owned">{{ owned.length ? owned.map((o) => word(OWNED, o)).join(', ') : t('config.ownedNone') }}</dd>
+          <dd class="m-0" data-testid="config-owned">{{ owned.length ? isoList(owned.map((o) => word(OWNED, o))) : t('config.ownedNone') }}</dd>
         </dl>
       </div>
 
@@ -201,7 +202,7 @@ async function exportMock() {
         <h2 class="m-0 text-lg font-bold">{{ t('config.pending') }}</h2>
         <p class="mb-2 mt-1 max-w-prose text-muted">{{ t('config.pendingHint') }}</p>
         <ul class="m-0 flex list-none flex-col gap-1 p-0">
-          <li v-for="(p, i) in pending" :key="i" class="flex flex-wrap items-baseline gap-x-2"><span class="badge">{{ p.kind === 'user' ? t('config.pendingUser') : t('config.pendingServer') }}</span><b class="mono break-all">{{ p.name }}</b><span class="text-muted">{{ t('config.atLine', { line: p.line }) }}</span></li>
+          <li v-for="(p, i) in pending" :key="i" class="flex flex-wrap items-baseline gap-x-2"><span class="badge">{{ p.kind === 'user' ? t('config.pendingUser') : t('config.pendingServer') }}</span><b class="mono break-all">{{ bidiSafe(p.name) }}</b><span class="text-muted">{{ t('config.atLine', { line: p.line }) }}</span></li>
         </ul>
       </div>
       <div v-if="warnings.length" class="card p-4" data-testid="config-warnings">
@@ -236,7 +237,7 @@ async function exportMock() {
           <template v-else>
             <p class="m-0 flex items-center gap-2 font-bold text-ok" role="status"><CircleCheck :size="18" aria-hidden="true" />{{ changes?.length ? t('config.checkOk', { n: changes.length }, changes.length) : t('config.checkNoChange') }}</p>
             <ul v-if="changes?.length" class="m-0 flex list-none flex-col gap-1 p-0" data-testid="config-changes">
-              <li v-for="(c, i) in changes" :key="i" class="flex flex-wrap items-baseline gap-x-2"><span class="badge">{{ word(ACTION, c.action) }}</span><span>{{ word(KIND, c.kind) }}</span><b class="mono break-all">{{ c.name }}</b></li>
+              <li v-for="(c, i) in changes" :key="i" class="flex flex-wrap items-baseline gap-x-2"><span class="badge">{{ word(ACTION, c.action) }}</span><span>{{ word(KIND, c.kind) }}</span><b class="mono break-all">{{ bidiSafe(c.name) }}</b></li>
             </ul>
           </template>
         </div>

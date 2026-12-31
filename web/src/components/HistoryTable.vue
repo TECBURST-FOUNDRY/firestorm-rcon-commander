@@ -5,6 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 // The visits to a server on the desktop. The server sends them newest first and cuts the pages, so no head sorts them. No
 // selection either: one person has many visits, and several bans of the same person help nobody.
+import { bidiSafe } from '../i18n/bidi'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Ban as BanIcon } from 'lucide-vue-next'
@@ -60,7 +61,7 @@ const menu = (s: Session): MenuItem[] => (canBan.value ? [{ key: 'ban', label: t
     @search="onInput" @retry="load" @page="setPage" @size="setSize">
     <template #filters><p v-if="blocked" class="m-0 text-muted" role="status">{{ t('privacy.searchBlocked') }}</p></template>
     <template #cell="{ row: s, col }">
-      <span v-if="col === 'name'" class="flex items-center gap-[8px]"><span class="max-w-[260px] truncate font-semibold">{{ s.name }}</span><span v-if="!s.leftAt" class="badge badge-ok flex-none">{{ t('history.online') }}</span></span>
+      <span v-if="col === 'name'" class="flex items-center gap-[8px]"><span class="max-w-[260px] truncate font-semibold" dir="auto">{{ bidiSafe(s.name) }}</span><span v-if="!s.leftAt" class="badge badge-ok flex-none">{{ t('history.online') }}</span></span>
       <TeamBadge v-else-if="col === 'team'" :team="s.team" />
       <template v-else-if="col === 'joined'">{{ fmtDateTime(s.joinedAt) }}</template>
       <template v-else-if="col === 'played'">{{ fmtDuration(s.joinedAt, s.leftAt) }}</template>

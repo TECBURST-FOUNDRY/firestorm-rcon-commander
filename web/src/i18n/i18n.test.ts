@@ -51,7 +51,7 @@ describe('every message compiles and renders in every locale', () => {
 })
 
 describe('plural rules', () => {
-  const pick = (l: 'ru' | 'pl', forms: string, ns: number[]) => {
+  const pick = (l: 'ru' | 'pl' | 'ar', forms: string, ns: number[]) => {
     const t = mk({ locale: l, messages: { [l]: { k: forms } } })
     return ns.map((n) => t('k', { n }, n))
   }
@@ -61,12 +61,16 @@ describe('plural rules', () => {
   it('pl: one, few, many', () => {
     expect(pick('pl', 'a{n} | b{n} | c{n}', [0, 1, 2, 5, 12, 21, 22, 112])).toEqual(['c0', 'a1', 'b2', 'c5', 'c12', 'c21', 'b22', 'c112'])
   })
+  it('ar: zero, one, two, few, many, other', () => {
+    expect(pick('ar', 'z{n} | a{n} | b{n} | f{n} | m{n} | o{n}', [0, 1, 2, 3, 10, 11, 99, 100, 102, 103, 111])).toEqual(['z0', 'a1', 'b2', 'f3', 'f10', 'm11', 'm99', 'o100', 'o102', 'f103', 'm111'])
+    expect(pick('ar', 'one | many {n}', [1, 2, 11, 0])).toEqual(['one', 'many 2', 'many 11', 'many 0'])
+  })
   it('two-form special-case keys key on exactly 1 in ru and pl', () => {
     expect(pick('ru', 'one | many {n}', [1, 21, 0])).toEqual(['one', 'many 21', 'many 0'])
     expect(pick('pl', 'one | many {n}', [1, 2])).toEqual(['one', 'many 2'])
   })
-  it('ja, ko and zh-CN have one form per message; hi and the rest have two', () => {
-    for (const [l, m] of Object.entries(languages)) expect(m.forms, l).toBe(l === 'ru' || l === 'pl' ? 3 : ['ja', 'ko', 'zh-CN'].includes(l) ? 1 : 2)
+  it('ja, ko and zh-CN have one form per message, ar six, ru and pl three; hi and the rest have two', () => {
+    for (const [l, m] of Object.entries(languages)) expect(m.forms, l).toBe(l === 'ar' ? 6 : l === 'ru' || l === 'pl' ? 3 : ['ja', 'ko', 'zh-CN'].includes(l) ? 1 : 2)
     const t = mk({ locale: 'ja', messages: { ja: { k: '{n}台' } } })
     expect(t('k', { n: 3 }, 3)).toBe('3台')
   })
@@ -90,6 +94,7 @@ describe('detectLocale', () => {
     for (const t of ['zh-TW', 'zh-HK', 'zh-Hant', 'zh-Hant-TW']) expect(matchTag(t), t).toBeNull()
     expect(detectLocale(null, ['zh-TW', 'ja'])).toBe('ja')
   })
+  it('Arabic: every country gives ar', () => { for (const t of ['ar', 'ar-EG', 'ar-SA', 'ar-MA']) expect(matchTag(t), t).toBe('ar') })
   it('Portuguese: pt and pt-PT give pt-BR', () => {
     for (const t of ['pt', 'pt-BR', 'pt-br', 'pt-PT']) expect(matchTag(t), t).toBe('pt-BR')
   })

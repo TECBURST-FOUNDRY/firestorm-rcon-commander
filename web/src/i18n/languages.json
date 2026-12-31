@@ -11,5 +11,6 @@
   "ja": { "name": "日本語", "flag": "jp", "forms": 1 },
   "ko": { "name": "한국어", "flag": "kr", "forms": 1 },
   "zh-CN": { "name": "中文（简体）", "flag": "cn", "forms": 1 },
-  "hi": { "name": "हिन्दी", "flag": "in", "forms": 2 }
+  "hi": { "name": "हिन्दी", "flag": "in", "forms": 2 },
+  "ar": { "name": "العربية", "flag": "arab", "forms": 6, "dir": "rtl", "intl": "ar-u-nu-latn", "comma": "، " }
 }

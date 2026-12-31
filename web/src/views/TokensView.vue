@@ -5,6 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 // API tokens for scripts: each has its own role and scope (never more than its maker holds), an expiry, and is shown
 // once. A token is sent as "Authorization: Bearer <token>".
+import { bidiSafe } from '../i18n/bidi'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../components/PageHeader.vue'
@@ -87,13 +88,13 @@ const example = computed(() => `curl -H "Authorization: Bearer ${secret.value}" 
     <ul v-else class="m-0 flex list-none flex-col gap-3 p-0" data-testid="token-list">
       <li v-for="tk in tokens" :key="tk.id" class="card flex flex-col gap-2 p-4" :data-testid="`token-${tk.id}`">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 class="m-0 min-w-0 flex-1 basis-40 break-words text-lg font-bold">{{ tk.name }}</h2>
+          <h2 class="m-0 min-w-0 flex-1 basis-40 break-words text-lg font-bold" dir="auto">{{ bidiSafe(tk.name) }}</h2>
           <span class="badge" :class="tk.status === 'live' ? 'badge-accent' : ''" :data-testid="`token-status-${tk.id}`">{{ t(`tokens.status_${tk.status}`) }}</span>
           <button v-if="tk.status === 'live'" type="button" class="btn btn-outline-danger" :aria-label="t('tokens.revokeAria', { name: tk.name })" data-testid="token-revoke" @click="revoke(tk)"><Trash2 :size="18" aria-hidden="true" />{{ t('tokens.revoke') }}</button>
         </div>
         <p class="m-0 text-muted">{{ tk.service ? t('tokens.service') : t('tokens.ownedBy', { name: tk.owner }) }} · {{ t('tokens.expires', { when: fmtDateTime(tk.expiresAt) }) }} · {{ tk.lastUsedAt ? t('tokens.lastUsed', { when: fmtRelative(tk.lastUsedAt) }) : t('tokens.neverUsed') }}</p>
         <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
-          <li v-for="b in tk.bindings" :key="b.id" class="badge">{{ b.roleName }} · {{ where(b.scope) }}</li>
+          <li v-for="b in tk.bindings" :key="b.id" class="badge"><bdi>{{ bidiSafe(b.roleName) }}</bdi> · {{ bidiSafe(where(b.scope)) }}</li>
         </ul>
       </li>
     </ul>
@@ -121,7 +122,7 @@ const example = computed(() => `curl -H "Authorization: Bearer ${secret.value}" 
           <legend class="px-1 font-bold">{{ t('tokens.access') }}</legend>
           <p class="m-0 mb-2 text-muted">{{ t('tokens.accessHint') }}</p>
           <ul v-if="picked.length" class="m-0 mb-3 flex list-none flex-col gap-1 p-0" data-testid="token-picked">
-            <li v-for="(b, i) in picked" :key="i" class="flex items-center gap-2 rounded-lg border border-border px-3 py-1.5"><span class="min-w-0 flex-1">{{ roleName(b.roleId) }} · {{ where(b.scope) }}</span>
+            <li v-for="(b, i) in picked" :key="i" class="flex items-center gap-2 rounded-lg border border-border px-3 py-1.5"><span class="min-w-0 flex-1"><bdi>{{ bidiSafe(roleName(b.roleId)) }}</bdi> · {{ bidiSafe(where(b.scope)) }}</span>
               <button type="button" class="btn btn-ghost btn-icon" :aria-label="t('common.remove')" @click="picked.splice(i, 1)"><X :size="18" aria-hidden="true" /></button></li>
           </ul>
           <BindingForm v-if="options.roles.length" :roles="options.roles" :targets="options" id-prefix="tk" :submit-label="t('tokens.addAccess')" @submit="addBinding" />

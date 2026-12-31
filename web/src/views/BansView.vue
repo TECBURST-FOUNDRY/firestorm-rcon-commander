@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe, nameShown } from '../i18n/bidi'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BanDetails from '../components/BanDetails.vue'
@@ -18,9 +19,9 @@ import { usePicked } from '../lib/usePicked'
 import { ChevronRight, Gavel, Plus, Undo2, UserSearch } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Ban, type BanInput } from '../api'
-import { errorMessage } from '../i18n'
-import { containsSensitive } from '../lib/masker'
-import { fmtDateTime, fmtNumber } from '../lib/format'
+import { errorMessage, iso, isoList } from '../i18n'
+import { containsSensitive, maskShown } from '../lib/masker'
+import { fmtDay, fmtNumber } from '../lib/format'
 import { usePaging } from '../lib/usePaging'
 import { offsetOf, pageAfterLoad } from '../lib/paging'
 import Pager from '../components/Pager.vue'
@@ -106,10 +107,11 @@ watch(view, () => void load())
 onMounted(load)
 
 const list = computed(() => bans.value ?? [])
-const scope = (b: Ban) => (b.reach === 'all' ? t('bans.allServers') : b.reach === 'tags' ? [...b.tags.map((x) => `#${x}`), ...(b.hiddenTags ? [t('find.more', { n: b.hiddenTags })] : [])].join(' ') : fleet.byId(b.serverId ?? '')?.name ?? b.serverId ?? '')
+const scope = (b: Ban) => (b.reach === 'all' ? t('bans.allServers') : b.reach === 'tags' ? isoList([...b.tags.map((x) => `#${x}`), ...(b.hiddenTags ? [t('find.more', { n: b.hiddenTags })] : [])], ' ') : fleet.byId(b.serverId ?? '')?.name ?? b.serverId ?? '')
 
+const nameOf = (b: Ban) => nameShown(prefs.privacy ? maskShown(b.name) : b.name, t('bans.unnamed'))
 async function unban(b: Ban) {
-  if (!(await confirm({ title: t('bans.unbanTitle', { name: b.name || t('bans.unnamed') }), body: t('bans.unbanBody'), confirmLabel: t('bans.unban') }))) return
+  if (!(await confirm({ title: t('bans.unbanTitle', { name: nameOf(b) }), body: t('bans.unbanBody'), confirmLabel: t('bans.unban') }))) return
   try { await api.unban(b.id); toasts.ok(t('bans.unbanned')); await reload() } catch (e) { toasts.error(errorMessage(e)) }
 }
 
@@ -175,22 +177,22 @@ const FILTERS = ['active', 'inactive', 'all'] as const
             <button v-for="x in FILTERS" :key="x" type="button" class="row" :class="filter === x ? 'row-on' : ''" :aria-pressed="filter === x" @click="filter = x"><span :class="filter === x ? 'row-title' : ''">{{ t(`bans.f_${x}`) }}</span><span class="num row-end">{{ fmtNumber(counts[x]) }}</span></button>
           </div>
           <div><label class="label" for="ban-scope">{{ t('bans.scopeFilter') }}</label>
-            <select id="ban-scope" v-model="scopeSel" class="input"><option value="">{{ t('bans.scopeAny') }}</option><option value="*">{{ t('bans.allServers') }}</option><option v-for="s in fleet.all" :key="s.id" :value="s.id">{{ s.name }}</option></select></div>
+            <select id="ban-scope" v-model="scopeSel" class="input"><option value="">{{ t('bans.scopeAny') }}</option><option value="*">{{ t('bans.allServers') }}</option><option v-for="s in fleet.all" :key="s.id" :value="s.id">{{ bidiSafe(s.name) }}</option></select></div>
         </FilterSheet>
       </div>
       <p v-if="blocked" class="row-sub m-0 mt-1" role="status">{{ t('privacy.searchBlocked') }}</p>
     </div>
 
-    <p v-if="error" class="field-error" role="alert">{{ error }} <button type="button" class="btn btn-sm ml-2" @click="load">{{ t('common.retry') }}</button></p>
+    <p v-if="error" class="field-error" role="alert">{{ error }} <button type="button" class="btn btn-sm ms-2" @click="load">{{ t('common.retry') }}</button></p>
     <div v-if="!bans" class="grid gap-2 lg:grid-cols-2" aria-busy="true"><div v-for="i in 6" :key="i" class="skeleton h-32" /></div>
     <div v-else-if="!list.length" class="card grid place-items-center gap-2 p-10 text-center"><Gavel :size="32" class="text-muted" aria-hidden="true" /><p class="m-0 text-muted">{{ t('bans.empty') }}</p></div>
     <template v-else>
     <ul class="list">
       <li v-for="b in list" :key="b.id" class="[content-visibility:auto] [contain-intrinsic-size:auto_54px]">
         <button type="button" class="row row-2" aria-haspopup="dialog" data-testid="ban-row" @click="picked = b">
-          <span class="min-w-0 flex-1"><span class="flex items-center gap-2"><span class="row-title truncate" :class="b.active ? '' : 'text-muted'">{{ b.name || t('bans.unnamed') }}</span><span v-if="!b.active" class="badge flex-none">{{ t(`bans.s_${status(b)}`) }}</span></span>
-            <span class="row-sub block truncate"><MaskedText :text="b.reason" /> · {{ scope(b) }}</span></span>
-          <span class="row-sub num flex-none">{{ b.expiresAt ? fmtDateTime(b.expiresAt).split(',')[0] : t('duration.perm') }}</span><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
+          <span class="min-w-0 flex-1"><span class="flex items-center gap-2"><span class="row-title truncate" :class="b.active ? '' : 'text-muted'" dir="auto">{{ bidiSafe(nameOf(b)) }}</span><span v-if="!b.active" class="badge flex-none">{{ t(`bans.s_${status(b)}`) }}</span></span>
+            <span class="row-sub block truncate" dir="auto"><MaskedText plain :text="b.reason" /> · <bdi>{{ bidiSafe(scope(b)) }}</bdi></span></span>
+          <span class="row-sub num flex-none">{{ b.expiresAt ? fmtDay(b.expiresAt) : t('duration.perm') }}</span><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
         </button>
       </li>
     </ul>
@@ -198,9 +200,9 @@ const FILTERS = ['active', 'inactive', 'all'] as const
     </template>
     </template>
 
-    <Dialog v-model="pickedOpen" :title="picked?.name || t('bans.unnamed')">
+    <Dialog v-model="pickedOpen" :title="iso(picked ? nameOf(picked) : '')">
       <div v-if="picked" class="grid gap-3">
-        <p class="m-0 break-words"><span class="badge mr-2" :class="picked.active ? 'badge-danger' : ''">{{ t(`bans.s_${status(picked)}`) }}</span><MaskedText :text="picked.reason" /></p>
+        <p class="m-0 break-words"><span class="badge me-2" :class="picked.active ? 'badge-danger' : ''">{{ t(`bans.s_${status(picked)}`) }}</span><MaskedText :text="picked.reason" /></p>
         <BanDetails :b="picked" :scope="scope(picked)" />
         <div v-if="picked.active && picked.canLift" class="list"><button type="button" class="row" data-testid="ban-lift" @click="then(unban)"><Undo2 :size="20" class="flex-none text-muted" aria-hidden="true" /><span class="row-title">{{ t('bans.unban') }}</span></button></div>
       </div>
@@ -210,7 +212,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
       <form id="add-ban" class="flex flex-col gap-4" novalidate autocomplete="off" @submit.prevent="submit">
         <div v-if="addErrors.length" ref="summary" tabindex="-1" role="alert" class="rounded-xl border border-danger-text p-3">
           <p class="m-0 font-bold text-danger-text">{{ t('common.fixErrors') }}</p>
-          <ul class="m-0 mt-1 list-disc pl-5"><li v-for="e in addErrors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
+          <ul class="m-0 mt-1 list-disc ps-5"><li v-for="e in addErrors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
         </div>
         <div><label class="label" for="b-name">{{ t('bans.name') }}</label><input id="b-name" v-model="f.name" class="input" autocomplete="off" /></div>
         <div><label class="label" for="b-reason">{{ t('players.reason') }}</label><input id="b-reason" v-model="f.reason" class="input" autocomplete="off" /></div>
@@ -225,7 +227,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
         <label v-if="typedOk" class="check"><input v-model="f.matchIp" type="checkbox" />{{ t('players.matchIp') }}</label>
         <ReachPicker :options="f" :scope-count="addCount">
           <div v-if="f.reach === 'server'"><label class="label" for="b-scope">{{ t('reach.server') }}</label>
-            <select id="b-scope" v-model="f.serverId" class="input"><option v-for="s in banServers" :key="s.id" :value="s.id">{{ s.name }}</option></select></div>
+            <select id="b-scope" v-model="f.serverId" class="input"><option v-for="s in banServers" :key="s.id" :value="s.id">{{ bidiSafe(s.name) }}</option></select></div>
         </ReachPicker>
         <fieldset class="m-0 border-0 p-0"><legend class="label">{{ t('players.duration') }}</legend>
           <div class="flex flex-wrap gap-2"><button v-for="d in DUR" :key="d.k" type="button" class="chip" :aria-pressed="f.duration === d.v" @click="f.duration = d.v">{{ t(`duration.${d.k}`) }}</button></div></fieldset>

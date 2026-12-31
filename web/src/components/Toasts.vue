@@ -39,7 +39,7 @@ watch(() => toasts.items.length, place, { flush: 'pre' })
       <CheckCircle2 v-else-if="x.kind === 'ok'" :size="20" class="mt-0.5 flex-none text-ok" aria-hidden="true" />
       <Info v-else :size="20" class="mt-0.5 flex-none text-info" aria-hidden="true" />
       <div class="min-w-0 flex-1"><div class="font-semibold"><MaskedText :text="x.text" /></div><div v-if="x.detail" class="break-words text-muted"><MaskedText :text="x.detail" /></div></div>
-      <button type="button" class="btn btn-ghost btn-icon -my-1 -mr-1" :aria-label="t('common.close')" @click="toasts.dismiss(x.id)"><X :size="18" aria-hidden="true" /></button>
+      <button type="button" class="btn btn-ghost btn-icon -my-1 -me-1" :aria-label="t('common.close')" @click="toasts.dismiss(x.id)"><X :size="18" aria-hidden="true" /></button>
     </div>
   </div>
 </template>

@@ -4,6 +4,7 @@ Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
 // Where a binding applies: all servers, chosen servers, or servers with a tag, with a live "applies to N servers".
+import { bidiSafe, searchText } from '../i18n/bidi'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { AccessTargets, Scope, ScopeKind } from '../api'
@@ -17,8 +18,8 @@ const filter = ref('')
 const kinds: ScopeKind[] = ['all', 'servers', 'tags']
 const count = computed(() => scopeCount(props.modelValue, props.targets.servers))
 const shown = computed(() => {
-  const f = filter.value.trim().toLowerCase()
-  return props.targets.servers.filter((s) => !f || s.name.toLowerCase().includes(f) || s.id.toLowerCase().includes(f))
+  const f = searchText(filter.value.trim())
+  return props.targets.servers.filter((s) => !f || searchText(s.name).includes(f) || s.id.toLowerCase().includes(f))
 })
 function setKind(kind: ScopeKind) {
   emit('update:modelValue', kind === 'all' ? { kind } : kind === 'servers' ? { kind, servers: props.modelValue.servers ?? [] } : { kind, tags: props.modelValue.tags ?? [] })
@@ -48,7 +49,7 @@ function toggle(list: 'servers' | 'tags', v: string) {
       <fieldset class="m-0 max-h-60 min-w-0 overflow-y-auto rounded-xl border border-border p-1" :aria-label="t('scope.pickServers')" tabindex="-1">
         <label v-for="s in shown" :key="s.id" class="check !min-h-[var(--tap)] px-2">
           <input type="checkbox" :checked="modelValue.servers?.includes(s.id)" :data-testid="`scope-server-${s.id}`" @change="toggle('servers', s.id)" />
-          <span class="min-w-0 truncate">{{ s.name }}</span>
+          <span class="min-w-0 truncate" dir="auto">{{ bidiSafe(s.name) }}</span>
         </label>
         <p v-if="!shown.length" class="m-0 p-2 text-muted">{{ t('scope.noServers') }}</p>
       </fieldset>

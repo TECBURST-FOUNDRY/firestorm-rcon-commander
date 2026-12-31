@@ -11,6 +11,7 @@ import { TriangleAlert } from 'lucide-vue-next'
 import BulkRun from './BulkRun.vue'
 import BanFields, { BAN_REASONS } from './BanFields.vue'
 import type { TargetPlayer } from './PlayerDialogs.vue'
+import { playerShown } from '../i18n/bidi'
 import type { BanReach, PlayerAction } from '../api'
 import { gameReason } from '../lib/announce'
 import { chosenList, defaultChosen, type KnownIds } from '../lib/banIds'
@@ -83,7 +84,7 @@ defineExpose({ show })
 </script>
 
 <template>
-  <BulkRun ref="run" :title="title" :targets="targets" :name-of="(p: TargetPlayer) => p.name" :sender="sender" :after="() => ctx.reload()" :ready="ready" :danger="danger" :ban="kind === 'ban'" :failed-text="(n: number) => t('bulk.failed', { n }, n)" :unsent-text="(n: number) => t('bulk.notSent', { n }, n)" @settled="onSettled" @closed="emit('closed')">
+  <BulkRun ref="run" :title="title" :targets="targets" :name-of="playerShown" :sender="sender" :after="() => ctx.reload()" :ready="ready" :danger="danger" :ban="kind === 'ban'" :failed-text="(n: number) => t('bulk.failed', { n }, n)" :unsent-text="(n: number) => t('bulk.notSent', { n }, n)" @settled="onSettled" @closed="emit('closed')">
     <template #before>
       <p v-if="bots" class="m-0 text-muted">{{ t('bulk.botsOut', { n: bots }, bots) }}</p>
       <p v-if="kind === 'kick'" class="m-0 text-muted">{{ t('bulk.kickNote') }}</p>

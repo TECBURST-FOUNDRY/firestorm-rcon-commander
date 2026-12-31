@@ -12,7 +12,8 @@ import { confirm, confirmTwice } from './confirm'
 import AnnounceField from './AnnounceField.vue'
 import BanFields, { BAN_REASONS as REASONS } from './BanFields.vue'
 import type { BanReach, IdKeys, PlayerAction } from '../api'
-import { errorMessage } from '../i18n'
+import { errorMessage, iso } from '../i18n'
+import { playerShown } from '../i18n/bidi'
 import { gameReason } from '../lib/announce'
 import { Refused, sendAction, sendBan, useInFlight } from '../lib/playerActions'
 import { dropSecondClick, heldEnter } from '../lib/bulk'
@@ -70,9 +71,9 @@ const askWhy = computed(() => mode.value === 'kick' || announce.value)
 
 const open = computed({ get: () => mode.value !== null, set: (v) => { if (!v) mode.value = null } })
 const title = computed(() => {
-  const n = target.value?.name ?? ''
+  const p = target.value, n = p ? playerShown(p) : ''
   return mode.value === 'kick' ? t('players.kickTitle', { name: n }) : mode.value === 'mute' ? t('players.muteTitle', { name: n }) : mode.value === 'ban' ? t('players.banTitle', { name: n })
-    : mode.value === 'text' ? t(textKind.value === 'warn' ? 'players.warnTitle' : 'players.messageTitle', { name: n }) : n
+    : mode.value === 'text' ? t(textKind.value === 'warn' ? 'players.warnTitle' : 'players.messageTitle', { name: n }) : iso(n)
 })
 
 function show(kind: 'kick' | 'mute' | 'ban' | 'more' | 'quick', p: TargetPlayer) {
@@ -89,7 +90,7 @@ async function run(action: PlayerAction, p: TargetPlayer, txt?: string, okKey?: 
   await inFlight.once(ctx.id.value, p.id, action, async () => {
     try {
       await sendAction(ctx.id.value, action, p, txt, tell)
-      toasts.ok(t(okKey ?? `players.done_${action}`, { name: p.name }))
+      toasts.ok(t(okKey ?? `players.done_${action}`, { name: playerShown(p) }))
       finish(mine)
     } catch (e) {
       if (e instanceof Refused) { toasts.error(t('errors.rcon_error', { message: e.message })); finish(mine) }
@@ -112,7 +113,7 @@ async function doBan() {
   const mine = turn
   await inFlight.once(ctx.id.value, p.id, 'ban', async () => { try {
     await sendBan(ctx.id.value, p, { reason: gameReason(reason.value, t), durationMinutes: ban.duration || undefined, reach: ban.reach, tags: ban.reach === 'tags' ? ban.tags : undefined, identifiers: chosenList(ban.ids, known.value), announce: tell.value || undefined })
-    toasts.ok(ban.reach === 'all' ? t('reach.bannedAll', { name: p.name, n: scopeCount.value }) : scopeCount.value > 1 ? t('players.done_ban_all', { name: p.name, n: scopeCount.value }) : t('players.done_ban', { name: p.name }))
+    toasts.ok(ban.reach === 'all' ? t('reach.bannedAll', { name: playerShown(p), n: scopeCount.value }) : scopeCount.value > 1 ? t('players.done_ban_all', { name: playerShown(p), n: scopeCount.value }) : t('players.done_ban', { name: playerShown(p) }))
     finish(mine)
   } catch (e) { toasts.error(errorMessage(e)) } })
 }
@@ -121,12 +122,12 @@ function sendText() { if (text.value.trim()) void run(textKind.value === 'messag
 /** No undo, so it asks; the console does the same for this command. The sheet closes first: a question never sits on a sheet. */
 async function kill(p: TargetPlayer) {
   mode.value = null
-  if (await confirm({ title: t('players.killTitle', { name: p.name }), body: t('players.killBody'), confirmLabel: t('players.kill'), danger: true })) await run('kill', p)
+  if (await confirm({ title: t('players.killTitle', { name: playerShown(p) }), body: t('players.killBody'), confirmLabel: t('players.kill'), danger: true })) await run('kill', p)
 }
 /** An admin of the game may do everything there, so it asks twice. */
 async function makeAdmin(p: TargetPlayer) {
   mode.value = null
-  const name = p.name
+  const name = playerShown(p)
   if (await confirmTwice(
     { title: t('players.makeAdminTitle', { name }), body: t('players.makeAdminBody', { name }), confirmLabel: t('players.makeAdmin'), danger: true },
     { title: t('players.makeAdminSureTitle'), body: t('players.makeAdminSure', { name }), confirmLabel: t('players.makeAdminYes'), danger: true },
@@ -135,7 +136,7 @@ async function makeAdmin(p: TargetPlayer) {
 /** The game can only take the rights away by throwing the player out. */
 async function revokeAdmin(p: TargetPlayer) {
   mode.value = null
-  if (await confirm({ title: t('players.revokeAdminTitle', { name: p.name }), body: t('players.revokeAdminBody', { name: p.name }), confirmLabel: t('players.revokeAdminYes'), danger: true })) await run('revokeadmin', p)
+  if (await confirm({ title: t('players.revokeAdminTitle', { name: playerShown(p) }), body: t('players.revokeAdminBody', { name: playerShown(p) }), confirmLabel: t('players.revokeAdminYes'), danger: true })) await run('revokeadmin', p)
 }
 /** A mute asks for the reason only to announce it; without an announcement there is nothing to ask. */
 function toggleMute(p: TargetPlayer) {

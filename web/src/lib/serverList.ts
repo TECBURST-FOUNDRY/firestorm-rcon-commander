@@ -2,6 +2,7 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 // What the table of servers shows, and in which order.
+import { searchText } from '../i18n/bidi'
 import type { LocationQuery } from 'vue-router'
 import type { ServerState, ServerSummary } from '../api'
 import type { Sort, SortDir } from './dataTable'
@@ -22,8 +23,8 @@ export const isFiltered = (f: ServerFilter) => f.state !== 'all' || f.players ||
 
 /** `hideHost`: private mode; finding a server by a piece of its address would tell the address. */
 export function filterServers(list: readonly ServerSummary[], text: string, f: ServerFilter, hideHost: boolean): ServerSummary[] {
-  const needle = text.trim().toLowerCase()
-  return list.filter((s) => (!needle || [s.name, s.map, hideHost ? '' : s.host, s.serverName, ...s.tags].some((v) => v.toLowerCase().includes(needle)))
+  const needle = searchText(text.trim())
+  return list.filter((s) => (!needle || [s.name, s.map, hideHost ? '' : s.host, s.serverName, ...s.tags].some((v) => searchText(v).includes(needle)))
     && (f.state === 'all' || (s.state === 'online') === (f.state === 'online'))
     && (!f.players || s.players > 0) && (!f.update || s.updateAvailable) && (!f.tag || s.tags.includes(f.tag)))
 }

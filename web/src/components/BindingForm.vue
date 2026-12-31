@@ -4,6 +4,7 @@ Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
 // One binding: a role and where it applies. Used by the "add access" dialog and the invite dialog.
+import { bidiSafe } from '../i18n/bidi'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { AccessTargets, Role, Scope } from '../api'
@@ -36,7 +37,7 @@ function go() {
     <div>
       <label class="label" :for="`${idPrefix}-role`">{{ t('access.role') }}</label>
       <select :id="`${idPrefix}-role`" v-model="roleId" class="input" data-testid="binding-role">
-        <option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}{{ r.builtin ? ` (${t('roles.template')})` : '' }}</option>
+        <option v-for="r in roles" :key="r.id" :value="r.id">{{ bidiSafe(r.name) }}{{ r.builtin ? ` (${t('roles.template')})` : '' }}</option>
       </select>
       <p v-if="role" class="hint">{{ t('roles.permCount', { n: role.permissions.length }, role.permissions.length) }}</p>
       <p v-if="power" class="field-error !mt-1" role="alert" data-testid="group-power-warning">{{ t('groups.warnPower') }}</p>

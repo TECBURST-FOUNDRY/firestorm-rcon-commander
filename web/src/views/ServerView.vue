@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../i18n/bidi'
 import { computed, ref, toRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -65,7 +66,7 @@ const inFar = computed(() => far.value.some((x) => x.key === tab.value.key))
 usePageTitle(() => s.value?.name)
 
 watch(() => [s.value?.name, tab.value.key], () => {
-  if (s.value) document.title = `${s.value.name} · ${t(`tabs.${tab.value.key}`)} · ${t('app.short')}`
+  if (s.value) document.title = `${bidiSafe(s.value.name)} · ${t(`tabs.${tab.value.key}`)} · ${t('app.short')}`
 }, { immediate: true })
 // a server removed elsewhere ends this view
 watch(() => fleet.loaded && !fleet.byId(id.value) && !ctx.detail.value, (gone) => { if (gone && notFound.value) void router.replace('/') })
@@ -83,25 +84,25 @@ async function cancelPending() {
 
   <section v-else :class="fillScreen ? 'flex min-h-0 flex-auto flex-col' : ''">
     <template v-if="!wide">
-      <h1 class="sr-only">{{ s?.name }}</h1>
+      <h1 class="sr-only">{{ bidiSafe(s?.name) }}</h1>
       <div v-if="s" class="list mb-1 flex-none">
         <button type="button" class="row row-2" :aria-expanded="details" aria-controls="srv-details" data-testid="server-details" @click="details = !details">
           <StatePill :state="s.state" compact />
-          <span class="min-w-0 flex-1"><span class="row-title block truncate">{{ s.map || t(`state.${s.state}`) }}</span><span class="row-sub flex min-w-0 items-center gap-1.5"><span class="shrink-[100000] truncate">{{ s.versionName || t(`state.${s.state}`) }}</span><ServerBadges :s="s" hide-version /></span></span>
+          <span class="min-w-0 flex-1"><span class="row-title block truncate" dir="auto">{{ bidiSafe(s.map || t(`state.${s.state}`)) }}</span><span class="row-sub flex min-w-0 items-center gap-1.5"><span class="shrink-[100000] truncate" dir="auto">{{ bidiSafe(s.versionName || t(`state.${s.state}`)) }}</span><ServerBadges :s="s" hide-version /></span></span>
           <PlayerMeter v-if="s.state === 'online'" :players="playersIn(s)" :max="s.maxPlayers" />
           <ChevronDown :size="18" class="flex-none text-muted transition-transform" :class="details ? 'rotate-180' : ''" aria-hidden="true" />
         </button>
         <div v-if="details" id="srv-details" class="px-3.5 py-2.5">
           <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-            <template v-if="s.serverName && s.serverName !== s.name"><dt class="text-muted">{{ t('fleet.colName') }}</dt><dd class="m-0 min-w-0 break-words">{{ s.serverName }}</dd></template>
+            <template v-if="s.serverName && s.serverName !== s.name"><dt class="text-muted">{{ t('fleet.colName') }}</dt><dd class="m-0 min-w-0 break-words" dir="auto">{{ bidiSafe(s.serverName) }}</dd></template>
             <dt class="text-muted">{{ t('fleet.colStatus') }}</dt><dd class="m-0">{{ t(`state.${s.state}`) }}</dd>
-            <dt class="text-muted">{{ t('server.version') }}</dt><dd class="num m-0">{{ s.versionName || '–' }}<span v-if="s.build" class="text-muted"> ({{ s.build }})</span></dd>
+            <dt class="text-muted">{{ t('server.version') }}</dt><dd class="num m-0" dir="ltr">{{ bidiSafe(s.versionName || '–') }}<span v-if="s.build" class="text-muted"> ({{ s.build }})</span></dd>
             <dt class="text-muted">{{ t('server.service') }}</dt><dd class="m-0">{{ s.runtime === 'none' ? t('runtime.noneShort') : t(`service.${s.service}`) }}</dd>
             <template v-if="s.bots"><dt class="text-muted">{{ t('server.bots') }}</dt><dd class="num m-0">{{ s.bots }}</dd></template>
           </dl>
-          <p v-if="s.tags.length" class="m-0 mt-2 flex flex-wrap gap-1.5"><RouterLink v-for="x in s.tags" :key="x" :to="{ path: '/', query: { tag: x } }" class="chip no-underline">#{{ x }}</RouterLink></p>
+          <p v-if="s.tags.length" class="m-0 mt-2 flex flex-wrap gap-1.5"><RouterLink v-for="x in s.tags" :key="x" :to="{ path: '/', query: { tag: x } }" class="chip no-underline" dir="auto">#{{ bidiSafe(x) }}</RouterLink></p>
         </div>
-        <div v-if="s.pending" class="flex items-center gap-2 py-1.5 pl-3.5 pr-2">
+        <div v-if="s.pending" class="flex items-center gap-2 py-1.5 ps-3.5 pe-2">
           <span class="row-sub flex-1">{{ t(`pending.${s.pending.kind}Long`) }}</span>
           <button v-if="holds(s.pending.kind === 'update' ? 'server.update' : 'server.runtime')" type="button" class="btn btn-sm" @click="cancelPending"><X :size="16" aria-hidden="true" />{{ t('service.cancel') }}</button>
         </div>
@@ -126,12 +127,12 @@ async function cancelPending() {
       <!-- Desktop: what the server is in one line, the sections under it; everything else about it behind the info button -->
       <div class="@container z-20 flex-none bg-bg" :class="fillScreen ? '' : 'sticky top-0'">
         <header class="flex h-[40px] items-center gap-[12px] px-4 text-[14px]" data-testid="server-head">
-          <RouterLink v-tip="t('nav.fleet')" to="/" class="ctl ctl-icon ctl-ghost -mx-[6px]" :aria-label="t('nav.fleet')"><ChevronLeft :size="18" class="rtl:-scale-x-100" aria-hidden="true" /></RouterLink>
+          <RouterLink v-tip="t('nav.fleet')" to="/" class="ctl ctl-icon ctl-ghost -mx-[6px]" :aria-label="t('nav.fleet')"><ChevronLeft :size="18" aria-hidden="true" /></RouterLink>
           <template v-if="s">
-            <h1 class="min-w-[80px] truncate text-[18px] font-bold" :title="s.name">{{ s.name }}</h1>
+            <h1 class="min-w-[80px] truncate text-[18px] font-bold" :title="bidiSafe(s.name)" dir="auto">{{ bidiSafe(s.name) }}</h1>
             <StatePill :state="s.state" class="flex-none" />
-            <span v-if="s.map" class="hidden min-w-0 truncate text-muted @[760px]:block" :title="s.map"><span class="sr-only">{{ t('server.map') }}: </span>{{ s.map }}</span>
-            <span v-if="s.state === 'online'" class="flex-none"><PlayerMeter :players="playersIn(s)" :max="s.maxPlayers" /><span v-if="s.bots" class="num ms-[6px] hidden text-muted @[900px]:inline">+{{ s.bots }} {{ t('server.bots') }}</span></span>
+            <span v-if="s.map" class="hidden min-w-0 truncate text-muted @[760px]:block" :title="bidiSafe(s.map)"><span class="sr-only">{{ t('server.map') }}: </span><bdi>{{ bidiSafe(s.map) }}</bdi></span>
+            <span v-if="s.state === 'online'" class="flex-none"><PlayerMeter :players="playersIn(s)" :max="s.maxPlayers" /><span v-if="s.bots" class="num ms-[6px] hidden text-muted @[900px]:inline"><bdi dir="ltr">+{{ s.bots }}</bdi> {{ t('server.bots') }}</span></span>
             <span class="flex min-w-0 items-center gap-[6px]"><ServerBadges :s="{ ...s, pending: null }" hide-version /></span>
             <span class="ms-auto flex min-w-0 items-center gap-[8px]">
               <template v-if="s.pending"><span class="truncate text-muted" :title="t(`pending.${s.pending.kind}Long`)">{{ t(`pending.${s.pending.kind}Long`) }}</span>
@@ -139,12 +140,12 @@ async function cancelPending() {
               <Popover :label="t('server.details')" class="ctl ctl-icon ctl-ghost" data-testid="server-details">
                 <template #button><Info :size="18" aria-hidden="true" /></template>
                 <dl class="m-0 grid max-w-[420px] grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[6px]">
-                  <template v-if="s.serverName && s.serverName !== s.name"><dt class="text-muted">{{ t('fleet.colName') }}</dt><dd class="m-0 [overflow-wrap:anywhere]">{{ s.serverName }}</dd></template>
-                  <dt class="text-muted">{{ t('server.map') }}</dt><dd class="m-0">{{ s.map || '–' }}</dd>
-                  <dt class="text-muted">{{ t('server.players') }}</dt><dd class="num m-0">{{ s.playersKnown ? `${s.players}/${s.maxPlayers}` : '–' }}<template v-if="s.bots"> +{{ s.bots }} {{ t('server.bots') }}</template></dd>
-                  <dt class="text-muted">{{ t('server.version') }}</dt><dd class="num m-0">{{ s.versionName || '–' }}<span v-if="s.build" class="text-muted"> ({{ s.build }})</span></dd>
+                  <template v-if="s.serverName && s.serverName !== s.name"><dt class="text-muted">{{ t('fleet.colName') }}</dt><dd class="m-0 [overflow-wrap:anywhere]" dir="auto">{{ bidiSafe(s.serverName) }}</dd></template>
+                  <dt class="text-muted">{{ t('server.map') }}</dt><dd class="m-0" dir="auto">{{ bidiSafe(s.map || '–') }}</dd>
+                  <dt class="text-muted">{{ t('server.players') }}</dt><dd class="num m-0">{{ s.playersKnown ? `${s.players}/${s.maxPlayers}` : '–' }}<template v-if="s.bots">{{ ' ' }}<bdi dir="ltr">+{{ s.bots }}</bdi> {{ t('server.bots') }}</template></dd>
+                  <dt class="text-muted">{{ t('server.version') }}</dt><dd class="num m-0" dir="ltr">{{ bidiSafe(s.versionName || '–') }}<span v-if="s.build" class="text-muted"> ({{ s.build }})</span></dd>
                   <dt class="text-muted">{{ t('server.service') }}</dt><dd class="m-0">{{ s.runtime === 'none' ? t('runtime.noneShort') : t(`service.${s.service}`) }}</dd>
-                  <template v-if="s.tags.length"><dt class="text-muted">{{ t('fleet.colTags') }}</dt><dd class="m-0 flex flex-wrap gap-[4px]"><RouterLink v-for="x in s.tags" :key="x" :to="{ path: '/', query: { tag: x } }" class="badge no-underline hover:underline">#{{ x }}</RouterLink></dd></template>
+                  <template v-if="s.tags.length"><dt class="text-muted">{{ t('fleet.colTags') }}</dt><dd class="m-0 flex flex-wrap gap-[4px]"><RouterLink v-for="x in s.tags" :key="x" :to="{ path: '/', query: { tag: x } }" class="badge no-underline hover:underline" dir="auto">#{{ bidiSafe(x) }}</RouterLink></dd></template>
                 </dl>
               </Popover>
             </span>

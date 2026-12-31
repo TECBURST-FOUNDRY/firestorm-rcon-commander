@@ -16,9 +16,9 @@ hundred and more:
 - chat, live log, RCON console, map and round control
 - a game update check, and service control where the commander runs next to the
   server
-- a phone-first interface in 13 languages (English, German, French, Italian,
+- a phone-first interface in 14 languages (English, German, French, Italian,
   Spanish, Brazilian Portuguese, Russian, Polish, Turkish, Japanese, Korean,
-  Simplified Chinese, Hindi)
+  Simplified Chinese, Hindi, Arabic)
 - a privacy mode that hides player IPs and hardware IDs, for streaming and
   screen sharing
 
@@ -107,7 +107,7 @@ are unsure whether an idea fits, open an issue and ask first.
 
 - Every user-facing string goes through vue-i18n. Add the key to
   `web/src/locales/en.json` first, then to every other file in
-  `web/src/locales/`. All 13 files stay complete; `npm run i18n:check` fails otherwise. If you cannot
+  `web/src/locales/`. All 14 files stay complete; `npm run i18n:check` fails otherwise. If you cannot
   translate, copy the English text and say so in the pull request.
 - Phone first: check every screen you touch at 375 px width, then on a wide
   desktop, in light and dark theme. The layout rules are in
@@ -130,23 +130,28 @@ are unsure whether an idea fits, open an issue and ask first.
 
 ## Translations
 
-The UI speaks 13 languages. English is the source and German is maintained by
+The UI speaks 14 languages. English is the source and German is maintained by
 the project owner. All other translations (fr, it, es, pt-BR, ru, pl, tr, ja,
-ko, zh-CN, hi) were produced without review by a native speaker, so expect
+ko, zh-CN, hi, ar) were produced without review by a native speaker, so expect
 wrong or clumsy wording, especially for game and moderation terms. Corrections
 are welcome and need no code:
 
 1. Edit the string in `web/src/locales/<code>.json`. Keep the `{placeholders}`
    exactly as they are, and keep the plural forms separated by ` | `: two for
-   most languages, three for Russian and Polish (one | few | many), one for
-   Japanese, Korean and Chinese.
+   most languages, three for Russian and Polish (one | few | many), six for
+   Arabic (zero | one | two | few | many | other), one for Japanese, Korean and
+   Chinese. `\u2066`, `\u2068` and `\u2069` in `ar.json` keep a Latin piece such as a path
+   or an option in its own order; leave them around it.
 2. Run `npm --prefix web run i18n:check` (and `npm --prefix web test`).
 3. Open a pull request into `dev` and say which language you speak.
 
 A new language needs an entry in `web/src/i18n/languages.json` (name in its own
-language, flag, number of plural forms), a flag from
+language, flag, number of plural forms; `"dir": "rtl"` for a language written
+from right to left, `intl` for the tag that dates and numbers are written with, and
+`comma` when lists are not joined with `, `), a flag from
 [flag-icons](https://github.com/lipis/flag-icons) in `web/src/i18n/flags.ts`,
-and a complete locale file; open an issue first.
+the plural rule in `web/src/i18n/plural.ts` if it is not one of those there, and
+a complete locale file; open an issue first.
 
 ## Reporting bugs and ideas
 

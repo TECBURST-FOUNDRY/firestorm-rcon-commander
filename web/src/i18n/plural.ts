@@ -2,7 +2,7 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 // vue-i18n plural rules. Messages are "one | few | many" for ru and pl, "singular | plural"
-// for two-form languages and a single message for ja, ko and zh-CN. The number of forms per
+// for two-form languages, "zero | one | two | few | many | other" for ar and a single message for ja, ko and zh-CN. The number of forms per
 // language is in languages.json; i18n:check enforces it.
 const ru = new Intl.PluralRules('ru')
 const pl = new Intl.PluralRules('pl')
@@ -22,7 +22,16 @@ function hindi(choice: number, choicesLength: number): number {
   return choice === 1 || choice === 0 ? 0 : 1
 }
 
+const ar = new Intl.PluralRules('ar')
+const SIX = ['zero', 'one', 'two', 'few', 'many', 'other']
+/** Arabic has all six forms of CLDR; two-form special cases key on exactly 1. */
+function arabic(choice: number, choicesLength: number): number {
+  if (choicesLength === 2) return choice === 1 ? 0 : 1
+  return SIX.indexOf(ar.select(Math.abs(choice)))
+}
+
 export const pluralRules = {
+  ar: arabic,
   ru: slavic(ru),
   pl: slavic(pl),
   hi: hindi,

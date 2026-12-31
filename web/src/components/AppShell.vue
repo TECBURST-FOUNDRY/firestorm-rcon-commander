@@ -79,7 +79,7 @@ async function logout() {
 
 <template>
   <div class="min-h-dvh lg:grid lg:grid-cols-[auto_minmax(0,1fr)]">
-    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-fg">{{ t('common.skipToContent') }}</a>
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[70] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-fg">{{ t('common.skipToContent') }}</a>
 
     <AppSidebar v-if="wide" :reminder="showDot" @logout="logout" @palette="palette?.show()" />
     <CommandPalette v-if="wide" ref="palette" />
@@ -89,8 +89,8 @@ async function logout() {
       <header v-if="!wide" class="sticky top-0 z-30 border-b border-border bg-bg/90 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div class="flex h-11 items-center gap-1 px-2">
           <RouterLink v-if="back" :to="back" class="btn btn-ghost btn-icon flex-none text-accent-text no-underline" :aria-label="t('common.back')" data-testid="bar-back" @click.capture.prevent="goBack"><ChevronLeft :size="26" aria-hidden="true" /></RouterLink>
-          <RouterLink v-if="route.path === '/'" to="/" class="flex items-center pl-1 no-underline"><BrandLogo class="h-9 w-auto" /></RouterLink>
-          <p v-else class="m-0 line-clamp-2 min-w-0 flex-1 text-[17px] leading-tight font-bold break-words" :class="back ? '' : 'pl-2'" aria-hidden="true" data-testid="bar-title">{{ barTitle }}</p>
+          <RouterLink v-if="route.path === '/'" to="/" class="flex items-center ps-1 no-underline"><BrandLogo class="h-9 w-auto" /></RouterLink>
+          <p v-else class="m-0 line-clamp-2 min-w-0 flex-1 text-[17px] leading-tight font-bold break-words" :class="back ? '' : 'ps-2'" aria-hidden="true" data-testid="bar-title">{{ barTitle }}</p>
           <div class="flex-1" v-if="route.path === '/'" />
           <span v-if="fleet.status !== 'open' && !enrol" class="mx-1"><WifiOff :size="18" class="text-warn" :aria-label="t('live.reconnecting')" role="img" /></span>
           <div id="page-actions" class="flex flex-none items-center gap-1" />
@@ -105,7 +105,7 @@ async function logout() {
         <RefreshCw :size="18" class="flex-none text-info" aria-hidden="true" /><span class="flex-1 font-semibold">{{ t('common.newVersion') }}</span>
         <button type="button" class="btn btn-sm" @click="build.reload()">{{ t('common.loadNew') }}</button>
       </div>
-      <div v-if="!wide && showBanner" class="flex items-center gap-1 bg-[color-mix(in_srgb,var(--warn-text)_18%,var(--bg))] pr-2 text-warn" data-testid="initial-password-banner">
+      <div v-if="!wide && showBanner" class="flex items-center gap-1 bg-[color-mix(in_srgb,var(--warn-text)_18%,var(--bg))] pe-2 text-warn" data-testid="initial-password-banner">
         <RouterLink to="/password" class="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 font-semibold no-underline">
           <TriangleAlert :size="18" class="flex-none" aria-hidden="true" /><span class="flex-1 text-[13px] leading-tight">{{ t('password.banner') }}</span><span class="hidden underline sm:inline">{{ t('password.bannerAction') }}</span>
         </RouterLink>
@@ -134,10 +134,10 @@ async function logout() {
     <nav v-if="!wide" :aria-label="t('nav.primary')" class="fixed inset-x-0 bottom-0 z-40 grid border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur" :style="{ gridTemplateColumns: `repeat(${nav.length + 1}, minmax(0, 1fr))` }">
       <RouterLink v-for="n in nav" :key="n.to" :to="n.to" class="flex h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold leading-none no-underline max-[375px]:text-[11px]"
         :class="n.match(route.path) ? 'text-accent-text' : 'text-muted'" :aria-current="n.match(route.path) ? 'page' : undefined">
-        <span class="relative"><component :is="n.icon" :size="22" aria-hidden="true" /><span v-if="n.to === '/updates' && outdatedCount" class="absolute -right-3.5 -top-1.5 rounded-full bg-accent px-1.5 text-[12px] font-bold leading-4 text-accent-fg num">{{ outdatedCount }}</span></span>{{ t(n.key) }}
+        <span class="relative"><component :is="n.icon" :size="22" aria-hidden="true" /><span v-if="n.to === '/updates' && outdatedCount" class="absolute -end-3.5 -top-1.5 rounded-full bg-accent px-1.5 text-[12px] font-bold leading-4 text-accent-fg num">{{ outdatedCount }}</span></span>{{ t(n.key) }}
       </RouterLink>
       <RouterLink to="/menu" class="flex h-[50px] flex-col items-center justify-center gap-0.5 text-[12px] font-semibold leading-none no-underline max-[375px]:text-[11px]" :class="inMenu ? 'text-accent-text' : 'text-muted'" :aria-current="inMenu ? 'page' : undefined" data-testid="tab-menu">
-        <span class="relative"><Menu :size="22" aria-hidden="true" /><span v-if="showDot" class="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-accent" aria-hidden="true" /></span>{{ t('nav.menu') }}<span v-if="showDot" class="sr-only"> ({{ t('password.reminder') }})</span>
+        <span class="relative"><Menu :size="22" aria-hidden="true" /><span v-if="showDot" class="absolute -end-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-accent" aria-hidden="true" /></span>{{ t('nav.menu') }}<span v-if="showDot" class="sr-only"> ({{ t('password.reminder') }})</span>
       </RouterLink>
     </nav>
   </div>

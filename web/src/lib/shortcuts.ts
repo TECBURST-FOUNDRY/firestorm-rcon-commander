@@ -4,6 +4,7 @@
 // Keyboard shortcuts and the commands of the palette: one list, so that the palette shows every shortcut by itself. A
 // page adds its own while it is shown (`useCommands`). What a key press means is decided by `pick`, which is pure.
 import { computed, onScopeDispose, ref, shallowReactive, watch, type Component } from 'vue'
+import { searchText } from '../i18n/bidi'
 import { topDialog } from './openDialogs'
 
 export type Group = 'nav' | 'server' | 'actions' | 'table'
@@ -59,11 +60,12 @@ export function takesText(el: { tagName?: string; type?: string; isContentEditab
 
 /** Commands whose name holds every word typed; a name that starts with the text first. */
 export function findCommands<C extends { label: string }>(list: readonly C[], q: string): C[] {
-  const text = q.trim().toLowerCase()
+  const text = searchText(q.trim())
   if (!text) return [...list]
   const words = text.split(/\s+/)
-  const hits = list.filter((c) => words.every((w) => c.label.toLowerCase().includes(w)))
-  const first = (c: C) => (c.label.toLowerCase().startsWith(text) ? 0 : 1)
+  const name = (c: C) => searchText(c.label) // in Arabic a name in the label stands between isolating characters
+  const hits = list.filter((c) => words.every((w) => name(c).includes(w)))
+  const first = (c: C) => (name(c).startsWith(text) ? 0 : 1)
   return hits.map((c, i) => ({ c, i })).sort((a, b) => first(a.c) - first(b.c) || a.i - b.i).map((x) => x.c)
 }
 

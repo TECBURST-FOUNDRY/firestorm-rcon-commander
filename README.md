@@ -5,7 +5,7 @@
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
   <img alt="Windows and Linux" src="https://img.shields.io/badge/runs_on-Windows_%7C_Linux_%7C_Docker_%7C_Kubernetes-2f6f4f">
   <img alt="SQLite or PostgreSQL" src="https://img.shields.io/badge/storage-SQLite_or_PostgreSQL-003B57">
-  <img alt="13 languages" src="https://img.shields.io/badge/languages-13-f58a00">
+  <img alt="14 languages" src="https://img.shields.io/badge/languages-14-f58a00">
 </p>
 
 **Run your Firestorm game servers from a web page, on your PC or your phone.** See who plays, read the chat, kick or
@@ -86,7 +86,7 @@ Then, as you need it:
   ([update command for a server under Wine](docs/wine-update.md)).
 - **A team with roles:** who may do what, on which servers. Every action is in a log.
 - **Private mode** hides IP addresses and player IDs with one tap, for streams and screenshots.
-- **Phone first:** can be added to the home screen, light and dark, 13 languages.
+- **Phone first:** can be added to the home screen, light and dark, 14 languages, Arabic from right to left.
 
 ## Safe to use?
 

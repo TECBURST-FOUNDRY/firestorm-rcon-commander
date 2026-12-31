@@ -3,12 +3,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../i18n/bidi'
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, ApiError, type ServerConfig, type ServerInput, type ServerSummary } from '../api'
 import { errorMessage } from '../i18n'
 import { errorField, passwordRequired } from '../lib/rules'
-import { formLocks, serverChanges, takeBaseline } from '../lib/serverForm'
+import { formLocks, readTags, serverChanges, showTags, takeBaseline } from '../lib/serverForm'
 import { maskText } from '../lib/masker'
 import { useAuth } from '../stores/auth'
 import { useFleet } from '../stores/fleet'
@@ -42,9 +43,9 @@ const f = reactive({
   password: '', gamePort: base.value?.gamePort ? String(base.value.gamePort) : '',
   runtime: base.value?.runtime ?? 'none', unit: base.value?.unit ?? '', userUnit: base.value?.userUnit ?? false,
   updateCommand: base.value?.updateCommand ?? '', autoUpdateWhenEmpty: base.value?.autoUpdateWhenEmpty ?? false,
-  tags: (base.value?.tags ?? []).join(', '),
+  tags: showTags(base.value?.tags ?? []),
 })
-const tagList = computed(() => [...new Set(f.tags.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean))])
+const tagList = computed(() => readTags(f.tags, base.value?.tags))
 // privacy mode: the address of the game server is masked until the field is focused
 const hostFocus = ref(false)
 const hostShown = computed(() => (prefs.privacy && !hostFocus.value ? maskText(f.host) : f.host))
@@ -112,7 +113,7 @@ defineExpose({ submit, busy })
   <form class="flex flex-col gap-4" novalidate autocomplete="off" @submit.prevent="submit">
     <div v-if="errors.length" ref="summary" tabindex="-1" role="alert" class="rounded-xl border border-danger-text p-3">
       <p class="m-0 font-bold text-danger-text">{{ t('common.fixErrors') }}</p>
-      <ul class="m-0 mt-1 list-disc pl-5"><li v-for="e in errors" :key="e.id"><a v-if="e.id" :href="`#${e.id}`">{{ e.msg }}</a><template v-else>{{ e.msg }}</template></li></ul>
+      <ul class="m-0 mt-1 list-disc ps-5"><li v-for="e in errors" :key="e.id"><a v-if="e.id" :href="`#${e.id}`">{{ e.msg }}</a><template v-else>{{ e.msg }}</template></li></ul>
     </div>
     <p v-if="anyLock" class="m-0 text-muted" role="note" data-testid="form-locked">{{ t('serverForm.locked') }}</p>
     <div>
@@ -120,7 +121,7 @@ defineExpose({ submit, busy })
       <input id="sf-name" v-model="f.name" class="input" autocomplete="off" :disabled="lock.settings" :aria-invalid="!!err('sf-name')" />
       <p class="hint">{{ t('serverForm.nameHint') }}</p>
       <p v-if="serverName && serverName !== f.name" class="hint flex flex-wrap items-center gap-2">
-        <span>{{ t('serverForm.listName') }} <b class="text-text">{{ serverName }}</b></span>
+        <span>{{ t('serverForm.listName') }} <b class="text-text" dir="auto">{{ bidiSafe(serverName) }}</b></span>
         <button type="button" class="btn btn-sm" @click="f.name = serverName">{{ t('serverForm.useListName') }}</button>
       </p>
     </div>
@@ -135,7 +136,7 @@ defineExpose({ submit, busy })
       </div>
     </div>
     <div>
-      <label class="label" for="sf-password">{{ t('serverForm.password') }}<span v-if="passwordSet" class="badge badge-ok ml-2 align-middle">{{ t('serverForm.passwordIsSet') }}</span></label>
+      <label class="label" for="sf-password">{{ t('serverForm.password') }}<span v-if="passwordSet" class="badge badge-ok ms-2 align-middle">{{ t('serverForm.passwordIsSet') }}</span></label>
       <input id="sf-password" v-model="f.password" :disabled="lock.conn" class="input" type="password" autocomplete="new-password" :required="pwRequired" :aria-required="pwRequired" aria-describedby="sf-password-hint" :placeholder="passwordSet && !pwRequired ? t('serverForm.passwordKeep') : ''" :aria-invalid="!!err('sf-password')" />
       <p v-if="err('sf-password')" class="field-error">{{ err('sf-password') }}</p>
       <p id="sf-password-hint" class="hint">{{ mode === 'edit' && pwRequired ? t('serverForm.passwordRequired') : passwordSet ? t('serverForm.passwordSet') : t('serverForm.passwordHint') }}</p>
@@ -153,7 +154,7 @@ defineExpose({ submit, busy })
       <ManagedBadge v-if="tagsManaged" id="managed-tags" class="mb-1" />
       <input id="sf-tags" v-model="f.tags" :disabled="lock.tags" :aria-describedby="tagsManaged ? 'managed-tags' : undefined" class="input" autocomplete="off" autocapitalize="off" placeholder="eu, ranked" />
       <p class="hint">{{ fleet.all.length > 1 ? `${t('serverForm.tagsHint')} ${t('serverForm.tagsGrant')}` : t('serverForm.tagsHint') }}</p>
-      <p v-if="tagList.length" class="m-0 mt-1 flex flex-wrap gap-1"><span v-for="x in tagList" :key="x" class="badge">#{{ x }}</span></p>
+      <p v-if="tagList.length" class="m-0 mt-1 flex flex-wrap gap-1"><span v-for="x in tagList" :key="x" class="badge" dir="auto">#{{ bidiSafe(x) }}</span></p>
     </div>
 
     <details class="rounded-xl border border-border" :open="advancedOpen" @toggle="advancedOpen = ($event.target as HTMLDetailsElement).open">

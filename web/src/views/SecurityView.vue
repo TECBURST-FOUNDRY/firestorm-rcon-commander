@@ -5,6 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 // The account's own security: authenticator app, passkeys, recovery codes and sessions. A login that must still enrol a
 // second factor ("enrol" stage) can use this page and nothing else.
+import { bidiSafe } from '../i18n/bidi'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -149,7 +150,7 @@ const methodText = (m: string) => (['password', 'password+totp', 'password+recov
       <template v-else>
         <!-- authenticator app -->
         <section class="card flex flex-col gap-3 p-4" aria-labelledby="totp-h" data-testid="totp-section">
-          <h2 id="totp-h" class="m-0 text-lg font-bold"><Smartphone :size="20" class="mr-1 inline" aria-hidden="true" />{{ t('twofactor.appTitle') }}</h2>
+          <h2 id="totp-h" class="m-0 text-lg font-bold"><Smartphone :size="20" class="me-1 inline" aria-hidden="true" />{{ t('twofactor.appTitle') }}</h2>
           <template v-if="sec.totp">
             <p class="m-0 flex items-center gap-2"><span class="badge badge-accent">{{ t('twofactor.on') }}</span>{{ t('twofactor.appOn') }}</p>
             <button type="button" class="btn btn-outline-danger self-start" :disabled="busy" data-testid="totp-remove" @click="removeTotp"><Trash2 :size="18" aria-hidden="true" />{{ t('twofactor.removeTotp') }}</button>
@@ -179,13 +180,13 @@ const methodText = (m: string) => (['password', 'password+totp', 'password+recov
 
         <!-- passkeys -->
         <section class="card flex flex-col gap-3 p-4" aria-labelledby="pk-h" data-testid="passkey-section">
-          <h2 id="pk-h" class="m-0 text-lg font-bold"><Fingerprint :size="20" class="mr-1 inline" aria-hidden="true" />{{ t('passkey.title') }}</h2>
+          <h2 id="pk-h" class="m-0 text-lg font-bold"><Fingerprint :size="20" class="me-1 inline" aria-hidden="true" />{{ t('passkey.title') }}</h2>
           <p class="m-0 text-muted">{{ t('passkey.intro') }}</p>
           <p v-if="!sec.passkeysAvailable" class="m-0 rounded-xl border border-border p-3" role="note" data-testid="passkeys-unavailable">{{ t('passkey.needsPublicUrl') }}</p>
           <p v-else-if="!webauthnSupported()" class="m-0 rounded-xl border border-border p-3" role="note">{{ t('passkey.unsupported') }}</p>
           <ul v-if="sec.passkeys.length" class="m-0 flex list-none flex-col gap-2 p-0" data-testid="passkey-list">
             <li v-for="k in sec.passkeys" :key="k.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border p-3" :data-testid="`passkey-${k.id}`">
-              <span class="min-w-0 flex-1 basis-40"><span class="font-semibold">{{ k.name }}</span><span class="block text-muted">{{ t('passkey.created', { when: fmtDateTime(k.createdAt) }) }} · {{ k.lastUsedAt ? t('passkey.lastUsed', { when: fmtRelative(k.lastUsedAt) }) : t('passkey.neverUsed') }}</span></span>
+              <span class="min-w-0 flex-1 basis-40"><span class="font-semibold" dir="auto">{{ bidiSafe(k.name) }}</span><span class="block text-muted">{{ t('passkey.created', { when: fmtDateTime(k.createdAt) }) }} · {{ k.lastUsedAt ? t('passkey.lastUsed', { when: fmtRelative(k.lastUsedAt) }) : t('passkey.neverUsed') }}</span></span>
               <button type="button" class="btn" :disabled="busy" @click="renamePasskey(k.id, k.name)">{{ t('passkey.rename') }}</button>
               <button type="button" class="btn btn-outline-danger" :disabled="busy" :aria-label="t('passkey.removeAria', { name: k.name })" @click="removePasskey(k.id, k.name)"><Trash2 :size="18" aria-hidden="true" /></button>
             </li>
@@ -205,7 +206,7 @@ const methodText = (m: string) => (['password', 'password+totp', 'password+recov
 
         <!-- recovery codes -->
         <section class="card flex flex-col gap-3 p-4" aria-labelledby="rc-h" data-testid="recovery-section">
-          <h2 id="rc-h" class="m-0 text-lg font-bold"><KeyRound :size="20" class="mr-1 inline" aria-hidden="true" />{{ t('recovery.title') }}</h2>
+          <h2 id="rc-h" class="m-0 text-lg font-bold"><KeyRound :size="20" class="me-1 inline" aria-hidden="true" />{{ t('recovery.title') }}</h2>
           <p class="m-0 text-muted">{{ t('recovery.intro') }}</p>
           <p v-if="sec.hasSecondFactor" class="m-0" data-testid="recovery-left">{{ t('recovery.left', { n: sec.recoveryLeft }, sec.recoveryLeft) }}</p>
           <button type="button" class="btn self-start" :disabled="busy || !sec.hasSecondFactor" data-testid="recovery-regenerate" @click="regenerate">{{ t('recovery.regenerate') }}</button>

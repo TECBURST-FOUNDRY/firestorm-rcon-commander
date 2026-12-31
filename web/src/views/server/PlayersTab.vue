@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { playerShown } from '../../i18n/bidi'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -78,7 +79,7 @@ watch([focusId, focused, wide], () => { if (!focusId.value) scrolled = ''; void 
     </div>
     <p v-if="!perms.sees.value" class="mb-3 mt-0 text-muted" role="note" data-testid="no-identifiers">{{ t('privacy.noPermission') }}</p>
     <div v-if="focusId && ctx.detail.value && ctx.summary.value?.state === 'online'" class="mb-3 flex items-center gap-2 rounded-xl px-3 py-1" :class="focused ? 'bg-surface-2' : 'border border-warn'" role="status" data-testid="player-focus">
-      <span class="flex-1">{{ focused ? t('players.highlighted', { name: focused.name }) : t('players.highlightGone') }}</span>
+      <span class="flex-1">{{ focused ? t('players.highlighted', { name: playerShown(focused) }) : t('players.highlightGone') }}</span>
       <button type="button" class="btn btn-ghost btn-icon" :aria-label="t('common.close')" @click="clearFocus"><X :size="18" aria-hidden="true" /></button>
     </div>
     <div v-if="!ctx.detail.value" class="grid gap-2" aria-busy="true"><div v-for="i in 5" :key="i" class="skeleton h-24" /></div>
@@ -91,9 +92,9 @@ watch([focusId, focused, wide], () => { if (!focusId.value) scrolled = ''; void 
       <li v-for="p in list" :id="`pl-row-${p.id}`" :key="p.id" class="scroll-mt-28" :aria-current="p.id === focusId ? 'true' : undefined">
         <button type="button" class="row row-2" :class="[p.team === 'GDI' ? 'row-gdi' : p.team === 'Nod' ? 'row-nod' : 'row-spec', p.id === focusId ? 'row-mark' : '']" aria-haspopup="dialog" data-testid="player-row" @click="dlg?.show('quick', tp(p))">
           <span class="min-w-0 flex-1">
-            <span class="flex items-center gap-1.5"><span class="row-title truncate">{{ p.name }}</span>
+            <span class="flex items-center gap-1.5"><span class="row-title truncate" dir="auto">{{ playerShown(p) }}</span>
               <span v-if="namesOf(p).length" class="flex flex-none items-center gap-0.5 text-sm font-semibold text-warn" role="img" :aria-label="t('find.names', { n: namesOf(p).length + 1 })" data-testid="other-names"><Users :size="15" aria-hidden="true" /><span class="num">{{ namesOf(p).length + 1 }}</span></span><ShieldCheck v-if="p.admin" :size="15" class="flex-none text-accent-text" role="img" :aria-label="t('players.admin')" /><Bot v-if="p.bot" :size="15" class="flex-none text-muted" role="img" :aria-label="t('players.bot')" /><VolumeX v-if="p.muted" :size="15" class="flex-none text-warn" role="img" :aria-label="t('players.muted')" /></span>
-            <span class="row-sub num block truncate"><span :class="p.team === 'GDI' ? 'text-gdi' : p.team === 'Nod' ? 'text-nod' : ''">{{ p.team }}</span> · {{ fmtKd(p) }} K/D · {{ p.bot ? '–' : `${p.ping} ms` }}</span>
+            <span class="row-sub num block truncate"><span :class="p.team === 'GDI' ? 'text-gdi' : p.team === 'Nod' ? 'text-nod' : ''">{{ p.team }}</span> · <bdi>{{ fmtKd(p) }} K/D</bdi> · <bdi>{{ p.bot ? '–' : `${p.ping} ms` }}</bdi></span>
           </span>
           <span class="num flex-none font-semibold">{{ fmtNumber(p.score) }}</span><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
         </button>

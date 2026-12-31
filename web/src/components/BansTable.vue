@@ -4,6 +4,7 @@ Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
 // The bans on the desktop: table, details beside it, several lifted at once (docs/design.md "Desktop").
+import { bidiSafe, nameShown } from '../i18n/bidi'
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -18,7 +19,7 @@ import { errorMessage } from '../i18n'
 import { BAN_FILTERS, BAN_ORDER, BAN_SORTS, banDir, banPatch, banStatus, banValue, liftable, liftTargets, onlyThisPage, parseBanFilter, type BanFilterKey, type BanSort, type BanStart } from '../lib/banList'
 import { NOTHING, selectionOf, sortAfterClick, sortRows, type Column, type MenuItem } from '../lib/dataTable'
 import { fmtDateTime, fmtNumber } from '../lib/format'
-import { containsSensitive, maskText } from '../lib/masker'
+import { containsSensitive, maskShown } from '../lib/masker'
 import { usePickedPlayers } from '../lib/pickedPlayers'
 import { useInFlight } from '../lib/playerActions'
 import { NEW_LIST, usePagedList, useSearchText, type Entry } from '../lib/tableState'
@@ -66,7 +67,7 @@ const sorted = computed(() => rows.value && (sort.value === BAN_ORDER ? rows.val
 const entries = computed<Entry<Ban>[] | null>(() => sorted.value && sorted.value.map((of) => ({ id: String(of.id), joinedAt: of.createdAt, of })))
 const pageOnly = computed(() => onlyThisPage(sort.value, BAN_ORDER, rows.value?.length ?? 0, total.value))
 /** Typed by hand it is free text, and it is read out and shown in menus and questions. */
-const nameOf = (b: Ban) => (prefs.privacy ? maskText(b.name) : b.name) || t('bans.unnamed')
+const nameOf = (b: Ban) => nameShown(prefs.privacy ? maskShown(b.name) : b.name, t('bans.unnamed'))
 
 /** Below it the column of the states goes, and "Until" says in words that a ban does not hold any more. */
 const STATUS_FROM = 800
@@ -105,7 +106,7 @@ function onSettled(ok: Ban[]) {
   setSelection(selectionOf([...selection.value.ids].filter((id) => !gone.has(id))))
 }
 /** Several bans can have no name: the number tells them apart. */
-const nameInList = (b: Ban) => (b.name ? nameOf(b) : `${t('bans.unnamed')} #${b.id}`)
+const nameInList = (b: Ban) => (nameShown(b.name, '') ? nameOf(b) : `${t('bans.unnamed')} #${b.id}`)
 const menu = (b: Ban): MenuItem[] => (liftable(b) ? [{ key: 'lift', label: t('bans.unban'), icon: Undo2, disabled: lifting(b), run: () => void lift(b) }] : [])
 const badge = (b: Ban) => ({ active: 'badge-danger', lifted: 'badge-info', expired: '' })[banStatus(b)]
 </script>
@@ -116,19 +117,19 @@ const badge = (b: Ban) => ({ active: 'badge-danger', lifted: 'badge-info', expir
     <template #filters>
       <div class="dseg" role="group" :aria-label="t('fleet.colStatus')"><button v-for="x in BAN_FILTERS" :key="x" type="button" :aria-pressed="filter === x" @click="setFilter(x)">{{ t(`bans.f_${x}`) }} <span v-if="counts" class="num">{{ fmtNumber(counts[x]) }}</span></button></div>
       <label class="sr-only" for="bans-scope">{{ t('bans.scopeFilter') }}</label>
-      <select id="bans-scope" class="fld max-w-[220px] flex-[0_1_auto]" :value="server" @change="setServer(($event.target as HTMLSelectElement).value)"><option value="">{{ t('bans.scopeFilter') }}</option><option value="*">{{ t('bans.allServers') }}</option><option v-for="s in fleet.all" :key="s.id" :value="s.id">{{ s.name }}</option></select>
+      <select id="bans-scope" class="fld max-w-[220px] flex-[0_1_auto]" :value="server" @change="setServer(($event.target as HTMLSelectElement).value)"><option value="">{{ t('bans.scopeFilter') }}</option><option value="*">{{ t('bans.allServers') }}</option><option v-for="s in fleet.all" :key="s.id" :value="s.id">{{ bidiSafe(s.name) }}</option></select>
       <p v-if="blocked" class="m-0 text-muted" role="status">{{ t('privacy.searchBlocked') }}</p>
     </template>
     <template #bulk><button type="button" class="ctl" :disabled="!chosen.some(liftable)" data-testid="bulk-lift" @click="liftChosen"><Undo2 :size="16" aria-hidden="true" />{{ t('bans.unban') }}</button></template>
     <template #cell="{ row: b, col, width }">
-      <span v-if="col === 'name'" class="flex items-center gap-[6px]"><span class="max-w-[220px] truncate font-semibold" :class="b.active ? '' : 'text-muted'">{{ nameOf(b) }}</span></span>
-      <span v-else-if="col === 'reason'" class="block max-w-[clamp(140px,18vw,420px)] truncate"><MaskedText :text="b.reason" /></span>
-      <span v-else-if="col === 'scope'" class="block max-w-[220px] truncate">{{ scopeOf(b) }}</span>
+      <span v-if="col === 'name'" class="flex items-center gap-[6px]"><span class="max-w-[220px] truncate font-semibold" :class="b.active ? '' : 'text-muted'" dir="auto">{{ bidiSafe(nameOf(b)) }}</span></span>
+      <span v-else-if="col === 'reason'" class="block max-w-[clamp(140px,18vw,420px)] truncate" dir="auto"><MaskedText plain :text="b.reason" /></span>
+      <span v-else-if="col === 'scope'" class="block max-w-[220px] truncate" dir="auto">{{ bidiSafe(scopeOf(b)) }}</span>
       <span v-else-if="col === 'status'" class="badge" :class="badge(b)">{{ t(`bans.s_${banStatus(b)}`) }}</span>
       <template v-else-if="col === 'until' && width < STATUS_FROM && !b.active">{{ t(`bans.s_${banStatus(b)}`) }}</template>
       <template v-else-if="col === 'until'">{{ b.expiresAt ? fmtDateTime(b.expiresAt) : t('duration.perm') }}</template>
       <template v-else-if="col === 'created'">{{ fmtDateTime(b.createdAt) }}</template>
-      <template v-else-if="col === 'by'">{{ b.createdBy || '–' }}</template>
+      <bdi v-else-if="col === 'by'">{{ bidiSafe(b.createdBy || '–') }}</bdi>
       <template v-else>{{ fmtNumber(b.hits) }}</template>
     </template>
     <template v-if="canLift" #action="{ row: b, width }"><button v-if="width >= 1060 && liftable(b)" type="button" tabindex="-1" class="ctl" :aria-disabled="lifting(b) || undefined" data-testid="row-lift" @click="lift(b)">{{ t('bans.unban') }}</button></template>

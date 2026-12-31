@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../../i18n/bidi'
 import { computed, onMounted, ref, watch } from 'vue'
 import ManagedBadge from '../../components/ManagedBadge.vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -11,7 +12,7 @@ import { usePageTitle } from '../../lib/page'
 import { reauthed } from '../../lib/adminReauth'
 import { KeyRound, Pencil, ShieldOff, Plus, Power, PowerOff, ShieldCheck, TriangleAlert, Trash2, UserCheck } from 'lucide-vue-next'
 import { api, type AdminUser, type Binding } from '../../api'
-import { errorMessage, grantErrorMessage } from '../../i18n'
+import { errorMessage, grantErrorMessage, isoList } from '../../i18n'
 import { fmtDateTime, fmtRelative } from '../../lib/format'
 import { scopeText, useAccessData } from '../../lib/useAdminData'
 import BindingForm from '../../components/BindingForm.vue'
@@ -92,7 +93,7 @@ async function removeBinding(b: Binding) {
   <section v-if="user">
     <RouterLink to="/users" class="mb-2 hidden lg:inline-block">{{ t('user.back') }}</RouterLink>
     <div class="mb-4 flex flex-wrap items-center gap-3">
-      <h1 class="m-0 min-w-0 flex-1 text-xl font-extrabold sm:text-2xl"><span class="max-lg:sr-only">{{ user.displayName }}</span> <span class="mono text-base font-normal text-muted">{{ user.username }}</span></h1>
+      <h1 class="m-0 min-w-0 flex-1 text-xl font-extrabold sm:text-2xl"><span class="max-lg:sr-only" dir="auto">{{ bidiSafe(user.displayName) }}</span> <span class="mono text-base font-normal text-muted">{{ bidiSafe(user.username) }}</span></h1>
       <UserStatus :status="user.status" />
     </div>
 
@@ -131,7 +132,7 @@ async function removeBinding(b: Binding) {
 
       <div class="card flex flex-col gap-3 p-4" data-testid="access-section" aria-labelledby="access-h">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 id="access-h" class="m-0 min-w-0 basis-full text-lg font-bold sm:basis-0 sm:flex-1"><ShieldCheck :size="20" class="mr-1 inline" aria-hidden="true" />{{ t('user.access') }}</h2>
+          <h2 id="access-h" class="m-0 min-w-0 basis-full text-lg font-bold sm:basis-0 sm:flex-1"><ShieldCheck :size="20" class="me-1 inline" aria-hidden="true" />{{ t('user.access') }}</h2>
           <RouterLink v-if="canBind" :to="{ path: '/access', query: { user: user.id } }" class="btn no-underline"><UserCheck :size="18" aria-hidden="true" />{{ t('user.checkAccess') }}</RouterLink>
           <button v-if="canBind" type="button" class="btn btn-primary" data-testid="access-add" @click="addOpen = true"><Plus :size="18" aria-hidden="true" />{{ t('user.addAccess') }}</button>
         </div>
@@ -139,12 +140,12 @@ async function removeBinding(b: Binding) {
         <ul v-else class="m-0 flex list-none flex-col gap-2 p-0" data-testid="binding-list">
           <li v-for="b in user.bindings" :key="b.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border p-3" :class="b.inert ? 'border-warn' : 'border-border'" :data-testid="`binding-${b.id}`">
             <div class="min-w-0 flex-1 basis-48">
-              <p class="m-0 flex flex-wrap items-center gap-x-2 font-bold">{{ b.roleName }}<ManagedBadge v-if="b.managed" :id="`managed-binding-${b.id}`" /></p>
-              <p class="m-0 text-muted">{{ where(b) }}</p>
-              <p v-if="b.inert" class="m-0 flex items-start gap-1 text-warn" role="note"><TriangleAlert :size="16" class="mt-1 flex-none" aria-hidden="true" />{{ t('user.inert', { what: b.unknown.join(', ') }) }}</p>
+              <p class="m-0 flex flex-wrap items-center gap-x-2 font-bold"><bdi>{{ bidiSafe(b.roleName) }}</bdi><ManagedBadge v-if="b.managed" :id="`managed-binding-${b.id}`" /></p>
+              <p class="m-0 text-muted">{{ bidiSafe(where(b)) }}</p>
+              <p v-if="b.inert" class="m-0 flex items-start gap-1 text-warn" role="note"><TriangleAlert :size="16" class="mt-1 flex-none" aria-hidden="true" />{{ t('user.inert', { what: isoList(b.unknown) }) }}</p>
               <p v-else-if="b.scope.kind !== 'all' && canBind" class="m-0 text-muted">{{ t('scope.preview', { n: b.appliesTo }, b.appliesTo) }}</p>
               <p v-else-if="b.scope.kind === 'all'" class="m-0 text-muted">{{ t('scope.previewAll') }}</p>
-              <p v-if="!b.inert && b.unknown.length" class="m-0 text-warn">{{ t('user.partlyInert', { what: b.unknown.join(', ') }) }}</p>
+              <p v-if="!b.inert && b.unknown.length" class="m-0 text-warn">{{ t('user.partlyInert', { what: isoList(b.unknown) }) }}</p>
             </div>
             <button v-if="canBind" type="button" class="btn btn-outline-danger" :aria-label="t('user.removeAccessFor', { role: b.roleName, where: where(b) })" :disabled="busy || b.managed" :aria-describedby="b.managed ? `managed-binding-${b.id}` : undefined" @click="removeBinding(b)"><Trash2 :size="18" aria-hidden="true" />{{ t('user.removeAccess') }}</button>
           </li>

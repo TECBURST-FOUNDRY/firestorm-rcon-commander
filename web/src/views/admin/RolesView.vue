@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../../i18n/bidi'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../../components/PageHeader.vue'
@@ -11,7 +12,7 @@ import { reauthed } from '../../lib/adminReauth'
 import { usePicked } from '../../lib/usePicked'
 import { ChevronRight, Copy, Eye, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-vue-next'
 import { api, type Role } from '../../api'
-import { errorMessage } from '../../i18n'
+import { errorMessage, iso } from '../../i18n'
 import { scopeText } from '../../lib/useAdminData'
 import Dialog from '../../components/Dialog.vue'
 import ManagedBadge from '../../components/ManagedBadge.vue'
@@ -53,15 +54,15 @@ async function remove(r: Role) {
       <p v-if="!roles.some((x) => !x.builtin)" class="card m-0 mb-5 px-3.5 py-3 text-muted" role="status">{{ t('roles.noneCustom') }}</p>
       <ul v-else class="list mb-5" data-testid="custom-roles">
         <li v-for="r in roles.filter((x) => !x.builtin)" :key="r.id" class="flex items-center" :data-testid="`role-${r.id}`">
-          <RouterLink :to="`/roles/${r.id}`" class="row row-2 min-w-0 !pr-1"><span class="min-w-0 flex-1"><span class="row-title flex items-center gap-2"><span class="truncate">{{ r.name }}</span><ManagedBadge compact v-if="r.managed" :id="`managed-role-${r.id}`" /></span><span class="row-sub line-clamp-2">{{ t('roles.permCount', { n: r.permissions.length }, r.permissions.length) }} · {{ t('roles.boundCount', { n: r.bindings.length }, r.bindings.length) }}</span></span></RouterLink>
-          <button type="button" class="btn btn-ghost btn-icon mr-1.5 flex-none text-muted" aria-haspopup="dialog" :aria-label="`${t('players.actions')}: ${r.name}`" @click="picked = r"><MoreHorizontal :size="20" aria-hidden="true" /></button>
+          <RouterLink :to="`/roles/${r.id}`" class="row row-2 min-w-0 !pe-1"><span class="min-w-0 flex-1"><span class="row-title flex items-center gap-2"><span class="truncate" dir="auto">{{ bidiSafe(r.name) }}</span><ManagedBadge compact v-if="r.managed" :id="`managed-role-${r.id}`" /></span><span class="row-sub line-clamp-2">{{ t('roles.permCount', { n: r.permissions.length }, r.permissions.length) }} · {{ t('roles.boundCount', { n: r.bindings.length }, r.bindings.length) }}</span></span></RouterLink>
+          <button type="button" class="btn btn-ghost btn-icon me-1.5 flex-none text-muted" aria-haspopup="dialog" :aria-label="`${t('players.actions')}: ${iso(r.name)}`" @click="picked = r"><MoreHorizontal :size="20" aria-hidden="true" /></button>
         </li>
       </ul>
       <h2 class="list-head">{{ t('roles.templates') }}</h2>
       <ul class="list">
         <li v-for="r in roles.filter((x) => x.builtin)" :key="r.id" class="flex items-center" :data-testid="`role-${r.id}`">
-          <RouterLink :to="`/roles/${r.id}`" class="row row-2 min-w-0 !pr-1"><span class="min-w-0 flex-1"><span class="row-title flex items-center gap-2"><span class="truncate">{{ r.name }}</span></span><span class="row-sub line-clamp-2">{{ t(`roles.desc_${r.id}`) }} · {{ t('roles.permCount', { n: r.permissions.length }, r.permissions.length) }}</span></span></RouterLink>
-          <button type="button" class="btn btn-ghost btn-icon mr-1.5 flex-none text-muted" aria-haspopup="dialog" :aria-label="`${t('players.actions')}: ${r.name}`" @click="picked = r"><MoreHorizontal :size="20" aria-hidden="true" /></button>
+          <RouterLink :to="`/roles/${r.id}`" class="row row-2 min-w-0 !pe-1"><span class="min-w-0 flex-1"><span class="row-title flex items-center gap-2"><span class="truncate" dir="auto">{{ bidiSafe(r.name) }}</span></span><span class="row-sub line-clamp-2">{{ t(`roles.desc_${r.id}`) }} · {{ t('roles.permCount', { n: r.permissions.length }, r.permissions.length) }}</span></span></RouterLink>
+          <button type="button" class="btn btn-ghost btn-icon me-1.5 flex-none text-muted" aria-haspopup="dialog" :aria-label="`${t('players.actions')}: ${iso(r.name)}`" @click="picked = r"><MoreHorizontal :size="20" aria-hidden="true" /></button>
         </li>
       </ul>
     </template>
@@ -70,7 +71,7 @@ async function remove(r: Role) {
       <ul class="m-0 mb-6 flex list-none flex-col gap-2 p-0">
         <li v-for="r in roles.filter((x) => x.builtin)" :key="r.id" class="card flex flex-wrap items-center gap-x-4 gap-y-2 p-3" :data-testid="`role-${r.id}`">
           <div class="min-w-0 flex-1 basis-56">
-            <p class="m-0 font-bold">{{ r.name }} <span class="badge">{{ t('roles.template') }}</span></p>
+            <p class="m-0 font-bold"><bdi>{{ bidiSafe(r.name) }}</bdi> <span class="badge">{{ t('roles.template') }}</span></p>
             <p class="m-0 text-muted">{{ t(`roles.desc_${r.id}`) }} · {{ t('roles.permCount', { n: r.permissions.length }, r.permissions.length) }}</p>
           </div>
           <RouterLink :to="`/roles/${r.id}`" class="btn no-underline" :aria-label="t('roles.viewRole', { name: r.name })"><Eye :size="18" aria-hidden="true" />{{ t('roles.view') }}</RouterLink>
@@ -82,7 +83,7 @@ async function remove(r: Role) {
       <ul v-else class="m-0 flex list-none flex-col gap-2 p-0" data-testid="custom-roles">
         <li v-for="r in roles.filter((x) => !x.builtin)" :key="r.id" class="card flex flex-wrap items-center gap-x-4 gap-y-2 p-3" :data-testid="`role-${r.id}`">
           <div class="min-w-0 flex-1 basis-56">
-            <p class="m-0 flex flex-wrap items-center gap-x-2 font-bold">{{ r.name }}<ManagedBadge v-if="r.managed" :id="`managed-role-${r.id}`" /></p>
+            <p class="m-0 flex flex-wrap items-center gap-x-2 font-bold"><bdi>{{ bidiSafe(r.name) }}</bdi><ManagedBadge v-if="r.managed" :id="`managed-role-${r.id}`" /></p>
             <p class="m-0 text-muted">{{ t('roles.permCount', { n: r.permissions.length }, r.permissions.length) }} · {{ t('roles.boundCount', { n: r.bindings.length }, r.bindings.length) }}</p>
           </div>
           <RouterLink :to="`/roles/${r.id}`" class="btn no-underline" :aria-label="t('roles.editRole', { name: r.name })"><Pencil :size="18" aria-hidden="true" />{{ r.managed ? t('roles.view') : t('roles.edit') }}</RouterLink>
@@ -92,7 +93,7 @@ async function remove(r: Role) {
       </ul>
     </template>
 
-    <Dialog v-model="pickedOpen" :title="picked?.name ?? ''">
+    <Dialog v-model="pickedOpen" :title="iso(picked?.name ?? '')">
       <p v-if="picked?.managed" class="mb-3 mt-0"><ManagedBadge id="managed-picked" /></p>
       <div v-if="picked" class="list">
         <RouterLink :to="`/roles/${picked.id}`" class="row"><Eye v-if="picked.builtin || picked.managed" :size="20" class="flex-none text-muted" aria-hidden="true" /><Pencil v-else :size="20" class="flex-none text-muted" aria-hidden="true" /><span class="row-title">{{ picked.builtin || picked.managed ? t('roles.view') : t('roles.edit') }}</span><ChevronRight :size="18" class="row-end" aria-hidden="true" /></RouterLink>
@@ -104,7 +105,7 @@ async function remove(r: Role) {
     <Dialog v-model="blockedOpen" :title="t('roles.inUseTitle', { name: blocked?.name ?? '' })" :description="t('roles.inUseDesc')">
       <ul class="m-0 flex list-none flex-col gap-1 p-0" data-testid="role-in-use">
         <li v-for="b in blocked?.bindings ?? []" :key="b.id" class="flex flex-wrap gap-x-2">
-          <RouterLink :to="`/users/${b.userId}`" class="font-semibold" @click="blockedOpen = false">{{ b.username }}</RouterLink>
+          <RouterLink :to="`/users/${b.userId}`" class="font-semibold" @click="blockedOpen = false"><bdi>{{ bidiSafe(b.username) }}</bdi></RouterLink>
           <span class="text-muted">{{ scopeText(b.scope, (id) => id, t('scope.kind_all')) }}</span>
         </li>
       </ul>

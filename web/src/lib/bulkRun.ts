@@ -4,6 +4,7 @@
 // One action for several rows as the user sees it: asked, running, ended (components/BulkRun.vue draws it).
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { bulkEnd, closeJob, runBulk, type BulkJob, type BulkResult } from './bulk'
+import { isoList } from '../i18n'
 
 export interface BulkAction<T> {
   title: string
@@ -50,7 +51,7 @@ export function useBulkRun<T>(o: { action: () => BulkAction<T>; words: BulkWords
     if (end === 'show') { result.value = r; phase.value = 'end'; return }
     if (end === 'ok') { o.tell('ok', sum); phase.value = null; return }
     // the dialog is gone, and may be open for something else by now
-    o.tell('info', r.unsent.length ? `${sum} ${o.words.unsent(r.unsent.length)}` : sum, r.failed.length ? `${o.words.failed(r.failed.length)} ${r.failed.map((f) => nameOf(f.target)).join(', ')}${r.failed.length === 1 ? `: ${o.words.why(r.failed[0]!.error)}` : ''}` : undefined)
+    o.tell('info', r.unsent.length ? `${sum} ${o.words.unsent(r.unsent.length)}` : sum, r.failed.length ? `${o.words.failed(r.failed.length)} ${isoList(r.failed.map((f) => nameOf(f.target)))}${r.failed.length === 1 ? `: ${o.words.why(r.failed[0]!.error)}` : ''}` : undefined)
   }
   /** Closing while it runs stops it, and the result is shown. Closing again does not wait for the request on its way: a message tells the end. */
   const open = computed({ get: () => phase.value !== null, set: (v) => { if (v) return; if (phase.value === 'run' && job.value) { closeJob(job.value); if (!job.value.hidden) return } phase.value = null } })

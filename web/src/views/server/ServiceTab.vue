@@ -56,7 +56,7 @@ async function run(action: ServerRun, ask?: { title: string; body: string; label
       <section class="card p-4">
         <h2 class="mb-1 text-lg font-bold">{{ t('service.whenEmpty') }}</h2>
         <p class="mb-3 mt-0 text-muted">{{ t('service.whenEmptyHint') }}</p>
-        <div v-if="s.pending" class="flex items-center gap-2 rounded-xl bg-surface-2 p-2 pl-3">
+        <div v-if="s.pending" class="flex items-center gap-2 rounded-xl bg-surface-2 p-2 ps-3">
           <Timer :size="18" class="flex-none text-info" aria-hidden="true" /><span class="flex-1">{{ t(`pending.${s.pending.kind}Long`) }}</span>
           <button v-if="perms.can(s.pending.kind === 'update' ? 'server.update' : 'server.runtime')" type="button" class="btn btn-sm" :disabled="busy" @click="run('cancel_pending')"><X :size="16" aria-hidden="true" />{{ t('service.cancel') }}</button>
         </div>

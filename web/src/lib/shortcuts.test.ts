@@ -69,6 +69,9 @@ it('finds commands by every word, the ones that start with the text first', () =
   expect(findCommands(l, 'log').map((c) => c.label)).toEqual(['Log', 'Login providers', 'Audit log'])
   expect(findCommands(l, 'log audit').map((c) => c.label)).toEqual(['Audit log'])
   expect(findCommands(l, ' ')).toHaveLength(4)
+  const ar = [{ label: 'فتح \u2068Clan Arena #1\u2069 الآن' }] // a name in an Arabic label is isolated; nobody types that
+  expect(findCommands(ar, 'clan arena #1')).toEqual(ar)
+  expect(findCommands([{ label: '\u2068Kane\u2069' }, { label: 'a kane' }].reverse(), 'kane')[0]!.label).toContain('Kane')
 })
 
 it('draws the keys', () => {

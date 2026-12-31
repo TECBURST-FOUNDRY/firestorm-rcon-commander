@@ -6,6 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 // The players of a server on the desktop: table, details beside it, one action for several. What is shown (search, team,
 // order, page, selection, the open player) stands in the address, without any identifier (lib/urlState.ts).
 // The other tables share the same for their lists in lib/tableState.ts and ListTable.vue; change both together.
+import { bidiSafe, nameShown, playerShown } from '../i18n/bidi'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -35,6 +36,7 @@ import { useServer } from '../lib/serverContext'
 import { useCommands } from '../lib/shortcuts'
 import { fmtSort, one, parseKey, parseSort, patched, shareable, useQueryWriter } from '../lib/urlState'
 import { useFleet } from '../stores/fleet'
+import { iso, isoList } from '../i18n'
 
 const props = defineProps<{ live: PlayerList }>()
 const { all, counts, namesOf, byId, target } = props.live
@@ -210,12 +212,12 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
 
       <div class="flex items-stretch gap-[12px]" :class="fill ? 'min-h-0 flex-auto' : ''">
         <p v-if="ctx.detail.value && !list.length" class="m-0 flex-1 self-start rounded-lg border border-border bg-surface p-8 text-center text-muted" role="status">{{ !online ? t('players.offline') : !all.length ? t('players.empty') : t('players.noMatch') }}</p>
-        <DataTable v-else ref="table" class="max-h-full min-w-0 flex-1 self-start" :label="t('tabs.players')" :rows="rows" :columns="columns" :row-key="(p: Player) => p.id" :row-name="(p: Player) => p.name" :sort="sort" :selection="canBulk ? selection : undefined" :open-key="opened?.id" :menu="menu" :loading="!ctx.detail.value"
+        <DataTable v-else ref="table" class="max-h-full min-w-0 flex-1 self-start" :label="t('tabs.players')" :rows="rows" :columns="columns" :row-key="(p: Player) => p.id" :row-name="playerShown" :sort="sort" :selection="canBulk ? selection : undefined" :open-key="opened?.id" :menu="menu" :loading="!ctx.detail.value"
           @sort="onSort" @update:selection="setSelection" @open="(id, focus) => { const p = byId(id); if (p) open(p, focus) }">
           <template #cell="{ row: p, col }">
             <span v-if="col === 'name'" class="flex min-w-0 items-center gap-[6px]">
-              <a :href="href(p)" tabindex="-1" class="max-w-[260px] truncate font-semibold text-text no-underline hover:underline">{{ p.name }}</a>
-              <span v-if="namesOf(p).length" class="flex flex-none items-center gap-[2px] font-semibold text-warn" role="img" :aria-label="t('find.names', { n: namesOf(p).length + 1 })" :title="`${t('find.aliases')} ${namesOf(p).join(', ')}`" data-testid="other-names"><Users :size="15" aria-hidden="true" /><span class="num">{{ namesOf(p).length + 1 }}</span></span>
+              <a :href="href(p)" tabindex="-1" class="max-w-[260px] truncate font-semibold text-text no-underline hover:underline" dir="auto">{{ playerShown(p) }}</a>
+              <span v-if="namesOf(p).length" class="flex flex-none items-center gap-[2px] font-semibold text-warn" role="img" :aria-label="t('find.names', { n: namesOf(p).length + 1 })" :title="`${t('find.aliases')} ${isoList(namesOf(p))}`" data-testid="other-names"><Users :size="15" aria-hidden="true" /><span class="num">{{ namesOf(p).length + 1 }}</span></span>
               <span v-if="p.admin" class="flex-none text-accent-text" role="img" :aria-label="t('players.admin')" :title="t('players.admin')"><ShieldCheck :size="16" aria-hidden="true" /></span>
               <span v-if="p.bot" class="flex-none text-muted" role="img" :aria-label="t('players.bot')" :title="t('players.bot')"><Bot :size="16" aria-hidden="true" /></span>
               <span v-if="p.muted" class="flex-none text-warn" role="img" :aria-label="t('players.muted')" :title="t('players.muted')"><VolumeX :size="16" aria-hidden="true" /></span>
@@ -233,22 +235,22 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
           </template>
         </DataTable>
 
-        <DetailPane v-if="openId && ctx.detail.value" ref="pane" :title="openName ?? t('players.details')" @close="close">
+        <DetailPane v-if="openId && ctx.detail.value" ref="pane" :title="openName === undefined ? t('players.details') : nameShown(openName, `#${openId}`)" @close="close">
           <template v-if="opened">
             <p class="m-0 flex flex-wrap items-center gap-[6px]"><TeamBadge :team="opened.team" /><span v-if="opened.admin" class="badge badge-accent"><ShieldCheck :size="14" aria-hidden="true" />{{ t('players.admin') }}</span><span v-if="opened.bot" class="badge"><Bot :size="14" aria-hidden="true" />{{ t('players.bot') }}</span><span v-if="opened.muted" class="badge badge-warn"><VolumeX :size="14" aria-hidden="true" />{{ t('players.muted') }}</span></p>
             <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[4px]">
               <dt class="text-muted">{{ t('players.score') }}</dt><dd class="num m-0">{{ fmtNumber(opened.score) }}</dd>
               <dt class="text-muted">K/D</dt><dd class="num m-0">{{ fmtKd(opened) }} ({{ opened.kills }}/{{ opened.deaths }})</dd>
-              <dt class="text-muted">{{ t('players.ping') }}</dt><dd class="num m-0">{{ opened.bot ? '–' : `${opened.ping} ms` }}</dd>
+              <dt class="text-muted">{{ t('players.ping') }}</dt><dd class="num m-0">{{ opened.bot ? '–' : iso(`${opened.ping} ms`) }}</dd>
               <dt class="text-muted">{{ t('players.joined') }}</dt><dd class="m-0">{{ fmtRelative(opened.joinedAt) || '–' }}</dd>
-              <template v-if="namesOf(opened).length"><dt class="text-muted">{{ t('find.aliases') }}</dt><dd class="m-0 [overflow-wrap:anywhere]">{{ namesOf(opened).join(', ') }}</dd></template>
+              <template v-if="namesOf(opened).length"><dt class="text-muted">{{ t('find.aliases') }}</dt><dd class="m-0 [overflow-wrap:anywhere]">{{ isoList(namesOf(opened)) }}</dd></template>
             </dl>
             <section v-if="!opened.bot"><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.identity') }}</h3>
               <!-- an IP never breaks: an IPv6 is wider than the pane and scrolls in its line -->
               <IdList :o="opened" class="[&>dd:first-of-type]:overflow-x-auto [&>dd:first-of-type_.mono]:!break-normal [&>dd:first-of-type_.mono]:whitespace-nowrap [&>dd:first-of-type_button]:!-outline-offset-2" />
             </section>
             <section v-if="actions(opened).length"><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.actions') }}</h3>
-              <div class="flex flex-wrap gap-[8px]" @keydown="heldEnter($event) && $event.preventDefault()"><button v-for="m in actions(opened)" :key="m.key" type="button" class="ctl" :class="m.danger ? 'ctl-risk' : ''" :disabled="m.disabled" :aria-disabled="dlg?.busyWith(opened.id) || undefined" :data-testid="`pane-${m.key}`" @click="paneRun($event, m)"><component :is="m.icon" :size="16" aria-hidden="true" />{{ m.label }}</button></div>
+              <div class="flex flex-wrap gap-[8px]" @keydown="heldEnter($event) && $event.preventDefault()"><button v-for="m in actions(opened)" :key="m.key" type="button" class="ctl" :class="m.danger ? 'ctl-risk' : ''" :disabled="m.disabled" :aria-disabled="dlg?.busyWith(opened.id) || undefined" :data-testid="`pane-${m.key}`" @click="paneRun($event, m)"><component :is="m.icon" :size="16" aria-hidden="true" />{{ bidiSafe(m.label) }}</button></div>
             </section>
           </template>
           <p v-else class="m-0 text-muted" role="status" data-testid="player-gone">{{ t('players.highlightGone') }}</p>

@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../i18n/bidi'
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { X } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
@@ -59,10 +60,10 @@ const onBackdrop = (e: MouseEvent) => { if (gesture.click(e.target === el.value)
     <template v-if="modelValue">
       <header class="flex gap-3 border-b border-border px-4 py-2 sm:px-5 sm:py-3" :class="description ? 'items-start' : 'items-center'">
         <div class="min-w-0 flex-1">
-          <h2 :id="uid" class="m-0 text-lg font-bold leading-snug">{{ title }}</h2>
-          <p v-if="description" class="m-0 mt-0.5 text-muted max-sm:text-[13px] max-sm:leading-snug">{{ description }}</p>
+          <h2 :id="uid" class="m-0 text-lg font-bold leading-snug">{{ bidiSafe(title) }}</h2>
+          <p v-if="description" class="m-0 mt-0.5 text-muted max-sm:text-[13px] max-sm:leading-snug">{{ bidiSafe(description) }}</p>
         </div>
-        <button type="button" class="btn btn-ghost btn-icon -mr-2" :aria-label="t('common.close')" @click="emit('update:modelValue', false)">
+        <button type="button" class="btn btn-ghost btn-icon -me-2" :aria-label="t('common.close')" @click="emit('update:modelValue', false)">
           <X :size="20" aria-hidden="true" />
         </button>
       </header>

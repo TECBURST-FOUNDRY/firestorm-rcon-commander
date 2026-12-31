@@ -14,10 +14,10 @@ updates and service control. It ships as one program.
 - Update check: know when the game has a new build and which servers lag.
 - Phone first: every screen works one-handed on a 375 px phone and scales up
   to a wide desktop.
-- 13 UI languages: English (the source), German, French, Italian, Spanish,
+- 14 UI languages: English (the source), German, French, Italian, Spanish,
   Brazilian Portuguese, Russian, Polish, Turkish, Japanese, Korean, Simplified
-  Chinese, Hindi. Only English is in the initial bundle; the other locales load
-  on demand. Arabic (right-to-left) follows separately.
+  Chinese, Hindi, Arabic (from right to left). Only English is in the initial
+  bundle; the other locales load on demand.
 - Privacy mode: one eye toggle masks IPs, HWIDs, UUIDs and SteamIDs
   everywhere, including free-text log lines, for screen sharing and streams.
 - Open-source quality: clear packages, tests, docs, a release build that is a
@@ -412,8 +412,7 @@ and the history of a server are tables here.
   Single-key shortcuts can be switched off.
 - **Menus, popovers, tooltips** are in the top layer and placed by
   `lib/place.ts`, so a scrolling box never cuts them off.
-- **Direction:** logical classes only (`ms-`, `pe-`, `start-`, `text-start`),
-  never left or right: right-to-left languages come next.
+- **Direction:** see "Direction" below.
 
 ### i18n
 
@@ -421,6 +420,37 @@ All user-facing strings live in `web/src/locales/<lang>.json`. The API never
 returns sentences: errors are codes plus parameters (`{"error":{"code":
 "player_not_found","params":{...}}}`) that the UI translates. Game log text
 and chat stay as the game sends them.
+
+### Direction
+
+The direction is a property of the language: `"dir": "rtl"` in
+`web/src/i18n/languages.json`. `setLocale` writes `lang` and `dir` to the
+document, and `main.ts` waits for it before it mounts the app, so the first
+thing drawn already has them, on the login and setup pages too.
+
+- **Layout:** logical classes and properties only (`ms-`, `pe-`, `start-`,
+  `text-start`, `border-inline-start`). `web/src/lib/direction.test.ts` fails on
+  a physical one; the few that are really physical stand there with a reason.
+- **Icons** that point along the line are mirrored by one rule in `style.css`
+  (chevrons, log in and out, undo, send, panels). Play, clock, check, refresh,
+  the Enter key, brands and flags are not.
+- **Foreign text** (names of players, servers, maps and roles, reasons, chat)
+  stands in `dir="auto"` or `<bdi>`. A line that is cut off gets `dir="auto"`
+  itself, so a Latin name loses its end and not its start. In a message the
+  parameters are isolated in one place, when an rtl locale is loaded
+  (`i18n/bidi.ts`); a text joined in a script uses `iso()` and `isoList()`.
+  All of this does nothing in the other languages.
+- **Characters that turn text** (overrides, embeddings, an isolate without its
+  partner) are taken out of a name, a reason, chat and log lines where they are
+  shown, in every language: `bidiSafe()`, which `t()` does for its parameters and
+  `iso()` and `<MaskedText>` do by themselves. The marks LRM, RLM and ALM stay. The
+  value itself is not changed; a search in the browser compares with `searchText()`.
+- **A value that is copied, saved or sent holds no isolating characters.**
+  When a message becomes a value (the name of a copied role), it goes through
+  `plainText()`.
+- **Always from left to right:** log and console, `.mono`, `code`, `kbd`,
+  addresses, identifiers, versions, `28/32`, and the fields for such values.
+- **Digits** are 0 to 9 in Arabic too (`"intl": "ar-u-nu-latn"`), as in the game.
 
 ## Approaches considered
 

@@ -3,6 +3,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
+import { bidiSafe } from '../../i18n/bidi'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -15,6 +16,7 @@ import { groupCatalogue, lockedPerms, permKey, togglePerm } from '../../lib/rbac
 import { errorField } from '../../lib/rules'
 import ManagedBadge from '../../components/ManagedBadge.vue'
 import { useToasts } from '../../stores/toast'
+import { plainText } from '../../i18n/bidi'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -49,7 +51,7 @@ onMounted(async () => {
     perms.value = [...(src?.permissions ?? [])]
     requireTwoFactor.value = !!src?.requireTwoFactor && !isNew.value
     if (isNew.value) requireTwoFactor.value = !!src?.requireTwoFactor
-    name.value = isNew.value ? (src ? t('roles.copyName', { name: src.name }) : '') : src!.name
+    name.value = isNew.value ? (src ? plainText(t('roles.copyName', { name: src.name })) : '') : src!.name
   } catch (e) { toasts.error(errorMessage(e)) } finally { loaded.value = true }
 })
 
@@ -87,13 +89,13 @@ usePageTitle(heading)
 <template>
   <section v-if="loaded" class="mx-auto max-w-3xl">
     <RouterLink to="/roles" class="mb-2 hidden lg:inline-block">{{ t('roles.back') }}</RouterLink>
-    <h1 class="mb-1 text-2xl font-extrabold max-lg:sr-only">{{ heading }}</h1>
+    <h1 class="mb-1 text-2xl font-extrabold max-lg:sr-only">{{ bidiSafe(heading) }}</h1>
     <p v-if="managed" class="mb-2 mt-0"><ManagedBadge :id="`managed-role-${id}`" /></p>
     <p v-if="readOnly" class="mb-4 mt-0 text-muted" role="note">{{ managed ? t('managed.roleFixed') : role?.id === 'super_admin' ? t('roles.superAdminFixed') : t('roles.templateFixed') }}</p>
     <form class="flex flex-col gap-5" novalidate @submit.prevent="save">
       <div v-if="errors.length" ref="summary" tabindex="-1" role="alert" class="rounded-xl border border-danger-text p-3">
         <p class="m-0 font-bold text-danger-text">{{ t('common.fixErrors') }}</p>
-        <ul class="m-0 mt-1 list-disc pl-5"><li v-for="e in errors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
+        <ul class="m-0 mt-1 list-disc ps-5"><li v-for="e in errors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
       </div>
       <div class="max-w-md">
         <label class="label" for="role-name">{{ t('roles.name') }}</label>
@@ -111,8 +113,8 @@ usePageTitle(heading)
                 @change="(ev) => { if (locked.has(e.permission)) { (ev.target as HTMLInputElement).checked = true; return } tick(e.permission, (ev.target as HTMLInputElement).checked) }"
               />
               <span class="min-w-0 flex-1">
-                <span class="mono font-semibold">{{ nameOf(e.permission) }}</span>
-                <span v-if="e.global" class="badge badge-accent ml-2 align-middle"><Globe :size="14" aria-hidden="true" />{{ t('perm.globalOnly') }}</span>
+                <span class="mono font-semibold">{{ bidiSafe(nameOf(e.permission)) }}</span>
+                <span v-if="e.global" class="badge badge-accent ms-2 align-middle"><Globe :size="14" aria-hidden="true" />{{ t('perm.globalOnly') }}</span>
                 <span :id="`d-${permKey(e.permission)}`" class="block text-muted">{{ t(`perm.${permKey(e.permission)}`) }}</span>
                 <span v-if="e.requires" class="flex items-center gap-1 text-muted"><Link2 :size="14" aria-hidden="true" />{{ t('perm.needs', { perm: e.requires }) }}</span>
                 <span v-if="locked.has(e.permission)" class="flex items-center gap-1 text-warn" role="note"><Lock :size="14" aria-hidden="true" />{{ t('perm.locked') }}</span>
