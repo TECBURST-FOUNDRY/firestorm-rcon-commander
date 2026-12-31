@@ -145,12 +145,14 @@ game cannot unban over RCON and its format is unknown.
   in the history, so after a restart the visit seems to begin with that line.
 - After a restart the identifiers of who is on the server come from the open visit
   in the history with the same number, name and address, and the bans are checked
-  with them at once. They are lent until the log confirms one: when a line gives
-  another HWID, UUID or SteamID, somebody else came while the commander was away.
-  She loses all that was lent, keeps what the log said of her, and begins a visit
-  of her own, in memory and in the history. The same holds for a visit taken over
-  after a lost connection. Without such a line (or with no kind of identifier on
-  both sides) name, number and address decide.
+  with them at once: a ban that is there already kicks at the first player list,
+  also in the rare case that somebody else with that name, number and address came
+  while the commander was away. They are lent until the log gives identifiers. If
+  one agrees, they are hers. If none does, she loses all that was lent and keeps
+  what the log said of her; the session in the history ends as it is and she gets
+  one of her own. An HWID or SteamID that differs proves somebody else, who begins
+  a new visit for the hit counter too. A UUID decides only when there is neither to
+  compare. The same holds for a visit taken over after a lost connection.
 - IP matching is opt-in per ban: behind NAT many players share one IP (on the
   home server every LAN player shows as the router).
 - Unban takes effect at once. Expired bans stop matching by themselves.

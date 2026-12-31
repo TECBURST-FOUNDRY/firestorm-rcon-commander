@@ -92,7 +92,7 @@ type ident struct {
 	// taken is what is known of the person whose visit this entry took over, from an entry before it or from the history,
 	// by number, name and address: until the log gives an identifier of her that agrees. With another one this is
 	// somebody else with that name and address, and a visit of her own (trackPlayer). An identifier of the entry that
-	// taken has too was lent from there (own).
+	// taken has too was lent from there (own); it goes as soon as the log gives identifiers and none agrees.
 	taken *ident
 	// visit outlives the entry: an Enter line for the same stay, or a reconnect, makes a new entry with the same visit
 	visit *visit
@@ -836,7 +836,7 @@ func (i *Instance) unseenVisit(pid string, d *ident, now time.Time) {
 // trackPlayer follows who is on the server and enforces bans. Enforcing never waits for the database: the identity
 // is kept in memory and checked against the bans first, the history is written afterwards, through a queue.
 func (i *Instance) trackPlayer(ev gamelog.Event, now time.Time) {
-	other := false // the list shows somebody else's identifiers
+	other := false // the list shows identifiers that may be somebody else's
 	i.mu.Lock()
 	switch ev.Kind {
 	case gamelog.KindEnter:
@@ -862,11 +862,16 @@ func (i *Instance) trackPlayer(ev gamelog.Event, now time.Time) {
 			i.putIdent(ev.PlayerID, d)
 		}
 		if d.taken != nil { // compared with the line alone: the entry may have what was lent
-			if same, known := d.taken.ids().Same(line); known && !same {
+			switch lent := d.taken.ids(); {
+			case line == history.IDs{}: // says nothing
+			case lent.MayBe(line):
+				d.taken = nil
+			case lent.Contradicts(line):
 				i.somebodyElse(ev.PlayerID, d, now)
 				other = true
-			} else if known {
-				d.taken = nil
+			default: // nothing in common: not proven to be somebody else, but nothing says that what was lent is hers
+				d.setIDs(d.own())
+				other = true
 			}
 		}
 		if ev.HWID != "" {
@@ -1075,7 +1080,7 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 			// With what the log said of them since the connection is up: those lines are not in their sessions (Fence). In
 			// one step with the queueing, which waits for nothing: a line after this comes after it in the queue too.
 			for pid, w := range who {
-				if d := i.idents[pid]; d != nil && strings.EqualFold(d.name, w.Name) {
+				if d := i.idents[pid]; d != nil && history.SamePerson(d.name, "", w.Name, "") {
 					w.IDs = d.own()
 					who[pid] = w
 				}
@@ -1169,26 +1174,27 @@ func (i *Instance) fillIdentity(pid string, asked *ident, s history.Session, ok,
 	}
 	// after a new name the history may still have the old one: once more
 	d.restore, d.read, d.renamed = !settled || d.renamed, true, false
-	if !ok || s.LeftAt != nil || !strings.EqualFold(textsafe.Clean(s.Name), d.name) || !SameIP(s.IP, d.ip) {
+	if !ok || s.LeftAt != nil || !history.SamePerson(s.Name, s.IP, d.name, d.ip) || !SameIP(s.IP, d.ip) {
 		return false
 	}
-	same, known := d.own().Same(s.IDs())
-	if known && !same {
-		return false // the log named somebody else with this name and address meanwhile
+	said, has := d.own(), s.IDs()
+	if !has.MayBe(said) {
+		return false // the log gave identifiers with this name and address, and none is that of the session
 	}
-	switch before := d.taken != nil && d.taken.ids().Contradicts(s.IDs()); {
-	case before && !known:
+	agrees, _ := has.Same(said)
+	switch before := d.taken != nil && d.taken.ids().Contradicts(has); {
+	case before && !agrees:
 		return false // the log named somebody else before the connection was lost: the session is not of now
 	case before: // the session is hers, so the visit that was taken over is not
 		i.somebodyElse(pid, d, s.JoinedAt)
-	case known:
+	case agrees:
 		d.taken = nil
-	default: // hers by name and address only: what is lent now is remembered
+	case said == history.IDs{}: // hers by name and address only: what is lent now is remembered
 		k := &ident{name: d.name, ip: d.ip}
 		if d.taken != nil {
 			k = d.taken.known()
 		}
-		k.fillIDs(s.IDs())
+		k.fillIDs(has)
 		d.taken = k
 	}
 	if d.team == "" {

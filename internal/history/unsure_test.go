@@ -4,6 +4,7 @@
 package history
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -96,12 +97,11 @@ func TestNameChangeInAnUnsureSessionIsGivenBack(t *testing.T) {
 			for _, name := range []string{"Bea", "Beatrice"} {
 				r.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindChangeName, PlayerID: "9", Name: name}, now)
 			}
-			r.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", UUID: "UU-B"}, now)
 			r.Wait()
 			if lost {
 				storetest.FailCommit(t, st)
 			}
-			r.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", HWID: "HW-B"}, now)
+			r.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", HWID: "HW-B", UUID: "UU-B"}, now)
 			r.Wait()
 			all, _, err := r.SearchAll("", 10, 0)
 			if err != nil || len(all) != 2 {
@@ -113,5 +113,129 @@ func TestNameChangeInAnUnsureSessionIsGivenBack(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Two times without the log. What a session got in the first one, a name or identifiers, is its own at the second: the
+// player who has the number then takes nothing out of it and adds nothing to it.
+func TestSessionKeepsItsDataWhenTheNumberIsUsedAgain(t *testing.T) {
+	a, b := IDs{HWID: "HW-A", UUID: "UU-A"}, IDs{HWID: "HW-B", UUID: "UU-B"}
+	all := IDs{HWID: "HW-A", UUID: "UU-A", SteamID: "0xA"}
+	steam := IDs{SteamID: "0xA"}
+	type row struct {
+		name string
+		ids  IDs
+	}
+	for _, tc := range []struct {
+		name string
+		do   func(r *Recorder, say func(kind gamelog.Kind, name string, ids IDs), gap func(who Who))
+		want []row // oldest first
+	}{
+		{"new name, then somebody else", func(r *Recorder, say func(gamelog.Kind, string, IDs), gap func(Who)) {
+			say(gamelog.KindEnter, "Alice", all)
+			gap(Who{Name: "Alice", IP: "1.1.1.1"})
+			say(gamelog.KindChangeName, "Alicia", IDs{})
+			gap(Who{Name: "Bob", IP: "2.2.2.2"})
+		}, []row{{"Alicia", all}, {"Bob", IDs{}}}},
+		{"new name, then somebody else with it", func(r *Recorder, say func(gamelog.Kind, string, IDs), gap func(Who)) {
+			say(gamelog.KindEnter, "Alice", all)
+			gap(Who{Name: "Alice", IP: "1.1.1.1"})
+			say(gamelog.KindChangeName, "Alicia", IDs{})
+			gap(Who{Name: "Alicia", IP: "1.1.1.1"})
+			say(gamelog.KindHWID, "Alicia", b)
+		}, []row{{"Alicia", all}, {"Alicia", b}}},
+		{"joins before the first list, the hardware id comes after it", func(r *Recorder, say func(gamelog.Kind, string, IDs), gap func(Who)) {
+			r.Fence("s1", time.Now().Add(-time.Hour))
+			say(gamelog.KindEnter, "Alice", steam)
+			r.CloseAbsent("s1", map[string]Who{"9": {Name: "Alice", IP: "1.1.1.1"}}, time.Now(), time.Time{})
+			say(gamelog.KindHWID, "Alice", a)
+			gap(Who{Name: "Bob", IP: "2.2.2.2"})
+		}, []row{{"Alice", all}, {"Bob", IDs{}}}},
+		{"the same, then somebody else with the name and address", func(r *Recorder, say func(gamelog.Kind, string, IDs), gap func(Who)) {
+			r.Fence("s1", time.Now().Add(-time.Hour))
+			say(gamelog.KindEnter, "Alice", steam)
+			r.CloseAbsent("s1", map[string]Who{"9": {Name: "Alice", IP: "1.1.1.1"}}, time.Now(), time.Time{})
+			say(gamelog.KindHWID, "Alice", a)
+			gap(Who{Name: "Alice", IP: "1.1.1.1"})
+			say(gamelog.KindHWID, "Alice", b)
+		}, []row{{"Alice", all}, {"Alice", b}}},
+		{"no identifiers yet, the hardware id comes after the gap", func(r *Recorder, say func(gamelog.Kind, string, IDs), gap func(Who)) {
+			say(gamelog.KindEnter, "Alice", IDs{})
+			gap(Who{Name: "Alice", IP: "1.1.1.1"})
+			say(gamelog.KindHWID, "Alice", a)
+			gap(Who{Name: "Bob", IP: "2.2.2.2"})
+		}, []row{{"Alice", a}, {"Bob", IDs{}}}},
+		{"nothing in common: a session of its own, the one of before stays as it is", func(r *Recorder, say func(gamelog.Kind, string, IDs), gap func(Who)) {
+			say(gamelog.KindEnter, "Alice", steam)
+			gap(Who{Name: "Alice", IP: "1.1.1.1"})
+			say(gamelog.KindHWID, "Alice", b)
+			say(gamelog.KindEnter, "Alice", IDs{SteamID: "0xB"})
+		}, []row{{"Alice", steam}, {"Alice", b}, {"Alice", IDs{SteamID: "0xB"}}}},
+		{"the line came before the list", func(r *Recorder, say func(gamelog.Kind, string, IDs), gap func(Who)) {
+			say(gamelog.KindEnter, "Alice", steam)
+			gap(Who{Name: "Alice", IP: "1.1.1.1", IDs: a})
+			gap(Who{Name: "Alice", IP: "1.1.1.1", IDs: b})
+		}, []row{{"Alice", steam}, {"Alice", a}, {"Alice", b}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			st, err := storetest.Open(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			r, _ := New(st)
+			defer r.Close()
+			say := func(kind gamelog.Kind, name string, ids IDs) {
+				ip := ""
+				if kind == gamelog.KindEnter {
+					ip = "1.1.1.1"
+				}
+				r.TrackAsync("s1", gamelog.Event{Kind: kind, PlayerID: "9", Name: name, IP: ip, HWID: ids.HWID, UUID: ids.UUID, SteamID: ids.SteamID}, time.Now())
+				r.Wait()
+			}
+			gap := func(who Who) {
+				r.Fence("s1", time.Now())
+				time.Sleep(time.Millisecond)
+				r.CloseAbsent("s1", map[string]Who{"9": who}, time.Now(), time.Time{})
+				r.Wait()
+			}
+			tc.do(r, say, gap)
+			got, _, err := r.SearchAll("", 50, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			slices.SortFunc(got, func(a, b Session) int { return int(a.ID - b.ID) })
+			if len(got) != len(tc.want) {
+				t.Fatalf("%d sessions, want %d: %+v", len(got), len(tc.want), got)
+			}
+			for k, w := range tc.want {
+				if s := got[k]; s.Name != w.name || s.IDs() != w.ids || (s.LeftAt == nil) != (k == len(got)-1) {
+					t.Errorf("session %d: %+v, want %+v", k+1, s, w)
+				}
+			}
+		})
+	}
+}
+
+// The database does not answer while the first list after a connect is looked at: the second try still knows that the
+// log missed something.
+func TestSessionStaysUnsureWhenTheListIsTriedAgain(t *testing.T) {
+	st, err := storetest.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	r, _ := New(st)
+	defer r.Close()
+	r.Track("s1", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "9", Name: "Alice", IP: "1.1.1.1", SteamID: "0xA"}, time.Now())
+	r.Fence("s1", time.Now())
+	time.Sleep(time.Millisecond)
+	storetest.FailNth(t, st, 1, func(q string) bool { return strings.HasPrefix(q, "SELECT name, ip, hwid") })
+	r.CloseAbsent("s1", map[string]Who{"9": {Name: "Alice", IP: "1.1.1.1"}}, time.Now(), time.Time{})
+	r.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "9", HWID: "HW-B"}, time.Now())
+	r.Wait()
+	all, _, err := r.SearchAll("", 10, 0)
+	if err != nil || len(all) != 2 {
+		t.Fatalf("%v, %d sessions: %+v", err, len(all), all)
 	}
 }

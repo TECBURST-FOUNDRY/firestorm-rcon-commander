@@ -115,10 +115,16 @@ func TestRowBanIgnoresOpenSessionFromAnotherAddress(t *testing.T) {
 // session of before yet: a ban takes her identifiers from the log and none of the other person.
 func TestRowBanIgnoresOpenSessionWithOtherIdentifiers(t *testing.T) {
 	t.Parallel()
+	for _, hwid := range []string{"HW-OTHER", ""} { // another one, or nothing in common
+		t.Run("had "+hwid, func(t *testing.T) { rowBanIgnores(t, hwid) })
+	}
+}
+
+func rowBanIgnores(t *testing.T, hwid string) {
 	e := setup(t)
 	c := e.login()
 	id := e.addServer(c)
-	e.hist.Track(id, gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "5", Name: "Anna", IP: "10.0.0.5", HWID: "HW-OTHER", SteamID: "0xBAD"}, time.Now().Add(-time.Hour))
+	e.hist.Track(id, gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "5", Name: "Anna", IP: "10.0.0.5", HWID: hwid, SteamID: "0xBAD"}, time.Now().Add(-time.Hour))
 	storetest.Fail(t, e.st, func(q string) bool { return strings.HasPrefix(q, "UPDATE player_sessions") })
 	e.rcon.Emit("PLAYER", "HWID;", "player", "GDI,5,Anna", "hwid", "HW-ANNA", "UUID", "UU-ANNA")
 	deadline := time.Now().Add(3 * time.Second)

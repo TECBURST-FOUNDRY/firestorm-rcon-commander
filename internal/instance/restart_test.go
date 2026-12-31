@@ -13,6 +13,7 @@ import (
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/bans"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/gamelog"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/history"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/rcon"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
 )
 
@@ -102,6 +103,8 @@ func (e *env) rows(t *testing.T) []history.Session {
 	return all
 }
 
+// The ban is made after the first player list. One that is there before still kicks at that list: known bans are checked
+// with what the history lends at once, before a line can say that it is somebody else (docs/design.md, "Bans").
 func TestRestartDoesNotKickForTheBanOfWhoWasThereBefore(t *testing.T) {
 	e := afterRestart(t, idsA)
 	e.firstList(t)
@@ -147,10 +150,10 @@ func TestRestartTellsWhoIsThere(t *testing.T) {
 		{name: "no line", had: idsA, want: idsA, rows: 1},
 		{name: "other hardware id", had: idsA, log: []gamelog.Event{hw("HW-B")}, want: history.IDs{HWID: "HW-B"}, rows: 2},
 		{name: "other UUID", had: idsA, log: []gamelog.Event{uu("UU-B")}, want: history.IDs{UUID: "UU-B"}, rows: 2},
-		{name: "same hardware id, other UUID", had: idsA, log: []gamelog.Event{line(history.IDs{HWID: "HW-A", UUID: "UU-B"})}, want: history.IDs{HWID: "HW-A", UUID: "UU-B"}, rows: 2},
+		{name: "same hardware id, other UUID", had: idsA, log: []gamelog.Event{line(history.IDs{HWID: "HW-A", UUID: "UU-B"})}, want: history.IDs{HWID: "HW-A", UUID: "UU-B", SteamID: "0xA"}, rows: 1},
 		{name: "an empty line, then another hardware id", had: idsA, log: []gamelog.Event{hw(""), hw("HW-B")}, want: history.IDs{HWID: "HW-B"}, rows: 2},
 		{name: "only the hardware id was known", had: history.IDs{HWID: "HW-A"}, log: []gamelog.Event{uu("UU-B"), hw("HW-B")}, want: idsB, rows: 2},
-		{name: "nothing in common", had: history.IDs{SteamID: "0xA"}, log: []gamelog.Event{hw("HW-A")}, want: history.IDs{HWID: "HW-A", SteamID: "0xA"}, rows: 1},
+		{name: "nothing in common", had: history.IDs{SteamID: "0xA"}, log: []gamelog.Event{hw("HW-A")}, want: history.IDs{HWID: "HW-A"}, rows: 2},
 		{name: "nothing was known", log: []gamelog.Event{line(idsB)}, want: idsB, rows: 1},
 		{name: "joins again without Steam", had: idsA, log: []gamelog.Event{enter(history.IDs{}), line(idsB)}, want: idsB, rows: 2},
 		{name: "joins again with her SteamID, then another hardware id", had: history.IDs{HWID: "HW-A"}, log: []gamelog.Event{enter(history.IDs{SteamID: "0xB"}), hw("HW-B")}, want: history.IDs{HWID: "HW-B", SteamID: "0xB"}, rows: 2},
@@ -296,5 +299,97 @@ func TestRestartDialogOfTheOneBeforeIsRefused(t *testing.T) {
 	e.in.trackPlayer(line(idsB), time.Now())
 	if e.in.CheckPlayer("9", check) {
 		t.Error("the player is taken for the one before")
+	}
+}
+
+// flicker is a short loss of the connection; the game gives no player list until firstList.
+func (e *env) flicker(t *testing.T) {
+	t.Helper()
+	e.noList.Store(true)
+	e.in.onState(rcon.StateOffline, rcon.Banner{})
+	e.in.onState(rcon.StateOnline, rcon.Banner{}) // wakes the poll
+	time.Sleep(100 * time.Millisecond)            // which gets no list
+}
+
+// Once the log gave an identifier, something lent stays only if one agrees: a ban on the SteamID of the player before
+// is there first and kicks nobody, in whatever way her own identifiers come.
+func TestRestartLendsNothingAgainstTheLog(t *testing.T) {
+	steam := history.IDs{SteamID: "0xA"}
+	for _, tc := range []struct {
+		name string
+		had  history.IDs
+		do   func(t *testing.T, e *env, ban func())
+		want history.IDs
+	}{
+		{"only the SteamID was known, the line comes first", steam, func(t *testing.T, e *env, ban func()) {
+			ban()
+			e.in.trackPlayer(line(idsB), time.Now())
+			e.firstList(t)
+		}, idsB},
+		{"only the SteamID was known, the line comes after the lookup", steam, func(t *testing.T, e *env, ban func()) {
+			e.firstList(t)
+			e.in.trackPlayer(line(idsB), time.Now())
+			if got := e.ids(t); got != idsB {
+				t.Errorf("the list still has %+v", got)
+			}
+			ban()
+		}, idsB},
+		{"one kind at a time", history.IDs{HWID: "HW-A", SteamID: "0xA"}, func(t *testing.T, e *env, ban func()) {
+			ban()
+			e.in.trackPlayer(line(history.IDs{UUID: "UU-B"}), time.Now())
+			e.firstList(t)
+			e.in.trackPlayer(line(history.IDs{HWID: "HW-B"}), time.Now())
+		}, idsB},
+		{"a second loss of the connection", steam, func(t *testing.T, e *env, ban func()) {
+			e.firstList(t)
+			e.in.trackPlayer(line(history.IDs{HWID: "HW-A", UUID: "UU-A"}), time.Now())
+			e.hist.Wait()
+			e.flicker(t)
+			ban()
+			e.in.trackPlayer(line(idsB), time.Now())
+			e.firstList(t)
+		}, idsB},
+		{"a space at the end of the name in the log", idsA, func(t *testing.T, e *env, ban func()) {
+			ban()
+			ev := line(idsB)
+			ev.Name = "Cheater "
+			e.in.trackPlayer(ev, time.Now())
+			e.firstList(t)
+		}, idsB},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := afterRestart(t, tc.had)
+			var id int64
+			tc.do(t, e, func() { id = e.ban(t, bans.Identity{SteamID: "0xA"}) })
+			e.hist.Wait()
+			e.in.pollPlayers(context.Background())
+			e.identitiesRead(t)
+			time.Sleep(100 * time.Millisecond)
+			if got := e.ids(t); got != tc.want || len(e.kicks()) != 0 || e.hits(id) != 0 {
+				t.Errorf("the list has %+v, want %+v; kicks %v, %d hits", got, tc.want, e.kicks(), e.hits(id))
+			}
+			rows := e.rows(t)
+			if last := rows[len(rows)-1]; len(rows) < 2 || last.IDs() != tc.want {
+				t.Errorf("her visit in the history: %+v", rows)
+			}
+			for _, s := range rows {
+				if s.SteamID != "" && (s.HWID == "HW-B" || s.UUID == "UU-B") {
+					t.Errorf("two people in one visit: %+v", s)
+				}
+			}
+		})
+	}
+}
+
+// The same hardware id with another UUID is the same person: the SteamID the history has of her stays, and a ban on it
+// alone holds (history.IDs.Same).
+func TestRestartSameHardwareIDWithAnotherUUID(t *testing.T) {
+	e := afterRestart(t, idsA)
+	e.ban(t, bans.Identity{SteamID: "0xA"})
+	e.in.trackPlayer(line(history.IDs{HWID: "HW-A", UUID: "UU-NEW"}), time.Now())
+	e.firstList(t)
+	eventually(t, "the kick", func() bool { return len(e.kicks()) == 1 })
+	if got := e.ids(t); got != (history.IDs{HWID: "HW-A", UUID: "UU-NEW", SteamID: "0xA"}) {
+		t.Errorf("the list has %+v", got)
 	}
 }
