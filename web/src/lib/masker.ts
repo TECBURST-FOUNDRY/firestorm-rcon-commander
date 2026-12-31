@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 TECBURST and contributors
 
+import { bidiSafe } from '../i18n/bidi'
+
 // Masks identifiers that must not appear on a stream: IPv4, IPv6, UUIDs,
 // SteamIDs, HWIDs. Formats come from docs/design.md and real game log lines:
 //   PLAYER | Enter; | GDI,256,Name | from | 192.168.1.1 | hwid | mEFD82363000001A4 | ...
@@ -63,6 +65,14 @@ export function maskText(text: string, mask: string = MASK): string {
   out = out.replace(IPV4, mask)
   out = out.replace(UUID_GAME, mask).replace(HWID, mask)
   return out
+}
+
+/** maskText for a text as the screen shows it: a character nobody sees must not split an address so that it stays readable. */
+export function maskShown(text: string): string {
+  const shown = maskText(bidiSafe(text))
+  const bare = shown.replace(/\p{Cf}/gu, '')
+  const masked = maskText(bare)
+  return masked === bare ? shown : masked
 }
 
 export function containsSensitive(text: string): boolean {

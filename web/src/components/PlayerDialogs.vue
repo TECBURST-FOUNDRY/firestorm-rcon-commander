@@ -13,6 +13,7 @@ import AnnounceField from './AnnounceField.vue'
 import BanFields, { BAN_REASONS as REASONS } from './BanFields.vue'
 import type { BanReach, IdKeys, PlayerAction } from '../api'
 import { errorMessage, iso } from '../i18n'
+import { playerShown } from '../i18n/bidi'
 import { gameReason } from '../lib/announce'
 import { Refused, sendAction, sendBan, useInFlight } from '../lib/playerActions'
 import { dropSecondClick, heldEnter } from '../lib/bulk'
@@ -70,7 +71,7 @@ const askWhy = computed(() => mode.value === 'kick' || announce.value)
 
 const open = computed({ get: () => mode.value !== null, set: (v) => { if (!v) mode.value = null } })
 const title = computed(() => {
-  const n = target.value?.name ?? ''
+  const p = target.value, n = p ? playerShown(p) : ''
   return mode.value === 'kick' ? t('players.kickTitle', { name: n }) : mode.value === 'mute' ? t('players.muteTitle', { name: n }) : mode.value === 'ban' ? t('players.banTitle', { name: n })
     : mode.value === 'text' ? t(textKind.value === 'warn' ? 'players.warnTitle' : 'players.messageTitle', { name: n }) : iso(n)
 })

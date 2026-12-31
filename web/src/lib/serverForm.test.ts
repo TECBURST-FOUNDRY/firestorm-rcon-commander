@@ -46,6 +46,18 @@ describe('readTags', () => {
     expect(readTags('eu،western', stored)).toEqual(['eu', 'western']) // no longer that tag
     expect(readTags('a.b, a+b,c', ['a+b,c'])).toEqual(['a.b', 'a+b,c'])
   })
+  it('an edited text keeps the capitals of stored tags, and both of two that differ only there', () => {
+    expect(readTags('EU, Ranked, New', ['EU', 'Ranked'])).toEqual(['EU', 'Ranked', 'new'])
+    expect(readTags('eu, RANKED', ['EU', 'Ranked', 'x'])).toEqual(['EU', 'Ranked'])
+    expect(readTags('EU, eu, new', ['EU', 'eu'])).toEqual(['EU', 'eu', 'new'])
+    expect(readTags('EU، West, new', ['EU، West'])).toEqual(['EU، West', 'new'])
+  })
+  it('a tag with a comma does not swallow the two others it looks like', () => {
+    const three = ['eu', 'eu, west', 'west']
+    expect(readTags('eu, west', three)).toEqual(['eu', 'west'])
+    expect(readTags('eu, eu, west, west, new', three)).toEqual([...three, 'new'])
+    expect(readTags('eu, west, new', ['eu, west', 'west'])).toEqual(['eu, west', 'new'])
+  })
   it('new tags are split at both commas', () => {
     expect(readTags(' EU, ranked،  test,,eu ')).toEqual(['eu', 'ranked', 'test'])
     expect(readTags('')).toEqual([])

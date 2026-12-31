@@ -2,7 +2,7 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 import { describe, expect, it } from 'vitest'
-import { containsSensitive, isIPv6, MASK, maskText } from './masker'
+import { containsSensitive, isIPv6, MASK, maskShown, maskText } from './masker'
 
 const leaks = (out: string, ...raw: string[]) => raw.filter((r) => out.includes(r))
 
@@ -71,6 +71,11 @@ describe('maskText formats', () => {
     const once = maskText('a 1.2.3.4 b')
     expect(maskText(once)).toBe(once)
     expect(maskText('')).toBe('')
+  })
+  it('a character nobody sees does not keep an address readable', () => {
+    for (const c of ['\u202e', '\u2068\u2069', '\u200e', '\u200b', '\u2069']) expect(maskShown(`from 1.2.${c}3.4 x`)).toBe(`from ${MASK} x`)
+    expect(maskShown('\u20681.2.3.4\u2069 (3) \u2068Kane\u2069')).toBe(`\u2068${MASK}\u2069 (3) \u2068Kane\u2069`) // our own isolates stay
+    expect(maskShown('👩\u200d🚀 gg')).toBe('👩\u200d🚀 gg')
   })
   it('containsSensitive', () => {
     expect(containsSensitive('from 1.2.3.4')).toBe(true)

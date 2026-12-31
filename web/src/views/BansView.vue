@@ -110,7 +110,7 @@ const list = computed(() => bans.value ?? [])
 const scope = (b: Ban) => (b.reach === 'all' ? t('bans.allServers') : b.reach === 'tags' ? isoList([...b.tags.map((x) => `#${x}`), ...(b.hiddenTags ? [t('find.more', { n: b.hiddenTags })] : [])], ' ') : fleet.byId(b.serverId ?? '')?.name ?? b.serverId ?? '')
 
 async function unban(b: Ban) {
-  if (!(await confirm({ title: t('bans.unbanTitle', { name: b.name || t('bans.unnamed') }), body: t('bans.unbanBody'), confirmLabel: t('bans.unban') }))) return
+  if (!(await confirm({ title: t('bans.unbanTitle', { name: bidiSafe(b.name) || t('bans.unnamed') }), body: t('bans.unbanBody'), confirmLabel: t('bans.unban') }))) return
   try { await api.unban(b.id); toasts.ok(t('bans.unbanned')); await reload() } catch (e) { toasts.error(errorMessage(e)) }
 }
 
@@ -189,7 +189,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
     <ul class="list">
       <li v-for="b in list" :key="b.id" class="[content-visibility:auto] [contain-intrinsic-size:auto_54px]">
         <button type="button" class="row row-2" aria-haspopup="dialog" data-testid="ban-row" @click="picked = b">
-          <span class="min-w-0 flex-1"><span class="flex items-center gap-2"><span class="row-title truncate" :class="b.active ? '' : 'text-muted'" dir="auto">{{ bidiSafe(b.name || t('bans.unnamed')) }}</span><span v-if="!b.active" class="badge flex-none">{{ t(`bans.s_${status(b)}`) }}</span></span>
+          <span class="min-w-0 flex-1"><span class="flex items-center gap-2"><span class="row-title truncate" :class="b.active ? '' : 'text-muted'" dir="auto">{{ bidiSafe(b.name) || t('bans.unnamed') }}</span><span v-if="!b.active" class="badge flex-none">{{ t(`bans.s_${status(b)}`) }}</span></span>
             <span class="row-sub block truncate" dir="auto"><MaskedText plain :text="b.reason" /> · <bdi>{{ bidiSafe(scope(b)) }}</bdi></span></span>
           <span class="row-sub num flex-none">{{ b.expiresAt ? fmtDay(b.expiresAt) : t('duration.perm') }}</span><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
         </button>
@@ -199,7 +199,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
     </template>
     </template>
 
-    <Dialog v-model="pickedOpen" :title="iso(picked?.name || t('bans.unnamed'))">
+    <Dialog v-model="pickedOpen" :title="iso(bidiSafe(picked?.name) || t('bans.unnamed'))">
       <div v-if="picked" class="grid gap-3">
         <p class="m-0 break-words"><span class="badge me-2" :class="picked.active ? 'badge-danger' : ''">{{ t(`bans.s_${status(picked)}`) }}</span><MaskedText :text="picked.reason" /></p>
         <BanDetails :b="picked" :scope="scope(picked)" />

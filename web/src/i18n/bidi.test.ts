@@ -12,7 +12,7 @@ import { filterUsers } from '../lib/adminLists'
 import { useI18n } from 'vue-i18n'
 import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { bidiSafe, FSI, isolateParams, LRI, PDI, plainText } from './bidi'
+import { bidiSafe, FSI, isolateParams, LRI, PDI, plainText, playerShown } from './bidi'
 import languages from './languages.json'
 import { errorMessage, i18n, intlTag, iso, isoList, loadLocale, localeDir, LOCALES, setLocale, t } from './index'
 
@@ -96,13 +96,17 @@ describe('a name with characters that turn text', () => {
     for (const q of ['xabc', 'Xab', NASTY]) expect(filterPlayers(p, q, 'all')).toHaveLength(1)
     expect(filterUsers([{ username: 'u', displayName: NASTY }] as never, 'xabc')).toHaveLength(1)
   })
+  it('a player whose name shows nothing is named by the number', () => {
+    expect(playerShown({ id: '7', name: NASTY })).toBe('Xabc')
+    for (const name of ['', ' ', `${RLO}${PDI}`, '\u200e\u200b']) expect(playerShown({ id: '7', name })).toBe('#7')
+  })
   it('every template shows a name through bidiSafe(), t(), iso() or <MaskedText>', () => {
     const src = new URL('..', import.meta.url)
     const bad: string[] = []
     for (const f of readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((x) => x.endsWith('.vue') && !x.endsWith('MaskedText.vue'))) {
       for (const m of readFileSync(new URL(f, src), 'utf8').matchAll(/<[\w-]+\b(?:"[^"]*"|[^>"])*(?:dir="auto"|<bdi)(?:"[^"]*"|[^>"])*>[^<{]*\{\{((?:(?!\}\}).)*)\}\}|<bdi>\{\{((?:(?!\}\}).)*)\}\}/g)) {
         const x = (m[1] ?? m[2])!
-        if (!/\b(?:bidiSafe|iso|isoList|t|fmtKd)\(/.test(x) && !x.includes(' ms`')) bad.push(`${f}: ${x}`)
+        if (!/\b(?:bidiSafe|playerShown|iso|isoList|t|fmtKd)\(/.test(x) && !x.includes(' ms`')) bad.push(`${f}: ${x}`)
       }
     }
     expect(bad).toEqual([])

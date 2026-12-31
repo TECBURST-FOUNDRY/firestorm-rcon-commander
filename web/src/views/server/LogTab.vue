@@ -3,14 +3,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
-import { bidiSafe, searchText } from '../../i18n/bidi'
+import { searchText } from '../../i18n/bidi'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePageFill } from '../../lib/page'
 import { ArrowDown, Maximize2, Minimize2, Pause, Play } from 'lucide-vue-next'
 import { useServer } from '../../lib/serverContext'
 import { LOG_KINDS, viewKind } from '../../lib/logparse'
-import { maskText } from '../../lib/masker'
+import { maskShown } from '../../lib/masker'
 import { fmtTime, zoneHint } from '../../lib/format'
 import { useStickyScroll } from '../../lib/useStickyScroll'
 import { usePrefs } from '../../stores/prefs'
@@ -42,7 +42,7 @@ const lines = computed(() => {
     const l = src[i]!
     if (kinds.value.size && !kinds.value.has(viewKind(l))) continue
     // match against what is displayed, so privacy mode cannot be probed by searching
-    if (needle && !searchText(prefs.privacy ? maskText(bidiSafe(l.text)) : l.text).includes(needle)) continue
+    if (needle && !searchText(prefs.privacy ? maskShown(l.text) : l.text).includes(needle)) continue
     out.push(l)
   }
   return out.reverse()

@@ -30,16 +30,27 @@ export function formLocks(edit: boolean, r: FormRights, tagsManaged = false) {
 
 export const showTags = (tags: readonly string[]) => tags.join(', ')
 /**
- * The tags of the text in the field. A stored tag may hold a comma, the Arabic one too (the API and the configuration file
- * allow it), and roles and bans are bound to its exact text: a text nobody edited is the stored list, and in an edited one a
- * stored tag that still stands there as a whole stays a whole.
+ * The tags of the text in the field. Roles and bans are bound to the exact text of a tag, and the API and the configuration
+ * file allow capitals and commas in it, the Arabic one too. So a text nobody edited is the stored list, and in an edited one
+ * every stored tag that still stands there stays as it is stored; only new ones are written in small letters.
  */
 export function readTags(text: string, stored: readonly string[] = []): string[] {
   if (text === showTags(stored)) return [...stored]
-  const whole = stored.filter((x) => /[,،]/.test(x)).sort((a, b) => b.length - a.length)
-  let rest = text.toLowerCase()
-  whole.forEach((x, i) => { rest = rest.replace(new RegExp(`(^|[,،])\\s*${x.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(?=$|[,،])`, 'g'), (_, before: string) => `${before}\u0000${i}\u0000`) })
-  return [...new Set(rest.split(/[,،]/).map((x) => x.trim()).filter(Boolean).map((x) => { const i = /^\0(\d+)\0$/.exec(x)?.[1]; return i ? whole[+i]! : x }))]
+  const known = (x: string) => stored.find((s) => s === x) ?? stored.find((s) => s.toLowerCase() === x.toLowerCase()) ?? x.toLowerCase()
+  const read = (whole: readonly string[]) => {
+    let rest = text
+    whole.forEach((x, i) => { rest = rest.replace(new RegExp(`(^|[,،])\\s*${x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(?=$|[,،])`, 'gi'), (_, before: string) => `${before}\u0000${i}\u0000`) })
+    return [...new Set(rest.split(/[,،]/).map((x) => x.trim()).filter(Boolean).map((x) => { const i = /^\0(\d+)\0$/.exec(x)?.[1]; return i ? whole[+i]! : known(x) }))]
+  }
+  const kept = (tags: string[]) => tags.filter((x) => stored.includes(x)).length
+  let whole = stored.filter((x) => /[,،]/.test(x)).sort((a, b) => b.length - a.length)
+  let best = read(whole)
+  // "eu, west" is that one tag, or the tags "eu" and "west" if they are stored too: the reading that keeps more of them
+  for (const x of whole) {
+    const less = whole.filter((y) => y !== x), tags = read(less)
+    if (kept(tags) > kept(best)) { whole = less; best = tags }
+  }
+  return best
 }
 
 /** A PATCH body with only what changed against the baseline: a field sent unchanged is harmless, but one the account may not change must not be sent at all. */

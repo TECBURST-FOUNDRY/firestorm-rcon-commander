@@ -6,7 +6,7 @@ import type { LocationQuery } from 'vue-router'
 import type { Ban } from '../api'
 import { targetsOf } from './bulk'
 import type { Sort, SortDir } from './dataTable'
-import { maskText } from './masker'
+import { maskShown } from './masker'
 import type { Entry } from './tableState'
 import { one } from './urlState'
 
@@ -36,8 +36,8 @@ export const banDir = (k: BanSort): SortDir => (k === 'created' || k === 'hits' 
 /** A permanent ban ends after every other one. `hide`: private mode; sorted by the hidden text, the order would tell it. */
 export function banValue(b: Ban, k: BanSort, scope: string, hide = false): string | number {
   switch (k) {
-    case 'name': return hide ? maskText(b.name) : b.name
-    case 'reason': return hide ? maskText(b.reason) : b.reason
+    case 'name': return hide ? maskShown(b.name) : b.name
+    case 'reason': return hide ? maskShown(b.reason) : b.reason
     case 'scope': return scope
     case 'status': return { active: 0, expired: 1, lifted: 2 }[banStatus(b)]
     case 'until': return b.expiresAt ? Date.parse(b.expiresAt) : Infinity

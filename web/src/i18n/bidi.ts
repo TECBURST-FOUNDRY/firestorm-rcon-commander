@@ -53,6 +53,8 @@ export function bidiSafe(s: string | number | null | undefined) {
   drop()
   return out.join('')
 }
+/** The name of a player on the server. One made only of such characters shows nothing: then her number, so that a question names somebody. */
+export const playerShown = (p: { id: string | number; name: string }) => (/[^\p{Cf}\s]/u.test(p.name) ? bidiSafe(p.name) : `#${p.id}`)
 /** The parameters of a message, safe to stand in it. */
 export const safeParams = <T>(p: T): T => (!p || typeof p !== 'object' ? p
   : Array.isArray(p) ? p.map((v) => (typeof v === 'string' ? bidiSafe(v) : v)) : Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === 'string' ? bidiSafe(v) : v]))) as T

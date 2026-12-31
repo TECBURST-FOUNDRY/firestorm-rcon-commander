@@ -131,7 +131,7 @@ async function cancelPending() {
           <template v-if="s">
             <h1 class="min-w-[80px] truncate text-[18px] font-bold" :title="bidiSafe(s.name)" dir="auto">{{ bidiSafe(s.name) }}</h1>
             <StatePill :state="s.state" class="flex-none" />
-            <span v-if="s.map" class="hidden min-w-0 truncate text-muted @[760px]:block" :title="s.map"><span class="sr-only">{{ t('server.map') }}: </span><bdi>{{ bidiSafe(s.map) }}</bdi></span>
+            <span v-if="s.map" class="hidden min-w-0 truncate text-muted @[760px]:block" :title="bidiSafe(s.map)"><span class="sr-only">{{ t('server.map') }}: </span><bdi>{{ bidiSafe(s.map) }}</bdi></span>
             <span v-if="s.state === 'online'" class="flex-none"><PlayerMeter :players="playersIn(s)" :max="s.maxPlayers" /><span v-if="s.bots" class="num ms-[6px] hidden text-muted @[900px]:inline"><bdi dir="ltr">+{{ s.bots }}</bdi> {{ t('server.bots') }}</span></span>
             <span class="flex min-w-0 items-center gap-[6px]"><ServerBadges :s="{ ...s, pending: null }" hide-version /></span>
             <span class="ms-auto flex min-w-0 items-center gap-[8px]">

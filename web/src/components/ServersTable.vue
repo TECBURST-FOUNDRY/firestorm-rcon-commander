@@ -164,7 +164,7 @@ function openMore(e: MouseEvent) {
       </div>
       <template v-if="fleet.tags.length || filter.tag">
         <label class="sr-only" for="fleet-tag">{{ t('fleet.tag') }}</label>
-        <select id="fleet-tag" class="fld max-w-[160px]" :value="filter.tag" @change="setFilter({ tag: ($event.target as HTMLSelectElement).value })"><option value="">{{ t('fleet.allTags') }}</option><option v-if="filter.tag && !fleet.tags.includes(filter.tag)" :value="filter.tag">#{{ filter.tag }}</option><option v-for="x in fleet.tags" :key="x" :value="x">#{{ bidiSafe(x) }}</option></select>
+        <select id="fleet-tag" class="fld max-w-[160px]" :value="filter.tag" @change="setFilter({ tag: ($event.target as HTMLSelectElement).value })"><option value="">{{ t('fleet.allTags') }}</option><option v-if="filter.tag && !fleet.tags.includes(filter.tag)" :value="filter.tag">#{{ bidiSafe(filter.tag) }}</option><option v-for="x in fleet.tags" :key="x" :value="x">#{{ bidiSafe(x) }}</option></select>
       </template>
       <button v-if="filtered" type="button" class="ctl ctl-ghost" data-testid="fleet-clear" @click="clearAll"><X :size="16" aria-hidden="true" />{{ t('fleet.clearFilters') }}</button>
     </template>
