@@ -7,23 +7,27 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../../components/PageHeader.vue'
 import SearchField from '../../components/SearchField.vue'
+import { filterUsers } from '../../lib/adminLists'
+import { fillScreen, useBareMain } from '../../lib/page'
 import { useWide } from '../../lib/useMedia'
 import { reauthed } from '../../lib/adminReauth'
-import { ChevronRight, Plus, Search, UserPlus, X } from 'lucide-vue-next'
+import { ChevronRight, Plus, UserPlus, X } from 'lucide-vue-next'
 import { api, type AdminUser, type InviteResult, type Scope } from '../../api'
 import { errorMessage, grantErrorMessage } from '../../i18n'
-import { fmtDateTime, fmtRelative } from '../../lib/format'
 import { scopeText, useAccessData } from '../../lib/useAdminData'
 import { validUsername } from '../../lib/rbacUi'
 import { errorField } from '../../lib/rules'
 import BindingForm from '../../components/BindingForm.vue'
 import Dialog from '../../components/Dialog.vue'
 import InviteLinkDialog from '../../components/InviteLinkDialog.vue'
+import UsersTable from '../../components/UsersTable.vue'
 import UserStatus from '../../components/UserStatus.vue'
 import { useAuth } from '../../stores/auth'
 
 const { t } = useI18n()
 const wide = useWide()
+useBareMain(wide)
+const table = ref<InstanceType<typeof UsersTable>>()
 const { roles, targets, canBind, load: loadAccess } = useAccessData()
 const users = ref<AdminUser[] | null>(null)
 const loadError = ref('')
@@ -43,12 +47,10 @@ async function load() {
 }
 onMounted(async () => { await load(); try { await loadAccess() } catch { /* the dialog then offers no access */ } })
 
-const shown = computed(() => {
-  const f = q.value.trim().toLowerCase()
-  return (users.value ?? []).filter((u) => !f || u.username.toLowerCase().includes(f) || u.displayName.toLowerCase().includes(f))
-})
+const shown = computed(() => filterUsers(users.value ?? [], q.value))
 const serverName = (id: string) => targets.value.servers.find((s) => s.id === id)?.name ?? id
 const summaryOf = (u: AdminUser) => u.bindings.map((b) => `${b.roleName}${b.scope.kind === 'all' ? '' : ` (${scopeText(b.scope, serverName, '', (k) => t(`scope.kind_${k}`))})`}`)
+const accessOf = (u: AdminUser) => [...summaryOf(u), ...u.groups]
 const roleName = (id: string) => roles.value.find((r) => r.id === id)?.name ?? id
 
 function openDialog() {
@@ -83,46 +85,25 @@ async function create() {
 </script>
 
 <template>
-  <section>
-    <PageHeader :title="t('users.title')" :intro="t('users.intro')" :action="t('users.invite')" :icon="UserPlus" testid="invite-open" @action="openDialog" />
-    <div v-if="!wide" class="mb-2 flex"><SearchField id="user-search" v-model="q" :label="t('users.search')" /></div>
-    <div v-else class="relative mb-4 max-w-md">
-      <label class="sr-only" for="user-search">{{ t('users.search') }}</label>
-      <Search :size="18" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
-      <input id="user-search" v-model="q" class="input !pl-10" type="search" :placeholder="t('users.search')" autocomplete="off" spellcheck="false" />
-    </div>
+  <section :class="fillScreen ? 'flex min-h-0 flex-auto flex-col' : ''">
+    <PageHeader dense :title="t('users.title')" :intro="t('users.intro')" :action="t('users.invite')" :icon="UserPlus" testid="invite-open" @action="openDialog" />
+    <UsersTable v-if="wide" ref="table" :users="users" :error="loadError" :access-of="accessOf" :can-bind="canBind" @grant="grantTo = $event; grantOpen = true" @retry="load" />
+    <template v-else>
+    <div class="mb-2 flex"><SearchField id="user-search" v-model="q" :label="t('users.search')" /></div>
 
     <div v-if="loadError" class="card flex flex-wrap items-center gap-3 p-4" role="alert"><span class="flex-1">{{ loadError }}</span><button type="button" class="btn" @click="load">{{ t('common.retry') }}</button></div>
     <div v-else-if="users === null" class="flex flex-col gap-2" aria-busy="true"><div v-for="i in 3" :key="i" class="skeleton h-20" /></div>
     <p v-else-if="!shown.length" class="card m-0 p-4 text-muted" role="status">{{ t('users.empty') }}</p>
-    <ul v-else-if="!wide" class="list" data-testid="user-list">
+    <ul v-else class="list" data-testid="user-list">
       <li v-for="u in shown" :key="u.id" class="flex items-center" :data-testid="`user-${u.username}`">
         <RouterLink :to="`/users/${u.id}`" class="row row-2 min-w-0">
-          <span class="min-w-0 flex-1"><span class="row-title block truncate">{{ u.displayName }}</span><span class="row-sub block truncate" :class="u.bindings.length || u.groups.length ? '' : '!text-warn'">{{ [...summaryOf(u), ...u.groups].join(', ') || t('users.noAccess') }}</span></span>
+          <span class="min-w-0 flex-1"><span class="row-title block truncate">{{ u.displayName }}</span><span class="row-sub block truncate" :class="u.bindings.length || u.groups.length ? '' : '!text-warn'">{{ accessOf(u).join(', ') || t('users.noAccess') }}</span></span>
           <UserStatus v-if="u.status !== 'active'" :status="u.status" /><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
         </RouterLink>
         <button v-if="u.status === 'waiting' && canBind" type="button" class="btn btn-primary btn-sm mr-2 flex-none" :data-testid="`grant-${u.username}`" @click="grantTo = u; grantOpen = true">{{ t('users.grantAccess') }}</button>
       </li>
     </ul>
-    <ul v-else class="m-0 flex list-none flex-col gap-2 p-0" data-testid="user-list">
-      <li v-for="u in shown" :key="u.id" class="card flex flex-wrap items-center gap-x-4 gap-y-2 p-3" :data-testid="`user-${u.username}`">
-        <div class="min-w-0 flex-1 basis-56">
-          <RouterLink :to="`/users/${u.id}`" class="font-bold">{{ u.displayName }}</RouterLink>
-          <p class="m-0 mono text-muted">{{ u.username }}</p>
-        </div>
-        <UserStatus :status="u.status" />
-        <div class="min-w-0 basis-56 text-muted">
-          <p class="m-0">{{ u.lastLoginAt ? t('users.lastLogin', { when: fmtRelative(u.lastLoginAt) }) : t('users.neverLoggedIn') }}</p>
-          <p v-if="u.pendingInvite" class="m-0">{{ t('users.inviteUntil', { when: fmtDateTime(u.pendingInvite.expiresAt) }) }}</p>
-        </div>
-        <ul class="m-0 flex min-w-0 basis-full list-none flex-wrap gap-1 p-0 sm:basis-auto">
-          <li v-for="s in summaryOf(u)" :key="s" class="badge">{{ s }}</li>
-          <li v-if="!u.bindings.length && !u.groups.length" class="badge badge-warn">{{ t('users.noAccess') }}</li>
-          <li v-for="g in u.groups" :key="g" class="badge mono">{{ g }}</li>
-        </ul>
-        <button v-if="u.status === 'waiting' && canBind" type="button" class="btn btn-primary" :data-testid="`grant-${u.username}`" @click="grantTo = u; grantOpen = true">{{ t('users.grantAccess') }}</button>
-      </li>
-    </ul>
+    </template>
 
     <Dialog v-model="open" :title="t('users.inviteTitle')" :description="t('users.inviteDesc')" wide>
       <form class="flex flex-col gap-4" novalidate @submit.prevent="create">
@@ -161,7 +142,7 @@ async function create() {
         </div>
       </form>
     </Dialog>
-    <Dialog v-model="grantOpen" :title="t('users.grantTitle', { name: grantTo?.displayName ?? '' })" :description="t('users.grantDesc')" wide>
+    <Dialog v-model="grantOpen" @closed="table?.refocus()" :title="t('users.grantTitle', { name: grantTo?.displayName ?? '' })" :description="t('users.grantDesc')" wide>
       <BindingForm :roles="roles" :targets="targets" id-prefix="grant" :submit-label="t('users.grantAccess')" :busy="busy" @submit="grant" />
     </Dialog>
     <InviteLinkDialog v-if="link" v-model="linkOpen" :token="link.token" :expires-at="link.expiresAt" :username="link.username" />
