@@ -1005,9 +1005,9 @@ func SamePerson(rowName, rowIP, name, ip string) bool {
 
 // CloseAbsent ends the open sessions of a server whose player ID is not in present (players that left while the
 // panel could not see the log). A player who is in present but is not the person the open session belongs to
-// (SamePerson, or none of the identifiers agrees, IDs.MayBe: the game restarted and gave her number to somebody else) gets the session
-// closed and a new one opened with her own name, address and identifiers, so the history never lends one person's identifiers to another. A player without
-// any data in present (name and address empty) is left alone. It goes through the queue of player events, in order
+// (SamePerson, or none of the identifiers agrees, IDs.MayBe: the game restarted and gave her number to somebody else)
+// gets the session closed and a new one opened with her own name, address and identifiers, so the history never lends
+// one person's identifiers to another. A player without any data in present (name and address empty) is left alone. It goes through the queue of player events, in order
 // with the joins and leaves, and never waits for the database. now is when the list was asked for: a player who
 // joined after that cannot be in it and keeps the session. leftAt is the end a closed session gets (zero: now): the
 // moment the panel last saw the server, not the moment it looked again, so that a visit is not made longer by the

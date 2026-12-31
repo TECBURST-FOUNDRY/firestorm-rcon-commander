@@ -156,7 +156,9 @@ game cannot unban over RCON and its format is unknown.
   what the log said of her; the session in the history ends as it is and she gets
   one of her own. An HWID or SteamID that differs proves somebody else, who begins
   a new visit for the hit counter too. A UUID decides only when there is neither to
-  compare. The same holds for a visit taken over after a lost connection.
+  compare. The price: two people on one computer with the same name, address and
+  number, of whom only the UUID differs, count as one, so a ban on the SteamID of
+  the first can hit the second. The same holds for a visit taken over after a lost connection.
 - IP matching is opt-in per ban: behind NAT many players share one IP (on the
   home server every LAN player shows as the router).
 - Unban takes effect at once. Expired bans stop matching by themselves.

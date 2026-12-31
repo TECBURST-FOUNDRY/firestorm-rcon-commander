@@ -171,6 +171,23 @@ func TestSessionKeepsItsDataWhenTheNumberIsUsedAgain(t *testing.T) {
 			say(gamelog.KindHWID, "Alice", b)
 			say(gamelog.KindEnter, "Alice", IDs{SteamID: "0xB"})
 		}, []row{{"Alice", steam}, {"Alice", b}, {"Alice", IDs{SteamID: "0xB"}}}},
+		{"new name, then nothing in common: no proof, the name stays", func(r *Recorder, say func(gamelog.Kind, string, IDs), gap func(Who)) {
+			say(gamelog.KindEnter, "Alice", steam)
+			gap(Who{Name: "Alice", IP: "1.1.1.1"})
+			say(gamelog.KindChangeName, "Alicia", IDs{})
+			say(gamelog.KindHWID, "Alicia", b)
+		}, []row{{"Alicia", steam}, {"Alicia", b}}},
+		{"the list says nothing about her, then other identifiers", func(r *Recorder, say func(gamelog.Kind, string, IDs), gap func(Who)) {
+			say(gamelog.KindEnter, "Alice", all)
+			gap(Who{})
+			say(gamelog.KindHWID, "Alice", b)
+		}, []row{{"Alice", all}, {"Alice", b}}},
+		{"joined over this connection: another hardware id is no other person", func(r *Recorder, say func(gamelog.Kind, string, IDs), gap func(Who)) {
+			r.Fence("s1", time.Now().Add(-time.Hour))
+			say(gamelog.KindEnter, "Alice", a)
+			r.CloseAbsent("s1", map[string]Who{"9": {Name: "Alice", IP: "1.1.1.1", IDs: b}}, time.Now(), time.Time{})
+			say(gamelog.KindHWID, "Alice", b)
+		}, []row{{"Alice", b}}},
 		{"the line came before the list", func(r *Recorder, say func(gamelog.Kind, string, IDs), gap func(Who)) {
 			say(gamelog.KindEnter, "Alice", steam)
 			gap(Who{Name: "Alice", IP: "1.1.1.1", IDs: a})

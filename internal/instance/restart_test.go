@@ -393,3 +393,53 @@ func TestRestartSameHardwareIDWithAnotherUUID(t *testing.T) {
 		t.Errorf("the list has %+v", got)
 	}
 }
+
+// The log names somebody else while a ban of the one before is looked up: the kick is not sent.
+func TestRestartLineDuringTheBanCheck(t *testing.T) {
+	e := afterRestart(t, idsA)
+	e.firstList(t)
+	e.ban(t, bans.Identity{SteamID: "0xA"})
+	said := false
+	e.bans.Now = func() time.Time { // asked by the lookup of the bans, which holds no lock of the instance
+		if !said {
+			said = true
+			e.in.trackPlayer(line(idsB), time.Now())
+		}
+		return time.Now()
+	}
+	e.in.enforce("9")
+	time.Sleep(100 * time.Millisecond)
+	if !said || len(e.kicks()) != 0 {
+		t.Errorf("line said: %v, kicks %v", said, e.kicks())
+	}
+}
+
+// The log wrote the name with a space at the end, the list has it without: it is her session.
+func TestRestartFindsANameWithASpace(t *testing.T) {
+	e := quiet(t)
+	ev := enterCheater()
+	ev.Name, ev.HWID = "Cheater ", "HW-A"
+	e.hist.Track("s1", ev, time.Now().Add(-time.Hour))
+	e.restartAll(t)
+	e.firstList(t)
+	if got := e.ids(t); got.HWID != "HW-A" {
+		t.Errorf("the list has %+v", got)
+	}
+}
+
+// A player leaves and another one gets the number while a list is worked on: nobody is shown with data of the other.
+func TestNumberUsedAgainDuringAPoll(t *testing.T) {
+	e := quiet(t)
+	e.setPlayers(cheater)
+	e.in.mutes.mu.Lock() // the poll stops between looking up the players and showing them
+	done := make(chan struct{})
+	go func() { e.in.pollPlayers(context.Background()); close(done) }()
+	eventually(t, "the poll", func() bool { e.in.mu.Lock(); defer e.in.mu.Unlock(); return e.in.idents["9"] != nil })
+	e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindExit, PlayerID: "9", Name: "Cheater"}, time.Now())
+	e.in.trackPlayer(gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "9", Name: "Bob", IP: "6.6.6.6", SteamID: "0xB"}, time.Now())
+	e.in.mutes.mu.Unlock()
+	<-done
+	if p, _ := e.in.Player("9"); p.Name != "Cheater" || p.IP != "5.5.5.5" || p.SteamID != "" {
+		t.Errorf("the list has %+v", p)
+	}
+}

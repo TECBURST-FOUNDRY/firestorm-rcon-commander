@@ -1050,7 +1050,8 @@ func (i *Instance) pollPlayers(ctx context.Context) {
 	}
 	i.mu.Lock()
 	for k := range list { // as they are now: the log may have said meanwhile that somebody is another person
-		if d := i.idents[list[k].ID]; d != nil {
+		// not if she left and somebody else has the number: that is for the next list
+		if d := i.idents[list[k].ID]; d != nil && history.SamePerson(d.name, "", list[k].Name, "") {
 			list[k].show(d)
 		}
 	}
