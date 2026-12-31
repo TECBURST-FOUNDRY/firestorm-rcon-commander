@@ -11,7 +11,7 @@ const stub = { render: () => null }
 let router: Router
 /** Runs `setup` on the page at `address`, as a component would, but without a DOM. */
 async function on<T>(address: string, setup: () => T): Promise<T> {
-  router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/list', component: stub }, { path: '/other', component: stub }] })
+  router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/list', component: stub }, { path: '/other', component: stub }, { path: '/servers/:id/:tab', component: stub }] })
   await router.push(address)
   const app = createSSRApp(stub).use(router)
   return effectScope().run(() => app.runWithContext(setup))!
@@ -44,6 +44,19 @@ describe('the search', () => {
     s.q.value = 'Dave'; s.onInput(); await settled(25)
     expect(query()).toEqual({ q: 'Dave', state: 'all' })
   })
+  it('goes on with the text of the phone\'s layout, also one that may not stand in the address', async () => {
+    const s = await on('/list?q=Dave&page=2', () => useSearchText(useQueryWriter(), { start: 'Nova12' }))
+    await settled()
+    expect(s.needle.value).toBe('Nova12')
+    expect(query()).toEqual({ page: '2' })
+  })
+  it('does not take another tab or server for a cleared search', async () => {
+    const s = await search('/servers/a/history?q=Dave')
+    await router.push('/servers/a/chat'); await settled()
+    expect(s.needle.value).toBe('Dave')
+    await router.push('/servers/b/history'); await settled()
+    expect(s.needle.value).toBe('Dave')
+  })
   it('follows "back", and does not take another page for a cleared search', async () => {
     const s = await search('/list?q=Dave')
     await router.push('/list?q=Kane'); await settled()
@@ -75,6 +88,28 @@ describe('a list the server cuts into pages', () => {
     await settled(); await l.load()
     expect(l.rows.value).toEqual([1])
     expect(l.error.value).not.toBe('')
+  })
+  it('tells the pager the page that is shown, not the one on its way or the one that failed', async () => {
+    let fail = (_e: Error) => {}
+    const fetch = vi.fn().mockResolvedValueOnce({ items: [1], total: 80 }).mockImplementationOnce(() => new Promise((_r, no) => { fail = no })).mockResolvedValue({ items: [2], total: 80 })
+    const l = await list('/list', fetch)
+    await settled()
+    l.setPage(2); await settled()
+    expect([query().page, l.busy.value, l.paging.value.page]).toEqual(['2', true, 1])
+    fail(new Error('gone')); await settled()
+    expect([l.busy.value, l.paging.value.page, l.rows.value]).toEqual([false, 1, [1]])
+    l.setPage(2); await settled() // "next" once more asks again
+    expect([l.paging.value.page, l.rows.value]).toEqual([2, [2]])
+  })
+  it('does nothing any more when the page is gone', async () => {
+    const fetch = vi.fn().mockResolvedValue({ items: [], total: 80 })
+    const scope = effectScope()
+    let l!: { load: () => Promise<void> }
+    await on('/list', () => { scope.run(() => { l = usePagedList({ write: useQueryWriter(), args: () => ({}), fetch }) }) })
+    await settled(); scope.stop()
+    await router.push('/other?page=7'); await l.load(); await settled()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(query()).toEqual({ page: '7' })
   })
   it('asks nothing while the search may not be sent', async () => {
     const fetch = vi.fn().mockResolvedValue({ items: [], total: 0 })

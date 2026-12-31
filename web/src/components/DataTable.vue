@@ -32,6 +32,10 @@ const props = defineProps<{
   rowClass?: (r: T) => string
   /** still loading: empty rows of the same height */
   loading?: boolean
+  /** other rows are on their way */
+  busy?: boolean
+  /** the rows are not the ones that were asked for (yet, or because that failed): they are dimmed */
+  stale?: boolean
 }>()
 const emit = defineEmits<{ sort: [K]; 'update:selection': [Selection]; /** `focus`: opened with the keyboard, the focus may follow */ open: [key: string, focus: boolean] }>()
 defineSlots<{ cell(p: { row: T; col: K }): unknown; /** one visible action at most */ action?(p: { row: T; width: number }): unknown }>()
@@ -130,7 +134,7 @@ useCommands(() => [
 
 <template>
   <div ref="box" class="relative min-h-0 overflow-auto rounded-lg border border-border bg-surface [scroll-padding-top:28px]" data-testid="data-table">
-    <table class="dt" role="grid" :aria-label="label" :aria-multiselectable="selection ? true : undefined" :aria-busy="loading || undefined">
+    <table class="dt" role="grid" :aria-label="label" :aria-multiselectable="selection ? true : undefined" :aria-busy="loading || busy || undefined">
       <thead>
         <tr>
           <th v-if="selection" scope="col" class="w-[36px]"><input type="checkbox" :checked="picked === 'all'" :indeterminate="picked === 'some'" :disabled="!rows.length" :aria-label="t('table.selectAll')" data-testid="select-all" @change="select(toggleAll(selection, order))" /></th>
@@ -144,7 +148,7 @@ useCommands(() => [
         </tr>
       </thead>
       <tbody v-if="loading"><tr v-for="i in 8" :key="i" class="!cursor-default" aria-hidden="true"><td :colspan="cols.length + 2"><div class="skeleton h-[16px]" /></td></tr></tbody>
-      <tbody v-else @keydown="onKey">
+      <tbody v-else class="transition-opacity" :class="stale ? 'opacity-60 delay-150' : ''" @keydown="onKey">
         <tr v-for="r in rows" :key="rowKey(r)" :data-key="rowKey(r)" :tabindex="rowKey(r) === active ? 0 : -1" :aria-selected="selection ? selection.ids.has(rowKey(r)) : undefined" :aria-current="rowKey(r) === openKey ? 'true' : undefined" :class="rowClass?.(r)" data-testid="data-row"
           @focus="active = rowKey(r)" @mousedown="$event.shiftKey && $event.preventDefault()" @click="onClick($event, rowKey(r))" @contextmenu="onContext($event, r)">
           <td v-if="selection" class="!p-0" @click.stop><label class="flex h-[39px] w-[36px] cursor-pointer items-center justify-center"><input type="checkbox" tabindex="-1" :checked="selection.ids.has(rowKey(r))" :aria-label="t('table.select', { name: rowName(r) })" @click="onCheck($event, rowKey(r))" /></label></td>

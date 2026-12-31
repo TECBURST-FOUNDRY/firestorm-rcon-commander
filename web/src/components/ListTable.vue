@@ -37,6 +37,8 @@ const props = defineProps<{
   chosen?: number
   empty: string
   error?: string
+  /** other rows are on their way */
+  busy?: boolean
   paging?: { page: number; size: number; total: number }
   /** keeps the memory of the tab apart from the other tables' */
   scope: string
@@ -98,7 +100,7 @@ useCommands(() => [{ id: 'search', group: 'actions', label: props.searchLabel, i
 
     <div class="flex items-stretch gap-[12px]" :class="fill ? 'min-h-0 flex-auto' : ''">
       <p v-if="entries && !entries.length" class="m-0 min-w-0 flex-1 self-start rounded-lg border border-border bg-surface p-8 text-center text-muted" role="status" data-testid="list-empty">{{ empty }}</p>
-      <DataTable v-else-if="entries || !error" ref="table" class="max-h-full min-w-0 flex-1 self-start" :label="label" :rows="shown" :columns="columns" :row-key="(e: Entry<T>) => e.id" :row-name="(e: Entry<T>) => nameOf(e.of)" :row-class="rowClass ? (e: Entry<T>) => rowClass!(e.of) : undefined" :sort="sort" :selection="selection" :open-key="opened?.id" :menu="menu ? menuOf : undefined" :loading="!entries"
+      <DataTable v-else-if="entries || !error" ref="table" class="max-h-full min-w-0 flex-1 self-start" :label="label" :rows="shown" :columns="columns" :row-key="(e: Entry<T>) => e.id" :row-name="(e: Entry<T>) => nameOf(e.of)" :row-class="rowClass ? (e: Entry<T>) => rowClass!(e.of) : undefined" :sort="sort" :selection="selection" :open-key="opened?.id" :menu="menu ? menuOf : undefined" :loading="!entries" :busy="busy" :stale="busy || !!error"
         @sort="emit('sort', $event)" @update:selection="emit('update:selection', $event)" @open="(key, focus) => { const e = byId.get(key); if (e) open(e, focus) }">
         <template #cell="{ row, col }"><slot name="cell" :row="row.of" :col="col" /></template>
         <template v-if="$slots.action" #action="{ row, width }"><slot name="action" :row="row.of" :width="width" /></template>
@@ -111,7 +113,7 @@ useCommands(() => [{ id: 'search', group: 'actions', label: props.searchLabel, i
 
     <div class="flex flex-none flex-wrap items-center gap-x-[16px] gap-y-[4px] pt-[8px] empty:hidden">
       <slot name="note" />
-      <Pager v-if="paging && entries?.length" class="flex-[1_0_520px]" :page="paging.page" :size="paging.size" :total="paging.total" :shown="entries.length" :id-prefix="id" dense @update:page="emit('page', $event)" @update:size="emit('size', $event)" />
+      <Pager v-if="paging && entries?.length" class="flex-[1_0_520px]" :page="paging.page" :size="paging.size" :total="paging.total" :shown="entries.length" :busy="busy" :id-prefix="id" dense @update:page="emit('page', $event)" @update:size="emit('size', $event)" />
     </div>
   </section>
 </template>

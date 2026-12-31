@@ -10,9 +10,11 @@ import BansTable from '../components/BansTable.vue'
 import FilterSheet from '../components/FilterSheet.vue'
 import PageHeader from '../components/PageHeader.vue'
 import SearchField from '../components/SearchField.vue'
-import { banStatus as status } from '../lib/banList'
+import { banStatus as status, parseBanFilter, type BanStart } from '../lib/banList'
+import { useCrossing } from '../lib/crossing'
 import { fillScreen, useBareMain } from '../lib/page'
 import { useWide } from '../lib/useMedia'
+import { one } from '../lib/urlState'
 import { usePicked } from '../lib/usePicked'
 import { ChevronRight, Gavel, Plus, Undo2, UserSearch } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
@@ -84,11 +86,19 @@ async function load() {
     if (back) void setPage(back, true)
   } catch (e) { if (mine === run) { error.value = errorMessage(e); bans.value ??= [] } } finally { if (mine === run) loading.value = false }
 }
+const { start, quiet } = useCrossing<BanStart>(wide, {
+  give: () => ({ q: q.value, filter: filter.value, server: scopeSel.value }),
+  take: () => {
+    if (view.value !== 'bans') return
+    q.value = table.value?.text() ?? one(route.query.q); filter.value = parseBanFilter(one(route.query.state)); scopeSel.value = one(route.query.server)
+    void load()
+  },
+})
 // a new search or filter starts on page 1; a page or size change reloads at once
-watch([q, () => prefs.privacy], () => { clearTimeout(timer); if (page.value > 1) void setPage(1, true); timer = setTimeout(load, 250) })
-watch([filter, scopeSel], () => { clearTimeout(timer); if (page.value > 1) void setPage(1, true); void load() })
+watch([q, () => prefs.privacy], () => { if (quiet()) return; clearTimeout(timer); if (page.value > 1) void setPage(1, true); timer = setTimeout(load, 250) })
+watch([filter, scopeSel], () => { if (quiet()) return; clearTimeout(timer); if (page.value > 1) void setPage(1, true); void load() })
 watch([page, size], () => { clearTimeout(timer); void load() })
-watch([view, wide], () => void load())
+watch(view, () => void load())
 onMounted(load)
 
 const list = computed(() => bans.value ?? [])
@@ -151,7 +161,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
     </div>
     <div v-if="view === 'find'" :class="wide ? 'mx-auto max-w-[1500px] px-6 pb-10 pt-4' : ''"><PlayerSearch /></div>
     <template v-else>
-    <BansTable v-if="wide" ref="table" :scope-of="scope" />
+    <BansTable v-if="wide" ref="table" :scope-of="scope" :start="start" />
     <template v-else>
     <div class="sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 -mx-3 bg-bg/95 px-3 pb-2 pt-1 backdrop-blur">
       <div class="flex items-center gap-2">
