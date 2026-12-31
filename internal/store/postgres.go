@@ -36,6 +36,7 @@ type ConnectError struct {
 	Reason    string
 	Transient bool // worth retrying: the server is not there yet, restarts or is full
 	ctxErr    error
+	cause     error // for the log only (retryConnect): what a statement of ours failed with, never a connection attempt
 }
 
 func (e *ConnectError) Error() string {
@@ -263,31 +264,72 @@ func OpenPostgres(ctx context.Context, o PostgresOptions) (*Store, error) {
 	}
 	db.SetConnMaxIdleTime(idle)
 	s := &Store{DB: db, pg: st}
+	start := time.Now()
 	if err := retryConnect(ctx, o.Wait, st.desc, func() error { return db.PingContext(ctx) }); err != nil {
 		db.Close()
 		return nil, err
 	}
-	if o.LockWait > 0 { // before the schema is touched: an old instance may still run on the old one
+	left := o.Wait - time.Since(start) // the migration gets what connecting left; the lock has a wait of its own
+	if o.LockWait > 0 {                // before the schema is touched: an old instance may still run on the old one
 		if err := s.LockInstance(ctx, o.LockWait, o.OnLockLost); err != nil {
 			s.Close()
 			return nil, err
 		}
 	}
-	if err := retryConnect(ctx, o.Wait, st.desc, s.migrate); err != nil {
+	deadline, again := time.Now().Add(left), false
+	if err := retryConnect(ctx, left, st.desc, func() error {
+		if again && o.LockWait > 0 { // the database was away: another commander may have the lock now, and the schema
+			wait := 5 * time.Second // to end an old session of our own, also when hardly any time is left
+			if d := time.Until(deadline); d > wait {
+				wait = d
+			}
+			if err := s.relockInstance(ctx, wait, o.OnLockLost); err != nil {
+				return err
+			}
+		}
+		again = true
+		if err := s.migrate(); err != nil {
+			return st.desc.wentAway("the schema could not be brought up to date", err)
+		}
+		if o.LockWait > 0 { // the schema exists now
+			return st.desc.wentAway("the start could not be recorded in the settings", s.recordHolder(ctx))
+		}
+		return nil
+	}); err != nil {
 		s.Close()
 		return nil, err
-	}
-	if o.LockWait > 0 { // the schema exists now
-		if err := s.recordHolder(ctx); err != nil {
-			s.Close()
-			return nil, err
-		}
 	}
 	return s, nil
 }
 
+// wentAway makes a step of the start (what: what did not work) that ended because the database went away a passing
+// connection problem, which retryConnect tries again (the migration is one transaction, so nothing of it was kept, or
+// all of it). A failed connection already is one or is not (describe), and any other error is permanent and stays what
+// it is. The log gets the error itself, which the text of the ConnectError does not hold.
+func (d connDesc) wentAway(what string, err error) error {
+	if err == nil || IsConnectError(err) {
+		return err
+	}
+	reason := "the connection was lost"
+	var pe *pgconn.PgError
+	switch {
+	case errors.As(err, &pe):
+		switch {
+		case strings.HasPrefix(pe.Code, "08"), pe.Code == "57P01", pe.Code == "57P02", pe.Code == "57P03", pe.Code == "53300", pe.Code == "55P03":
+			reason = "SQLSTATE " + pe.Code
+		default:
+			return err
+		}
+	case errors.Is(err, context.DeadlineExceeded):
+		reason = "it took too long"
+	case !Unavailable(err):
+		return err
+	}
+	return &ConnectError{Desc: d.String(), Reason: what + ": " + reason, Transient: true, cause: err}
+}
+
 // retryConnect runs f until it succeeds, fails with something that is not a passing connection problem, or wait is
-// over. The log says what it waits for; nothing in it comes from the URL.
+// over. The log says what it waits for, every 5 s at most; nothing in it comes from the URL.
 func retryConnect(ctx context.Context, wait time.Duration, d connDesc, f func() error) error {
 	deadline := time.Now().Add(wait)
 	var last time.Time
@@ -300,11 +342,18 @@ func retryConnect(ctx context.Context, wait time.Duration, d connDesc, f func() 
 		if !errors.As(err, &ce) {
 			return err
 		}
+		detail := ""
+		if ce.cause != nil {
+			detail = ": " + ce.cause.Error()
+		}
 		if !ce.Transient || ctx.Err() != nil || !time.Now().Before(deadline) {
+			if detail != "" {
+				log.Printf("PostgreSQL at %s: %s%s", d, ce.Reason, detail)
+			}
 			return err
 		}
 		if time.Since(last) >= 5*time.Second {
-			log.Printf("waiting for PostgreSQL at %s: %s (retrying for up to %s)", d, ce.Reason, time.Until(deadline).Round(time.Second))
+			log.Printf("waiting for PostgreSQL at %s: %s%s (retrying for up to %s)", d, ce.Reason, detail, time.Until(deadline).Round(time.Second))
 			last = time.Now()
 		}
 		select {
@@ -367,14 +416,41 @@ func (s *Store) Describe() string {
 // (a lock still held by our own old session is ended); if somebody else has it, lost is called once (the program
 // must stop: two commanders on one database would each hold state the other cannot see).
 func (s *Store) LockInstance(ctx context.Context, wait time.Duration, lost func(error)) error {
-	p := s.pg
-	if p == nil {
+	if s.pg == nil {
 		return nil
 	}
-	conn, sess, err := p.acquireInstance(ctx, wait, nil)
+	return s.pg.lockInstance(ctx, wait, lost, nil)
+}
+
+// relockInstance takes the lock anew during the start, after the database was away: the watcher is stopped, the
+// connection it had is closed, and a new one asks. An old session of this process that still holds the lock on the
+// server is ended; a lock that somebody else holds is errInstanceHeld at once.
+func (s *Store) relockInstance(ctx context.Context, wait time.Duration, lost func(error)) error {
+	p := s.pg
+	p.release()
+	p.mu.Lock()
+	old := p.session
+	p.mu.Unlock()
+	return p.lockInstance(ctx, wait, lost, p.endOwn(old))
+}
+
+// endOwn is acquireInstance's onHeld of a process that had the lock with the session old: see holder.
+func (p *pgState) endOwn(old lockSession) func(context.Context, *pgx.Conn) holderVerdict {
+	return func(c context.Context, held *pgx.Conn) holderVerdict {
+		p.mu.Lock()
+		own := append([]lockSession{old}, p.tried...)
+		p.mu.Unlock()
+		return p.holder(c, held, own...)
+	}
+}
+
+func (p *pgState) lockInstance(ctx context.Context, wait time.Duration, lost func(error), onHeld func(context.Context, *pgx.Conn) holderVerdict) error {
+	conn, sess, err := p.acquireInstance(ctx, wait, onHeld)
 	if err != nil {
 		return err
 	}
+	p.down.Store(false) // a watcher before this one may have found the lock lost (relockInstance)
+	p.lost.Store(false)
 	lctx, cancel := context.WithCancel(context.Background())
 	p.mu.Lock()
 	p.instance, p.session, p.tried, p.stopLock, p.lockDone = conn, sess, nil, cancel, make(chan struct{})
@@ -646,12 +722,7 @@ func (p *pgState) watchInstance(ctx context.Context, lost func(error)) {
 		for ctx.Err() == nil {
 			rctx, rcancel := context.WithTimeout(ctx, lockRetry)
 			var aerr error
-			nc, nsess, aerr = p.acquireInstance(rctx, lockRetry, func(c context.Context, held *pgx.Conn) holderVerdict {
-				p.mu.Lock()
-				own := append([]lockSession{old}, p.tried...)
-				p.mu.Unlock()
-				return p.holder(c, held, own...)
-			})
+			nc, nsess, aerr = p.acquireInstance(rctx, lockRetry, p.endOwn(old))
 			rcancel()
 			if aerr == nil {
 				switch p.stillTheSameDatabase(ctx, nc) {

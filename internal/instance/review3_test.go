@@ -40,6 +40,7 @@ func TestFailedHistoryReadIsRetriedAndTheBanStillApplies(t *testing.T) {
 	e.setPlayers(cheater)
 	storetest.FailNthTable(t, e.st, 1, "player_sessions") // the first read of the history fails
 	e.in.pollPlayers(context.Background())
+	e.identitiesRead(t)
 	if len(e.kicks()) != 0 {
 		t.Fatal("kicked without the identifiers")
 	}
