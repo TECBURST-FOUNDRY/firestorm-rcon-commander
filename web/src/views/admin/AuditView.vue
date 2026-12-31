@@ -10,7 +10,9 @@ import AuditTable from '../../components/AuditTable.vue'
 import FilterSheet from '../../components/FilterSheet.vue'
 import PageHeader from '../../components/PageHeader.vue'
 import SearchField from '../../components/SearchField.vue'
+import { useCrossing } from '../../lib/crossing'
 import { fillScreen, useBareMain } from '../../lib/page'
+import { one } from '../../lib/urlState'
 import { useWide } from '../../lib/useMedia'
 import { api, type AuditEntry } from '../../api'
 import { errorMessage } from '../../i18n'
@@ -26,6 +28,7 @@ const { t, te } = useI18n()
 /** The plain name of an action; a code this UI does not know is shown as it is. */
 const actionName = (a: string) => (te(auditActionKey(a)) ? t(auditActionKey(a)) : a)
 const wide = useWide()
+const table = ref<InstanceType<typeof AuditTable>>()
 useBareMain(wide)
 const route = useRoute()
 const router = useRouter()
@@ -57,18 +60,20 @@ function apply() {
 function reset() { Object.assign(f, { actor: '', server: '', action: '', from: '', to: '' }); apply() }
 onMounted(() => { fleet.start(); void load() })
 watch(() => [route.query, size.value], load)
-// the window became narrow: the filters set in the table go on here
-watch(wide, (v) => { if (!v) { for (const k of Object.keys(f) as (keyof typeof f)[]) f[k] = String(route.query[k] ?? ''); void load() } })
+const { start, quiet } = useCrossing(wide, {
+  give: () => { clearTimeout(typing); return f.actor },
+  take: () => { for (const k of Object.keys(f) as (keyof typeof f)[]) f[k] = one(route.query[k]); f.actor = table.value?.text() ?? f.actor; void load() },
+})
 // typing applies by itself
 let typing: ReturnType<typeof setTimeout> | undefined
-watch(() => f.actor, () => { if (!wide.value) { clearTimeout(typing); typing = setTimeout(apply, 300) } })
+watch(() => f.actor, () => { if (!quiet()) { clearTimeout(typing); typing = setTimeout(apply, 300) } })
 const hasFilter = () => Object.values(f).some(Boolean)
 </script>
 
 <template>
   <section :class="fillScreen ? 'flex min-h-0 flex-auto flex-col' : ''">
     <PageHeader dense :title="t('audit.title')" :intro="t('audit.intro')" />
-    <AuditTable v-if="wide" :action-name="actionName" />
+    <AuditTable v-if="wide" ref="table" :start="start" :action-name="actionName" />
     <template v-else>
     <!-- Phone: who is a search field, the rest a sheet; both apply at once -->
     <div class="mb-2 flex items-center gap-2">

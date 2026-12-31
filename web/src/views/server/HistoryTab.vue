@@ -19,7 +19,9 @@ import HistoryBanDialog from '../../components/HistoryBanDialog.vue'
 import Dialog from '../../components/Dialog.vue'
 import IdList from '../../components/IdList.vue'
 import SearchField from '../../components/SearchField.vue'
+import { useCrossing } from '../../lib/crossing'
 import { banTargetOf } from '../../lib/historyBan'
+import { one } from '../../lib/urlState'
 import { useWide } from '../../lib/useMedia'
 import { usePicked } from '../../lib/usePicked'
 import Pager from '../../components/Pager.vue'
@@ -28,6 +30,7 @@ import { offsetOf, pageAfterLoad } from '../../lib/paging'
 
 const { t } = useI18n()
 const wide = useWide()
+const table = ref<InstanceType<typeof HistoryTable>>()
 const { item: picked, open: pickedOpen, then } = usePicked<Session>()
 const ctx = useServer()
 const perms = useServerPerms()
@@ -57,16 +60,16 @@ async function load() {
   } catch (e) { if (mine === run) { error.value = errorMessage(e); rows.value = rows.value ?? [] } } finally { if (mine === run) busy.value = false }
 }
 // a new search starts on page 1; a page or size change reloads at once
-watch([q, () => prefs.privacy], () => { clearTimeout(timer); if (page.value > 1) void setPage(1, true); timer = setTimeout(load, 250) })
+watch([q, () => prefs.privacy], () => { if (quiet()) return; clearTimeout(timer); if (page.value > 1) void setPage(1, true); timer = setTimeout(load, 250) })
 watch([page, size], () => { clearTimeout(timer); void load() })
-watch(wide, () => void load())
+const { start, quiet } = useCrossing(wide, { give: () => q.value, take: () => { q.value = table.value?.text() ?? one(route.query.q); void load() } })
 onMounted(load)
 const dlg = ref<InstanceType<typeof HistoryBanDialog>>()
 const ban = (s: Session) => dlg.value?.show(banTargetOf(s))
 </script>
 
 <template>
-  <HistoryTable v-if="wide" :key="ctx.id.value" />
+  <HistoryTable v-if="wide" ref="table" :key="ctx.id.value" :start="start" />
   <div v-else>
     <p class="hint !mt-0 mb-2">{{ t('history.intro') }}</p>
     <div class="mb-2 flex"><SearchField id="hist-q" v-model="q" :label="t('history.search')" /></div>

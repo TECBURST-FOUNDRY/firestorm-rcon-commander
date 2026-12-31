@@ -312,7 +312,11 @@ and the history of a server are tables here.
   and the history therefore have no sortable heads and say "Newest first". The
   heads of the bans sort the page that is shown, and a line says so as soon as
   there are more pages. "Select all" is the page. Accounts and servers come
-  complete, so there sorting, searching and "select all" cover all of them.
+  complete, so there sorting, searching and "select all" cover all of them. While
+  another page loads, or when it failed, the rows are dimmed and the pager tells
+  the page they are from. In private mode a masked column sorts by the masked text.
+- **Crossing 1024 px** (`lib/crossing.ts`): the phone's list and the table hand
+  search, filters and page to each other.
 - **Details** (`DetailPane.vue`): beside the table, not modal, 360 to 480 px.
   Escape closes it and the focus goes back to the row; a second Escape clears
   the selection.

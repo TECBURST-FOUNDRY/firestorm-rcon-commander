@@ -527,7 +527,6 @@
     "anyAction": "Toute action",
     "from": "Du",
     "to": "Au",
-    "apply": "Filtrer",
     "reset": "Effacer les filtres",
     "empty": "Rien d'enregistré pour l'instant.",
     "emptyFiltered": "Aucune entrée ne correspond à ces filtres.",

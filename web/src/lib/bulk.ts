@@ -30,3 +30,10 @@ export const dropSecondClick = (e: MouseEvent) => { if (secondClick(e)) { e.prev
 
 /** A held Enter goes on to the dialog it opened: it must not answer it. In a text of several lines it is a line break. */
 export const heldEnter = (e: { key: string; repeat: boolean; target?: unknown }) => e.repeat && e.key === 'Enter' && (e.target as { tagName?: string } | null)?.tagName !== 'TEXTAREA'
+
+/** Of the rows shown: which picked ones an action is sent for, and how many picked ones it leaves out. */
+export function targetsOf<E extends { of: unknown }>(shown: readonly E[], isPicked: (e: E) => boolean, may: (x: E['of']) => boolean): { targets: E['of'][]; leftOut: number } {
+  const picked = shown.filter(isPicked).map((e) => e.of)
+  const targets = picked.filter(may)
+  return { targets, leftOut: picked.length - targets.length }
+}

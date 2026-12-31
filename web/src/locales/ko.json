@@ -527,7 +527,6 @@
     "anyAction": "모든 작업",
     "from": "시작",
     "to": "종료",
-    "apply": "필터",
     "reset": "필터 지우기",
     "empty": "아직 기록이 없습니다.",
     "emptyFiltered": "필터와 일치하는 기록이 없습니다.",

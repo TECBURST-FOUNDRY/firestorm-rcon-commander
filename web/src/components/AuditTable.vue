@@ -20,7 +20,7 @@ import { NEW_LIST, usePagedList, useSearchText, type Entry } from '../lib/tableS
 import { KEY_FORMS, one, useQueryWriter } from '../lib/urlState'
 import { useFleet } from '../stores/fleet'
 
-const props = defineProps<{ actionName: (a: string) => string }>()
+const props = defineProps<{ actionName: (a: string) => string; /** the actor the phone's layout searched for until now (lib/crossing.ts) */ start?: string }>()
 const { t } = useI18n()
 const list = ref<{ refocus: () => void }>()
 const route = useRoute()
@@ -28,18 +28,19 @@ const fleet = useFleet()
 const write = useQueryWriter()
 
 const actors = ref<ReadonlySet<string>>(new Set())
-const { q: actor, needle, onInput, publish, clear } = useSearchText(write, { key: 'actor', wait: 300, safe: (text) => actorInAddress(text, actors.value) })
+const { q: actor, needle, onInput, publish, clear } = useSearchText(write, { start: props.start, key: 'actor', wait: 300, safe: (text) => actorInAddress(text, actors.value) })
 const FILTERS = ['server', 'action', 'from', 'to'] as const
 const f = computed(() => Object.fromEntries(FILTERS.map((k) => [k, one(route.query[k])])) as Record<(typeof FILTERS)[number], string>)
 const set = (k: (typeof FILTERS)[number], e: Event) => write({ ...NEW_LIST, [k]: (e.target as HTMLInputElement).value || undefined }, { push: k === 'server' || k === 'action' })
 const filtered = computed(() => !!actor.value || Object.values(f.value).some(Boolean))
 function reset() { clear(); write(Object.fromEntries(FILTERS.map((k) => [k, undefined])), { push: true }); list.value?.refocus() }
-const { rows, total, error, load, page, size, setPage, setSize } = usePagedList({
+const { rows, error, busy, load, paging, setPage, setSize } = usePagedList({
   write,
   args: () => ({ actor: needle.value || undefined, server: f.value.server || undefined, action: f.value.action || undefined, from: localToInstant(f.value.from), to: localToInstant(f.value.to) }),
   fetch: (a, p) => api.audit({ ...a, ...p }),
   onLoad: (r) => { actors.value = actorsOf(r.items); publish() },
 })
+defineExpose({ text: () => actor.value })
 const entries = computed<Entry<AuditEntry>[] | null>(() => rows.value && rows.value.map((of) => ({ id: String(of.id), joinedAt: of.ts, of })))
 const serverName = (id: string) => (id ? fleet.byId(id)?.name ?? id : '')
 const who = (e: AuditEntry) => e.actor || t('audit.system')
@@ -51,7 +52,7 @@ const columns = computed<Column<Col>[]>(() => [
 </script>
 
 <template>
-  <ListTable id="audit" ref="list" v-model:q="actor" :label="t('audit.title')" :search-label="t('audit.actor')" :entries="entries" :name-of="(e: AuditEntry) => `${who(e)}, ${actionName(e.action)}`" :columns="columns" :empty="filtered ? t('audit.emptyFiltered') : t('audit.empty')" :error="error" :paging="{ page, size, total }" scope="@audit" :form="KEY_FORMS.number" :write="write"
+  <ListTable id="audit" ref="list" v-model:q="actor" :label="t('audit.title')" :search-label="t('audit.actor')" :entries="entries" :name-of="(e: AuditEntry) => `${who(e)}, ${actionName(e.action)}`" :columns="columns" :empty="filtered ? t('audit.emptyFiltered') : t('audit.empty')" :error="error" :busy="busy" :paging="paging" scope="@audit" :form="KEY_FORMS.number" :write="write"
     @search="onInput" @retry="load" @page="setPage" @size="setSize">
     <template #filters>
       <label class="sr-only" for="af-server">{{ t('audit.server') }}</label>

@@ -79,12 +79,12 @@ function sender(): (p: TargetPlayer) => Promise<unknown> {
   const words = isText.value ? text.value.trim() : askWhy.value ? why || undefined : undefined
   return (p) => sendAction(id, action, p, words, say && !p.bot)
 }
-function onSettled(ok: TargetPlayer[]) { emit('settled', ok.map((p) => p.id)); void ctx.reload() }
+function onSettled(ok: TargetPlayer[]) { emit('settled', ok.map((p) => p.id)) }
 defineExpose({ show })
 </script>
 
 <template>
-  <BulkRun ref="run" :title="title" :targets="targets" :name-of="(p: TargetPlayer) => p.name" :sender="sender" :ready="ready" :danger="danger" :ban="kind === 'ban'" :failed-text="(n: number) => t('bulk.failed', { n }, n)" :unsent-text="(n: number) => t('bulk.notSent', { n }, n)" @settled="onSettled" @closed="emit('closed')">
+  <BulkRun ref="run" :title="title" :targets="targets" :name-of="(p: TargetPlayer) => p.name" :sender="sender" :after="() => ctx.reload()" :ready="ready" :danger="danger" :ban="kind === 'ban'" :failed-text="(n: number) => t('bulk.failed', { n }, n)" :unsent-text="(n: number) => t('bulk.notSent', { n }, n)" @settled="onSettled" @closed="emit('closed')">
     <template #before>
       <p v-if="bots" class="m-0 text-muted">{{ t('bulk.botsOut', { n: bots }, bots) }}</p>
       <p v-if="kind === 'kick'" class="m-0 text-muted">{{ t('bulk.kickNote') }}</p>

@@ -27,8 +27,8 @@ export const NEW_LIST = { page: undefined, open: undefined } as const
  */
 function useStillHere() {
   const route = useRoute()
-  const mine = route.matched.at(-1)
-  return () => route.matched.at(-1) === mine
+  const mine = route.path // the tabs of a server share one route record, and so do two servers
+  return () => route.path === mine
 }
 
 /**
@@ -36,7 +36,7 @@ function useStillHere() {
  * when `safe` leaves it as it is. A link may bring any text (a player's name with digits, from the chat): it is searched
  * for, and what may not stand in the address is taken out of it.
  */
-export function useSearchText(write: Write, o: { key?: string; wait?: number; safe?: (text: string) => string; /** what a new search takes out of the address */ reset?: Patch } = {}) {
+export function useSearchText(write: Write, o: { key?: string; wait?: number; safe?: (text: string) => string; /** what a new search takes out of the address */ reset?: Patch; /** what is searched for already, whatever the address says */ start?: string } = {}) {
   const { key = 'q', wait = 250, safe = shareable, reset = NEW_LIST } = o
   const route = useRoute()
   const here = useStillHere()
@@ -53,7 +53,7 @@ export function useSearchText(write: Write, o: { key?: string; wait?: number; sa
   }
   function onInput() { clearTimeout(typing); typing = setTimeout(commit, wait) }
   function clear() { put(''); write({ [key]: undefined, ...reset }) }
-  put(one(route.query[key]))
+  put(o.start ?? one(route.query[key]))
   publish()
   watch(() => one(route.query[key]), (v) => {
     if (!here() || typing || v === safe(q.value)) return
@@ -109,26 +109,34 @@ export function usePagedList<T, A extends object, X = unknown>(o: { args: () => 
   const total = ref(0)
   const error = ref('')
   const busy = ref(false)
+  /** Which page the rows are: while another one loads, and when that failed, it is not the one in the address. */
+  const loaded = ref({ page: page.value, size: size.value })
   let run = 0
+  let gone = false
   async function load() {
+    if (gone) return // an action ended after the page was left: the address belongs to another one
     const a = o.args()
     const mine = ++run
     if (!a) { busy.value = false; return }
     busy.value = true; error.value = ''
+    const at = { page: page.value, size: size.value }
     try {
-      const r = await o.fetch(a, { limit: size.value, offset: offsetOf(page.value, size.value) })
+      const r = await o.fetch(a, { limit: at.size, offset: offsetOf(at.page, at.size) })
       if (mine !== run) return
-      const fix = pageAfterLoad(page.value, r.total, size.value, r.items.length)
+      const fix = pageAfterLoad(at.page, r.total, at.size, r.items.length)
       if (fix !== null) return void o.write({ page: fix > 1 ? String(fix) : undefined }) // the list got shorter: the new page loads itself
-      rows.value = r.items; total.value = r.total
+      rows.value = r.items; total.value = r.total; loaded.value = at
       o.onLoad?.(r)
     } catch (e) { if (mine === run) error.value = errorMessage(e) } finally { if (mine === run) busy.value = false }
   }
   watch(() => (here() ? JSON.stringify([o.args(), page.value, size.value]) : null), (v) => { if (v !== null) void load() }, { immediate: true })
-  onScopeDispose(() => { run++ })
+  onScopeDispose(() => { gone = true; run++ })
   return {
-    rows, total, error, busy, load, page, size,
-    setPage: (n: number) => o.write({ ...NEW_LIST, page: n > 1 ? String(n) : undefined }, { push: true }),
+    rows, total, error, busy, load,
+    /** for the pager: it tells which rows are shown */
+    paging: computed(() => ({ ...loaded.value, total: total.value })),
+    // the same page again: it failed
+    setPage: (n: number) => (n === page.value ? void load() : o.write({ ...NEW_LIST, page: n > 1 ? String(n) : undefined }, { push: true })),
     setSize: (n: number) => { size.value = n; o.write({ ...NEW_LIST }) },
   }
 }

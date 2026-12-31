@@ -527,7 +527,6 @@
     "anyAction": "任意操作",
     "from": "从",
     "to": "至",
-    "apply": "筛选",
     "reset": "清除筛选",
     "empty": "尚无记录。",
     "emptyFiltered": "没有符合这些筛选条件的条目。",
