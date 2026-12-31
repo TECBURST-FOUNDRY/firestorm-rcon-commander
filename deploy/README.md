@@ -123,7 +123,8 @@ docker run --rm -v rcon-commander-data:/data:ro -v "$PWD":/backup \
 docker start rcon-commander
 ```
 
-The backup holds the admin password hash and every RCON password: store it like a secret. PostgreSQL (database and
+The backup holds the admin password hash and every RCON password, sealed, together with the key files that open them (`server-password-key` and the
+others): store it like a secret. A backup made before the RCON passwords were sealed holds them in clear text ([database.md](../docs/database.md#rcon-passwords)). PostgreSQL (database and
 data directory together): [server-setup.md](../docs/server-setup.md#backup-and-restore).
 
 ## Build it yourself

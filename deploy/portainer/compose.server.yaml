@@ -69,7 +69,7 @@ services:
       # Only the proxy (its fixed address on the edge network) is believed about the client address.
       PANEL_TRUSTED_PROXY: ${EDGE_PREFIX:-10.190.77}.2
     volumes:
-      # The key files (second-factor and provider secrets) live here, also with PostgreSQL: back them up with the database.
+      # The key files (second-factor secrets, provider secrets, RCON passwords) live here, also with PostgreSQL: back them up with the database.
       - data:/data
     networks: [edge, db]
     logging: *logging

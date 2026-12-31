@@ -8,6 +8,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/fleet"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/secretbox"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
 )
 
@@ -17,4 +19,14 @@ func TestMain(m *testing.M) {
 	// that ended cut the request of another one. The wrapper has no CloseIdleConnections.
 	http.DefaultTransport = struct{ http.RoundTripper }{http.DefaultTransport}
 	os.Exit(storetest.Run(m))
+}
+
+// testBox seals the RCON passwords with the key file in dir.
+func testBox(t testing.TB, dir string) *secretbox.Box {
+	t.Helper()
+	b, err := fleet.NewBox(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }

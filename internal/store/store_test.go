@@ -386,3 +386,38 @@ func TestMigration9OnAPopulatedVersion8Database(t *testing.T) {
 		}
 	}
 }
+
+// Migration 14 only adds the column: the clear RCON passwords wait for the key (fleet.SealPasswords). A program that
+// knows 13 migrations refuses the database afterwards.
+func TestMigration14KeepsTheClearPasswordsForTheSealing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "panel.db")
+	later := laterMigrations
+	defer func() { laterMigrations = later }()
+	laterMigrations = later[:1]
+	s, err := OpenFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB.Exec(`INSERT INTO servers(id,name,host,rcon_port,password,created_at) VALUES('a','A','h',1,'clear','t')`); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	laterMigrations = later
+	if s, err = OpenFile(path); err != nil {
+		t.Fatal(err)
+	}
+	var clear, sealed string
+	err = s.DB.QueryRow(`SELECT password,password_enc FROM servers`).Scan(&clear, &sealed)
+	_, pending, _ := s.SettingErr(oldPasswords)
+	var mode int
+	s.DB.QueryRow(`PRAGMA secure_delete`).Scan(&mode)
+	s.Close()
+	if err != nil || clear != "clear" || sealed != "" || !pending || mode != 2 {
+		t.Fatalf("password %q, password_enc %q, clean-up pending %v, secure_delete %d, %v", clear, sealed, pending, mode, err)
+	}
+	laterMigrations = later[:1]
+	if s, err = OpenFile(path); err == nil {
+		s.Close()
+		t.Fatal("a program without migration 14 opened the database")
+	}
+}

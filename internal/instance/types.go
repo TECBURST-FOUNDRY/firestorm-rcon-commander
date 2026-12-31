@@ -20,6 +20,7 @@ type Config struct {
 	RconPort            int
 	GamePort            *int
 	Password            string
+	PasswordUnreadable  bool // a password is stored, but it cannot be opened (Password is "")
 	PasswordFile        string
 	Runtime             string
 	Unit                string

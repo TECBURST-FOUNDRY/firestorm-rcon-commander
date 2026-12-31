@@ -15,9 +15,11 @@ import (
 	"time"
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/auth"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/fleet"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/idp"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/keyfile"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/privacy"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/secretbox"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 )
 
@@ -75,6 +77,10 @@ var keyFiles = map[string]store.KeyInfo{
 	idp.KeyFile: {
 		Lost:   "the client secrets of the login providers become unreadable (enter them again) and so do the stored refresh tokens (people log in again)",
 		Sealed: `SELECT CASE WHEN EXISTS (SELECT 1 FROM providers WHERE secret_enc <> '') OR EXISTS (SELECT 1 FROM identities WHERE refresh_enc <> '') THEN 1 ELSE 0 END`,
+	},
+	fleet.KeyFile: {
+		Lost:   "the stored RCON passwords of the game servers become unreadable: those servers stay offline until their password is entered again",
+		Sealed: `SELECT CASE WHEN EXISTS (SELECT 1 FROM servers WHERE password_enc <> '') THEN 1 ELSE 0 END`,
 	},
 	privacy.KeyFile: {
 		Lost: "the opaque keys of players change: bans made through such a key and links people hold stop matching",
@@ -148,6 +154,10 @@ func copySQLiteToPostgres(dataDir, dbURL string, out io.Writer) error {
 	}
 	defer src.Close()
 	ctx := context.Background()
+	// clear passwords of an older version are sealed here, so that none reaches the target
+	if err := fleet.SealPasswords(ctx, src, func() (*secretbox.Box, error) { return fleet.NewBox(dataDir) }); err != nil {
+		return err
+	}
 	// the instance lock: a commander that runs on the target would write while the copy checks it is empty
 	dst, err := store.OpenPostgres(ctx, store.PostgresOptions{URL: dbURL, Wait: dbWait, LockWait: lockWait,
 		OnLockLost: func(err error) { log.Fatalf("copy: %v", err) }})

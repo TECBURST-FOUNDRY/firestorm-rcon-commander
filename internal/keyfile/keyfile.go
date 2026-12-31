@@ -2,7 +2,7 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 // Package keyfile loads or creates a random 32-byte key file (mode 0600) in the
-// data directory; the identifier key and the provider secret key use it.
+// data directory; the identifier key and the keys of the sealed secrets use it.
 package keyfile
 
 import (
