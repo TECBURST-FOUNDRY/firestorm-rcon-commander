@@ -18,6 +18,9 @@ export function patched(query: LocationQuery, patch: Patch): LocationQueryRaw {
   return out
 }
 
+/** Only the query changed (a filter, an open row), not the page. The very first navigation comes from nowhere (nothing matched). */
+export const samePage = (to: { path: string }, from: { path: string; matched: readonly unknown[] }) => from.matched.length > 0 && to.path === from.path
+
 export const one = (v: unknown): string => { const x = Array.isArray(v) ? v[0] : v; return typeof x === 'string' ? x : '' }
 
 export function parseSort<K extends string>(v: unknown, keys: readonly K[]): Sort<K> | null {

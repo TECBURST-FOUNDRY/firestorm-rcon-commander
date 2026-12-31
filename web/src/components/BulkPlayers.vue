@@ -5,7 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 // One action for several players: asks once with their number and names, sends one request per player through the same
 // calls as the single action (lib/playerActions.ts), and names the ones it failed for.
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TriangleAlert } from 'lucide-vue-next'
 import Dialog from './Dialog.vue'
@@ -25,7 +25,7 @@ import { useToasts } from '../stores/toast'
 
 export type BulkKind = 'kick' | 'mute' | 'unmute' | 'ban' | 'warn' | 'message' | 'team' | 'spectate' | 'unspectate' | 'kill'
 /** `settled`: the ones it worked for. */
-const emit = defineEmits<{ settled: [ids: string[]] }>()
+const emit = defineEmits<{ settled: [ids: string[]]; closed: [] }>()
 const { t } = useI18n()
 const ctx = useServer()
 const auth = useAuth()
@@ -100,6 +100,7 @@ async function go() {
 const why = (e: unknown) => (e instanceof Refused ? e.message : errorMessage(e))
 /** Closing while it runs stops it: nothing goes on unseen. */
 const open = computed({ get: () => phase.value !== null, set: (v) => { if (v) return; if (phase.value === 'run') stopped.value = true; else phase.value = null } })
+watch(phase, (v) => { if (v === null) emit('closed') })
 defineExpose({ show })
 </script>
 

@@ -183,6 +183,8 @@ const bulkMenu = computed<MenuItem[]>(() => [
   ] : []),
 ])
 function onSettled(ids: string[]) { const ok = new Set(ids); setSelection(selectionOf([...selection.value.ids].filter((id) => !ok.has(id)))) }
+/** The buttons that opened the dialog are gone with the selection: the keyboard goes on in the table. */
+const refocus = () => setTimeout(() => { if (document.activeElement === document.body) table.value?.focusRow() }, 50)
 function openMore(e: MouseEvent) { const b = e.currentTarget as HTMLElement; void more.value?.show(bulkMenu.value, t('common.more'), b.getBoundingClientRect(), b) }
 
 useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'), icon: Search, keys: '/', run: () => search.value?.focus() }])
@@ -259,12 +261,12 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
       </div>
 
       <div class="flex flex-none flex-wrap items-center gap-x-[16px] gap-y-[4px] pt-[8px]">
-        <p v-if="!perms.sees.value" class="m-0 text-muted" role="note" data-testid="no-identifiers">{{ t('privacy.noPermission') }}</p>
-        <Pager v-if="list.length" class="flex-1" :page="page" :size="size" :total="list.length" :shown="rows.length" id-prefix="players" dense @update:page="setPage" @update:size="setSize" />
+        <p v-if="!perms.sees.value" class="m-0 flex-[1_1_300px] text-muted" role="note" data-testid="no-identifiers">{{ t('privacy.noPermission') }}</p>
+        <Pager v-if="list.length" class="flex-[1_0_520px]" :page="page" :size="size" :total="list.length" :shown="rows.length" id-prefix="players" dense @update:page="setPage" @update:size="setSize" />
       </div>
     </section>
     <RowMenu ref="more" />
     <PlayerDialogs ref="dlg" />
-    <BulkPlayers ref="bulk" @settled="onSettled" />
+    <BulkPlayers ref="bulk" @settled="onSettled" @closed="refocus" />
   </div>
 </template>

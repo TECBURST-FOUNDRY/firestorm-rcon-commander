@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { createSSRApp, defineComponent, h } from 'vue'
-import { fmtKeys, fmtSort, looksPrivate, parseKey, parseKeys, parseSort, patched, shareable, useQueryWriter } from './urlState'
+import { fmtKeys, fmtSort, looksPrivate, parseKey, parseKeys, parseSort, patched, samePage, shareable, useQueryWriter } from './urlState'
 
 describe('values', () => {
   it('reads a sort and refuses what it does not know', () => {
@@ -75,5 +75,13 @@ describe('writing', () => {
     write({ player: '7' })
     await going; await settled()
     expect(router.currentRoute.value.fullPath).toBe('/slow')
+  })
+})
+
+describe('samePage', () => {
+  it('is only a change of the query, never the first navigation', () => {
+    expect(samePage({ path: '/servers/a/players' }, { path: '/servers/a/players', matched: [{}] })).toBe(true)
+    expect(samePage({ path: '/servers/b/players' }, { path: '/servers/a/players', matched: [{}] })).toBe(false)
+    expect(samePage({ path: '/' }, { path: '/', matched: [] })).toBe(false)
   })
 })

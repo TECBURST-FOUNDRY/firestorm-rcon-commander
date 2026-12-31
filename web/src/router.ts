@@ -5,6 +5,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuth, PERM } from './stores/auth'
 import { t } from './i18n'
 import { backClosesDialog } from './lib/openDialogs'
+import { samePage } from './lib/urlState'
 import { isChunkError, recoverInBrowser } from './lib/staleBuild'
 
 export const router = createRouter({
@@ -62,7 +63,7 @@ router.beforeEach(async (to) => {
 })
 router.afterEach((to, from) => {
   // only the query changed (a filter, an open row): the title of the page stands, a server's page has set its own
-  if (from.matched.length && to.path === from.path) return
+  if (samePage(to, from)) return
   const key = to.meta.title as string | undefined
   document.title = key ? `${t(key)} · ${t('app.short')}` : t('app.short')
 })
