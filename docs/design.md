@@ -359,8 +359,9 @@ and the history of a server are tables here.
   in the narrow pane a long IPv6 scrolls in its own line.
 - **A page with a table** (`ListTable.vue`, `lib/tableState.ts`): search,
   filters, bulk bar, table, details and pages in one piece; a page gives the
-  rows, columns, menu and details. `PlayersTable.vue` is older and does the same
-  by itself for a live list. `PageHeader` with `dense` is the 40 px head: title,
+  rows, columns, menu and details. The players come as one live list, which
+  `PlayersTable.vue` cuts into pages itself (`toPage`); the open one is `player`
+  in the address (`openAs`). `PageHeader` with `dense` is the 40 px head: title,
   help behind the info button, one filled action.
 - **Lists the server cuts into pages** (`usePagedList`: bans, audit log,
   history): the API sends them from new to old and cannot sort. The audit log

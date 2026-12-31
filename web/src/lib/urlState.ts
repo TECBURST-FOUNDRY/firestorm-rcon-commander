@@ -28,10 +28,9 @@ export function parseSort<K extends string>(v: unknown, keys: readonly K[]): Sor
 }
 export const fmtSort = (s: Sort) => `${s.key}.${s.dir}`
 
-/** Row keys: short numbers, as the API gives them; anything else is not taken from an address nor put into one. */
-const KEY = /^\d{1,9}$/
-/** The keys of the other tables: a ban, a visit or an audit entry (shorter than a SteamID), a server, an account. */
-export const KEY_FORMS = { number: /^\d{1,15}$/, server: /^[a-z0-9-]{1,48}$/, user: /^u_[\w-]{1,64}$/ } as const
+/** Row keys as the API gives them; anything else is not taken from an address nor put into one. A player's number, that of a ban, a visit or an audit entry (shorter than a SteamID), a server, an account. */
+export const KEY_FORMS = { player: /^\d{1,9}$/, number: /^\d{1,15}$/, server: /^[a-z0-9-]{1,48}$/, user: /^u_[\w-]{1,64}$/ } as const
+const KEY = KEY_FORMS.player
 const MAX_KEYS = 200
 /** A longer address is refused by some proxies: rather a selection a reload forgets than a page that does not load. */
 const MAX_TEXT = 4000
