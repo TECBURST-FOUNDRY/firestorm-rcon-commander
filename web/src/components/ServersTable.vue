@@ -105,6 +105,8 @@ async function runOne(a: ServerRun, s: ServerSummary) {
   try { if (await flight.once('servers', s.id, a, () => send(a, s))) toasts.ok(t(`service.done_${a}`), s.name) } catch (e) { toasts.error(e instanceof Refused ? e.message : errorMessage(e), (e as { params?: { output?: string } }).params?.output) }
   list.value?.refocus()
 }
+/** The answer changes the buttons: the second click of a double click would hit "cancel" where "restart when empty" was. */
+const paneRun = (e: MouseEvent, a: ServerRun, s: ServerSummary) => { if (e.detail < 2 && !busy(s)) void runOne(a, s) }
 const action = ref<ServerRun>('start')
 const targets = ref<ServerSummary[]>([])
 const leftOut = ref(0)
@@ -183,7 +185,7 @@ function openMore(e: MouseEvent) {
       <p class="m-0 flex flex-wrap items-center gap-x-[12px] gap-y-[6px]"><StatePill :state="s.state" /><PlayerMeter v-if="s.state === 'online'" :players="s.players" :max="s.maxPlayers" /><ServerBadges :s="s" /></p>
       <div class="flex flex-wrap gap-[8px]">
         <RouterLink :to="page(s)" class="ctl" data-testid="pane-server"><ExternalLink :size="16" aria-hidden="true" />{{ t('fleet.open') }}</RouterLink>
-        <button v-for="a in offered(s)" :key="a" type="button" class="ctl" :aria-disabled="busy(s) || undefined" :data-testid="`pane-${a}`" @click="busy(s) || runOne(a, s)"><component :is="LOOK[a].icon" :size="16" :class="a === 'stop' ? 'text-danger-text' : ''" aria-hidden="true" />{{ t(LOOK[a].label) }}</button>
+        <button v-for="a in offered(s)" :key="a" type="button" class="ctl" :aria-disabled="busy(s) || undefined" :data-testid="`pane-${a}`" @click="paneRun($event, a, s)"><component :is="LOOK[a].icon" :size="16" :class="a === 'stop' ? 'text-danger-text' : ''" aria-hidden="true" />{{ t(LOOK[a].label) }}</button>
       </div>
       <p v-if="s.pending" class="m-0" role="status">{{ t(`pending.${s.pending.kind}Long`) }}</p>
       <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[4px] [&>dd]:m-0 [&>dd]:[overflow-wrap:anywhere]">

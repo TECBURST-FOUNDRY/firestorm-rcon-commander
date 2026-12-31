@@ -10,7 +10,7 @@ import { useI18n } from 'vue-i18n'
 import Dialog from './Dialog.vue'
 import MaskedText from './MaskedText.vue'
 import { errorMessage } from '../i18n'
-import { bulkEnd, closeJob, heldEnter, runBulk, type BulkJob, type BulkResult } from '../lib/bulk'
+import { bulkEnd, closeJob, heldEnter, runBulk, secondClick, type BulkJob, type BulkResult } from '../lib/bulk'
 import { Refused } from '../lib/playerActions'
 import { useToasts } from '../stores/toast'
 
@@ -76,8 +76,11 @@ async function go() {
 const why = (e: unknown) => (e instanceof Refused ? e.message : errorMessage(e))
 /** Closing while it runs stops it, and the result is shown. Closing again does not wait for the request on its way: a message tells the end. */
 const open = computed({ get: () => phase.value !== null, set: (v) => { if (v) return; if (phase.value === 'run' && job.value) { closeJob(job.value); if (!job.value.hidden) return } phase.value = null } })
-/** A double click on the button that starts it: the dialog is smaller by then, and the second click would hit Stop, Close or the backdrop. */
-const onSecondClick = (e: MouseEvent) => { if (phase.value !== 'ask' && e.detail > 1) { e.preventDefault(); e.stopImmediatePropagation() } }
+/**
+ * A double click on the button that starts it: the dialog is smaller by then, and the second click would hit Stop, Close or
+ * the backdrop. One on the entry of a menu that opens it: the button that starts it may lie right there.
+ */
+const onSecondClick = (e: MouseEvent) => { if (secondClick(e) || (phase.value !== 'ask' && e.detail > 1)) { e.preventDefault(); e.stopImmediatePropagation() } }
 watch(phase, (v) => { if (v === null) emit('closed') })
 defineExpose({ ask, running: () => phase.value === 'run' })
 </script>

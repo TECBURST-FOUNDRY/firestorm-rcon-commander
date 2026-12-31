@@ -34,5 +34,9 @@ export const runTargets = (a: ServerRun, shown: readonly Entry<ServerSummary>[],
 /** Is there anything to select this server for? */
 export const controllable = (s: State, can: Can) => s.runtime === 'systemd' && (can('server.runtime', s.id) || can('server.update', s.id))
 
-/** Who is on these servers right now. A server that is not online tells old numbers. */
-export const playersOn = (servers: readonly (Pick<ServerSummary, 'state' | 'players'> | undefined)[]) => servers.reduce((n, s) => n + (s?.state === 'online' ? s.players : 0), 0)
+const DOWN: readonly ServerSummary['service'][] = ['inactive', 'failed', 'updating']
+/**
+ * Who is on these servers, as far as the commander knows. When only its own connection is lost the game goes on, and the
+ * last number is the best there is; a game that does not run has nobody on it, whatever the last number was.
+ */
+export const playersOn = (servers: readonly (Pick<ServerSummary, 'service' | 'players'> | undefined)[]) => servers.reduce((n, s) => n + (s && !DOWN.includes(s.service) ? s.players : 0), 0)

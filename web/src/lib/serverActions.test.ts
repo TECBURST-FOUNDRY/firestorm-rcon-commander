@@ -38,7 +38,8 @@ describe('what can be done with a server', () => {
     expect(r.leftOut).toBe(3)
   })
   it('asks before players are thrown out', () => expect(SERVER_ACTIONS.filter(endsGames)).toEqual(['stop', 'restart']))
-  it('counts the players of servers that are online, and forgets a deleted one', () => {
-    expect(playersOn([server(), server({ players: 7 }), server({ state: 'offline', players: 9 }), undefined])).toBe(12)
+  it('counts the players of a game that runs, also while its connection is lost, and forgets a deleted server', () => {
+    expect(playersOn([server(), server({ state: 'connecting', players: 7 }), server({ state: 'auth_failed', players: 1 }), undefined])).toBe(13)
+    expect(playersOn([server({ state: 'offline', service: 'inactive', players: 9 }), server({ service: 'updating' })])).toBe(0)
   })
 })
