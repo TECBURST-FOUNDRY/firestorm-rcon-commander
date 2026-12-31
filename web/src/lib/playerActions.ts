@@ -3,6 +3,7 @@
 
 // What is sent for one player. The dialogs for a single player and the bulk action use the same calls, so both go through
 // the same checks of the server: the permission, and that the number still belongs to the player who was picked.
+import { reactive } from 'vue'
 import { api, type PlayerAction, type PlayerBanInput } from '../api'
 
 /** Whom the user picked, as the list showed them. */
@@ -22,3 +23,22 @@ export async function sendAction(serverId: string, action: PlayerAction, p: Pick
 }
 
 export const sendBan = (serverId: string, p: Picked, input: Omit<PlayerBanInput, 'playerName' | 'playerJoinedAt'>) => api.banPlayer(serverId, p.id, { ...input, ...who(p) })
+
+/**
+ * What is on its way, by player and action: the same one is not sent twice (a second "change team" would undo the first),
+ * another player or another action does not wait for it.
+ */
+export function useInFlight() {
+  const keys = reactive(new Set<string>())
+  return {
+    busy: (id: string | undefined) => [...keys].some((k) => k.startsWith(`${id}/`)),
+    /** false: it was already on its way, nothing was done */
+    async once(id: string, action: string, send: () => Promise<void>): Promise<boolean> {
+      const key = `${id}/${action}`
+      if (keys.has(key)) return false
+      keys.add(key)
+      try { await send() } finally { keys.delete(key) }
+      return true
+    },
+  }
+}

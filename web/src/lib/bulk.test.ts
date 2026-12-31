@@ -3,7 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { bulkEnd, heldEnter, runBulk } from './bulk'
-import { refusal, Refused, sendAction, sendBan } from './playerActions'
+import { refusal, Refused, sendAction, sendBan, useInFlight } from './playerActions'
 
 const { action, banPlayer } = vi.hoisted(() => ({ action: vi.fn(), banPlayer: vi.fn() }))
 vi.mock('../api', () => ({ api: { action, banPlayer } }))
@@ -62,4 +62,19 @@ it('a held Enter answers no question', () => {
   expect(heldEnter({ key: 'Enter', repeat: false, target: { tagName: 'INPUT' } })).toBe(false)
   expect(heldEnter({ key: 'Enter', repeat: true, target: { tagName: 'TEXTAREA' } })).toBe(false)
   expect(heldEnter({ key: 'a', repeat: true })).toBe(false)
+})
+
+it('sends the same action for the same player once at a time, and holds up nobody else', async () => {
+  const sent: string[] = []
+  const ends: (() => void)[] = []
+  const f = useInFlight()
+  const go = (id: string, action: string) => f.once(id, action, () => { sent.push(`${id} ${action}`); return new Promise<void>((r) => { ends.push(r) }) })
+  const all = [go('1', 'team'), go('1', 'team'), go('2', 'team'), go('1', 'kill')]
+  expect(sent).toEqual(['1 team', '2 team', '1 kill'])
+  expect([f.busy('1'), f.busy('2'), f.busy('12'), f.busy(undefined)]).toEqual([true, true, false, false])
+  ends.forEach((e) => e())
+  expect(await Promise.all(all)).toEqual([true, false, true, true])
+  expect(f.busy('1')).toBe(false)
+  await expect(f.once('1', 'team', () => Promise.reject(new Error('x')))).rejects.toThrow('x')
+  expect(f.busy('1')).toBe(false)
 })

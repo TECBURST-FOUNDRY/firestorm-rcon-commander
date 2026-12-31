@@ -14,7 +14,7 @@ import BanFields, { BAN_REASONS as REASONS } from './BanFields.vue'
 import type { BanReach, IdKeys, PlayerAction } from '../api'
 import { errorMessage } from '../i18n'
 import { gameReason } from '../lib/announce'
-import { Refused, sendAction, sendBan } from '../lib/playerActions'
+import { Refused, sendAction, sendBan, useInFlight } from '../lib/playerActions'
 import { heldEnter } from '../lib/bulk'
 import { samePerson } from '../lib/pickedPlayers'
 import { canBanBy, chosenList, defaultChosen, type KnownIds } from '../lib/banIds'
@@ -38,7 +38,10 @@ const quick = ref(false)
 /** opened for this text alone: there is no list of actions to go back to */
 const direct = ref(false)
 const textKind = ref<'warn' | 'message'>('warn')
-const busy = ref(false)
+const inFlight = useInFlight()
+const busy = computed(() => inFlight.busy(target.value?.id))
+/** counts the openings, so that an answer that comes late knows whether its dialog is still the one that is open */
+let turn = 0
 const reason = ref('')
 const text = ref('')
 const force = ref(false)
@@ -73,6 +76,7 @@ const title = computed(() => {
 })
 
 function show(kind: 'kick' | 'mute' | 'ban' | 'more' | 'quick', p: TargetPlayer) {
+  turn++
   quick.value = kind === 'quick'; direct.value = false
   if (kind === 'quick') kind = 'more'
   target.value = p; reason.value = ''; text.value = ''; force.value = !!p.admin; // a plain kick does nothing to an admin of the game
@@ -81,18 +85,20 @@ function show(kind: 'kick' | 'mute' | 'ban' | 'more' | 'quick', p: TargetPlayer)
   mode.value = kind
 }
 async function run(action: PlayerAction, p: TargetPlayer, txt?: string, okKey?: string, tell?: boolean) {
-  if (busy.value) return // a second click on the way: "change team" twice is no change
-  busy.value = true
-  try {
-    await sendAction(ctx.id.value, action, p, txt, tell)
-    toasts.ok(t(okKey ?? `players.done_${action}`, { name: p.name }))
-    mode.value = null
-    void ctx.reload()
-  } catch (e) {
-    if (e instanceof Refused) { toasts.error(t('errors.rcon_error', { message: e.message })); mode.value = null; void ctx.reload() }
-    else toasts.error(errorMessage(e), (e as { params?: { message?: string } }).params?.message)
-  } finally { busy.value = false }
+  const mine = turn
+  await inFlight.once(p.id, action, async () => {
+    try {
+      await sendAction(ctx.id.value, action, p, txt, tell)
+      toasts.ok(t(okKey ?? `players.done_${action}`, { name: p.name }))
+      finish(mine)
+    } catch (e) {
+      if (e instanceof Refused) { toasts.error(t('errors.rcon_error', { message: e.message })); finish(mine) }
+      else toasts.error(errorMessage(e), (e as { params?: { message?: string } }).params?.message)
+    }
+  })
 }
+/** Closes the dialog the action came from, not one that was opened for somebody else meanwhile. */
+function finish(mine: number) { if (mine === turn) mode.value = null; void ctx.reload() }
 const tell = computed(() => canAnnounce.value && announce.value)
 /** Kick or mute with a reason; the reason of a mute is only in the announcement. */
 function remove(why: string) {
@@ -103,13 +109,12 @@ function remove(why: string) {
 async function doBan() {
   const p = target.value!
   if (!canBan.value) return
-  busy.value = true
-  try {
+  const mine = turn
+  await inFlight.once(p.id, 'ban', async () => { try {
     await sendBan(ctx.id.value, p, { reason: gameReason(reason.value, t), durationMinutes: ban.duration || undefined, reach: ban.reach, tags: ban.reach === 'tags' ? ban.tags : undefined, identifiers: chosenList(ban.ids, known.value), announce: tell.value || undefined })
     toasts.ok(ban.reach === 'all' ? t('reach.bannedAll', { name: p.name, n: scopeCount.value }) : scopeCount.value > 1 ? t('players.done_ban_all', { name: p.name, n: scopeCount.value }) : t('players.done_ban', { name: p.name }))
-    mode.value = null
-    void ctx.reload()
-  } catch (e) { toasts.error(errorMessage(e)) } finally { busy.value = false }
+    finish(mine)
+  } catch (e) { toasts.error(errorMessage(e)) } })
 }
 function askText(kind: 'warn' | 'message') { textKind.value = kind; text.value = ''; mode.value = 'text' }
 function sendText() { if (text.value.trim()) void run(textKind.value === 'message' ? privateAction(sayAs.value) : 'warn', target.value!, text.value.trim()) }
@@ -149,7 +154,7 @@ function act(kind: 'warn' | 'message' | 'team' | 'spectate' | 'unspectate' | 'ki
 }
 
 const emit = defineEmits<{ closed: [] }>()
-defineExpose({ show, act, toggleMute, busy })
+defineExpose({ show, act, toggleMute, busyWith: inFlight.busy })
 </script>
 
 <template>

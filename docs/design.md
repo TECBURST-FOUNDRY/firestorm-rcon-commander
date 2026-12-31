@@ -293,8 +293,8 @@ the older layout inside the new shell; they get the same table next.
   opens a row; checkbox, Space or Ctrl+click select it, Shift+click and
   Shift+arrow a range, Ctrl+A the page. All rows are one tab stop. At most one
   visible action per row (slot `action`); all of them are in the row's menu,
-  which is the context menu too (Shift+F10) and starts with the name of the row. A column with `from` shows only
-  from that table width on. Cells do not wrap, so an IP never breaks;
+  which is the context menu too (Shift+F10) and starts with the name of the row.
+  A column with `from` shows only from that table width on. Cells do not wrap, so an IP never breaks;
   in the narrow pane a long IPv6 scrolls in its own line.
 - **Details** (`DetailPane.vue`): beside the table, not modal, 360 to 480 px.
   Escape closes it and the focus goes back to the row; a second Escape clears
@@ -328,7 +328,8 @@ the older layout inside the new shell; they get the same table next.
   (`CommandPalette.vue`), `?` the list of all keys. A page adds its commands
   with `useCommands`, and the palette lists them by itself. Keys do nothing
   while a field has the focus or a dialog is open. Two exceptions: Alt+P works
-  everywhere (`always`), Ctrl/Cmd+K in a search field too (`inSearch`). Single-key shortcuts can be switched off.
+  everywhere (`always`), Ctrl/Cmd+K in a search field too (`inSearch`).
+  Single-key shortcuts can be switched off.
 - **Menus, popovers, tooltips** are in the top layer and placed by
   `lib/place.ts`, so a scrolling box never cuts them off.
 - **Direction:** logical classes only (`ms-`, `pe-`, `start-`, `text-start`),

@@ -149,7 +149,7 @@ function actions(p: Player): MenuItem[] {
   ]
 }
 /** Not twice: a double click on "change team" would change nothing. While one is on its way the buttons wait, but keep the focus. */
-const paneRun = (e: MouseEvent, m: MenuItem) => { if (e.detail < 2 && !dlg.value?.busy) m.run() }
+const paneRun = (e: MouseEvent, m: MenuItem) => { if (e.detail < 2 && !dlg.value?.busyWith(openId.value)) m.run() }
 const menu = (p: Player): MenuItem[] => [{ key: 'details', label: t('players.details'), icon: PanelRight, run: () => open(p.id, true) }, ...actions(p).map((m, i) => (i ? m : { ...m, apart: true }))]
 
 const canBulk = computed(() => ['players.kick', 'players.mute', 'players.ban', 'players.message', 'players.manage'].some(perms.can))
@@ -245,7 +245,7 @@ useCommands(() => [{ id: 'search', group: 'actions', label: t('players.search'),
               <IdList :o="opened" class="[&>dd:first-of-type]:overflow-x-auto [&>dd:first-of-type_.mono]:!break-normal [&>dd:first-of-type_.mono]:whitespace-nowrap [&>dd:first-of-type_button]:!-outline-offset-2" />
             </section>
             <section v-if="actions(opened).length"><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.actions') }}</h3>
-              <div class="flex flex-wrap gap-[8px]"><button v-for="m in actions(opened)" :key="m.key" type="button" class="ctl" :class="m.danger ? 'ctl-risk' : ''" :disabled="m.disabled" :aria-disabled="dlg?.busy || undefined" :data-testid="`pane-${m.key}`" @click="paneRun($event, m)"><component :is="m.icon" :size="16" aria-hidden="true" />{{ m.label }}</button></div>
+              <div class="flex flex-wrap gap-[8px]"><button v-for="m in actions(opened)" :key="m.key" type="button" class="ctl" :class="m.danger ? 'ctl-risk' : ''" :disabled="m.disabled" :aria-disabled="dlg?.busyWith(opened.id) || undefined" :data-testid="`pane-${m.key}`" @click="paneRun($event, m)"><component :is="m.icon" :size="16" aria-hidden="true" />{{ m.label }}</button></div>
             </section>
           </template>
           <p v-else class="m-0 text-muted" role="status" data-testid="player-gone">{{ t('players.highlightGone') }}</p>
