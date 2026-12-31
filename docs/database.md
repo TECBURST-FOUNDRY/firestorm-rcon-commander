@@ -167,8 +167,7 @@ it: a join is checked against the bans first and written to the history afterwar
 in order with the leaves and with the closing of the sessions of players who are gone. While the database is away the
 writer keeps the event it is at and waits; the queue behind it stays bounded, and what does not fit is dropped and
 counted, with one line in the log when the database works again. At a shutdown the queue is written for 10 s at most
-and the ban hit counters that wait for 5 s at most; the clean-up of old identifiers ends after the batch it is at, and
-the stop waits for it for 20 s at most, at the same time as the other steps. What needs the database: creating or lifting a ban,
+and the ban hit counters that wait for 5 s at most. What needs the database: creating or lifting a ban,
 changing roles, users or settings, logging in, and the history (the moderation log lines of a batch the database
 did not take are lost and logged; the next ones are written when it answers). After a write whose outcome is unknown
 (the connection broke before the answer), the roles and bindings in memory are marked stale: a removal is treated as
@@ -177,6 +176,9 @@ entries that could not be written are kept (up to 1000) and written when the dat
 logged in full. A row whose data the database refuses for good (SQLSTATE class 22 or 23, on SQLite a constraint) is
 logged and dropped, so it cannot block the ones behind it; any other failure (a full or read-only database, a
 failover, a deadlock) keeps the row.
+
+A stop during the clean-up of old identifiers ends it after the batch it is at and writes its audit entry. The program
+waits for that for 20 s at most, while the other steps of the stop run.
 
 Text from players is cleaned once, where a game log line or the player list is read (NUL removed, invalid UTF-8
 replaced), so the list, the log, the history and the bans see the same name and the same identifiers; bans made
