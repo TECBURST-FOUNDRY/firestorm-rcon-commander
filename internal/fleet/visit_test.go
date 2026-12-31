@@ -32,8 +32,9 @@ func TestRemoveClosesTheSessionsAlthoughTheQueueIsFull(t *testing.T) {
 	}
 	h.Track(sum.ID, gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "7", Name: "Anna"}, time.Now().Add(-time.Minute))
 	release := storetest.Hang(t, st, func(q string) bool { return strings.Contains(q, "INSERT INTO player_sessions") })
-	for k := 0; k < 5000; k++ { // more than the queue holds
-		h.TrackAsync("other", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "1"}, time.Now())
+	h.TrackAsync("other", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "1"}, time.Now()) // hangs
+	for k := 0; k < 5000; k++ {                                                              // more than the queue holds, and nothing to write for them later
+		h.TrackAsync("other", gamelog.Event{Kind: gamelog.KindExit, PlayerID: "2"}, time.Now())
 	}
 	if err := f.Remove(sum.ID); err != nil {
 		t.Fatal(err)

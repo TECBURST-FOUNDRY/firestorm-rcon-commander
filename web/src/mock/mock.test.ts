@@ -175,8 +175,9 @@ describe('mock role: moderator bound to one tag', () => {
     expect(await code(m.request('POST', '/bans', { reason: 'x', reach: 'server', serverId: 'no-such-server' }))).toBe('forbidden')
     expect(await code(m.request('POST', '/bans', { reason: 'x', hwid: 'h1', reach: 'tags', tags: ['eu'] }))).toBe('forbidden')
     const on = list.find((s) => s.state === 'online' && s.players > 0)!
-    const hist = await m.requestPaged<{ id: number }>(`/servers/${on.id}/history`)
-    expect(await code(m.request('POST', '/bans', { reason: 'x', sessionId: hist.items[0]!.id, identifiers: ['hwid'], reach: 'tags', tags: ['eu'] }))).toBe('ok')
+    const hist = await m.requestPaged<Session>(`/servers/${on.id}/history`)
+    const known = hist.items.find((s) => s.keys?.hwid)! // the players are random: not everyone has a hardware id
+    expect(await code(m.request('POST', '/bans', { reason: 'x', sessionId: known.id, identifiers: ['hwid'], reach: 'tags', tags: ['eu'] }))).toBe('ok')
     const rows = await m.requestPaged<Record<string, unknown>>('/bans')
     expect(rows.items.every((b) => !('keys' in b) && b.known && !b.hwid && !b.ip)).toBe(true)
     expect(await code(m.request('GET', '/updates'))).toBe('forbidden')
