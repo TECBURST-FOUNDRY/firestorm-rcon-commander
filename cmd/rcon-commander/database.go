@@ -87,16 +87,17 @@ var keyFiles = map[string]store.KeyInfo{
 	},
 }
 
-// serverPasswordBox loads the key of the RCON passwords. A missing file is refused on both databases while passwords
-// are sealed with it (SQLite has no key guard); acceptNew makes a new one.
-func serverPasswordBox(st *store.Store, dataDir string, acceptNew bool) (*secretbox.Box, error) {
-	if err := st.MissingKey(dataDir, fleet.KeyFile, keyFiles[fleet.KeyFile]); err != nil {
+// checkServerPasswordKey refuses a missing key file of the RCON passwords on both databases while passwords are sealed
+// with it (SQLite has no key guard); with acceptNew a new one may be made. It runs before any key file is loaded: a
+// refused start must not leave new keys, or restoring the file it names would not be enough.
+func checkServerPasswordKey(st *store.Store, dataDir string, acceptNew bool) error {
+	if err := st.MissingKey(dataDir, fleet.KeyFile, keyFiles); err != nil {
 		if km := (*store.KeyMismatchError)(nil); !acceptNew || !errors.As(err, &km) {
-			return nil, err
+			return err
 		}
 		log.Printf("key file %s: a new key is made (-accept-new-keys); %s", fleet.KeyFile, keyFiles[fleet.KeyFile].Lost)
 	}
-	return fleet.NewBox(dataDir)
+	return nil
 }
 
 type openOptions struct {
@@ -163,13 +164,21 @@ func copySQLiteToPostgres(dataDir, dbURL string, out io.Writer) error {
 	// brings the file to the current schema first (the normal migration). With the lock of the data folder: a commander
 	// that runs there would go on writing to a database that is being left, and make the same key file
 	src, err := store.OpenLocked(dataDir)
+	if errors.Is(err, store.ErrDataDirInUse) {
+		return fmt.Errorf("%w (%s): stop the commander, then copy again. Nothing was written", store.ErrDataDirInUse, dataDir)
+	}
 	if err != nil {
 		return err
 	}
 	defer src.Close()
 	ctx := context.Background()
 	// clear passwords of an older version are sealed here, so that none reaches the target
-	if err := fleet.SealPasswords(ctx, src, func() (*secretbox.Box, error) { return serverPasswordBox(src, dataDir, false) }); err != nil {
+	if err := fleet.SealPasswords(ctx, src, func() (*secretbox.Box, error) {
+		if err := checkServerPasswordKey(src, dataDir, false); err != nil {
+			return nil, err
+		}
+		return fleet.NewBox(dataDir)
+	}); err != nil {
 		return err
 	}
 	// the instance lock: a commander that runs on the target would write while the copy checks it is empty

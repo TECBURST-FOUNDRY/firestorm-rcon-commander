@@ -46,6 +46,7 @@ func Load(dir, name string) ([]byte, error) {
 				return nil, err
 			}
 		}
+		removeLeftover(dir, path, name)
 		return b[:Size], nil
 	case !errors.Is(err, fs.ErrNotExist):
 		return nil, fmt.Errorf("key file %s: %w", path, err)
@@ -70,6 +71,21 @@ func Load(dir, name string) ([]byte, error) {
 		}
 	}
 	return b, nil
+}
+
+// removeLeftover removes the temporary name of the key that a crash between link and remove left (writeNew). Only a
+// second name of the very same file goes.
+func removeLeftover(dir, path, name string) {
+	key, err := os.Lstat(path)
+	if err != nil {
+		return
+	}
+	tmps, _ := filepath.Glob(filepath.Join(dir, name+".tmp*"))
+	for _, tmp := range tmps {
+		if fi, err := os.Lstat(tmp); err == nil && os.SameFile(fi, key) {
+			os.Remove(tmp)
+		}
+	}
 }
 
 // settle is how long read waits for a file that is too short: writeNew of another process may be at it.

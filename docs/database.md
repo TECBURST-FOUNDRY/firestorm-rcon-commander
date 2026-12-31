@@ -113,7 +113,8 @@ them again for every server), or the opaque player keys are lost.
 
 On SQLite the key files lie next to `panel.db` and have no check value: a missing one is made anew. The exception is
 `server-password-key`: when it is missing while the database holds RCON passwords sealed with it, the start is refused
-there too, with the same message and the same way out (`-accept-new-keys`), and no new file is made. A
+there too, with the same message and the same way out (`-accept-new-keys`). The message also names the other missing
+key files that sealed something, and no new key file is made. A
 `server-password-key` that is there but belongs to another database is not noticed at the start on SQLite: the servers
 stay offline and say why.
 

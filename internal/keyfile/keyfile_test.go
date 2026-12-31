@@ -90,6 +90,30 @@ func TestLoadLeavesNoTemporaryFile(t *testing.T) {
 	}
 }
 
+// A crash between link and remove leaves a second name of the key: the next load removes it, and no other file.
+func TestLoadRemovesTheLeftoverOfACrash(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Load(dir, "k"); err != nil {
+		t.Fatal(err)
+	}
+	same, other := filepath.Join(dir, "k.tmp1"), filepath.Join(dir, "k.tmp2")
+	if err := os.Link(filepath.Join(dir, "k"), same); err != nil {
+		t.Skip("no hard links here")
+	}
+	os.WriteFile(other, []byte("something else"), 0o600)
+	if _, err := Load(dir, "k"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(same); err == nil {
+		t.Error("the leftover is still there")
+	}
+	for _, p := range []string{other, filepath.Join(dir, "k")} {
+		if _, err := os.Stat(p); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 // Many callers create the key at once: one key wins, everybody gets it, and it is the one on disk. Also where the file
 // system has no hard links.
 func TestConcurrentCreationGivesEverybodyTheKeyOnDisk(t *testing.T) {

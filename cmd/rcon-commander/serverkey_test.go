@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/auth"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/fleet"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/keyfile"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/secretbox"
@@ -140,14 +141,18 @@ func TestTheCopyHoldsNoClearPassword(t *testing.T) {
 // SQLite too: without the key file the start is refused, again and again, and makes no new one.
 func TestTheStartOnSQLiteRefusesAMissingServerPasswordKey(t *testing.T) {
 	dir := t.TempDir()
-	st, err := store.Open(dir)
+	st, err := store.OpenLocked(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.DB.Exec(oldServerRow); err != nil {
 		t.Fatal(err)
 	}
-	if err := fleet.SealPasswords(context.Background(), st, func() (*secretbox.Box, error) { return serverPasswordBox(st, dir, false) }); err != nil {
+	// a second-factor secret, whose key file is gone too
+	if _, err := st.DB.Exec(`INSERT INTO totp(user_id,secret_enc,created_at) VALUES('u','sealed','t')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := fleet.SealPasswords(context.Background(), st, func() (*secretbox.Box, error) { return fleet.NewBox(dir) }); err != nil {
 		t.Fatalf("the first use: %v", err)
 	}
 	st.Close()
@@ -155,31 +160,30 @@ func TestTheStartOnSQLiteRefusesAMissingServerPasswordKey(t *testing.T) {
 	if err := os.Rename(key, key+".away"); err != nil {
 		t.Fatal(err)
 	}
+	before := listing(t, dir)
 	for n := range 2 {
 		got := make(chan error, 1)
 		go func() { got <- run([]string{"127.0.0.1:0"}, dir, "http://127.0.0.1:1", "", options{}) }()
 		select {
 		case err := <-got:
 			var km *store.KeyMismatchError
-			if !errors.As(err, &km) || km.File != fleet.KeyFile || !km.Missing || !strings.Contains(err.Error(), "-accept-new-keys") {
+			if !errors.As(err, &km) || km.File != fleet.KeyFile || !km.Missing || !strings.Contains(err.Error(), "-accept-new-keys") ||
+				strings.Join(km.Also, " ") != auth.MFAKeyFile || !strings.Contains(err.Error(), auth.MFAKeyFile) {
 				t.Fatalf("start %d: %v", n, err)
 			}
 		case <-time.After(20 * time.Second):
 			t.Fatalf("start %d: the commander runs without the key file", n)
 		}
-		if _, err := os.Stat(key); err == nil {
-			t.Fatal("a new key file was left behind")
+		if after := listing(t, dir); after != before {
+			t.Fatalf("the refused start changed the folder: %s, before %s", after, before)
 		}
 	}
 	if st, err = store.Open(dir); err != nil {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	if _, err := serverPasswordBox(st, dir, true); err != nil {
+	if err := checkServerPasswordKey(st, dir, true); err != nil {
 		t.Fatalf("-accept-new-keys: %v", err)
-	}
-	if _, err := os.Stat(key); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -192,7 +196,20 @@ func TestTheCopyIsRefusedBesideARunningCommander(t *testing.T) {
 	}
 	defer st.Close()
 	err = copySQLiteToPostgres(dir, "postgres://u:p@127.0.0.1:1/d?sslmode=disable", &bytes.Buffer{})
-	if !errors.Is(err, store.ErrDataDirInUse) {
+	if !errors.Is(err, store.ErrDataDirInUse) || !strings.Contains(err.Error(), "stop the commander") {
 		t.Fatalf("%v", err)
 	}
+}
+
+func listing(t *testing.T, dir string) string {
+	t.Helper()
+	es, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range es {
+		names = append(names, e.Name())
+	}
+	return strings.Join(names, " ")
 }

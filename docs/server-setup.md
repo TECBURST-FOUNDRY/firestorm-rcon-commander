@@ -195,8 +195,8 @@ Never restore into a database a commander is using: stop it first. If you restor
 directory the commander says so and does not start:
 
 ```text
-the key file mfa-secret-key is missing from the data directory: the database holds values sealed with another key.
-Restore mfa-secret-key from your backup into the data directory ...
+the key file server-password-key is missing from the data directory: the database holds values sealed with another key.
+Restore server-password-key from your backup into the data directory ...
 ```
 
 (`-accept-new-keys` starts anyway and loses the second-factor secrets, provider secrets and RCON passwords; use it only when the data
