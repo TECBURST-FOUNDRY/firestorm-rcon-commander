@@ -19,7 +19,7 @@ import type { Column, MenuItem } from '../lib/dataTable'
 import { fmtDateTime, fmtDuration, zoneHint } from '../lib/format'
 import { banTargetOf } from '../lib/historyBan'
 import { keyed } from '../lib/keys'
-import { containsSensitive } from '../lib/masker'
+import { searchesSensitive } from '../lib/searchTerm'
 import { useServerPerms } from '../lib/perms'
 import { useServer } from '../lib/serverContext'
 import { usePagedList, useSearchText, type Entry } from '../lib/tableState'
@@ -38,7 +38,7 @@ const dlg = ref<InstanceType<typeof HistoryBanDialog>>()
 
 const { q, needle, onInput } = useSearchText(write, { start: props.start }) // linked from the chat: ?q=<name>
 // With privacy on, a query that looks like an IP/HWID/UUID is not sent: matches would leak what the mask hides.
-const blocked = computed(() => prefs.privacy && containsSensitive(needle.value))
+const blocked = computed(() => prefs.privacy && searchesSensitive(needle.value))
 const { rows, error, busy, stale, load, paging, setPage, setSize } = usePagedList({
   write,
   args: () => (blocked.value ? null : { q: needle.value }),

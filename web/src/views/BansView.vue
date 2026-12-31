@@ -20,7 +20,8 @@ import { ChevronRight, Gavel, Plus, Undo2, UserSearch } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import { api, type Ban, type BanInput } from '../api'
 import { errorMessage, iso, isoList } from '../i18n'
-import { containsSensitive, maskShown } from '../lib/masker'
+import { maskShown } from '../lib/masker'
+import { searchesSensitive } from '../lib/searchTerm'
 import { fmtDay, fmtNumber } from '../lib/format'
 import { usePaging } from '../lib/usePaging'
 import { offsetOf, pageAfterLoad } from '../lib/paging'
@@ -66,7 +67,7 @@ const { page, size, setPage, setSize } = usePaging()
 let timer: ReturnType<typeof setTimeout> | undefined
 let run = 0
 
-const blocked = computed(() => prefs.privacy && containsSensitive(q.value))
+const blocked = computed(() => prefs.privacy && searchesSensitive(q.value))
 const ACTIVE = { active: 'true', inactive: 'false', all: 'all' } as const
 const args = (f: keyof typeof ACTIVE) => ({ q: q.value.trim() || undefined, active: ACTIVE[f], serverId: scopeSel.value || undefined })
 async function load() {

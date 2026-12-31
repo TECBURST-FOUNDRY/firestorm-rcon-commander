@@ -444,7 +444,13 @@ thing drawn already has them, on the login and setup pages too.
   partner) are taken out of a name, a reason, chat and log lines where they are
   shown, in every language: `bidiSafe()`, which `t()` does for its parameters and
   `iso()` and `<MaskedText>` do by themselves. The marks LRM, RLM and ALM stay. The
-  value itself is not changed; a search in the browser compares with `searchText()`.
+  value itself is not changed.
+- **A search compares what can be seen:** the typed text and the name both without
+  the characters that take no room (marks, joiners and variation selectors too),
+  in the browser with `searchText()`, on the server with `textsafe.Needle`. The
+  two rules are checked against `internal/textsafe/testdata/seen.json`. A typed
+  text of nothing but such characters is looked for as it is on the server. In
+  privacy mode `searchesSensitive()` decides whether a text may be sent.
 - **A value that is copied, saved or sent holds no isolating characters.**
   When a message becomes a value (the name of a copied role), it goes through
   `plainText()`.

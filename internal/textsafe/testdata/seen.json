@@ -1,0 +1,25 @@
+{
+  "about": "What can be seen of a name when it is searched for: Seen() in internal/textsafe and seenText() in web/src/i18n/bidi.ts. unseen and kept are code points; in search, typed finds (or not) a player of that name.",
+  "unseen": ["0001", "0007", "001F", "007F", "0080", "009F", "00AD", "034F", "061C", "115F", "1160", "17B4", "180B", "180E", "200B", "200C", "200D", "200E", "200F", "202A", "202B", "202C", "202D", "202E", "2060", "2063", "2064", "2065", "2066", "2067", "2068", "2069", "206F", "3164", "FE00", "FE0F", "FEFF", "FFA0", "FFF0", "FFF9", "1BCA0", "1D173", "E0001", "E0020", "E007F", "E0100", "E01EF", "E0FFF"],
+  "kept": ["0009", "000A", "000D", "0020", "0041", "007E", "00A0", "00E4", "0301", "0416", "0627", "064B", "0915", "094D", "2009", "2028", "2800", "3000", "3042", "AC00", "FFFD", "1F469", "1F3FD"],
+  "search": [
+    {"what": "an override and an isolate inside", "name": "Bor\u2069\u202eabc42", "typed": "Borabc42", "found": true},
+    {"what": "the raw name", "name": "Bor\u2069\u202eabc42", "typed": "Bor\u2069\u202eabc42", "found": true},
+    {"what": "a part, other case", "name": "Bor\u2069\u202eabc42", "typed": "RAB", "found": true},
+    {"what": "another name", "name": "Bor\u2069\u202eabc42", "typed": "Borabd42", "found": false},
+    {"what": "pasted with the isolates of the interface", "name": "Kane", "typed": "\u2068Kane\u2069", "found": true},
+    {"what": "a space beside an isolate", "name": "Kane", "typed": "\u2068 Kane \u2069", "found": true},
+    {"what": "a left-to-right mark", "name": "Ka\u200ene", "typed": "kane", "found": true},
+    {"what": "a control character of ASCII", "name": "Ka\u0001ne", "typed": "kane", "found": true},
+    {"what": "wildcards of the database stay letters", "name": "a\u200b_b%", "typed": "a_b%", "found": true},
+    {"what": "a wildcard is no other letter", "name": "a\u200bxb%", "typed": "a_b%", "found": false},
+    {"what": "an emoji put together with joiners", "name": "\ud83d\udc69\u200d\ud83d\ude80Ann", "typed": "\ud83d\udc69\ud83d\ude80ann", "found": true},
+    {"what": "the same emoji as it is", "name": "\ud83d\udc69\u200d\ud83d\ude80Ann", "typed": "\ud83d\udc69\u200d\ud83d\ude80", "found": true},
+    {"what": "letters behind such an emoji", "name": "\ud83d\udc69\u200d\ud83d\ude80An\u200dn", "typed": "ann", "found": true},
+    {"what": "Persian with a non-joiner, typed without", "name": "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645", "typed": "\u0645\u06cc\u062e\u0648\u0627\u0647\u0645", "found": true},
+    {"what": "Persian with a non-joiner, typed with it", "name": "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645", "typed": "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645", "found": true},
+    {"what": "Hindi with a joiner, typed without", "name": "\u0915\u094d\u200d\u0937", "typed": "\u0915\u094d\u0937", "found": true},
+    {"what": "Hindi without, typed with a joiner", "name": "\u0915\u094d\u0937", "typed": "\u0915\u094d\u200d\u0937", "found": true},
+    {"what": "Cyrillic, other case", "name": "\u0418\u0432\u2069\u0430\u043d", "typed": "\u0438\u0432\u0430\u043d", "found": true}
+  ]
+}

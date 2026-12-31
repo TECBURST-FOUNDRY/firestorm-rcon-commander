@@ -41,6 +41,15 @@ func (s *Store) AmongEach(expr, value string) string {
 	return expr + " IN " + list
 }
 
+// BeyondASCII is the condition that the text expr holds a character that is not visible ASCII (space to ~): a letter
+// outside ASCII or a control character.
+func (s *Store) BeyondASCII(expr string) string {
+	if s.pg != nil {
+		return "(" + expr + ") ~ '[^ -~]'"
+	}
+	return "(" + expr + ") GLOB '*[^ -~]*'"
+}
+
 // queryRower is a database or a transaction.
 type queryRower interface {
 	QueryRow(query string, args ...any) *sql.Row

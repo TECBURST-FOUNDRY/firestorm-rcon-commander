@@ -21,7 +21,7 @@ import { usePaging } from '../lib/usePaging'
 import { API_MAX_LIMIT, offsetOf, pageAfterLoad } from '../lib/paging'
 import { errorMessage, iso, isoList } from '../i18n'
 import { groupPeople, type Person } from '../lib/people'
-import { containsSensitive } from '../lib/masker'
+import { searchesSensitive, searchTerm } from '../lib/searchTerm'
 import { fmtRelative } from '../lib/format'
 import { usePrefs } from '../stores/prefs'
 import { useFleet } from '../stores/fleet'
@@ -54,9 +54,9 @@ const dlg = ref<InstanceType<typeof HistoryBanDialog>>()
 let timer: ReturnType<typeof setTimeout> | undefined
 let run = 0
 
-const term = computed(() => q.value.trim())
+const term = computed(() => searchTerm(q.value))
 // With privacy on, a query that looks like an IP/HWID/UUID is not sent: matches would leak what the mask hides.
-const blocked = computed(() => prefs.privacy && containsSensitive(q.value))
+const blocked = computed(() => prefs.privacy && searchesSensitive(q.value))
 const people = computed(() => groupPeople(sessions.value ?? [], start.value ? 'computer' : 'person'))
 const total = computed(() => start.value ? sessionTotal.value : people.value.length)
 const shownPeople = computed(() => start.value ? people.value : people.value.slice(offsetOf(page.value, size.value), offsetOf(page.value, size.value) + size.value))
