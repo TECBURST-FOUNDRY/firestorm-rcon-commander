@@ -141,7 +141,8 @@ game cannot unban over RCON and its format is unknown.
   a lost connection or a restart of the commander does not begin a new visit
   (its start then comes from the history). A visit that began before the ban
   reached the server (ban made, or server tagged) is not counted. When a server
-  got a tag is kept in memory only.
+  got a tag is kept in memory only, and a repeated join line begins a new row
+  in the history, so after a restart the visit seems to begin with that line.
 - IP matching is opt-in per ban: behind NAT many players share one IP (on the
   home server every LAN player shows as the router).
 - Unban takes effect at once. Expired bans stop matching by themselves.
