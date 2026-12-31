@@ -149,7 +149,7 @@ const methodText = (m: string) => (['password', 'password+totp', 'password+recov
       <template v-else>
         <!-- authenticator app -->
         <section class="card flex flex-col gap-3 p-4" aria-labelledby="totp-h" data-testid="totp-section">
-          <h2 id="totp-h" class="m-0 text-lg font-bold"><Smartphone :size="20" class="mr-1 inline" aria-hidden="true" />{{ t('twofactor.appTitle') }}</h2>
+          <h2 id="totp-h" class="m-0 text-lg font-bold"><Smartphone :size="20" class="me-1 inline" aria-hidden="true" />{{ t('twofactor.appTitle') }}</h2>
           <template v-if="sec.totp">
             <p class="m-0 flex items-center gap-2"><span class="badge badge-accent">{{ t('twofactor.on') }}</span>{{ t('twofactor.appOn') }}</p>
             <button type="button" class="btn btn-outline-danger self-start" :disabled="busy" data-testid="totp-remove" @click="removeTotp"><Trash2 :size="18" aria-hidden="true" />{{ t('twofactor.removeTotp') }}</button>
@@ -179,7 +179,7 @@ const methodText = (m: string) => (['password', 'password+totp', 'password+recov
 
         <!-- passkeys -->
         <section class="card flex flex-col gap-3 p-4" aria-labelledby="pk-h" data-testid="passkey-section">
-          <h2 id="pk-h" class="m-0 text-lg font-bold"><Fingerprint :size="20" class="mr-1 inline" aria-hidden="true" />{{ t('passkey.title') }}</h2>
+          <h2 id="pk-h" class="m-0 text-lg font-bold"><Fingerprint :size="20" class="me-1 inline" aria-hidden="true" />{{ t('passkey.title') }}</h2>
           <p class="m-0 text-muted">{{ t('passkey.intro') }}</p>
           <p v-if="!sec.passkeysAvailable" class="m-0 rounded-xl border border-border p-3" role="note" data-testid="passkeys-unavailable">{{ t('passkey.needsPublicUrl') }}</p>
           <p v-else-if="!webauthnSupported()" class="m-0 rounded-xl border border-border p-3" role="note">{{ t('passkey.unsupported') }}</p>
@@ -205,7 +205,7 @@ const methodText = (m: string) => (['password', 'password+totp', 'password+recov
 
         <!-- recovery codes -->
         <section class="card flex flex-col gap-3 p-4" aria-labelledby="rc-h" data-testid="recovery-section">
-          <h2 id="rc-h" class="m-0 text-lg font-bold"><KeyRound :size="20" class="mr-1 inline" aria-hidden="true" />{{ t('recovery.title') }}</h2>
+          <h2 id="rc-h" class="m-0 text-lg font-bold"><KeyRound :size="20" class="me-1 inline" aria-hidden="true" />{{ t('recovery.title') }}</h2>
           <p class="m-0 text-muted">{{ t('recovery.intro') }}</p>
           <p v-if="sec.hasSecondFactor" class="m-0" data-testid="recovery-left">{{ t('recovery.left', { n: sec.recoveryLeft }, sec.recoveryLeft) }}</p>
           <button type="button" class="btn self-start" :disabled="busy || !sec.hasSecondFactor" data-testid="recovery-regenerate" @click="regenerate">{{ t('recovery.regenerate') }}</button>

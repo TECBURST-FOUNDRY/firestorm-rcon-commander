@@ -131,7 +131,7 @@ async function removeBinding(b: Binding) {
 
       <div class="card flex flex-col gap-3 p-4" data-testid="access-section" aria-labelledby="access-h">
         <div class="flex flex-wrap items-center gap-2">
-          <h2 id="access-h" class="m-0 min-w-0 basis-full text-lg font-bold sm:basis-0 sm:flex-1"><ShieldCheck :size="20" class="mr-1 inline" aria-hidden="true" />{{ t('user.access') }}</h2>
+          <h2 id="access-h" class="m-0 min-w-0 basis-full text-lg font-bold sm:basis-0 sm:flex-1"><ShieldCheck :size="20" class="me-1 inline" aria-hidden="true" />{{ t('user.access') }}</h2>
           <RouterLink v-if="canBind" :to="{ path: '/access', query: { user: user.id } }" class="btn no-underline"><UserCheck :size="18" aria-hidden="true" />{{ t('user.checkAccess') }}</RouterLink>
           <button v-if="canBind" type="button" class="btn btn-primary" data-testid="access-add" @click="addOpen = true"><Plus :size="18" aria-hidden="true" />{{ t('user.addAccess') }}</button>
         </div>

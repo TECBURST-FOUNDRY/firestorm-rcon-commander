@@ -35,7 +35,7 @@ const total = computed(() => status.value?.servers.length ?? 0)
 <template>
   <section class="mx-auto max-w-4xl">
     <PageHeader :title="t('nav.updates')" :intro="t('updates.intro', { tab: t('tabs.service') })" :action="t('updates.check')" :icon="checking ? Loader2 : RefreshCw" :busy="checking" @action="check" />
-    <p v-if="error" class="field-error" role="alert">{{ error }} <button type="button" class="btn btn-sm ml-2" @click="load">{{ t('common.retry') }}</button></p>
+    <p v-if="error" class="field-error" role="alert">{{ error }} <button type="button" class="btn btn-sm ms-2" @click="load">{{ t('common.retry') }}</button></p>
     <div v-if="!status && !error" class="grid gap-3" aria-busy="true"><div class="skeleton h-28" /><div class="skeleton h-48" /></div>
     <template v-else-if="status && !wide">
       <div class="list mb-4">
@@ -65,7 +65,7 @@ const total = computed(() => status.value?.servers.length ?? 0)
           <li v-for="s in outdated" :key="s.id" class="min-w-0">
             <RouterLink :to="`/servers/${s.id}/service`" class="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3 py-1.5 no-underline hover:bg-surface-2">
               <span class="min-w-0 flex-1 truncate font-bold text-text">{{ s.srv?.name ?? s.id }}</span>
-              <span class="num text-muted">{{ s.build ?? '–' }}</span><span class="text-muted" aria-hidden="true">→</span><span class="num font-semibold text-ok">{{ status.latest?.build }}</span>
+              <span class="num text-muted">{{ s.build ?? '–' }}</span><span class="inline-block text-muted rtl:-scale-x-100" aria-hidden="true">→</span><span class="num font-semibold text-ok">{{ status.latest?.build }}</span>
             </RouterLink>
           </li>
         </ul>

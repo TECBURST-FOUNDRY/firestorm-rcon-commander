@@ -92,17 +92,17 @@ const why = (c: AccessCheck) => (c.reason ? t(`access.reason_${c.reason}`) : '')
         <p v-if="!single.allowed" class="m-0">{{ why(single) }}</p>
         <template v-else>
           <p class="m-0 font-semibold">{{ t('access.decidedBy') }}</p>
-          <ul class="m-0 list-disc pl-5"><li v-for="v in single.via" :key="v.bindingId">{{ t('access.via', { role: v.roleName, where: scopeText(v.scope, serverName, t('scope.kind_all')) }) }}</li></ul>
+          <ul class="m-0 list-disc ps-5"><li v-for="v in single.via" :key="v.bindingId">{{ t('access.via', { role: v.roleName, where: scopeText(v.scope, serverName, t('scope.kind_all')) }) }}</li></ul>
         </template>
       </div>
       <div v-else-if="result" class="card p-4">
         <h2 class="m-0 mb-2 text-lg font-bold">{{ t('access.matrixTitle', { user: result.user, server: result.server ? serverName(result.server) : '' }) }}</h2>
         <div class="scroll-x" style="scrollbar-width: auto" tabindex="0" role="region" :aria-label="t('access.matrixTitle', { user: result.user, server: result.server ? serverName(result.server) : '' })">
-          <table class="w-full min-w-[34rem] border-collapse text-left" data-testid="matrix">
-            <thead><tr><th scope="col" class="p-2">{{ t('access.permission') }}</th><th scope="col" class="p-2">{{ t('access.result') }}</th><th scope="col" class="p-2">{{ t('access.decidedBy') }}</th></tr></thead>
+          <table class="w-full min-w-[34rem] border-collapse" data-testid="matrix">
+            <thead><tr><th scope="col" class="p-2 text-start">{{ t('access.permission') }}</th><th scope="col" class="p-2 text-start">{{ t('access.result') }}</th><th scope="col" class="p-2 text-start">{{ t('access.decidedBy') }}</th></tr></thead>
             <tbody>
               <tr v-for="c in result.checks" :key="c.permission" class="border-t border-border" :data-testid="`row-${c.permission}`">
-                <th scope="row" class="mono p-2 font-semibold">{{ c.permission }}</th>
+                <th scope="row" class="mono p-2 text-start font-semibold">{{ c.permission }}</th>
                 <td class="p-2"><span class="inline-flex items-center gap-1 font-semibold" :class="c.allowed ? 'text-ok' : 'text-muted'"><CircleCheck v-if="c.allowed" :size="16" aria-hidden="true" /><CircleX v-else :size="16" aria-hidden="true" />{{ c.allowed ? t('access.yes') : t('access.no') }}</span></td>
                 <td class="p-2 text-muted">{{ c.allowed ? c.via.map((v) => `${v.roleName} (${scopeText(v.scope, serverName, t('scope.kind_all'))})`).join('; ') : why(c) }}</td>
               </tr>

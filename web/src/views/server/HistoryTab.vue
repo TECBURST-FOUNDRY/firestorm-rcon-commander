@@ -74,7 +74,7 @@ const ban = (s: Session) => dlg.value?.show(banTargetOf(s))
     <p class="hint !mt-0 mb-2">{{ t('history.intro') }}</p>
     <div class="mb-2 flex"><SearchField id="hist-q" v-model="q" :label="t('history.search')" /></div>
     <p v-if="blocked()" class="mb-3 mt-0 text-muted" role="status">{{ t('privacy.searchBlocked') }}</p>
-    <p v-if="error" class="field-error" role="alert">{{ error }} <button type="button" class="btn btn-sm ml-2" @click="load">{{ t('common.retry') }}</button></p>
+    <p v-if="error" class="field-error" role="alert">{{ error }} <button type="button" class="btn btn-sm ms-2" @click="load">{{ t('common.retry') }}</button></p>
     <div v-if="!rows" class="grid gap-2" aria-busy="true"><div v-for="i in 6" :key="i" class="skeleton h-16" /></div>
     <div v-else-if="!rows.length" class="card p-8 text-center text-muted">{{ t('history.empty') }}</div>
     <template v-else>

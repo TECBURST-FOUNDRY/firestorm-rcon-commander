@@ -71,7 +71,7 @@ watch(full, (v) => { document.body.style.overflow = v ? 'hidden' : ''; void toBo
       </FilterSheet>
       <button type="button" class="btn max-lg:!px-0" :aria-pressed="paused" :class="paused ? 'btn-primary' : ''" :aria-label="paused ? t('log.resume') : t('log.pause')" @click="togglePause">
         <Play v-if="paused" :size="18" aria-hidden="true" /><Pause v-else :size="18" aria-hidden="true" /><span class="max-lg:hidden">{{ paused ? t('log.resume') : t('log.pause') }}</span>
-        <span v-if="newCount" class="badge num max-lg:mr-1">+{{ newCount }}</span>
+        <span v-if="newCount" class="badge num max-lg:me-1">+{{ newCount }}</span>
       </button>
       <button type="button" class="btn btn-icon" :aria-label="full ? t('log.exitFullscreen') : t('log.fullscreen')" :aria-pressed="full" @click="full = !full">
         <Minimize2 v-if="full" :size="18" aria-hidden="true" /><Maximize2 v-else :size="18" aria-hidden="true" />
@@ -91,7 +91,7 @@ watch(full, (v) => { document.body.style.overflow = v ? 'hidden' : ''; void toBo
           <span class="min-w-0 break-words" :class="`k-${viewKind(l)}`"><MaskedText :text="l.text" /></span>
         </div>
       </div>
-      <button v-if="!atBottom && !paused" type="button" class="btn btn-primary absolute bottom-3 right-3 shadow-[var(--shadow)]" @click="toBottom"><ArrowDown :size="18" aria-hidden="true" />{{ t('log.jump') }}</button>
+      <button v-if="!atBottom && !paused" type="button" class="btn btn-primary absolute bottom-3 end-3 shadow-[var(--shadow)]" @click="toBottom"><ArrowDown :size="18" aria-hidden="true" />{{ t('log.jump') }}</button>
     </div>
     <p class="row-sub m-0 mt-1.5 flex items-center gap-2">
       <span class="dot" :class="ctx.logStatus.value === 'open' ? 'dot-online' : 'dot-connecting'" aria-hidden="true" />

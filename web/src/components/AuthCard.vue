@@ -14,7 +14,7 @@ defineProps<{ title: string; subtitle?: string }>()
 <template>
   <main class="relative grid min-h-dvh place-items-center overflow-hidden px-4 py-10">
     <div class="pointer-events-none absolute inset-0 -z-10 opacity-70" style="background: radial-gradient(60rem 30rem at 50% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%)" aria-hidden="true" />
-    <div class="absolute right-3 top-3">
+    <div class="absolute end-3 top-3">
       <LanguageMenu id="lang-a" align="end" />
     </div>
     <div class="flex w-full max-w-md flex-col items-center gap-6">

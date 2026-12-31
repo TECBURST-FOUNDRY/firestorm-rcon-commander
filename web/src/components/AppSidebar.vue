@@ -46,10 +46,10 @@ const badge = (to: string) => (to === '/updates' ? fleet.totals.outdated : 0)
   <aside class="sticky top-0 flex h-dvh flex-col border-e border-border bg-surface" :class="rail ? 'w-[56px]' : 'w-[224px]'" data-testid="sidebar">
     <div class="flex h-[40px] flex-none items-center gap-1 px-[12px]">
       <RouterLink v-tip.end="rail ? t('app.name') : undefined" to="/" class="flex min-w-0 flex-1 items-center rounded-lg no-underline"><BrandLogo v-if="!rail" class="h-[32px] w-auto" /><img v-else src="/brand/icon-192.png" width="32" height="32" class="block h-[32px] w-[32px]" :alt="t('app.name')" /></RouterLink>
-      <button v-if="room && !rail" v-tip.end="t('nav.collapse')" type="button" class="ctl ctl-icon ctl-ghost text-muted" :aria-label="t('nav.collapse')" data-testid="sidebar-toggle" @click="sidebarCollapsed = true"><PanelLeftClose :size="18" class="rtl:-scale-x-100" aria-hidden="true" /></button>
+      <button v-if="room && !rail" v-tip.end="t('nav.collapse')" type="button" class="ctl ctl-icon ctl-ghost text-muted" :aria-label="t('nav.collapse')" data-testid="sidebar-toggle" @click="sidebarCollapsed = true"><PanelLeftClose :size="18" aria-hidden="true" /></button>
     </div>
     <div class="flex flex-none flex-col px-[12px] pb-[6px]">
-      <button v-if="room && rail" v-tip.end="t('nav.expand')" type="button" class="side justify-center !px-0" :aria-label="t('nav.expand')" data-testid="sidebar-toggle" @click="sidebarCollapsed = false"><PanelLeftOpen :size="18" class="rtl:-scale-x-100" aria-hidden="true" /></button>
+      <button v-if="room && rail" v-tip.end="t('nav.expand')" type="button" class="side justify-center !px-0" :aria-label="t('nav.expand')" data-testid="sidebar-toggle" @click="sidebarCollapsed = false"><PanelLeftOpen :size="18" aria-hidden="true" /></button>
       <button v-tip.end="rail ? `${t('palette.title')} (${paletteKeys})` : undefined" type="button" class="side" :class="rail ? 'justify-center !px-0' : 'border border-border-strong'" :aria-label="t('palette.title')" aria-haspopup="dialog" data-testid="palette-open" @click="emit('palette')">
         <Search :size="18" class="flex-none" aria-hidden="true" /><template v-if="!rail"><span class="min-w-0 flex-1 truncate">{{ t('palette.title') }}</span><span class="flex-none font-normal" aria-hidden="true">{{ paletteKeys }}</span></template>
       </button>
@@ -84,7 +84,7 @@ const badge = (to: string) => (to === '/updates' ? fleet.totals.outdated : 0)
       <div class="flex gap-[2px]" :class="rail ? 'flex-col' : ''">
         <button v-tip.end="prefs.theme === 'dark' ? t('menu.themeLight') : t('menu.themeDark')" type="button" class="side flex-1 justify-center !px-0" :class="rail ? '!flex-none' : ''" :aria-label="prefs.theme === 'dark' ? t('menu.themeLight') : t('menu.themeDark')" @click="prefs.toggleTheme()"><Sun v-if="prefs.theme === 'dark'" :size="18" aria-hidden="true" /><Moon v-else :size="18" aria-hidden="true" /></button>
         <RouterLink v-tip.end="t('menu.password')" to="/password" class="side flex-1 justify-center !px-0" :class="rail ? '!flex-none' : ''" :aria-current="route.path === '/password' ? 'page' : undefined" :aria-label="reminder ? `${t('menu.password')} (${t('password.reminder')})` : t('menu.password')" data-testid="password-link-d"><KeyRound :size="18" aria-hidden="true" /><span v-if="reminder" class="absolute end-[6px] top-[4px] h-[8px] w-[8px] rounded-full bg-accent" aria-hidden="true" data-testid="password-dot" /></RouterLink>
-        <button v-tip.end="t('menu.logout')" type="button" class="side flex-1 justify-center !px-0" :class="rail ? '!flex-none' : ''" :aria-label="t('menu.logout')" @click="emit('logout')"><LogOut :size="18" class="rtl:-scale-x-100" aria-hidden="true" /></button>
+        <button v-tip.end="t('menu.logout')" type="button" class="side flex-1 justify-center !px-0" :class="rail ? '!flex-none' : ''" :aria-label="t('menu.logout')" @click="emit('logout')"><LogOut :size="18" aria-hidden="true" /></button>
       </div>
     </div>
   </aside>

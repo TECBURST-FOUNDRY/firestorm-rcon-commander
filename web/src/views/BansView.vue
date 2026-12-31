@@ -181,7 +181,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
       <p v-if="blocked" class="row-sub m-0 mt-1" role="status">{{ t('privacy.searchBlocked') }}</p>
     </div>
 
-    <p v-if="error" class="field-error" role="alert">{{ error }} <button type="button" class="btn btn-sm ml-2" @click="load">{{ t('common.retry') }}</button></p>
+    <p v-if="error" class="field-error" role="alert">{{ error }} <button type="button" class="btn btn-sm ms-2" @click="load">{{ t('common.retry') }}</button></p>
     <div v-if="!bans" class="grid gap-2 lg:grid-cols-2" aria-busy="true"><div v-for="i in 6" :key="i" class="skeleton h-32" /></div>
     <div v-else-if="!list.length" class="card grid place-items-center gap-2 p-10 text-center"><Gavel :size="32" class="text-muted" aria-hidden="true" /><p class="m-0 text-muted">{{ t('bans.empty') }}</p></div>
     <template v-else>
@@ -200,7 +200,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
 
     <Dialog v-model="pickedOpen" :title="picked?.name || t('bans.unnamed')">
       <div v-if="picked" class="grid gap-3">
-        <p class="m-0 break-words"><span class="badge mr-2" :class="picked.active ? 'badge-danger' : ''">{{ t(`bans.s_${status(picked)}`) }}</span><MaskedText :text="picked.reason" /></p>
+        <p class="m-0 break-words"><span class="badge me-2" :class="picked.active ? 'badge-danger' : ''">{{ t(`bans.s_${status(picked)}`) }}</span><MaskedText :text="picked.reason" /></p>
         <BanDetails :b="picked" :scope="scope(picked)" />
         <div v-if="picked.active && picked.canLift" class="list"><button type="button" class="row" data-testid="ban-lift" @click="then(unban)"><Undo2 :size="20" class="flex-none text-muted" aria-hidden="true" /><span class="row-title">{{ t('bans.unban') }}</span></button></div>
       </div>
@@ -210,7 +210,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
       <form id="add-ban" class="flex flex-col gap-4" novalidate autocomplete="off" @submit.prevent="submit">
         <div v-if="addErrors.length" ref="summary" tabindex="-1" role="alert" class="rounded-xl border border-danger-text p-3">
           <p class="m-0 font-bold text-danger-text">{{ t('common.fixErrors') }}</p>
-          <ul class="m-0 mt-1 list-disc pl-5"><li v-for="e in addErrors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
+          <ul class="m-0 mt-1 list-disc ps-5"><li v-for="e in addErrors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
         </div>
         <div><label class="label" for="b-name">{{ t('bans.name') }}</label><input id="b-name" v-model="f.name" class="input" autocomplete="off" /></div>
         <div><label class="label" for="b-reason">{{ t('players.reason') }}</label><input id="b-reason" v-model="f.reason" class="input" autocomplete="off" /></div>

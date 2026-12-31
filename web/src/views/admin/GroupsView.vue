@@ -131,13 +131,13 @@ async function remove(id: number, subj: string) {
     <div v-else-if="!data" class="flex flex-col gap-2" aria-busy="true"><div v-for="i in 3" :key="i" class="skeleton h-16" /></div>
     <p v-else-if="!data.bindings.length" class="card m-0 p-4 text-muted" role="status">{{ t('groups.empty') }}</p>
     <ul v-else-if="!wide" class="list" data-testid="group-list">
-      <li v-for="b in data.bindings" :key="b.id" class="flex min-h-[54px] items-center gap-2 py-1.5 pl-3.5 pr-1.5">
+      <li v-for="b in data.bindings" :key="b.id" class="flex min-h-[54px] items-center gap-2 py-1.5 ps-3.5 pe-1.5">
         <span class="min-w-0 flex-1">
           <span class="block break-words font-semibold">{{ readable(b.subject).provider }} · <span :class="{ mono: readable(b.subject).id }">{{ readable(b.subject).label }}</span></span>
           <span class="row-sub block">{{ b.roleName }} · {{ where(b.scope) }}</span>
           <span class="row-sub mono block break-all text-[12px]" data-testid="group-raw">{{ b.subject }}</span>
         </span>
-        <ManagedBadge v-if="b.managed" :id="`managed-binding-${b.id}`" compact class="mr-2 flex-none" />
+        <ManagedBadge v-if="b.managed" :id="`managed-binding-${b.id}`" compact class="me-2 flex-none" />
         <button v-if="!b.managed" type="button" class="btn btn-ghost btn-icon flex-none text-muted" :aria-label="t('groups.remove')" @click="remove(b.id, b.subject)"><Trash2 :size="18" aria-hidden="true" /></button>
       </li>
     </ul>

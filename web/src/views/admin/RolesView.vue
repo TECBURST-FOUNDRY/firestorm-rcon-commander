@@ -53,15 +53,15 @@ async function remove(r: Role) {
       <p v-if="!roles.some((x) => !x.builtin)" class="card m-0 mb-5 px-3.5 py-3 text-muted" role="status">{{ t('roles.noneCustom') }}</p>
       <ul v-else class="list mb-5" data-testid="custom-roles">
         <li v-for="r in roles.filter((x) => !x.builtin)" :key="r.id" class="flex items-center" :data-testid="`role-${r.id}`">
-          <RouterLink :to="`/roles/${r.id}`" class="row row-2 min-w-0 !pr-1"><span class="min-w-0 flex-1"><span class="row-title flex items-center gap-2"><span class="truncate">{{ r.name }}</span><ManagedBadge compact v-if="r.managed" :id="`managed-role-${r.id}`" /></span><span class="row-sub line-clamp-2">{{ t('roles.permCount', { n: r.permissions.length }, r.permissions.length) }} · {{ t('roles.boundCount', { n: r.bindings.length }, r.bindings.length) }}</span></span></RouterLink>
-          <button type="button" class="btn btn-ghost btn-icon mr-1.5 flex-none text-muted" aria-haspopup="dialog" :aria-label="`${t('players.actions')}: ${r.name}`" @click="picked = r"><MoreHorizontal :size="20" aria-hidden="true" /></button>
+          <RouterLink :to="`/roles/${r.id}`" class="row row-2 min-w-0 !pe-1"><span class="min-w-0 flex-1"><span class="row-title flex items-center gap-2"><span class="truncate">{{ r.name }}</span><ManagedBadge compact v-if="r.managed" :id="`managed-role-${r.id}`" /></span><span class="row-sub line-clamp-2">{{ t('roles.permCount', { n: r.permissions.length }, r.permissions.length) }} · {{ t('roles.boundCount', { n: r.bindings.length }, r.bindings.length) }}</span></span></RouterLink>
+          <button type="button" class="btn btn-ghost btn-icon me-1.5 flex-none text-muted" aria-haspopup="dialog" :aria-label="`${t('players.actions')}: ${r.name}`" @click="picked = r"><MoreHorizontal :size="20" aria-hidden="true" /></button>
         </li>
       </ul>
       <h2 class="list-head">{{ t('roles.templates') }}</h2>
       <ul class="list">
         <li v-for="r in roles.filter((x) => x.builtin)" :key="r.id" class="flex items-center" :data-testid="`role-${r.id}`">
-          <RouterLink :to="`/roles/${r.id}`" class="row row-2 min-w-0 !pr-1"><span class="min-w-0 flex-1"><span class="row-title flex items-center gap-2"><span class="truncate">{{ r.name }}</span></span><span class="row-sub line-clamp-2">{{ t(`roles.desc_${r.id}`) }} · {{ t('roles.permCount', { n: r.permissions.length }, r.permissions.length) }}</span></span></RouterLink>
-          <button type="button" class="btn btn-ghost btn-icon mr-1.5 flex-none text-muted" aria-haspopup="dialog" :aria-label="`${t('players.actions')}: ${r.name}`" @click="picked = r"><MoreHorizontal :size="20" aria-hidden="true" /></button>
+          <RouterLink :to="`/roles/${r.id}`" class="row row-2 min-w-0 !pe-1"><span class="min-w-0 flex-1"><span class="row-title flex items-center gap-2"><span class="truncate">{{ r.name }}</span></span><span class="row-sub line-clamp-2">{{ t(`roles.desc_${r.id}`) }} · {{ t('roles.permCount', { n: r.permissions.length }, r.permissions.length) }}</span></span></RouterLink>
+          <button type="button" class="btn btn-ghost btn-icon me-1.5 flex-none text-muted" aria-haspopup="dialog" :aria-label="`${t('players.actions')}: ${r.name}`" @click="picked = r"><MoreHorizontal :size="20" aria-hidden="true" /></button>
         </li>
       </ul>
     </template>

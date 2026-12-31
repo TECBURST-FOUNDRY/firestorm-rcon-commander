@@ -62,7 +62,7 @@ const onBackdrop = (e: MouseEvent) => { if (gesture.click(e.target === el.value)
           <h2 :id="uid" class="m-0 text-lg font-bold leading-snug">{{ title }}</h2>
           <p v-if="description" class="m-0 mt-0.5 text-muted max-sm:text-[13px] max-sm:leading-snug">{{ description }}</p>
         </div>
-        <button type="button" class="btn btn-ghost btn-icon -mr-2" :aria-label="t('common.close')" @click="emit('update:modelValue', false)">
+        <button type="button" class="btn btn-ghost btn-icon -me-2" :aria-label="t('common.close')" @click="emit('update:modelValue', false)">
           <X :size="20" aria-hidden="true" />
         </button>
       </header>

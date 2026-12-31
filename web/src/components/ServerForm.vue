@@ -112,7 +112,7 @@ defineExpose({ submit, busy })
   <form class="flex flex-col gap-4" novalidate autocomplete="off" @submit.prevent="submit">
     <div v-if="errors.length" ref="summary" tabindex="-1" role="alert" class="rounded-xl border border-danger-text p-3">
       <p class="m-0 font-bold text-danger-text">{{ t('common.fixErrors') }}</p>
-      <ul class="m-0 mt-1 list-disc pl-5"><li v-for="e in errors" :key="e.id"><a v-if="e.id" :href="`#${e.id}`">{{ e.msg }}</a><template v-else>{{ e.msg }}</template></li></ul>
+      <ul class="m-0 mt-1 list-disc ps-5"><li v-for="e in errors" :key="e.id"><a v-if="e.id" :href="`#${e.id}`">{{ e.msg }}</a><template v-else>{{ e.msg }}</template></li></ul>
     </div>
     <p v-if="anyLock" class="m-0 text-muted" role="note" data-testid="form-locked">{{ t('serverForm.locked') }}</p>
     <div>
@@ -135,7 +135,7 @@ defineExpose({ submit, busy })
       </div>
     </div>
     <div>
-      <label class="label" for="sf-password">{{ t('serverForm.password') }}<span v-if="passwordSet" class="badge badge-ok ml-2 align-middle">{{ t('serverForm.passwordIsSet') }}</span></label>
+      <label class="label" for="sf-password">{{ t('serverForm.password') }}<span v-if="passwordSet" class="badge badge-ok ms-2 align-middle">{{ t('serverForm.passwordIsSet') }}</span></label>
       <input id="sf-password" v-model="f.password" :disabled="lock.conn" class="input" type="password" autocomplete="new-password" :required="pwRequired" :aria-required="pwRequired" aria-describedby="sf-password-hint" :placeholder="passwordSet && !pwRequired ? t('serverForm.passwordKeep') : ''" :aria-invalid="!!err('sf-password')" />
       <p v-if="err('sf-password')" class="field-error">{{ err('sf-password') }}</p>
       <p id="sf-password-hint" class="hint">{{ mode === 'edit' && pwRequired ? t('serverForm.passwordRequired') : passwordSet ? t('serverForm.passwordSet') : t('serverForm.passwordHint') }}</p>

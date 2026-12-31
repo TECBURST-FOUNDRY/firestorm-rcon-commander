@@ -93,7 +93,7 @@ usePageTitle(heading)
     <form class="flex flex-col gap-5" novalidate @submit.prevent="save">
       <div v-if="errors.length" ref="summary" tabindex="-1" role="alert" class="rounded-xl border border-danger-text p-3">
         <p class="m-0 font-bold text-danger-text">{{ t('common.fixErrors') }}</p>
-        <ul class="m-0 mt-1 list-disc pl-5"><li v-for="e in errors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
+        <ul class="m-0 mt-1 list-disc ps-5"><li v-for="e in errors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
       </div>
       <div class="max-w-md">
         <label class="label" for="role-name">{{ t('roles.name') }}</label>
@@ -112,7 +112,7 @@ usePageTitle(heading)
               />
               <span class="min-w-0 flex-1">
                 <span class="mono font-semibold">{{ nameOf(e.permission) }}</span>
-                <span v-if="e.global" class="badge badge-accent ml-2 align-middle"><Globe :size="14" aria-hidden="true" />{{ t('perm.globalOnly') }}</span>
+                <span v-if="e.global" class="badge badge-accent ms-2 align-middle"><Globe :size="14" aria-hidden="true" />{{ t('perm.globalOnly') }}</span>
                 <span :id="`d-${permKey(e.permission)}`" class="block text-muted">{{ t(`perm.${permKey(e.permission)}`) }}</span>
                 <span v-if="e.requires" class="flex items-center gap-1 text-muted"><Link2 :size="14" aria-hidden="true" />{{ t('perm.needs', { perm: e.requires }) }}</span>
                 <span v-if="locked.has(e.permission)" class="flex items-center gap-1 text-warn" role="note"><Lock :size="14" aria-hidden="true" />{{ t('perm.locked') }}</span>

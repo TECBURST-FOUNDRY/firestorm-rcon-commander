@@ -80,7 +80,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside, tru
 <template>
   <div ref="root" class="relative" :class="block ? 'w-full' : 'inline-block'" :data-testid="`${id}-root`">
     <span :id="`${id}-label`" class="sr-only">{{ t('menu.language') }}</span>
-    <button :id="id" ref="button" type="button" class="input flex items-center gap-2 text-left" :class="block ? 'w-full' : 'w-auto'"
+    <button :id="id" ref="button" type="button" class="input flex items-center gap-2 text-start" :class="block ? 'w-full' : 'w-auto'"
       aria-haspopup="listbox" :aria-expanded="open" :aria-controls="`${id}-list`" :aria-labelledby="`${id}-label ${id}-cur`"
       @click="onButtonClick" @keydown="onKey">
       <img :src="FLAG_URLS[LOCALE_FLAGS[prefs.locale]]" alt="" aria-hidden="true" width="24" height="18" class="lang-flag" />
@@ -88,7 +88,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside, tru
       <ChevronDown :size="16" class="flex-none text-muted transition-transform" :class="open ? 'rotate-180' : ''" aria-hidden="true" />
     </button>
     <ul v-show="open" :id="`${id}-list`" ref="list" role="listbox" tabindex="-1" :aria-label="t('menu.language')"
-      :aria-activedescendant="open ? optId(active) : undefined" class="lang-list" :class="[placement === 'up' ? 'bottom-full mb-1' : 'top-full mt-1', align === 'end' ? 'right-0' : 'left-0']"
+      :aria-activedescendant="open ? optId(active) : undefined" class="lang-list" :class="[placement === 'up' ? 'bottom-full mb-1' : 'top-full mt-1', align === 'end' ? 'end-0' : 'start-0']"
       @keydown="onKey">
       <li v-for="(l, i) in LOCALES" :id="optId(i)" :key="l" role="option" :lang="l" :aria-selected="l === prefs.locale" :data-value="l"
         class="lang-opt" :class="{ 'lang-opt-active': i === active }" @click="choose(i)" @pointermove="active = i">

@@ -101,7 +101,7 @@ async function cancelPending() {
           </dl>
           <p v-if="s.tags.length" class="m-0 mt-2 flex flex-wrap gap-1.5"><RouterLink v-for="x in s.tags" :key="x" :to="{ path: '/', query: { tag: x } }" class="chip no-underline">#{{ x }}</RouterLink></p>
         </div>
-        <div v-if="s.pending" class="flex items-center gap-2 py-1.5 pl-3.5 pr-2">
+        <div v-if="s.pending" class="flex items-center gap-2 py-1.5 ps-3.5 pe-2">
           <span class="row-sub flex-1">{{ t(`pending.${s.pending.kind}Long`) }}</span>
           <button v-if="holds(s.pending.kind === 'update' ? 'server.update' : 'server.runtime')" type="button" class="btn btn-sm" @click="cancelPending"><X :size="16" aria-hidden="true" />{{ t('service.cancel') }}</button>
         </div>
@@ -126,7 +126,7 @@ async function cancelPending() {
       <!-- Desktop: what the server is in one line, the sections under it; everything else about it behind the info button -->
       <div class="@container z-20 flex-none bg-bg" :class="fillScreen ? '' : 'sticky top-0'">
         <header class="flex h-[40px] items-center gap-[12px] px-4 text-[14px]" data-testid="server-head">
-          <RouterLink v-tip="t('nav.fleet')" to="/" class="ctl ctl-icon ctl-ghost -mx-[6px]" :aria-label="t('nav.fleet')"><ChevronLeft :size="18" class="rtl:-scale-x-100" aria-hidden="true" /></RouterLink>
+          <RouterLink v-tip="t('nav.fleet')" to="/" class="ctl ctl-icon ctl-ghost -mx-[6px]" :aria-label="t('nav.fleet')"><ChevronLeft :size="18" aria-hidden="true" /></RouterLink>
           <template v-if="s">
             <h1 class="min-w-[80px] truncate text-[18px] font-bold" :title="s.name">{{ s.name }}</h1>
             <StatePill :state="s.state" class="flex-none" />

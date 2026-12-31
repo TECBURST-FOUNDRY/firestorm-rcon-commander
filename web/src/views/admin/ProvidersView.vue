@@ -192,7 +192,7 @@ const where = (sc: TestLoginResult['bindings'][number]['scope']) => scopeText(sc
         </div>
         <div v-if="picked.redirectUri">
           <p class="list-head">{{ t('providers.redirectUri') }}</p>
-          <div class="card flex items-center gap-2 py-1.5 pl-3.5 pr-1.5"><code class="mono min-w-0 flex-1 break-all" :data-testid="`redirect-uri-${picked.id}`">{{ picked.redirectUri }}</code><button type="button" class="btn btn-ghost btn-icon flex-none" :aria-label="t('providers.copy')" :data-testid="`copy-redirect-${picked.id}`" @click="copy(picked.redirectUri)"><Copy :size="18" aria-hidden="true" /></button></div>
+          <div class="card flex items-center gap-2 py-1.5 ps-3.5 pe-1.5"><code class="mono min-w-0 flex-1 break-all" :data-testid="`redirect-uri-${picked.id}`">{{ picked.redirectUri }}</code><button type="button" class="btn btn-ghost btn-icon flex-none" :aria-label="t('providers.copy')" :data-testid="`copy-redirect-${picked.id}`" @click="copy(picked.redirectUri)"><Copy :size="18" aria-hidden="true" /></button></div>
         </div>
       </div>
     </Dialog>

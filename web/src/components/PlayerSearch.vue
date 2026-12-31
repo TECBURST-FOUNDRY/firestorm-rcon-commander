@@ -115,13 +115,13 @@ const ban = (p: Person) => dlg.value?.show({ name: p.name, hwid: p.hwid, steamId
     <p v-if="wide && !start" class="mb-3 mt-0 text-muted">{{ t('find.intro') }}</p>
     <div v-if="!wide" class="mb-2 flex"><SearchField id="find-q" v-model="q" :label="t('find.search')" /></div>
     <div v-else class="relative mb-3">
-      <Search :size="18" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+      <Search :size="18" class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
       <label class="sr-only" for="find-q">{{ t('find.search') }}</label>
-      <input id="find-q" v-model="q" type="search" class="input !pl-10 !pr-10 [&::-webkit-search-cancel-button]:hidden" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" :placeholder="t('find.search')" />
-      <button v-if="q" type="button" class="btn btn-ghost btn-icon absolute right-0 top-0" :aria-label="t('common.clear')" @click="q = ''"><X :size="18" aria-hidden="true" /></button>
+      <input id="find-q" v-model="q" type="search" class="input !ps-10 !pe-10 [&::-webkit-search-cancel-button]:hidden" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" :placeholder="t('find.search')" />
+      <button v-if="q" type="button" class="btn btn-ghost btn-icon absolute end-0 top-0" :aria-label="t('common.clear')" @click="q = ''"><X :size="18" aria-hidden="true" /></button>
     </div>
     <p v-if="blocked" class="mb-3 mt-0 text-muted" role="status">{{ t('privacy.searchBlocked') }}</p>
-    <p v-if="error" class="field-error" role="alert">{{ error }} <button type="button" class="btn btn-sm ml-2" @click="load">{{ t('common.retry') }}</button></p>
+    <p v-if="error" class="field-error" role="alert">{{ error }} <button type="button" class="btn btn-sm ms-2" @click="load">{{ t('common.retry') }}</button></p>
 
     <div v-if="start && sessions && !people.length" class="card grid place-items-center gap-2 p-10 text-center"><UserSearch :size="32" class="text-muted" aria-hidden="true" /><p class="m-0 text-muted">{{ t('find.start') }}</p></div>
     <div v-else-if="!sessions && !error" class="grid gap-2 lg:grid-cols-2" aria-busy="true"><div v-for="i in 4" :key="i" class="skeleton h-40" /></div>

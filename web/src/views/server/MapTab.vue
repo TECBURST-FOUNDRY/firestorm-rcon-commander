@@ -72,7 +72,7 @@ async function swap() {
       <ul v-else class="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
         <li v-for="m in rotation" :key="m">
           <button type="button" class="btn w-full justify-start" :class="m === current ? '!border-accent !text-accent-text' : ''" :disabled="busy || m === current" :aria-current="m === current ? 'true' : undefined" @click="changeMap(m)">
-            <MapIcon :size="18" aria-hidden="true" /><span class="truncate">{{ m }}</span><span v-if="m === current" class="badge badge-accent ml-auto">{{ t('map.now') }}</span>
+            <MapIcon :size="18" aria-hidden="true" /><span class="truncate">{{ m }}</span><span v-if="m === current" class="badge badge-accent ms-auto">{{ t('map.now') }}</span>
           </button>
         </li>
       </ul>

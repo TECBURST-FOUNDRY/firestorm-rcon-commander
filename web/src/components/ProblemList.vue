@@ -33,7 +33,7 @@ const { t } = useI18n()
 </template>
 
 <style scoped>
-.problem { display: flex; width: 100%; gap: .75rem; align-items: flex-start; text-align: left; min-height: 44px; padding: .5rem .75rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
+.problem { display: flex; width: 100%; gap: .75rem; align-items: flex-start; text-align: start; min-height: 44px; padding: .5rem .75rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
 button.problem { cursor: pointer; }
 button.problem:hover { background: var(--surface-2); }
 </style>

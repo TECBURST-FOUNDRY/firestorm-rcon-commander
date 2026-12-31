@@ -57,7 +57,7 @@ const ipOnly = computed(() => !!props.known.ip && !props.known.hwid && !props.kn
     <label v-for="k in ID_KEYS" :key="k" class="check flex-wrap !items-start gap-y-0 py-1" :class="known[k] ? '' : 'cursor-not-allowed opacity-70'" :data-testid="`by-${k}`">
       <input v-model="options.ids[k]" type="checkbox" :disabled="!known[k]" class="mt-1" />
       <span class="min-w-0 flex-1"><span class="font-semibold">{{ t(LABEL[k]) }}</span>
-        <span class="ml-2 inline-block align-middle"><Sensitive v-if="!redacted" :value="known[k]" :kind="KIND[k]" :empty="t('banBy.unknown')" />
+        <span class="ms-2 inline-block align-middle"><Sensitive v-if="!redacted" :value="known[k]" :kind="KIND[k]" :empty="t('banBy.unknown')" />
           <span v-else-if="known[k]" class="badge">{{ t('sensitive.known') }}</span><span v-else class="text-muted">{{ t('banBy.unknown') }}</span></span></span>
     </label>
     <p v-if="options.ids.ip" class="m-0 flex items-start gap-2 text-warn" role="status"><TriangleAlert :size="18" class="mt-0.5 flex-none" aria-hidden="true" />{{ t('banBy.ipHint') }}</p>

@@ -100,7 +100,7 @@ async function create() {
           <span class="min-w-0 flex-1"><span class="row-title block truncate">{{ u.displayName }}</span><span class="row-sub block truncate" :class="u.bindings.length || u.groups.length ? '' : '!text-warn'">{{ accessOf(u).join(', ') || t('users.noAccess') }}</span></span>
           <UserStatus v-if="u.status !== 'active'" :status="u.status" /><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
         </RouterLink>
-        <button v-if="u.status === 'waiting' && canBind" type="button" class="btn btn-primary btn-sm mr-2 flex-none" :data-testid="`grant-${u.username}`" @click="grantTo = u; grantOpen = true">{{ t('users.grantAccess') }}</button>
+        <button v-if="u.status === 'waiting' && canBind" type="button" class="btn btn-primary btn-sm me-2 flex-none" :data-testid="`grant-${u.username}`" @click="grantTo = u; grantOpen = true">{{ t('users.grantAccess') }}</button>
       </li>
     </ul>
     </template>
@@ -109,7 +109,7 @@ async function create() {
       <form class="flex flex-col gap-4" novalidate @submit.prevent="create">
         <div v-if="errors.length" ref="summary" tabindex="-1" role="alert" class="rounded-xl border border-danger-text p-3">
           <p class="m-0 font-bold text-danger-text">{{ t('common.fixErrors') }}</p>
-          <ul class="m-0 mt-1 list-disc pl-5"><li v-for="e in errors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
+          <ul class="m-0 mt-1 list-disc ps-5"><li v-for="e in errors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
         </div>
         <div>
           <label class="label" for="nu-name">{{ t('users.username') }}</label>

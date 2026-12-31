@@ -66,7 +66,7 @@ const err = (id: string) => errors.value.find((e) => e.id === id)?.msg
     <form class="card flex flex-col gap-4 p-5" novalidate @submit.prevent="submit">
       <div v-if="errors.length" ref="summary" tabindex="-1" role="alert" class="rounded-xl border border-danger-text p-3">
         <p class="m-0 font-bold text-danger-text">{{ t('common.fixErrors') }}</p>
-        <ul class="m-0 mt-1 list-disc pl-5"><li v-for="e in errors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
+        <ul class="m-0 mt-1 list-disc ps-5"><li v-for="e in errors" :key="e.id"><a :href="`#${e.id}`">{{ e.msg }}</a></li></ul>
       </div>
       <input type="text" name="username" :value="auth.username" autocomplete="username" class="sr-only" tabindex="-1" aria-hidden="true" readonly />
       <div><label class="label" for="pw-current">{{ t('password.current') }}</label><input id="pw-current" v-model="current" class="input" type="password" autocomplete="current-password" :aria-invalid="!!err('pw-current')" /><p v-if="err('pw-current')" class="field-error">{{ err('pw-current') }}</p></div>
