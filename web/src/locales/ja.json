@@ -76,12 +76,13 @@
     "restartLong": "再起動待ち: サーバーが無人になり次第実行します。", "updateLong": "更新待ち: サーバーが無人になり次第実行します。"
   },
   "service": {
+    "stopUnknown": "接続中のプレイヤー数は不明です。Commander がサーバーに接続していません。サーバーにいる全員が切断されます。", "stopUnknownN": "接続がなくプレイヤー数が不明な稼働中サーバー: {n}。そこにいる全員も切断されます。",
     "updateNeedsCommand": "更新コマンドが必要です。設定の詳細設定で追加してください。",
     "title": "サービス", "active": "稼働中", "inactive": "停止中", "failed": "失敗", "activating": "起動中", "unknown": "不明",
     "updating": "更新中",
     "start": "開始", "stop": "停止", "restart": "再起動", "cancel": "キャンセル",
     "stopTitle": "このサーバーを停止しますか？", "stopBody": "{n}人のプレイヤーが接続中です。全員が切断されます。",
-    "restartTitle": "このサーバーを再起動しますか？", "restartBody": "{n}人のプレイヤーが接続中です。全員が切断されます。",
+    "restartTitle": "このサーバーを再起動しますか？",
     "whenEmpty": "サーバーが無人のとき", "whenEmptyHint": "最後のプレイヤーが退出するまで待ち、自動で実行します。",
     "restartEmpty": "無人時に再起動", "updateEmpty": "無人時に更新",
     "noRuntimeTitle": "このサーバーにはサービス制御がありません",
@@ -92,6 +93,7 @@
   },
   "runtime": { "noneShort": "なし（RCONのみ）", "none": "なし（RCONでの遠隔操作のみ）", "systemd": "Linuxサービス（systemd）" },
   "fleet": {
+    "joined": "確認のあとにプレイヤーが参加しました。何も送信していません。",
     "open": "サーバーを開く", "colFill": "埋まり具合", "colHost": "アドレス", "cancelQueued": "待機中の操作を取り消す", "changed": "その間にサーバーの状態が変わりました。何も送信していません。",
     "add": "サーバーを追加", "addIntro": "ゲームサーバーを接続します。CommanderはRCON（ゲームサーバーのリモコン）で操作します。PCのアドレス、RCONポート、RCONパスワードが必要です。", "addSubmit": "サーバーを追加",
     "added": "{name}を追加しました。", "totals": "全サーバーの合計", "statServers": "オンラインのサーバー", "statPlayers": "オンラインのプレイヤー",

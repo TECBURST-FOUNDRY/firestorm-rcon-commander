@@ -6,6 +6,12 @@
 import { reactive } from 'vue'
 import { api, type PlayerAction, type PlayerBanInput } from '../api'
 
+/** The game's bots come back by themselves and have nothing to ban or to read: they are left out of these, and counted. */
+export function playerTargets<P extends { bot?: boolean }>(kind: string, players: readonly P[]): { targets: P[]; bots: number } {
+  const targets = ['ban', 'warn', 'message'].includes(kind) ? players.filter((p) => !p.bot) : [...players]
+  return { targets, bots: players.length - targets.length }
+}
+
 /** Whom the user picked, as the list showed them. */
 export interface Picked { id: string; name: string; joinedAt?: string | null }
 

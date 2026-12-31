@@ -15,7 +15,7 @@ import type { BanReach, PlayerAction } from '../api'
 import { gameReason } from '../lib/announce'
 import { chosenList, defaultChosen, type KnownIds } from '../lib/banIds'
 import { useBanReach } from '../lib/banReach'
-import { Refused, sendAction, sendBan } from '../lib/playerActions'
+import { playerTargets, Refused, sendAction, sendBan } from '../lib/playerActions'
 import { privateAction, sayAs } from '../lib/sayAs'
 import { useServer } from '../lib/serverContext'
 import { useAuth } from '../stores/auth'
@@ -52,10 +52,9 @@ const ready = computed(() => (kind.value === 'ban' ? !!reason.value.trim() && br
 
 function show(k: BulkKind, name: string, players: TargetPlayer[]) {
   if (run.value?.running()) return
-  // the game's bots come back by themselves and have nothing to ban or to read
-  const out = ['ban', 'warn', 'message'].includes(k) ? players.filter((p) => p.bot) : []
-  kind.value = k; label.value = name; bots.value = out.length
-  targets.value = players.filter((p) => !out.includes(p))
+  const pick = playerTargets(k, players)
+  kind.value = k; label.value = name; bots.value = pick.bots
+  targets.value = pick.targets
   reason.value = ''; text.value = ''; announce.value = true
   force.value = targets.value.some((p) => p.admin) // as for one player: a plain kick does nothing to an admin of the game
   ban.duration = 10080; ban.reach = br.defaultChoice().reach; ban.tags = br.defaultChoice().tags

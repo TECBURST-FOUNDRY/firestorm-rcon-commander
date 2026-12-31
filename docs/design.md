@@ -315,8 +315,9 @@ and the history of a server are tables here.
   heads of the bans sort the page that is shown, and a line says so as soon as
   there are more pages. "Select all" is the page. Accounts and servers come
   complete, so there sorting, searching and "select all" cover all of them. While
-  another page loads, or when it failed, the rows are dimmed and the pager tells
-  the page they are from. In private mode a masked column sorts by the masked text.
+  another page loads, when it failed, or when the search may not be sent, the
+  rows are dimmed and the pager tells the page they are from. In private mode a
+  masked column sorts by the masked text.
 - **Crossing 1024 px** (`lib/crossing.ts`): the phone's list and the table hand
   search, filters and page to each other.
 - **Details** (`DetailPane.vue`): beside the table, not modal, 360 to 480 px.
@@ -353,9 +354,14 @@ and the history of a server are tables here.
   several. Bans can be lifted together. Servers (`lib/serverActions.ts`, the
   rules of the server's own page) can be started, stopped, restarted and queued
   together. The question says how many of the selected ones are left out because
-  the action does not apply or the right is missing. Stopping and restarting
-  always asks, for one server too, with the number of players who are on at that
-  moment; right before each request the state of the server is checked again.
+  the action does not apply or the right is missing; restarting several never
+  starts one that is stopped. Stopping and restarting always asks, for one server
+  too, with the number of players who are on at that moment. Without its RCON
+  connection the API sends 0 players for a server that may well be full: that
+  number is called unknown (`crowdLines`), on the server's own page too. Right
+  before each request the server is read from the API (a hidden tab has no
+  stream), and left out by name when its state has changed, when somebody joined
+  a server that was confirmed as empty or unknown, or when an update has no command.
 - **Keys** (`lib/shortcuts.ts`): Ctrl/Cmd+K opens the palette
   (`CommandPalette.vue`), `?` the list of all keys. A page adds its commands
   with `useCommands`, and the palette lists them by itself. Keys do nothing

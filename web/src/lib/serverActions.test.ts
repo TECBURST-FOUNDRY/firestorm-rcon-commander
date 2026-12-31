@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ServerSummary } from '../api'
-import { controllable, endsGames, mayRun, permOf, playersOn, runTargets, SERVER_ACTIONS } from './serverActions'
+import { controllable, crowdLines, endsGames, mayRun, mayRunBulk, permOf, playersKnown, refusalOf, runTargets, SERVER_ACTIONS } from './serverActions'
 
 const server = (o: Partial<ServerSummary> = {}) => ({ id: 'eu-1', runtime: 'systemd', service: 'active', pending: null, state: 'online', players: 5, ...o }) as ServerSummary
 const queued = (kind: 'restart' | 'update') => ({ kind, when: 'empty' as const, since: '' })
@@ -38,8 +38,44 @@ describe('what can be done with a server', () => {
     expect(r.leftOut).toBe(3)
   })
   it('asks before players are thrown out', () => expect(SERVER_ACTIONS.filter(endsGames)).toEqual(['stop', 'restart']))
-  it('counts the players of a game that runs, also while its connection is lost, and forgets a deleted server', () => {
-    expect(playersOn([server(), server({ state: 'connecting', players: 7 }), server({ state: 'auth_failed', players: 1 }), undefined])).toBe(13)
-    expect(playersOn([server({ state: 'offline', service: 'inactive', players: 9 }), server({ service: 'updating' })])).toBe(0)
+  it('restarts, for a selection, no server that somebody stopped; alone it may', () => {
+    for (const service of ['inactive', 'failed', 'updating'] as const) expect(mayRunBulk('restart', server({ service }), all), service).toBe(false)
+    for (const service of ['active', 'activating', 'unknown'] as const) expect(mayRunBulk('restart', server({ service }), all), service).toBe(true)
+    expect(mayRun('restart', server({ service: 'inactive' }), all)).toBe(true)
+    expect(runTargets('restart', [server(), server({ id: 'eu-2', service: 'inactive' })].map((of) => ({ id: of.id, joinedAt: '', of })), () => true, all)).toMatchObject({ targets: [{ id: 'eu-1' }], leftOut: 1 })
+  })
+})
+
+// without its RCON connection the backend sends 0 players, whatever the game does (Instance.onState clears them)
+const cut = (o: Partial<ServerSummary> = {}) => server({ state: 'connecting', players: 0, ...o })
+describe('the question before a stop or restart', () => {
+  it('does not call an unknown number 0', () => {
+    expect([server(), cut(), cut({ state: 'auth_failed' }), cut({ state: 'offline', service: 'unknown' })].map(playersKnown)).toEqual([5, null, null, null])
+    expect([cut({ service: 'inactive' }), cut({ service: 'failed' }), cut({ service: 'updating' })].map(playersKnown)).toEqual([0, 0, 0])
+  })
+  it('sums what is known and says of how many servers it is not', () => {
+    expect(crowdLines([server(), server({ players: 7 }), cut(), undefined], false)).toEqual([{ key: 'service.stopBody', n: 12 }, { key: 'service.stopUnknownN', n: 1 }])
+    expect(crowdLines([cut()], true)).toEqual([{ key: 'service.stopUnknown', n: 1 }])
+    expect(crowdLines([server({ players: 0 })], true)).toEqual([{ key: 'service.stopBody', n: 0 }])
+  })
+})
+
+describe('right before the request', () => {
+  const now = (o: Partial<ServerSummary> = {}, updateCommandSet = true) => ({ ...server(o), config: { updateCommand: '', updateCommandSet } })
+  it('leaves out a server that was confirmed as empty or unknown and has players now', () => {
+    expect(refusalOf('stop', now(), all, { bulk: true, seen: 0 })).toBe('joined')
+    expect(refusalOf('restart', now(), all, { bulk: true, seen: null })).toBe('joined')
+    expect(refusalOf('stop', now(), all, { bulk: true, seen: 3 })).toBeNull()
+    expect(refusalOf('stop', now({ players: 0 }), all, { bulk: true, seen: 0 })).toBeNull()
+    expect(refusalOf('restart_when_empty', now(), all, { bulk: true, seen: 0 })).toBeNull()
+  })
+  it('leaves out one that somebody stopped meanwhile, from a bulk restart only', () => {
+    expect(refusalOf('restart', now({ service: 'inactive' }), all, { bulk: true, seen: 5 })).toBe('changed')
+    expect(refusalOf('restart', now({ service: 'inactive' }), all, { bulk: false })).toBeNull()
+    expect(refusalOf('stop', now(), () => false, { bulk: false })).toBe('changed')
+  })
+  it('queues no update without a command, and tells so', () => {
+    expect(refusalOf('update_when_empty', now({}, false), all, { bulk: true })).toBe('noCommand')
+    expect(refusalOf('update_when_empty', now(), all, { bulk: true })).toBeNull()
   })
 })

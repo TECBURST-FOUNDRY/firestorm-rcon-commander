@@ -18,11 +18,12 @@ import RowMenu from './RowMenu.vue'
 import ServerBadges from './ServerBadges.vue'
 import StatePill from './StatePill.vue'
 import { errorMessage } from '../i18n'
+import { targetsOf } from '../lib/bulk'
 import { NOTHING, selectionOf, sortAfterClick, sortRows, type Column, type MenuItem } from '../lib/dataTable'
 import { store } from '../lib/format'
 import { ONE_FOR_ALL, usePickedPlayers } from '../lib/pickedPlayers'
 import { Refused, useInFlight } from '../lib/playerActions'
-import { controllable, endsGames, mayRun, playersOn, runTargets, SERVER_ACTIONS, type ServerRun } from '../lib/serverActions'
+import { controllable, crowdLines, endsGames, mayRun, mayRunBulk, playersKnown, refusalOf, runTargets, SERVER_ACTIONS, type ServerRun } from '../lib/serverActions'
 import { ALL_SERVERS, fillOf, filterServers, fmtServerFilter, isFiltered, parseServerFilter, savedServerSort, SERVER_SORTS, serverDir, serverValue, type ServerFilter, type ServerSort, type ServerStart } from '../lib/serverList'
 import { useSearchText, type Entry } from '../lib/tableState'
 import { vTip } from '../lib/tip'
@@ -92,17 +93,21 @@ const LOOK: Record<ServerRun, { label: string; icon: Component }> = {
 }
 const flight = useInFlight()
 const busy = (s: ServerSummary) => flight.busy('servers', s.id)
-async function send(a: ServerRun, s: ServerSummary) {
-  // the list is live: what was asked for may not fit any more, and would take the place of something else
-  const now = fleet.byId(s.id)
-  if (!now || !mayRun(a, now, auth.can)) throw new Refused(t('fleet.changed'))
+const REFUSED = { changed: 'fleet.changed', joined: 'fleet.joined', noCommand: 'service.updateNeedsCommand' } as const
+/** What was asked for may not fit any more, and the list may be old: a hidden tab has no stream. So the API is asked first. */
+async function send(a: ServerRun, s: ServerSummary, o: { bulk: boolean; seen?: number | null }) {
+  const asked = fleet.mark()
+  const { game: _g, info: _i, rotation: _r, playerList: _p, config, ...now } = await api.server(s.id)
+  fleet.upsert(now, asked)
+  const why = refusalOf(a, { ...now, config }, auth.can, o)
+  if (why) throw new Refused(t(REFUSED[why]))
   const mark = fleet.mark()
   fleet.upsert(await api.runtime(s.id, a), mark)
 }
 /** What throws nobody out runs at once for one server, as on its own page. */
 async function runOne(a: ServerRun, s: ServerSummary) {
   if (endsGames(a)) return ask(a, s)
-  try { if (await flight.once('servers', s.id, a, () => send(a, s))) toasts.ok(t(`service.done_${a}`), s.name) } catch (e) { toasts.error(e instanceof Refused ? e.message : errorMessage(e), (e as { params?: { output?: string } }).params?.output) }
+  try { if (await flight.once('servers', s.id, a, () => send(a, s, { bulk: false }))) toasts.ok(t(`service.done_${a}`), s.name) } catch (e) { toasts.error(e instanceof Refused ? e.message : errorMessage(e), (e as { params?: { output?: string } }).params?.output) }
   list.value?.refocus()
 }
 /** The answer changes the buttons: the second click of a double click would hit "cancel" where "restart when empty" was. */
@@ -110,23 +115,31 @@ const paneRun = (e: MouseEvent, a: ServerRun, s: ServerSummary) => { if (e.detai
 const action = ref<ServerRun>('start')
 const targets = ref<ServerSummary[]>([])
 const leftOut = ref(0)
-const title = computed(() => { const label = t(LOOK[action.value].label); return targets.value.length + leftOut.value === 1 ? label : t('bulk.titleN', { action: label, n: targets.value.length }) })
+/** asked from the row's menu or its details, not for the selection */
+const single = ref(false)
+const title = computed(() => { const label = t(LOOK[action.value].label); return single.value || targets.value.length + leftOut.value === 1 ? label : t('bulk.titleN', { action: label, n: targets.value.length }) })
 /** Who is on them at this moment, not when the question was opened. */
-const players = computed(() => playersOn(targets.value.map((s) => fleet.byId(s.id))))
+const crowd = computed(() => crowdLines(targets.value.map((s) => fleet.byId(s.id)), targets.value.length === 1))
 /** `one`: that server, else the selected ones. */
 function ask(a: ServerRun, one?: ServerSummary) {
   if (bulk.value?.running()) return
   action.value = a
-  const pick = one ? runTargets(a, [entry(one)], () => true, auth.can) : runTargets(a, entries.value ?? [], isPicked, auth.can)
+  single.value = !!one
+  const pick = one ? targetsOf([entry(one)], () => true, (s) => mayRun(a, s, auth.can)) : runTargets(a, entries.value ?? [], isPicked, auth.can)
   targets.value = pick.targets
   leftOut.value = pick.leftOut
   bulk.value?.ask()
 }
 function onSettled(ok: ServerSummary[]) {
+  if (single.value) return // the selection was not asked for
   const done = new Set(ok.map((s) => s.id))
   setSelection(selectionOf([...selection.value.ids].filter((id) => !done.has(id))))
 }
-const sender = () => { const a = action.value; return (s: ServerSummary) => send(a, s) }
+const sender = () => {
+  const a = action.value, bulk = !single.value
+  const seen = new Map(targets.value.map((s) => { const now = fleet.byId(s.id); return [s.id, now ? playersKnown(now) : null] }))
+  return (s: ServerSummary) => send(a, s, { bulk, seen: seen.get(s.id) })
+}
 
 const offered = (s: ServerSummary) => SERVER_ACTIONS.filter((a) => mayRun(a, s, auth.can))
 const item = (a: ServerRun, disabled: boolean, run: () => void): MenuItem => ({ key: a, label: t(LOOK[a].label), icon: LOOK[a].icon, danger: a === 'stop', disabled, run })
@@ -135,7 +148,7 @@ const menu = (s: ServerSummary): MenuItem[] => [
   { key: 'server', label: t('fleet.open'), icon: ExternalLink, run: () => void router.push(page(s)) },
   ...offered(s).map((a, i) => ({ ...item(a, busy(s), () => void runOne(a, s)), apart: i === 0 })),
 ]
-const forChosen = (a: ServerRun) => chosen.value.some((s) => mayRun(a, s, auth.can))
+const forChosen = (a: ServerRun) => chosen.value.some((s) => mayRunBulk(a, s, auth.can))
 const BAR = ['start', 'stop', 'restart'] as const
 const QUEUE = ['restart_when_empty', 'update_when_empty', 'cancel_pending'] as const
 function openMore(e: MouseEvent) {
@@ -201,7 +214,7 @@ function openMore(e: MouseEvent) {
   <BulkRun ref="bulk" :title="title" :targets="targets" :name-of="(s: ServerSummary) => s.name" :sender="sender" :danger="endsGames(action)" @settled="onSettled" @closed="list?.refocus()">
     <template #before>
       <p v-if="leftOut" class="m-0 text-muted">{{ t('bulk.leftOut', { n: leftOut }) }}</p>
-      <p v-if="endsGames(action)" class="m-0 font-semibold" data-testid="players-on">{{ t('service.stopBody', { n: players }) }}</p>
+      <div v-if="endsGames(action)" class="flex flex-col gap-1 font-semibold" data-testid="players-on"><p v-for="l in crowd" :key="l.key" class="m-0">{{ t(l.key, { n: l.n }) }}</p></div>
       <p v-else-if="action === 'restart_when_empty' || action === 'update_when_empty'" class="m-0 text-muted">{{ t('service.whenEmptyHint') }}</p>
     </template>
   </BulkRun>

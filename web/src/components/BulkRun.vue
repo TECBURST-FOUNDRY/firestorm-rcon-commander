@@ -5,12 +5,12 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts" generic="T">
 // One action for several rows, whatever they are: asks once with their number and names (the slot adds what else has to be
 // said or typed), sends one request per row (lib/bulk.ts), can be stopped, and names the ones it failed for.
-import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Dialog from './Dialog.vue'
 import MaskedText from './MaskedText.vue'
 import { errorMessage } from '../i18n'
-import { bulkEnd, closeJob, heldEnter, runBulk, secondClick, type BulkJob, type BulkResult } from '../lib/bulk'
+import { heldEnter, secondClick } from '../lib/bulk'
+import { useBulkRun } from '../lib/bulkRun'
 import { Refused } from '../lib/playerActions'
 import { useToasts } from '../stores/toast'
 
@@ -37,51 +37,22 @@ const emit = defineEmits<{ settled: [ok: T[]]; closed: [] }>()
 const { t } = useI18n()
 const toasts = useToasts()
 
-const phase = ref<'ask' | 'run' | 'end' | null>(null)
-const done = ref(0)
-const result = shallowRef<BulkResult<T>>({ ok: [], failed: [], unsent: [] })
-const job = shallowRef<BulkJob | null>(null)
-const stopped = computed(() => !!job.value?.stopped)
-const can = computed(() => props.targets.length > 0 && props.ready)
 const failed = (n: number) => props.failedText?.(n) ?? t('bulk.failedN', { n })
 const unsent = (n: number) => props.unsentText?.(n) ?? t('bulk.notSentN', { n })
-// the page is left or the window became narrow: nothing goes on unseen, and how far it came is told
-onBeforeUnmount(() => { if (job.value) { job.value.stopped = true; job.value.hidden = true } })
-
-/** Opens the question. The page sets the targets before; not while a run is on. */
-function ask() {
-  if (phase.value === 'run') return
-  done.value = 0
-  result.value = { ok: [], failed: [], unsent: [] }
-  phase.value = 'ask'
-}
-async function go() {
-  if (!can.value || phase.value !== 'ask') return
-  const send = props.sender()
-  const list = [...props.targets]
-  const name = props.title
-  const { nameOf, after } = props
-  const me: BulkJob = job.value = reactive({ stopped: false, hidden: false })
-  phase.value = 'run'
-  const r = await runBulk(list, send, (n) => { if (job.value === me) done.value = n }, () => me.stopped)
-  emit('settled', r.ok)
-  void after?.()
-  const sum = `${name}. ${t('bulk.done', { n: r.ok.length, total: list.length })}`
-  const end = bulkEnd(r, me.hidden)
-  if (end === 'show') { result.value = r; phase.value = 'end'; return }
-  if (end === 'ok') { toasts.ok(sum); phase.value = null; return }
-  // the dialog is gone, and may be open for something else by now
-  toasts.info(r.unsent.length ? `${sum} ${unsent(r.unsent.length)}` : sum, r.failed.length ? `${failed(r.failed.length)} ${r.failed.map((f) => nameOf(f.target)).join(', ')}` : undefined)
-}
+const { phase, done, result, can, open, ask, go, stopped, stop } = useBulkRun<T>({
+  action: () => props,
+  words: { done: (n, total) => t('bulk.done', { n, total }), failed, unsent },
+  tell: (kind, text, detail) => toasts[kind](text, detail),
+  settled: (ok) => emit('settled', ok), closed: () => emit('closed'),
+})
 const why = (e: unknown) => (e instanceof Refused ? e.message : errorMessage(e))
-/** Closing while it runs stops it, and the result is shown. Closing again does not wait for the request on its way: a message tells the end. */
-const open = computed({ get: () => phase.value !== null, set: (v) => { if (v) return; if (phase.value === 'run' && job.value) { closeJob(job.value); if (!job.value.hidden) return } phase.value = null } })
+/** What the command itself said (systemctl, for example). */
+const output = (e: unknown) => (e as { params?: { output?: string } } | null)?.params?.output?.trim() ?? ''
 /**
  * A double click on the button that starts it: the dialog is smaller by then, and the second click would hit Stop, Close or
  * the backdrop. One on the entry of a menu that opens it: the button that starts it may lie right there.
  */
 const onSecondClick = (e: MouseEvent) => { if (secondClick(e) || (phase.value !== 'ask' && e.detail > 1)) { e.preventDefault(); e.stopImmediatePropagation() } }
-watch(phase, (v) => { if (v === null) emit('closed') })
 defineExpose({ ask, running: () => phase.value === 'run' })
 </script>
 
@@ -103,7 +74,7 @@ defineExpose({ ask, running: () => phase.value === 'run' })
         <p v-if="result.unsent.length" class="m-0">{{ unsent(result.unsent.length) }}</p>
         <div v-if="result.failed.length" role="alert">
           <p class="m-0 font-semibold text-danger-text">{{ failed(result.failed.length) }}</p>
-          <ul class="m-0 mt-1 list-none p-0"><li v-for="(f, i) in result.failed" :key="i" class="border-t border-border py-1.5 [overflow-wrap:anywhere]"><strong>{{ nameOf(f.target) }}</strong><span class="block text-muted"><MaskedText :text="why(f.error)" /></span></li></ul>
+          <ul class="m-0 mt-1 list-none p-0"><li v-for="(f, i) in result.failed" :key="i" class="border-t border-border py-1.5 [overflow-wrap:anywhere]"><strong>{{ nameOf(f.target) }}</strong><span class="block text-muted"><MaskedText :text="why(f.error)" /></span><span v-if="output(f.error)" class="mono mt-1 block max-h-[9em] overflow-y-auto whitespace-pre-wrap text-muted" data-testid="bulk-output"><MaskedText :text="output(f.error)" /></span></li></ul>
         </div>
       </div>
     </div>
@@ -113,7 +84,7 @@ defineExpose({ ask, running: () => phase.value === 'run' })
         <button type="submit" form="bulk-form" class="btn" :class="danger ? 'btn-danger' : 'btn-primary'" :disabled="!can" data-testid="bulk-go">{{ title }}</button>
       </template>
       <!-- at the other end than the button that started it -->
-      <button v-else-if="phase === 'run'" type="button" class="btn me-auto" :disabled="stopped" data-testid="bulk-stop" @click="job && (job.stopped = true)">{{ t('bulk.stop') }}</button>
+      <button v-else-if="phase === 'run'" type="button" class="btn me-auto" :disabled="stopped" data-testid="bulk-stop" @click="stop">{{ t('bulk.stop') }}</button>
       <button v-else type="button" class="btn" @click="open = false">{{ t('common.close') }}</button>
     </template>
   </Dialog>

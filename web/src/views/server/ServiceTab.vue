@@ -10,6 +10,7 @@ import { api, type RuntimeAction } from '../../api'
 import { errorMessage } from '../../i18n'
 import { useServer } from '../../lib/serverContext'
 import { useServerPerms } from '../../lib/perms'
+import { crowdLines } from '../../lib/serverActions'
 import { useFleet } from '../../stores/fleet'
 import { useToasts } from '../../stores/toast'
 import { confirm } from '../../components/confirm'
@@ -24,6 +25,8 @@ const s = computed(() => ctx.summary.value)
 const enabled = computed(() => s.value?.runtime === 'systemd')
 // the update button only works with an update command; the summary does not carry it, the detail's config does
 const canUpdate = computed(() => { const c = ctx.detail.value?.config; return !!(c?.updateCommandSet ?? c?.updateCommand?.trim()) })
+
+const crowd = computed(() => crowdLines([s.value ?? undefined], true).map((l) => t(l.key, { n: l.n })).join(' '))
 
 async function run(action: RuntimeAction, ask?: { title: string; body: string; label: string; danger?: boolean }) {
   if (ask && !(await confirm({ title: ask.title, body: ask.body, confirmLabel: ask.label, danger: ask.danger }))) return
@@ -44,8 +47,8 @@ async function run(action: RuntimeAction, ask?: { title: string; body: string; l
         <p class="mb-3 mt-0 text-muted">{{ t('server.service') }}: <strong class="text-text">{{ t(`service.${s.service}`) }}</strong></p>
         <div class="grid grid-cols-3 gap-2">
           <button v-if="perms.can('server.runtime')" type="button" class="btn" :disabled="busy || s.service === 'active'" @click="run('start')"><Play :size="18" aria-hidden="true" />{{ t('service.start') }}</button>
-          <button v-if="perms.can('server.runtime')" type="button" class="btn btn-outline-danger" :disabled="busy || s.service === 'inactive'" @click="run('stop', { title: t('service.stopTitle'), body: t('service.stopBody', { n: s.players }), label: t('service.stop'), danger: true })"><Square :size="18" aria-hidden="true" />{{ t('service.stop') }}</button>
-          <button v-if="perms.can('server.runtime')" type="button" class="btn" :disabled="busy" @click="run('restart', { title: t('service.restartTitle'), body: t('service.restartBody', { n: s.players }), label: t('service.restart'), danger: true })"><RotateCw :size="18" aria-hidden="true" />{{ t('service.restart') }}</button>
+          <button v-if="perms.can('server.runtime')" type="button" class="btn btn-outline-danger" :disabled="busy || s.service === 'inactive'" @click="run('stop', { title: t('service.stopTitle'), body: crowd, label: t('service.stop'), danger: true })"><Square :size="18" aria-hidden="true" />{{ t('service.stop') }}</button>
+          <button v-if="perms.can('server.runtime')" type="button" class="btn" :disabled="busy" @click="run('restart', { title: t('service.restartTitle'), body: crowd, label: t('service.restart'), danger: true })"><RotateCw :size="18" aria-hidden="true" />{{ t('service.restart') }}</button>
         </div>
       </section>
       <section class="card p-4">

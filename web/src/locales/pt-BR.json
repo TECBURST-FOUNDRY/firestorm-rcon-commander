@@ -76,12 +76,13 @@
     "restartLong": "Reinício na fila: executa assim que o servidor estiver vazio.", "updateLong": "Update na fila: executa assim que o servidor estiver vazio."
   },
   "service": {
+    "stopUnknown": "Não se sabe quantos jogadores estão conectados: o Commander não tem conexão com o servidor. Todos que estiverem nele serão desconectados.", "stopUnknownN": "Servidores em execução sem conexão, com número de jogadores desconhecido: {n}. Todos neles também serão desconectados.",
     "updateNeedsCommand": "Requer um comando de update. Adicione um em Configurações, Avançado.",
     "title": "Serviço", "active": "Em execução", "inactive": "Parado", "failed": "Falhou", "activating": "Iniciando", "unknown": "Desconhecido",
     "updating": "Atualizando",
     "start": "Iniciar", "stop": "Parar", "restart": "Reiniciar", "cancel": "Cancelar",
     "stopTitle": "Parar este servidor?", "stopBody": "Há {n} jogadores conectados. Eles serão desconectados.",
-    "restartTitle": "Reiniciar este servidor?", "restartBody": "Há {n} jogadores conectados. Eles serão desconectados.",
+    "restartTitle": "Reiniciar este servidor?",
     "whenEmpty": "Quando o servidor estiver vazio", "whenEmptyHint": "Espera o último jogador sair e então executa sozinho.",
     "restartEmpty": "Reiniciar quando vazio", "updateEmpty": "Atualizar quando vazio",
     "noRuntimeTitle": "Sem controle de serviço para este servidor",
@@ -92,6 +93,7 @@
   },
   "runtime": { "noneShort": "Nenhum (somente RCON)", "none": "Nenhum (apenas controle remoto por RCON)", "systemd": "Serviço Linux (systemd)" },
   "fleet": {
+    "joined": "Jogadores entraram depois da pergunta. Nada foi enviado.",
     "open": "Abrir servidor", "colFill": "Cheio", "colHost": "Endereço", "cancelQueued": "Cancelar a ação na fila", "changed": "O estado do servidor mudou nesse meio-tempo. Nada foi enviado.",
     "add": "Adicionar servidor", "addIntro": "Conecte seu servidor de jogo. O Commander o controla por RCON, o controle remoto do servidor de jogo. Você precisa do endereço do PC, da porta RCON e da senha RCON.", "addSubmit": "Adicionar servidor",
     "added": "{name} adicionado.", "totals": "Totais da frota", "statServers": "Servidores online", "statPlayers": "Jogadores online",
