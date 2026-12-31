@@ -183,13 +183,18 @@ all mutes when a new map starts (mutes last one round).
     5 minutes later, so a host that boots the commander before the game keeps it.
   - Whether the game was restarted by other means is not checked: a restart
     queued before the host rebooted runs once more when the server is empty.
+    An update queued while the game was offline has no build to compare with: if
+    the game is updated by hand while the commander is down, it is updated once more.
   - The account that queued it must still be able to log in and hold the
     permission when it starts (a token: be live; a right through a provider
     group: the group still valid). If not, it is dropped. If the database cannot
-    say, or the bindings in memory are stale, it waits. It also waits when the
-    groups ran out while the commander was not running, until the provider
-    answers (at most 3 hours after the start). An identity without a refresh
-    token cannot be asked: its action is dropped once its groups expire.
+    say, or the bindings in memory are stale, it waits. For an
+    account of a login provider whose refresh fell due while the commander was
+    not running it waits for the first try, whatever the right comes from: the
+    account may be closed by now. If its groups ran out as well it waits until
+    the provider answers. Both end 3 hours after the start. An identity without
+    a refresh token cannot be asked: what is known decides, and its action is
+    dropped once its groups expire.
   - A cancel wins until the action begins; after that it is refused.
   - The audit log gets the start or the drop under that account.
 - The automatic update is not stored: its flag queues it again.

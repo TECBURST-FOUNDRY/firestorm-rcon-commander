@@ -226,20 +226,23 @@ func (i *Instance) SetPendingBy(by Queuer, kind string) error {
 }
 
 // CancelPending clears a queued action.
-func (i *Instance) CancelPending() error { return i.CancelPendingBy(Queuer{}) }
+func (i *Instance) CancelPending() error {
+	_, err := i.CancelPendingBy(Queuer{})
+	return err
+}
 
 // CancelPendingBy is CancelPending for an account. After an error the action still waits (it cannot start without the
 // database either), or with ErrBusy: it has begun, or something else waits now. A cancel wins over a start that is
-// still being checked.
-func (i *Instance) CancelPendingBy(by Queuer) error {
+// still being checked. cancelled is false when nothing waited (any more).
+func (i *Instance) CancelPendingBy(by Queuer) (cancelled bool, err error) {
 	i.mu.Lock()
 	p := i.pending
 	if p == nil {
 		defer i.mu.Unlock()
 		if i.pendRunning {
-			return ErrBusy
+			return false, ErrBusy
 		}
-		return nil
+		return false, nil
 	}
 	p.cancelling = true
 	i.mu.Unlock()
@@ -247,14 +250,13 @@ func (i *Instance) CancelPendingBy(by Queuer) error {
 	i.pendMu.Lock()
 	defer i.pendMu.Unlock()
 	i.mu.Lock()
-	var err error
 	gone := i.pending == nil && !p.started // cancelled by somebody else, or dropped
 	if !gone && (i.pending != p || i.pendClosed) {
 		err = ErrBusy
 	}
 	i.mu.Unlock()
 	if gone {
-		return nil
+		return false, nil
 	}
 	if err == nil && !p.auto {
 		if err = i.writePending(nil); err != nil {
@@ -274,7 +276,7 @@ func (i *Instance) CancelPendingBy(by Queuer) error {
 		i.logPanelBy(by.Name, "pending action cancelled")
 	}
 	i.notify()
-	return err
+	return had, err
 }
 
 // dropPending removes the waiting action because its reason is gone; i.mu held. In memory it is gone at once, the row

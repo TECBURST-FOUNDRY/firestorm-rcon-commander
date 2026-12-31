@@ -182,8 +182,8 @@ func TestQueuedRowFollowsCancelReplaceAndStop(t *testing.T) {
 	if q, _ := LoadPending(e.st, "s1"); q == nil || q.Kind != "update" || q.by != olga {
 		t.Fatalf("replaced: %+v", q)
 	}
-	if err := e.in.CancelPendingBy(olga); err != nil || e.stored(t) {
-		t.Fatalf("after the cancel: %v, stored %v", err, e.stored(t))
+	if ok, err := e.in.CancelPendingBy(olga); !ok || err != nil || e.stored(t) {
+		t.Fatalf("after the cancel: %v %v, stored %v", ok, err, e.stored(t))
 	}
 	e.in.SetPendingBy(olga, "restart")
 	if !e.stored(t) {
@@ -279,7 +279,7 @@ func TestQueueAndCancelWithoutTheDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	storetest.FailAll(t, e.st)
-	if err := e.in.CancelPendingBy(olga); !errors.Is(err, store.ErrUnavailable) {
+	if _, err := e.in.CancelPendingBy(olga); !errors.Is(err, store.ErrUnavailable) {
 		t.Fatalf("cancel: %v", err)
 	}
 	if e.in.Summary().Pending == nil {
@@ -525,7 +525,7 @@ func TestCancelDuringTheStartWins(t *testing.T) {
 		t.Fatal("the start was never checked")
 	}
 	done := make(chan error, 1)
-	go func() { done <- e.in.CancelPendingBy(olga) }()
+	go func() { _, err := e.in.CancelPendingBy(olga); done <- err }()
 	eventually(t, "the cancel waits", func() bool {
 		e.in.mu.Lock()
 		defer e.in.mu.Unlock()
@@ -553,7 +553,7 @@ func TestCancelAfterTheStartIsRefused(t *testing.T) {
 	}
 	e.setPlayers()
 	eventually(t, "restart under way", func() bool { return len(d.calls()) == 1 })
-	if err := e.in.CancelPendingBy(olga); !errors.Is(err, ErrBusy) {
+	if _, err := e.in.CancelPendingBy(olga); !errors.Is(err, ErrBusy) {
 		t.Fatalf("cancel of a running action: %v", err)
 	}
 	if strings.Contains(sharedLog(e), "cancelled") {
@@ -561,8 +561,8 @@ func TestCancelAfterTheStartIsRefused(t *testing.T) {
 	}
 	letGo()
 	eventually(t, "done", func() bool { return !e.in.isBusy() })
-	if err := e.in.CancelPendingBy(olga); err != nil {
-		t.Fatalf("nothing waits and nothing runs: %v", err)
+	if ok, err := e.in.CancelPendingBy(olga); ok || err != nil {
+		t.Fatalf("nothing waits and nothing runs: %v %v", ok, err)
 	}
 }
 
@@ -603,4 +603,45 @@ func TestOnlyARowThatMakesNoSenseIsRemoved(t *testing.T) {
 	if q, err := LoadPending(e.st, "s1"); q != nil || err != nil || rows() != 0 {
 		t.Fatalf("unreadable: %+v %v, %d rows", q, err, rows())
 	}
+}
+
+// A cancel that did not go through (the database was away) does not keep the action from starting.
+func TestActionStartsAfterAFailedCancel(t *testing.T) {
+	e, d := pendEnv(t, nil)
+	if err := e.in.SetPendingBy(olga, "restart"); err != nil {
+		t.Fatal(err)
+	}
+	storetest.Fail(t, e.st, settingsWrite)
+	if _, err := e.in.CancelPendingBy(olga); err == nil {
+		t.Fatal("cancelled without the database")
+	}
+	storetest.Heal(e.st)
+	e.setPlayers()
+	eventually(t, "it ran", func() bool { return len(d.done()) == 1 })
+}
+
+// A cancel that waits while the action is handed over to a new instance is refused, and the action starts there.
+func TestActionStartsAfterACancelDuringTheHandOver(t *testing.T) {
+	e, d := pendEnv(t, nil)
+	if err := e.in.SetPendingBy(olga, "restart"); err != nil {
+		t.Fatal(err)
+	}
+	e.in.mu.Lock()
+	e.in.pending.cancelling = true // the cancel waits for pendMu, the handover has it
+	e.in.mu.Unlock()
+	q := e.in.HandOver()
+	if _, err := e.in.CancelPendingBy(olga); !errors.Is(err, ErrBusy) {
+		t.Fatalf("cancel after the handover: %v", err)
+	}
+	e.in.Stop()
+	in, err := New(e.cfg, e.deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Restore(q, false)
+	ctx, cancel := context.WithCancel(context.Background())
+	in.Start(ctx)
+	t.Cleanup(func() { cancel(); in.Stop() })
+	e.setPlayers()
+	eventually(t, "it ran in the new instance", func() bool { return len(d.done()) == 1 })
 }

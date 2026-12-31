@@ -174,7 +174,7 @@ type Service struct {
 	mu    sync.RWMutex
 	provs map[string]Provider
 
-	started time.Time // when the identities were loaded (GroupsUnread)
+	started time.Time // when the identities were loaded (unanswered)
 
 	gmu    sync.RWMutex
 	idents map[string]ident

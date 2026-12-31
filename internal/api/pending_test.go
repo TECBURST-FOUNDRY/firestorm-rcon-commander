@@ -93,6 +93,11 @@ func TestCancelOfARunningActionIs409(t *testing.T) {
 	if r := e.do("POST", path, m{"action": "cancel_pending"}, nil, c); r.Code != 409 || errCode(r.Body) != "server_busy" {
 		t.Fatalf("cancel: %d %s", r.Code, r.Body)
 	}
+	letGo()
+	e.waitFor("the end of the restart", func() bool {
+		r := e.do("POST", path, m{"action": "cancel_pending"}, nil, c)
+		return r.Code == 200 // it is over: nothing waits, nothing is cancelled
+	})
 	for _, r := range e.auditRows(audit.Runtime) {
 		if r.Target == "cancel_pending" {
 			t.Fatal("audited as cancelled")
@@ -256,49 +261,81 @@ func TestQueuedActionWaitsWhileTheRightsAreStale(t *testing.T) {
 	e.waitFor("the restart", func() bool { return svc.n.Load() == 1 })
 }
 
-// The right comes from a group of the login provider, and the commander was down until the groups ran out: the action
-// waits for the provider's answer instead of being dropped for groups nobody asked for.
-func TestQueuedActionWaitsForTheGroupsAfterALongDowntime(t *testing.T) {
+// The account comes from a login provider, and the commander was down when it had to be asked again: the action waits
+// for the answer. It neither runs for an account that was closed meanwhile nor is dropped for groups nobody asked for.
+func TestQueuedActionWaitsForTheProviderAfterADowntime(t *testing.T) {
 	type start struct {
 		p     *provWorld
 		ip    *idp.Service
 		ahead *atomic.Int64 // the clock of ip runs ahead by this
 	}
 	sweep := func(s start) { s.ip.Sweep(context.Background()) }
+	refuse := func(s start) {
+		s.p.oidc.RefreshFail, s.p.oidc.RefreshError = 400, "invalid_grant"
+		sweep(s)
+	}
+	takeAway := func(s start) {
+		s.p.oidc.Groups["g"] = []string{}
+		sweep(s)
+	}
+	fail := func(s start) {
+		s.p.oidc.RefreshFail = 503
+		sweep(s)
+	}
+	const valid, expired = 2 * time.Hour, 9 * time.Hour // both overdue: the refresh is hourly, groups last four hours
 	for name, tc := range map[string]struct {
-		valid     bool // the groups are still valid at the start
+		asked     time.Duration // the provider answered that long ago
+		direct    bool          // the right comes from a binding of the account, not from a group
+		tok       bool          // an API token of the account queued it
 		noRefresh bool
-		waits     bool // for the provider, until then is called
-		then      func(start)
+		then      func(start) // the action waits until this is called (nil: it is decided at once)
 		runs      bool
 	}{
-		"groups still valid": {valid: true, runs: true},
-		"provider confirms":  {waits: true, then: sweep, runs: true},
-		"provider refuses": {waits: true, then: func(s start) {
-			s.p.oidc.RefreshFail, s.p.oidc.RefreshError = 400, "invalid_grant"
-			sweep(s)
-		}},
-		"group taken away": {waits: true, then: func(s start) {
-			s.p.oidc.Groups["g"] = []string{}
-			sweep(s)
-		}},
-		"provider never answers": {waits: true, then: func(s start) {
-			s.p.oidc.RefreshFail = 503
-			sweep(s)
+		"asked lately":                       {asked: 30 * time.Minute, runs: true},
+		"groups valid, provider confirms":    {asked: valid, then: sweep, runs: true},
+		"groups valid, group taken away":     {asked: valid, then: takeAway},
+		"groups valid, provider fails":       {asked: valid, then: fail, runs: true},
+		"groups valid, no refresh token":     {asked: valid, noRefresh: true, runs: true},
+		"direct binding, provider confirms":  {asked: valid, direct: true, then: sweep, runs: true},
+		"direct binding, account closed":     {asked: valid, direct: true, then: refuse},
+		"token, account of the owner closed": {asked: valid, direct: true, tok: true, then: refuse},
+		"groups expired, provider confirms":  {asked: expired, then: sweep, runs: true},
+		"groups expired, provider refuses":   {asked: expired, then: refuse},
+		"groups expired, group taken away":   {asked: expired, then: takeAway},
+		"groups expired, no refresh token":   {asked: expired, noRefresh: true},
+		"groups expired, provider never answers": {asked: expired, then: func(s start) {
+			fail(s)
 			time.Sleep(200 * time.Millisecond)
 			if in, _ := s.p.fleet.Get("gamma"); in.Summary().Pending == nil {
 				s.p.t.Fatal("an error of the provider was read as a refusal")
 			}
 			s.ahead.Store(int64(idp.Grace + time.Minute))
 		}},
-		"no refresh token": {noRefresh: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := newProvWorld(t)
 			p.oidc.Groups["g"] = []string{"ops"}
-			p.expect(p.groupBinding("group:keycloak:ops", rbac.RoleAdmin, m{"kind": "all"}), 201, "")
+			if !tc.direct {
+				p.expect(p.groupBinding("group:keycloak:ops", rbac.RoleAdmin, m{"kind": "all"}), 201, "")
+			}
 			session, _ := p.oidcLogin("g")
 			uid := p.meOf(session)["userId"].(string)
+			if tc.direct {
+				if _, err := p.rbac.AddBinding(rbac.RoleAdmin, rbac.UserSubject(uid), rbac.AllScope); err != nil {
+					t.Fatal(err)
+				}
+			}
+			actorID := uid
+			if tc.tok {
+				tk, _, err := p.au.CreateToken("ci", uid, uid, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := p.rbac.AddBinding(rbac.RoleAdmin, rbac.TokenSubject(tk.ID), rbac.AllScope); err != nil {
+					t.Fatal(err)
+				}
+				actorID = "token:" + tk.ID
+			}
 			p.fleet.Shutdown()
 
 			svc, empty := &countService{}, &atomic.Bool{}
@@ -309,16 +346,15 @@ func TestQueuedActionWaitsForTheGroupsAfterALongDowntime(t *testing.T) {
 				t.Fatal(err)
 			}
 			in, _ := before.Get("gamma")
-			if err := in.SetPendingBy(instance.Queuer{ID: uid, Name: "g"}, "restart"); err != nil {
+			if err := in.SetPendingBy(instance.Queuer{ID: actorID, Name: "g"}, "restart"); err != nil {
 				t.Fatal(err)
 			}
 			before.Shutdown()
 
-			if !tc.valid {
-				if _, err := p.st.DB.Exec(`UPDATE identities SET last_ok_at=?,valid_until=? WHERE user_id=?`,
-					store.Time(time.Now().Add(-9*time.Hour)), store.Time(time.Now().Add(-5*time.Hour)), uid); err != nil {
-					t.Fatal(err)
-				}
+			answered := time.Now().Add(-tc.asked)
+			if _, err := p.st.DB.Exec(`UPDATE identities SET last_ok_at=?,valid_until=? WHERE user_id=?`,
+				store.Time(answered), store.Time(answered.Add(idp.RefreshEvery+idp.Grace)), uid); err != nil {
+				t.Fatal(err)
 			}
 			if tc.noRefresh {
 				if _, err := p.st.DB.Exec(`UPDATE identities SET refresh_enc='' WHERE user_id=?`, uid); err != nil {
@@ -341,7 +377,7 @@ func TestQueuedActionWaitsForTheGroupsAfterALongDowntime(t *testing.T) {
 			d.IDP, d.Fleet, d.RBAC.Servers = ip, p.fleet, p.fleet.Refs
 			newServer(d) // wires the rights
 
-			if tc.waits {
+			if tc.then != nil {
 				time.Sleep(400 * time.Millisecond)
 				if in, _ := p.fleet.Get("gamma"); svc.n.Load() != 0 || in.Summary().Pending == nil {
 					t.Fatalf("decided before the provider was asked: %d actions, pending %v", svc.n.Load(), in.Summary().Pending)
@@ -354,7 +390,7 @@ func TestQueuedActionWaitsForTheGroupsAfterALongDowntime(t *testing.T) {
 			}
 			p.waitFor("the audit row "+want, func() bool {
 				for _, r := range p.auditRows(audit.Runtime) {
-					if r.ActorID == uid && strings.HasPrefix(r.Detail, want) {
+					if r.ActorID == actorID && strings.HasPrefix(r.Detail, want) {
 						return true
 					}
 				}
