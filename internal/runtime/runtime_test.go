@@ -39,8 +39,12 @@ func TestSystemdArgsAndStatus(t *testing.T) {
 	s.Run = func(_ context.Context, name string, a ...string) (string, error) {
 		return "inactive", errors.New("exit 3")
 	}
-	if st, _ := s.Status(context.Background()); st != Inactive {
-		t.Fatal(st)
+	if st, err := s.Status(context.Background()); st != Inactive || err != nil {
+		t.Fatal(st, err)
+	}
+	s.Run = func(context.Context, string, ...string) (string, error) { return "deactivating", errors.New("exit 3") }
+	if st, err := s.Status(context.Background()); st != Inactive || !errors.Is(err, ErrDeactivating) {
+		t.Fatal(st, err)
 	}
 }
 

@@ -20,11 +20,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/audit"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/bans"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/gamelog"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/history"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/rcon"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/runtime"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/textsafe"
 )
 
@@ -58,13 +60,22 @@ type Deps struct {
 	LatestBuild func() int
 	// OnChange is called with the new summary whenever it changed.
 	OnChange func(Summary)
+	// Store keeps the waiting when-empty action over a restart; nil = in memory only (tests).
+	Store *store.Store
+	// Audit gets what became of a queued action, under the account that queued it (nil: nothing is written).
+	Audit *audit.Log
+	// MayRun says whether the account may still restart or update (kind) the server; asked right before a queued
+	// action starts. An error means it is not known, and the action waits. nil = always (tests).
+	MayRun func(serverID, kind, actorID string) (bool, error)
 	// RunCommand runs the update command (argv, no shell); nil = os/exec.
 	RunCommand func(ctx context.Context, argv []string) (string, error)
 	// Driver overrides the runtime driver built from the config (tests).
 	Driver runtime.Driver
 	// Intervals overrides the poll intervals (tests); zero values = defaults.
 	PlayerEvery, GameEvery, InfoEvery, ServiceEvery time.Duration
-	NoJitter                                        bool
+	// StoppedGrace overrides StoppedGrace (tests).
+	StoppedGrace time.Duration
+	NoJitter     bool
 }
 
 type ident struct {
@@ -110,7 +121,7 @@ type Instance struct {
 	info     map[string]string
 	rotation []string
 	service  string
-	pending  *PendingAction
+	pending  *Queued
 	busy     bool
 	busyKind string // restart | update while busy
 	idents   map[string]*ident
@@ -143,6 +154,15 @@ type Instance struct {
 	syncSessions bool      // close sessions of absent players after the next poll
 	autoTried    int       // newest build an automatic update was queued for
 
+	// the waiting action (pending.go): pendMu makes a change of its row and of pending one step, i.mu guards the flags
+	pendMu       sync.Mutex
+	pendDirty    bool // the row may differ from memory: it is written again
+	pendSyncing  bool // a goroutine is about to do that
+	pendClaiming bool // a goroutine is about to start the action
+	pendClosed   bool // handed over to the instance that replaces this one
+	pendNoted    bool // the program log has the reason why it waits
+	pendRunning  bool // a waiting action was started and is not done
+
 	mutes   *Mutes
 	wake    chan struct{}
 	ctx     context.Context // set by Start; ends with Stop
@@ -164,10 +184,10 @@ func (i *Instance) spawn(f func(ctx context.Context)) {
 	i.spawnLocked(f)
 }
 
-// spawnLocked is spawn for a caller that holds i.mu.
-func (i *Instance) spawnLocked(f func(ctx context.Context)) {
+// spawnLocked is spawn for a caller that holds i.mu; it says whether f runs.
+func (i *Instance) spawnLocked(f func(ctx context.Context)) bool {
 	if i.stopped || i.ctx == nil {
-		return
+		return false
 	}
 	ctx := i.ctx
 	i.wg.Add(1)
@@ -175,6 +195,7 @@ func (i *Instance) spawnLocked(f func(ctx context.Context)) {
 		defer i.wg.Done()
 		f(ctx)
 	}()
+	return true
 }
 
 // newEpoch is a random name for one run of an instance.
@@ -204,6 +225,9 @@ func New(cfg Config, deps Deps) (*Instance, error) {
 	}
 	if deps.InfoEvery == 0 {
 		deps.InfoEvery = InfoEvery
+	}
+	if deps.StoppedGrace == 0 {
+		deps.StoppedGrace = StoppedGrace
 	}
 	if deps.ServiceEvery == 0 {
 		deps.ServiceEvery = ServiceEvery
@@ -317,11 +341,9 @@ func (i *Instance) Reconfigure(cfg Config) error {
 	i.mu.Lock()
 	cfg.TagSince = TagsSince(i.cfg, cfg.Tags, time.Now())
 	i.cfg, i.driver = cfg, d
-	if cfg.Runtime == runtime.KindNone {
-		i.pending = nil
-	}
 	i.mu.Unlock()
 	i.refreshService()
+	i.checkPending() // what waits may have been queued for another service or command
 	i.notify()
 	return nil
 }
@@ -426,6 +448,7 @@ func (i *Instance) loop(ctx context.Context) {
 	defer info.Stop()
 	defer svc.Stop()
 	i.refreshService()
+	i.checkPending()
 	i.notify()
 	for {
 		select {
@@ -446,6 +469,7 @@ func (i *Instance) loop(ctx context.Context) {
 			info.Reset(i.deps.InfoEvery)
 		case <-svc.C:
 			i.refreshService()
+			i.checkPending() // no player poll does it while the game is offline
 			i.notify()
 			svc.Reset(i.deps.ServiceEvery)
 		}
@@ -520,12 +544,22 @@ func (i *Instance) refreshService() {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	st, err := d.Status(ctx)
-	if err != nil {
+	settled := !errors.Is(err, runtime.ErrDeactivating)
+	if err != nil && settled {
 		st = runtime.Unknown
 	}
 	i.mu.Lock()
 	i.service = st
+	tell := func() {}
+	if p := i.pending; p != nil && !p.stoppedAt.IsZero() && st != runtime.Unknown && settled {
+		if st != runtime.Inactive {
+			p.stoppedAt = time.Time{}
+		} else if !time.Now().Before(p.stoppedAt) { // stopped while the commander was not running: as an admin's stop does
+			tell = i.dropPending("the service was not running when the commander started")
+		}
+	}
 	i.mu.Unlock()
+	tell()
 }
 
 // ---- log ring ----
@@ -1227,7 +1261,10 @@ func (i *Instance) summaryLocked() Summary {
 	s := Summary{
 		ID: i.cfg.ID, Name: i.cfg.Name, State: string(i.state), Host: i.cfg.Host, RconPort: i.cfg.RconPort,
 		GamePort: i.cfg.GamePort, Players: len(i.players), Service: i.service, Runtime: i.cfg.Runtime,
-		Pending: i.pending, Tags: i.cfg.Tags, TagsManaged: i.cfg.TagsManaged, VersionName: i.banner.VersionName,
+		Tags: i.cfg.Tags, TagsManaged: i.cfg.TagsManaged, VersionName: i.banner.VersionName,
+	}
+	if i.pending != nil {
+		s.Pending = &i.pending.PendingAction
 	}
 	if s.Tags == nil {
 		s.Tags = []string{}

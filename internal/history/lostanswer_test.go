@@ -28,11 +28,19 @@ func TestJoinRetryAfterALostAnswerMakesNoSecondRow(t *testing.T) {
 	storetest.FailRows(t, st, 0, isJoin) // the row is stored, reading its id fails
 	now := time.Now()
 	r.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "5", Name: "An\x00na", IP: "1.1.1.1"}, now)
-	time.Sleep(200 * time.Millisecond) // the recorder tries again by itself while the answers are lost
-	var n int
-	if err := st.DB.QueryRow(`SELECT COUNT(*) FROM player_sessions`).Scan(&n); err != nil || n == 0 {
-		t.Fatalf("the test needs a stored row whose answer was lost: %d rows, %v", n, err)
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		var n int
+		if err := st.DB.QueryRow(`SELECT COUNT(*) FROM player_sessions`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("the test needs a stored row whose answer was lost")
+		}
 	}
+	time.Sleep(100 * time.Millisecond) // the recorder tries again by itself while the answers are lost
 	storetest.Heal(st)
 	r.TrackAsync("s1", gamelog.Event{Kind: gamelog.KindExit, PlayerID: "5"}, now.Add(time.Minute))
 	r.Wait()

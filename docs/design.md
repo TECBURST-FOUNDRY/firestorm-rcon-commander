@@ -166,8 +166,41 @@ all mutes when a new map starts (mutes last one round).
 - Restart and update can be queued "when empty": run as soon as the server
   has zero players, i.e. two polls in a row returned a player list (header
   row with an ID column) with no player.
+- What a person queued survives a restart of the commander: one row per server
+  in the settings table (`pending-action:<server id>`), written before the
+  action counts as queued, removed with a cancel, a stop and the server.
+  There is no time limit. The code is `internal/instance/pending.go`.
+  - It starts at most once: the row goes first, then the emptiness is checked
+    again, then the action begins. A commander that ends in the middle does not
+    repeat it: a second restart or update hours later would be a surprise,
+    a missing one is seen and queued again.
+  - After a restart it needs the same two empty polls. It is dropped, with a
+    log line and an audit row, when its reason is gone: the address, the service or
+    (for an update) the update command is not the one it was queued for, the
+    game runs a newer build than when the update was queued, or the service
+    was stopped. An admin's stop drops it at once; a service that was not
+    running when the commander started drops it only if it is still `inactive`
+    5 minutes later, so a host that boots the commander before the game keeps it.
+  - Whether the game was restarted by other means is not checked: a restart
+    queued before the host rebooted runs once more when the server is empty.
+    An update queued while the game was offline has no build to compare with: if
+    the game is updated by hand while the commander is down, it is updated once more.
+  - The account that queued it must still be able to log in and hold the
+    permission when it starts (a token: be live; a right through a provider
+    group: the group still valid). If not, it is dropped. If the database cannot
+    say, or the bindings in memory are stale, it waits. For an
+    account of a login provider whose refresh fell due while the commander was
+    not running it waits for the first try, whatever the right comes from: the
+    account may be closed by now. If its groups ran out as well it waits until
+    the provider answers. Both end 3 hours after the start. An identity without
+    a refresh token cannot be asked: what is known decides, and its action is
+    dropped once its groups expire.
+  - A cancel wins until the action begins; after that it is refused.
+  - The audit log gets the start or the drop under that account.
+- The automatic update is not stored: its flag queues it again.
 - An automatic update is queued once per target build. After a failure or a
-  cancel it waits for a newer build instead of looping.
+  cancel it waits for a newer build instead of looping (until the commander
+  restarts).
 - The update command is a program the panel runs as its own user, and anyone
   logged in as the admin can set it. Treat panel access as shell access as
   that user. `-update-command-dir` limits the program (argv[0]) of an update

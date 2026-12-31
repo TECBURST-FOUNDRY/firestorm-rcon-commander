@@ -351,11 +351,12 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 	defer hist.Close()
 
 	upd := updates.New(manifestURL, nil)
+	al := audit.New(st)
 	pwBox, err := fleet.NewBox(dataDir)
 	if err != nil {
 		return err
 	}
-	fl := fleet.New(st, pwBox, instance.Deps{Bans: bs, History: hist, LatestBuild: upd.LatestBuild})
+	fl := fleet.New(st, pwBox, instance.Deps{Bans: bs, History: hist, LatestBuild: upd.LatestBuild, Audit: al})
 	fl.Policy = opts.policy
 	upd.Src = fl
 	upd.OnChange = fl.RecheckAll
@@ -383,7 +384,6 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 	if sub, err := fs.Sub(web.FS, "dist"); err == nil {
 		ui = sub
 	}
-	al := audit.New(st)
 	go al.Run(ctx) // writes what the database did not take earlier
 	cfg := &config.Manager{DataDir: dataDir, FlagPath: opts.configPath,
 		Engine: &config.Engine{DB: st, RBAC: rb, IDP: ip, Auth: au, Fleet: fl, Audit: al, PublicURLFlag: opts.publicURLFlag}}

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/auth"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/instance"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
 )
@@ -149,6 +150,9 @@ func TestCopySQLiteToPostgres(t *testing.T) {
 	admin, _ := au.UserByName("admin")
 	src.DB.Exec(`INSERT INTO bans(name,ip,match_ip,reason,created_at) VALUES('x','1.2.3.4',1,'r','2026-01-01T00:00:00Z'),('y','1.2.3.5',1,'r','2026-01-01T00:00:00Z')`)
 	src.DB.Exec(`INSERT INTO audit(ts,action) VALUES('2026-01-01T00:00:00Z','a')`)
+	if err := src.SetSetting(instance.PendingKey("s1"), `{"kind":"restart","since":"2026-01-01T00:00:00Z","byId":"u1","by":"olga"}`); err != nil {
+		t.Fatal(err)
+	}
 	src.Close()
 
 	target := t.TempDir()
@@ -167,6 +171,9 @@ func TestCopySQLiteToPostgres(t *testing.T) {
 	var name string
 	if err := dst.DB.QueryRow(`SELECT username FROM users WHERE id=?`, admin.ID).Scan(&name); err != nil || name != "admin" {
 		t.Fatalf("the admin was not copied: %q %v", name, err)
+	}
+	if q, err := instance.LoadPending(dst, "s1"); err != nil || q == nil || q.Kind != "restart" {
+		t.Fatalf("the waiting when-empty action was not copied: %+v %v", q, err)
 	}
 	// the next id comes after the copied ones
 	id, err := store.InsertID(dst.DB, `INSERT INTO bans(name,reason,created_at) VALUES('z','r','t')`)
