@@ -9,7 +9,7 @@
     "done": "完成", "fixErrors": "请先修正以下问题：", "skipToContent": "跳到正文",
     "remove": "移除"
   },
-  "nav": { "primary": "主导航", "config": "配置文件", "retention": "隐私：保留期限", "providers": "登录提供方", "groups": "登录提供方的群组","fleet": "服务器", "bans": "封禁", "updates": "更新", "menu": "菜单", "admin": "管理", "users": "用户", "roles": "角色", "access": "检查权限", "audit": "审计日志", "account": "账户", "security": "安全", "tokens": "API 令牌"},
+  "nav": { "collapse": "收起侧边栏", "expand": "展开侧边栏", "primary": "主导航", "config": "配置文件", "retention": "隐私：保留期限", "providers": "登录提供方", "groups": "登录提供方的群组","fleet": "服务器", "bans": "封禁", "updates": "更新", "menu": "菜单", "admin": "管理", "users": "用户", "roles": "角色", "access": "检查权限", "audit": "审计日志", "account": "账户", "security": "安全", "tokens": "API 令牌"},
   "menu": {
     "displayAndLanguage": "显示和语言", "phoneHelp": "在手机上：在浏览器里输入你电脑在家庭网络中的地址，例如 http://192.168.1.20:8790。为此，Commander 必须以服务家庭网络的方式启动。", "phoneHelpLabel": "在手机上打开", "language": "语言", "theme": "主题", "themeAuto": "自动（跟随设备）", "themeNameLight": "浅色", "themeNameDark": "深色", "themeLight": "切换到浅色主题", "themeDark": "切换到深色主题",
     "password": "修改密码", "logout": "退出登录", "logoutFailed": "你仍处于登录状态，请重试。",
@@ -104,6 +104,7 @@
     "noAccess": "你的账号暂无任何服务器的访问权限。请联系管理员。"
   },
   "server": {
+    "details": "服务器详情",
     "map": "地图", "players": "玩家", "bots": "机器人", "version": "版本", "service": "服务", "sections": "服务器分区",
     "notFound": "此服务器不存在。",
     "hint_connecting": "正在通过 RCON 连接。连接完成前无法对玩家执行操作。",
@@ -113,6 +114,7 @@
   "tabs": { "players": "玩家", "chat": "聊天", "log": "日志", "console": "控制台", "map": "地图与回合", "service": "启动与停止", "history": "历史", "settings": "设置" },
   "kind": { "chat": "聊天", "player": "玩家", "admin": "管理员", "vote": "投票", "map": "地图", "game": "游戏", "rcon": "RCON", "panel": "面板", "other": "其他" },
   "players": {
+    "details": "打开详情",
     "makeAdmin": "设为管理员", "makeAdminTitle": "将 {name} 设为管理员？", "makeAdminBody": "之后 {name} 可以在游戏内执行所有服务器命令：踢出玩家、更换地图、将他人设为管理员。Commander 的权限和审计日志在那里不起作用。游戏不会保存此设置：玩家离开后即失效。", "makeAdminSureTitle": "真的确定吗？", "makeAdminSure": "{name} 将完全控制此游戏服务器。", "makeAdminYes": "是，设为管理员",
     "done_makeadmin": "{name} 现在是管理员。", "revokeAdmin": "收回管理员权限", "revokeAdminTitle": "收回 {name} 的管理员权限？", "revokeAdminBody": "游戏只能通过踢出玩家来收回权限。{name} 可以立即重新加入，但不再有管理员权限。如果此人在游戏自己的管理员名单中，则会重新获得权限。", "revokeAdminYes": "收回并踢出", "done_revokeadmin": "为收回管理员权限，已将 {name} 踢出。",
     "targetChanged": "该玩家已离开，或该编号现在属于别人。请关闭此窗口并重新选择玩家。",
@@ -275,7 +277,27 @@
   },
   "find": {
     "truncated": "显示最近 {shown} 条匹配访问中的人员，共 {total} 条。请缩小搜索范围以查看更早的记录。",
-    "title": "查找玩家", "intro": "按名称、IP 或标识符搜索所有服务器的历史。共用同一 HWID、SteamID 或 UUID 的记录视为同一个人，因此一次封禁即可覆盖其所有名称。", "search": "搜索名称或标识符", "start": "至少输入 2 个字符以搜索所有服务器。", "none": "未找到任何人。", "count": "找到 {n} 人", "lastSeen": "最后出现于 {when}", "aliases": "还曾使用：", "names": "{n} 个名字", "sharedTitle": "同一台电脑，多个名字", "sharedHint": "这些电脑（硬件 ID 相同）曾使用多个名字游戏。也可能是一家人。", "more": "另有 {n} 个", "sessions": "{n} 次访问"
+    "namesMissing": "可能缺少其他名字：有 {total} 台使用过多个名字的电脑匹配，只读取了最近出现的 {shown} 台。请缩小搜索范围以查看全部。",
+    "title": "查找玩家", "intro": "按名称、IP 或标识符搜索所有服务器的历史。共用同一 HWID、SteamID 或 UUID 的记录视为同一个人，因此一次封禁即可覆盖其所有名称。", "search": "搜索名称或标识符", "start": "至少输入 2 个字符以搜索所有服务器。", "none": "未找到任何人。", "count": "找到 {n} 人", "lastSeen": "最后出现于 {when}", "aliases": "还曾使用：", "names": "{n} 个名字", "sharedTitle": "同一台电脑，多个名字", "sharedHint": "这些电脑（硬件 ID 相同）曾使用多个名字游戏。也可能是一家人。", "sharedBan": "从此列表封禁仅对该电脑生效。如需包含关联的电脑，请搜索该名称。", "more": "另有 {n} 个", "sessions": "{n} 次访问"
+  },
+  "keys": {
+    "ctrl": "Ctrl", "shift": "Shift", "space": "空格", "enter": "Enter"
+  },
+  "palette": {
+    "title": "命令", "hint": "搜索页面、服务器和操作", "none": "未找到任何内容。", "keys": "键盘快捷键",
+    "group_nav": "前往", "group_server": "服务器", "group_actions": "操作", "lettersOff": "关闭单键快捷键",
+    "lettersOn": "开启单键快捷键"
+  },
+  "table": {
+    "select": "选择 {name}", "selectAll": "选择本页所有行", "menu": "{name} 的操作", "move": "在表格各行之间移动",
+    "range": "选择表格中的多行", "toggle": "选择该行", "all": "选择本页所有行", "open": "打开该行",
+    "openMenu": "打开该行的菜单", "esc": "先关闭详情，再清除选择"
+  },
+  "bulk": {
+    "selected": "已选择 {n} 项", "clear": "清除选择", "title": "{action}：{n} 名玩家", "noUndo": "此操作无法撤销。",
+    "botsOut": "{n} 个机器人不包括在内。", "kickNote": "玩家会被移出，但可以立即重新加入。要阻止他们，请使用封禁。", "banNote": "这些玩家会立即被踢出。之后可在“封禁”中逐个解除。", "banBy": "每名玩家按所有已知的 HWID、SteamID 和 UUID 封禁。不使用 IP 地址。",
+    "noId": "只知道 IP 地址。要按 IP 封禁，请单独封禁此玩家。", "progress": "{done} / {n}", "stop": "停止", "done": "已完成 {n} / {total}。",
+    "failed": "{n} 名玩家失败：", "notSent": "已停止：未向 {n} 名玩家发送任何内容。"
   },
   "pager": { "label": "分页", "prev": "上一页", "next": "下一页", "range": "{from}-{to} / {total}", "page": "第 {n} / {m} 页", "size": "每页" },
   "commands": { "title": "命令", "search": "搜索命令", "failed": "无法加载命令列表。", "none": "没有匹配的命令。", "count": "{n} 条命令", "risky": "高风险", "syntax": "语法：" },

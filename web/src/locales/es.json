@@ -9,7 +9,7 @@
     "done": "Hecho", "fixErrors": "Corrige primero esto:", "skipToContent": "Saltar al contenido",
     "remove": "Quitar"
   },
-  "nav": { "primary": "Navegación principal", "config": "Archivo de configuración", "retention": "Privacidad: conservación", "providers": "Proveedores de inicio de sesión", "groups": "Grupos del proveedor","fleet": "Servidores", "bans": "Baneos", "updates": "Actualizaciones", "menu": "Menú", "admin": "Administración", "users": "Usuarios", "roles": "Roles", "access": "Comprobar derechos", "audit": "Registro de auditoría", "account": "Cuenta", "security": "Seguridad", "tokens": "Tokens de API"},
+  "nav": { "collapse": "Contraer la barra lateral", "expand": "Expandir la barra lateral", "primary": "Navegación principal", "config": "Archivo de configuración", "retention": "Privacidad: conservación", "providers": "Proveedores de inicio de sesión", "groups": "Grupos del proveedor","fleet": "Servidores", "bans": "Baneos", "updates": "Actualizaciones", "menu": "Menú", "admin": "Administración", "users": "Usuarios", "roles": "Roles", "access": "Comprobar derechos", "audit": "Registro de auditoría", "account": "Cuenta", "security": "Seguridad", "tokens": "Tokens de API"},
   "menu": {
     "displayAndLanguage": "Pantalla e idioma", "phoneHelp": "En el móvil: escribe en el navegador la dirección de tu PC en la red doméstica, por ejemplo http://192.168.1.20:8790. El Commander debe haberse iniciado de forma que sirva a la red doméstica.", "phoneHelpLabel": "Abrir en el móvil", "language": "Idioma", "theme": "Tema", "themeAuto": "Automático (como el dispositivo)", "themeNameLight": "Claro", "themeNameDark": "Oscuro", "themeLight": "Cambiar al tema claro", "themeDark": "Cambiar al tema oscuro",
     "password": "Cambiar contraseña", "logout": "Cerrar sesión", "logoutFailed": "Sigues con la sesión iniciada. Inténtalo de nuevo.",
@@ -104,6 +104,7 @@
     "noAccess": "Tu cuenta aún no da acceso a ningún servidor. Pregunta a un administrador."
   },
   "server": {
+    "details": "Detalles del servidor",
     "map": "Mapa", "players": "Jugadores", "bots": "bots", "version": "Versión", "service": "Servicio", "sections": "Secciones del servidor",
     "notFound": "Este servidor no existe.",
     "hint_connecting": "Conectando por RCON. Las acciones sobre jugadores no estarán disponibles hasta que se conecte.",
@@ -113,6 +114,7 @@
   "tabs": { "players": "Jugadores", "chat": "Chat", "log": "Registro", "console": "Consola", "map": "Mapa y ronda", "service": "Inicio y parada", "history": "Historial", "settings": "Ajustes" },
   "kind": { "chat": "Chat", "player": "Jugadores", "admin": "Admin", "vote": "Votaciones", "map": "Mapa", "game": "Juego", "rcon": "RCON", "panel": "Panel", "other": "Otros" },
   "players": {
+    "details": "Abrir detalles",
     "makeAdmin": "Hacer administrador", "makeAdminTitle": "¿Hacer administrador a {name}?", "makeAdminBody": "{name} podrá usar todos los comandos del servidor dentro del juego: expulsar jugadores, cambiar el mapa, nombrar a otros administradores. Los permisos y el registro del Commander no se aplican allí. El juego no lo guarda: termina cuando el jugador se va.", "makeAdminSureTitle": "¿Seguro de verdad?", "makeAdminSure": "{name} tendrá el control total de este servidor de juego.", "makeAdminYes": "Sí, hacer administrador",
     "done_makeadmin": "{name} ya es administrador.", "revokeAdmin": "Quitar permisos de administrador", "revokeAdminTitle": "¿Quitar los permisos de administrador a {name}?", "revokeAdminBody": "El juego solo puede hacerlo expulsando al jugador. {name} puede volver a entrar enseguida, ya sin permisos. Quien esté en la lista de administradores del propio juego los recupera.", "revokeAdminYes": "Quitar y expulsar", "done_revokeadmin": "{name} fue expulsado para quitarle los permisos de administrador.",
     "targetChanged": "Este jugador se fue del servidor, o el número ahora pertenece a otra persona. Cierra esto y elige de nuevo al jugador.",
@@ -275,7 +277,27 @@
   },
   "find": {
     "truncated": "Personas obtenidas de las {shown} visitas más recientes de {total} coincidentes. Acota la búsqueda para ver las más antiguas.",
-    "title": "Buscar jugador", "intro": "Busca en el historial de todos los servidores por nombre, IP o identificador. Las entradas con el mismo HWID, SteamID o UUID son una sola persona: un baneo cubre todos sus nombres.", "search": "Buscar nombre o identificador", "start": "Escribe al menos 2 caracteres para buscar en todos los servidores.", "none": "No se encontró a nadie.", "count": "{n} persona encontrada | {n} personas encontradas", "lastSeen": "visto {when}", "aliases": "También visto como:", "names": "{n} nombres", "sharedTitle": "Varios nombres, un solo PC", "sharedHint": "Estos PC (mismo ID de hardware) jugaron con más de un nombre. También puede ser una familia.", "more": "+{n} más", "sessions": "{n} visita | {n} visitas"
+    "namesMissing": "Pueden faltar otros nombres: coinciden {total} PC con varios nombres y solo se leyeron los {shown} vistos por última vez. Acota la búsqueda para verlos todos.",
+    "title": "Buscar jugador", "intro": "Busca en el historial de todos los servidores por nombre, IP o identificador. Las entradas con el mismo HWID, SteamID o UUID son una sola persona: un baneo cubre todos sus nombres.", "search": "Buscar nombre o identificador", "start": "Escribe al menos 2 caracteres para buscar en todos los servidores.", "none": "No se encontró a nadie.", "count": "{n} persona encontrada | {n} personas encontradas", "lastSeen": "visto {when}", "aliases": "También visto como:", "names": "{n} nombres", "sharedTitle": "Varios nombres, un solo PC", "sharedHint": "Estos PC (mismo ID de hardware) jugaron con más de un nombre. También puede ser una familia.", "sharedBan": "Un baneo desde esta lista solo cubre este PC. Busca el nombre para incluir los PC vinculados.", "more": "+{n} más", "sessions": "{n} visita | {n} visitas"
+  },
+  "keys": {
+    "ctrl": "Ctrl", "shift": "Mayús", "space": "Espacio", "enter": "Intro"
+  },
+  "palette": {
+    "title": "Comandos", "hint": "Buscar páginas, servidores y acciones", "none": "No se encontró nada.", "keys": "Atajos de teclado",
+    "group_nav": "Ir a", "group_server": "Servidores", "group_actions": "Acciones", "lettersOff": "Desactivar atajos de una sola tecla",
+    "lettersOn": "Activar atajos de una sola tecla"
+  },
+  "table": {
+    "select": "Seleccionar {name}", "selectAll": "Seleccionar todas las filas de esta página", "menu": "Acciones para {name}", "move": "Moverse entre las filas de una tabla",
+    "range": "Seleccionar varias filas de una tabla", "toggle": "Seleccionar la fila", "all": "Seleccionar todas las filas de la página", "open": "Abrir la fila",
+    "openMenu": "Abrir el menú de la fila", "esc": "Cerrar los detalles y después borrar la selección"
+  },
+  "bulk": {
+    "selected": "{n} seleccionados", "clear": "Borrar selección", "title": "{action}: {n} jugador | {action}: {n} jugadores", "noUndo": "No se puede deshacer.",
+    "botsOut": "{n} bot queda fuera. | {n} bots quedan fuera.", "kickNote": "Los jugadores son expulsados y pueden volver a entrar enseguida. Para impedirlo, usa Banear.", "banNote": "Los jugadores son expulsados ahora. Podrás levantar cada baneo más tarde en Baneos.", "banBy": "Cada jugador se banea por todos los HWID, SteamID y UUID conocidos. La dirección IP no se usa.",
+    "noId": "Solo se conoce la dirección IP. Banea a este jugador por separado para banear por IP.", "progress": "{done} de {n}", "stop": "Parar", "done": "Hecho para {n} de {total}.",
+    "failed": "Falló para {n} jugador: | Falló para {n} jugadores:", "notSent": "Detenido: no se envió nada para {n} jugador. | Detenido: no se envió nada para {n} jugadores."
   },
   "pager": { "label": "Páginas", "prev": "Página anterior", "next": "Página siguiente", "range": "{from}-{to} de {total}", "page": "Página {n} de {m}", "size": "Por página" },
   "commands": { "title": "Comandos", "search": "Buscar comandos", "failed": "No se pudo cargar la lista de comandos.", "none": "Ningún comando coincide.", "count": "{n} comando | {n} comandos", "risky": "Arriesgado", "syntax": "Sintaxis:" },

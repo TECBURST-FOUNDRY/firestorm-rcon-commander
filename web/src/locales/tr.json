@@ -9,7 +9,7 @@
     "done": "Tamam", "fixErrors": "Önce şunları düzeltin:", "skipToContent": "İçeriğe geç",
     "remove": "Kaldır"
   },
-  "nav": { "primary": "Ana gezinme", "config": "Yapılandırma dosyası", "retention": "Gizlilik: saklama", "providers": "Giriş sağlayıcıları", "groups": "Giriş sağlayıcısının grupları","fleet": "Sunucular", "bans": "Banlar", "updates": "Güncellemeler", "menu": "Menü", "admin": "Yönetim", "users": "Kullanıcılar", "roles": "Roller", "access": "Hakları denetle", "audit": "Denetim günlüğü", "account": "Hesap", "security": "Güvenlik", "tokens": "API belirteçleri"},
+  "nav": { "collapse": "Kenar çubuğunu daralt", "expand": "Kenar çubuğunu genişlet", "primary": "Ana gezinme", "config": "Yapılandırma dosyası", "retention": "Gizlilik: saklama", "providers": "Giriş sağlayıcıları", "groups": "Giriş sağlayıcısının grupları","fleet": "Sunucular", "bans": "Banlar", "updates": "Güncellemeler", "menu": "Menü", "admin": "Yönetim", "users": "Kullanıcılar", "roles": "Roller", "access": "Hakları denetle", "audit": "Denetim günlüğü", "account": "Hesap", "security": "Güvenlik", "tokens": "API belirteçleri"},
   "menu": {
     "displayAndLanguage": "Görünüm ve dil", "phoneHelp": "Telefonda: tarayıcıya ev ağındaki bilgisayarınızın adresini yazın, örneğin http://192.168.1.20:8790. Commander’ın ev ağına hizmet verecek şekilde başlatılmış olması gerekir.", "phoneHelpLabel": "Telefonda aç", "language": "Dil", "theme": "Tema", "themeAuto": "Otomatik (cihazla aynı)", "themeNameLight": "Açık", "themeNameDark": "Koyu", "themeLight": "Açık temaya geç", "themeDark": "Koyu temaya geç",
     "password": "Parolayı değiştir", "logout": "Çıkış yap", "logoutFailed": "Hâlâ oturumunuz açık. Lütfen yeniden deneyin.",
@@ -104,6 +104,7 @@
     "noAccess": "Hesabınız henüz hiçbir sunucuya erişim vermiyor. Bir yöneticiye başvurun."
   },
   "server": {
+    "details": "Sunucu ayrıntıları",
     "map": "Harita", "players": "Oyuncu", "bots": "bot", "version": "Sürüm", "service": "Servis", "sections": "Sunucu bölümleri",
     "notFound": "Böyle bir sunucu yok.",
     "hint_connecting": "RCON ile bağlanılıyor. Bağlantı kurulana kadar oyuncu işlemleri kullanılamaz.",
@@ -113,6 +114,7 @@
   "tabs": { "players": "Oyuncular", "chat": "Sohbet", "log": "Günlük", "console": "Konsol", "map": "Harita ve raunt", "service": "Başlat ve durdur", "history": "Geçmiş", "settings": "Ayarlar" },
   "kind": { "chat": "Sohbet", "player": "Oyuncular", "admin": "Yönetici", "vote": "Oylar", "map": "Harita", "game": "Oyun", "rcon": "RCON", "panel": "Panel", "other": "Diğer" },
   "players": {
+    "details": "Ayrıntıları aç",
     "makeAdmin": "Yönetici yap", "makeAdminTitle": "{name} yönetici yapılsın mı?", "makeAdminBody": "{name} oyun içinde her sunucu komutunu kullanabilir: oyuncu atmak, haritayı değiştirmek, başkalarını yönetici yapmak. Commander'ın yetkileri ve denetim kaydı orada geçerli değildir. Oyun bunu kaydetmez: oyuncu çıkınca biter.", "makeAdminSureTitle": "Gerçekten emin misiniz?", "makeAdminSure": "{name} bu oyun sunucusunun tam denetimini alır.", "makeAdminYes": "Evet, yönetici yap",
     "done_makeadmin": "{name} artık yönetici.", "revokeAdmin": "Yönetici yetkisini al", "revokeAdminTitle": "{name} adlı oyuncunun yönetici yetkisi alınsın mı?", "revokeAdminBody": "Oyun bunu yalnızca oyuncuyu atarak yapabilir. {name} hemen yeniden katılabilir, bu kez yönetici yetkisi olmadan. Oyunun kendi yönetici listesindeki biri yetkiyi yeniden alır.", "revokeAdminYes": "Yetkiyi al ve at", "done_revokeadmin": "{name} yönetici yetkisi alınmak üzere atıldı.",
     "targetChanged": "Bu oyuncu sunucudan ayrıldı veya numara şimdi başka birine ait. Pencereyi kapatıp oyuncuyu yeniden seçin.",
@@ -275,7 +277,27 @@
   },
   "find": {
     "truncated": "Eşleşen {total} ziyaretin en yeni {shown} tanesindeki kişiler gösteriliyor. Eskileri görmek için aramayı daraltın.",
-    "title": "Oyuncu bul", "intro": "Tüm sunucuların geçmişinde ad, IP veya kimlik bilgisiyle arayın. HWID, SteamID veya UUID paylaşan kayıtlar tek kişidir, bu yüzden tek ban tüm adları kapsar.", "search": "Ad veya kimlik ara", "start": "Tüm sunucularda aramak için en az 2 karakter yazın.", "none": "Kimse bulunamadı.", "count": "{n} kişi bulundu | {n} kişi bulundu", "lastSeen": "son görülme: {when}", "aliases": "Şu adlarla da görüldü:", "names": "{n} ad", "sharedTitle": "Birden çok ad, tek PC", "sharedHint": "Bu PC'lerden (aynı donanım kimliği) birden çok adla oynandı. Bir aile de olabilir.", "more": "+{n} daha", "sessions": "{n} ziyaret | {n} ziyaret"
+    "namesMissing": "Diğer adlar eksik olabilir: birden çok adı olan {total} PC eşleşiyor, yalnızca en son görülen {shown} tanesi okundu. Hepsini görmek için aramayı daraltın.",
+    "title": "Oyuncu bul", "intro": "Tüm sunucuların geçmişinde ad, IP veya kimlik bilgisiyle arayın. HWID, SteamID veya UUID paylaşan kayıtlar tek kişidir, bu yüzden tek ban tüm adları kapsar.", "search": "Ad veya kimlik ara", "start": "Tüm sunucularda aramak için en az 2 karakter yazın.", "none": "Kimse bulunamadı.", "count": "{n} kişi bulundu | {n} kişi bulundu", "lastSeen": "son görülme: {when}", "aliases": "Şu adlarla da görüldü:", "names": "{n} ad", "sharedTitle": "Birden çok ad, tek PC", "sharedHint": "Bu PC'lerden (aynı donanım kimliği) birden çok adla oynandı. Bir aile de olabilir.", "sharedBan": "Bu listeden verilen ban yalnızca bu PC'yi kapsar. Bağlantılı PC'leri de dahil etmek için adı arayın.", "more": "+{n} daha", "sessions": "{n} ziyaret | {n} ziyaret"
+  },
+  "keys": {
+    "ctrl": "Ctrl", "shift": "Shift", "space": "Boşluk", "enter": "Enter"
+  },
+  "palette": {
+    "title": "Komutlar", "hint": "Sayfa, sunucu ve işlem ara", "none": "Hiçbir şey bulunamadı.", "keys": "Klavye kısayolları",
+    "group_nav": "Git", "group_server": "Sunucular", "group_actions": "İşlemler", "lettersOff": "Tek tuşlu kısayolları kapat",
+    "lettersOn": "Tek tuşlu kısayolları aç"
+  },
+  "table": {
+    "select": "{name} seç", "selectAll": "Bu sayfadaki tüm satırları seç", "menu": "{name} için işlemler", "move": "Tablonun satırları arasında gezin",
+    "range": "Tabloda birden çok satır seç", "toggle": "Satırı seç", "all": "Sayfadaki tüm satırları seç", "open": "Satırı aç",
+    "openMenu": "Satırın menüsünü aç", "esc": "Ayrıntıları kapat, sonra seçimi temizle"
+  },
+  "bulk": {
+    "selected": "{n} seçildi", "clear": "Seçimi temizle", "title": "{action}: {n} oyuncu | {action}: {n} oyuncu", "noUndo": "Bu geri alınamaz.",
+    "botsOut": "{n} bot dışarıda bırakılır. | {n} bot dışarıda bırakılır.", "kickNote": "Oyuncular çıkarılır ve hemen geri dönebilir. Dışarıda tutmak için Banla’yı kullanın.", "banNote": "Oyuncular şimdi atılır. Her banı daha sonra Banlar bölümünden kaldırabilirsiniz.", "banBy": "Her oyuncu bilinen tüm HWID, SteamID ve UUID’leriyle banlanır. IP adresi kullanılmaz.",
+    "noId": "Yalnızca IP adresi biliniyor. IP ile banlamak için bu oyuncuyu tek başına banlayın.", "progress": "{done} / {n}", "stop": "Durdur", "done": "{total} oyuncudan {n} tanesi için yapıldı.",
+    "failed": "{n} oyuncu için başarısız: | {n} oyuncu için başarısız:", "notSent": "Durduruldu: {n} oyuncu için hiçbir şey gönderilmedi. | Durduruldu: {n} oyuncu için hiçbir şey gönderilmedi."
   },
   "pager": { "label": "Sayfalar", "prev": "Önceki sayfa", "next": "Sonraki sayfa", "range": "{from}-{to} / {total}", "page": "Sayfa {n} / {m}", "size": "Sayfa başına" },
   "commands": { "title": "Komutlar", "search": "Komut ara", "failed": "Komut listesi yüklenemedi.", "none": "Eşleşen komut yok.", "count": "{n} komut | {n} komut", "risky": "Riskli", "syntax": "Sözdizimi:" },

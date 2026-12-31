@@ -33,7 +33,8 @@ By default **nothing is deleted**: the identifiers stay in the player history fo
 job, at start and then every 24 hours, clears IP address, HWID, UUID and SteamID of every finished session that
 ended before that many days ago. The rest of the row stays (name, team, server, times), so history and statistics keep
 working. The rows of the moderation log older than that are deleted. Sessions that are still open, bans and the audit log
-are left alone. Each run that cleared something writes an `identifiers.purge` audit row with the number of rows.
+are left alone. Each run that cleared something writes an `identifiers.purge` audit row with the number of rows,
+also when the program is stopped in the middle; the next start does the rest.
 
 - In the web interface: **Administration, Privacy: retention**: days, 0 means for ever, at most 3650.
 - In the configuration file: `settings.identifierRetentionDays` ([config.md](config.md)); while the file has it, the

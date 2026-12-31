@@ -15,8 +15,9 @@ import (
 // UI reads as many (SESSION_CAP in PlayerSearch.vue).
 const sharedSearchPages = 5
 
-// oneShared waits until no other request looks for shared hardware: these queries read the whole history, and many open
-// pages must not take every database connection. False: the caller is gone. The caller frees s.sharedGate.
+// oneShared waits until no other request looks for shared hardware: the list of all computers and the search before a
+// lookup read the whole history, and many open pages must not take every database connection. False: the caller is
+// gone. The caller frees s.sharedGate.
 func (s *Server) oneShared(r *http.Request) bool {
 	select {
 	case s.sharedGate <- struct{}{}:

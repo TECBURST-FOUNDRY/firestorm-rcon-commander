@@ -11,9 +11,12 @@ import Dialog from './Dialog.vue'
 import { confirm, confirmTwice } from './confirm'
 import AnnounceField from './AnnounceField.vue'
 import BanFields, { BAN_REASONS as REASONS } from './BanFields.vue'
-import { api, type BanReach, type IdKeys, type PlayerAction } from '../api'
+import type { BanReach, IdKeys, PlayerAction } from '../api'
 import { errorMessage } from '../i18n'
 import { gameReason } from '../lib/announce'
+import { Refused, sendAction, sendBan, useInFlight } from '../lib/playerActions'
+import { dropSecondClick, heldEnter } from '../lib/bulk'
+import { samePerson } from '../lib/pickedPlayers'
 import { canBanBy, chosenList, defaultChosen, type KnownIds } from '../lib/banIds'
 import { useServer } from '../lib/serverContext'
 import { useServerPerms } from '../lib/perms'
@@ -32,8 +35,13 @@ const auth = useAuth()
 const target = ref<TargetPlayer | null>(null)
 const mode = ref<'kick' | 'mute' | 'ban' | 'more' | 'text' | null>(null)
 const quick = ref(false)
+/** opened for this text alone: there is no list of actions to go back to */
+const direct = ref(false)
 const textKind = ref<'warn' | 'message'>('warn')
-const busy = ref(false)
+const inFlight = useInFlight()
+const busy = computed(() => inFlight.busy(ctx.id.value, target.value?.id))
+/** counts the openings (a form opened from the sheet is one too), so that an answer that comes late knows whether its dialog is still the one that is open */
+let turn = 0
 const reason = ref('')
 const text = ref('')
 const force = ref(false)
@@ -52,7 +60,7 @@ const gone = computed(() => {
   const list = ctx.detail.value?.playerList
   if (!p || mode.value === null || !list) return false
   const live = list.find((x) => x.id === p.id)
-  return !live || live.name !== p.name || (!!p.joinedAt && !!live.joinedAt && live.joinedAt !== p.joinedAt)
+  return !live || !samePerson(p, live)
 })
 const canBan = computed(() => !busy.value && !gone.value && !!reason.value.trim() && canBanBy(ban.ids, known.value) && br.valid(ban))
 const scopeCount = computed(() => br.count(ban))
@@ -68,7 +76,8 @@ const title = computed(() => {
 })
 
 function show(kind: 'kick' | 'mute' | 'ban' | 'more' | 'quick', p: TargetPlayer) {
-  quick.value = kind === 'quick'
+  turn++
+  quick.value = kind === 'quick'; direct.value = false
   if (kind === 'quick') kind = 'more'
   target.value = p; reason.value = ''; text.value = ''; force.value = !!p.admin; // a plain kick does nothing to an admin of the game
   announce.value = true
@@ -76,16 +85,20 @@ function show(kind: 'kick' | 'mute' | 'ban' | 'more' | 'quick', p: TargetPlayer)
   mode.value = kind
 }
 async function run(action: PlayerAction, p: TargetPlayer, txt?: string, okKey?: string, tell?: boolean) {
-  busy.value = true
-  try {
-    const { output } = await api.action(ctx.id.value, { action, playerId: p.id, text: txt, playerName: p.name, playerJoinedAt: p.joinedAt ?? undefined, announce: tell || undefined })
-    // the game answers a command it did not carry out with a line of text, not with an error (routes.go `refused`)
-    if (/^\s*Error:/i.test(output)) toasts.error(t('errors.rcon_error', { message: output.replace(/^\s*Error:\s*/i, '') }))
-    else toasts.ok(t(okKey ?? `players.done_${action}`, { name: p.name }))
-    mode.value = null
-    void ctx.reload()
-  } catch (e) { toasts.error(errorMessage(e), (e as { params?: { message?: string } }).params?.message) } finally { busy.value = false }
+  const mine = turn
+  await inFlight.once(ctx.id.value, p.id, action, async () => {
+    try {
+      await sendAction(ctx.id.value, action, p, txt, tell)
+      toasts.ok(t(okKey ?? `players.done_${action}`, { name: p.name }))
+      finish(mine)
+    } catch (e) {
+      if (e instanceof Refused) { toasts.error(t('errors.rcon_error', { message: e.message })); finish(mine) }
+      else toasts.error(errorMessage(e), (e as { params?: { message?: string } }).params?.message)
+    }
+  })
 }
+/** Closes the dialog the action came from, not one that was opened for somebody else meanwhile. */
+function finish(mine: number) { if (mine === turn) mode.value = null; void ctx.reload() }
 const tell = computed(() => canAnnounce.value && announce.value)
 /** Kick or mute with a reason; the reason of a mute is only in the announcement. */
 function remove(why: string) {
@@ -96,15 +109,14 @@ function remove(why: string) {
 async function doBan() {
   const p = target.value!
   if (!canBan.value) return
-  busy.value = true
-  try {
-    await api.banPlayer(ctx.id.value, p.id, { reason: gameReason(reason.value, t), durationMinutes: ban.duration || undefined, reach: ban.reach, tags: ban.reach === 'tags' ? ban.tags : undefined, identifiers: chosenList(ban.ids, known.value), playerName: p.name, playerJoinedAt: p.joinedAt ?? undefined, announce: tell.value || undefined })
+  const mine = turn
+  await inFlight.once(ctx.id.value, p.id, 'ban', async () => { try {
+    await sendBan(ctx.id.value, p, { reason: gameReason(reason.value, t), durationMinutes: ban.duration || undefined, reach: ban.reach, tags: ban.reach === 'tags' ? ban.tags : undefined, identifiers: chosenList(ban.ids, known.value), announce: tell.value || undefined })
     toasts.ok(ban.reach === 'all' ? t('reach.bannedAll', { name: p.name, n: scopeCount.value }) : scopeCount.value > 1 ? t('players.done_ban_all', { name: p.name, n: scopeCount.value }) : t('players.done_ban', { name: p.name }))
-    mode.value = null
-    void ctx.reload()
-  } catch (e) { toasts.error(errorMessage(e)) } finally { busy.value = false }
+    finish(mine)
+  } catch (e) { toasts.error(errorMessage(e)) } })
 }
-function askText(kind: 'warn' | 'message') { textKind.value = kind; text.value = ''; mode.value = 'text' }
+function askText(kind: 'warn' | 'message') { turn++; textKind.value = kind; text.value = ''; mode.value = 'text' }
 function sendText() { if (text.value.trim()) void run(textKind.value === 'message' ? privateAction(sayAs.value) : 'warn', target.value!, text.value.trim()) }
 /** No undo, so it asks; the console does the same for this command. The sheet closes first: a question never sits on a sheet. */
 async function kill(p: TargetPlayer) {
@@ -132,11 +144,21 @@ function toggleMute(p: TargetPlayer) {
   return run('mute', p, undefined, 'players.done_mute')
 }
 
-defineExpose({ show, toggleMute, busy })
+/** One action by itself, from the menu of a row: the same questions as in the sheet. */
+function act(kind: 'warn' | 'message' | 'team' | 'spectate' | 'unspectate' | 'kill' | 'makeadmin' | 'revokeadmin', p: TargetPlayer) {
+  if (kind === 'kill') return kill(p)
+  if (kind === 'makeadmin') return makeAdmin(p)
+  if (kind === 'revokeadmin') return revokeAdmin(p)
+  if (kind !== 'warn' && kind !== 'message') return run(kind, p)
+  show('more', p); askText(kind); direct.value = true
+}
+
+const emit = defineEmits<{ closed: [] }>()
+defineExpose({ show, act, toggleMute, busyWith: (id: string) => inFlight.busy(ctx.id.value, id) })
 </script>
 
 <template>
-  <Dialog v-model="open" :title="title" :description="mode === 'more' ? target?.note : undefined" :ban="mode === 'ban'">
+  <Dialog v-model="open" :title="title" :description="mode === 'more' ? target?.note : undefined" :ban="mode === 'ban'" @keydown.capture="heldEnter($event) && $event.preventDefault()" @click.capture="dropSecondClick" @closed="emit('closed')">
     <p v-if="gone" class="m-0 mb-3 text-danger-text" role="alert" data-testid="player-gone">{{ t('players.targetChanged') }}</p>
     <!-- Kick and mute: one tap on a reason does it -->
     <div v-if="mode === 'kick' || mode === 'mute'" class="flex flex-col gap-3">
@@ -198,7 +220,7 @@ defineExpose({ show, toggleMute, busy })
         <button type="submit" form="ban-form" class="btn btn-danger" :disabled="!canBan">{{ ban.reach !== 'server' && scopeCount > 1 ? t('players.banConfirmN', { n: scopeCount }) : t('players.banConfirm') }}</button>
       </template>
       <template v-else-if="mode === 'text'">
-        <button type="button" class="btn" @click="mode = 'more'">{{ t('common.back') }}</button>
+        <button type="button" class="btn" @click="mode = direct ? null : 'more'">{{ direct ? t('common.cancel') : t('common.back') }}</button>
         <button type="submit" form="text-form" class="btn btn-primary" :disabled="busy || gone || !text.trim()">{{ t('players.send') }}</button>
       </template>
     </template>

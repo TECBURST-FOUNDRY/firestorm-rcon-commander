@@ -3,11 +3,12 @@
 
 // Sorting of the live player list (Players tab). Pure, so it is unit tested.
 import type { Player } from '../api'
+import { sortAfterClick, type Sort, type SortDir } from './dataTable'
 
 export const SORT_KEYS = ['score', 'kd', 'kills', 'deaths', 'ping', 'name', 'team'] as const
 export type SortKey = (typeof SORT_KEYS)[number]
-export type SortDir = 'asc' | 'desc'
-export interface SortState { key: SortKey; dir: SortDir }
+export type { SortDir }
+export type SortState = Sort<SortKey>
 
 export const DEFAULT_SORT: SortState = { key: 'score', dir: 'desc' }
 export const SORT_STORAGE_KEY = 'panel.playerSort'
@@ -57,5 +58,4 @@ export function saveSort(s: SortState, storage: Pick<Storage, 'setItem'> | undef
 }
 
 /** Clicking a header: the same column flips the direction, another one starts at its natural direction. */
-export const nextSort = (cur: SortState, key: SortKey): SortState =>
-  cur.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: naturalDir(key) }
+export const nextSort = (cur: SortState, key: SortKey): SortState => sortAfterClick(cur, key, naturalDir)

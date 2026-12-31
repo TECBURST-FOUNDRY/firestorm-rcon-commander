@@ -280,7 +280,19 @@ var migrations = []string{
 
 // laterMigrations are the migrations after 12: each has a text for both databases (the PostgreSQL baseline equals
 // SQLite's schema at version 12, so the first twelve have no PostgreSQL text).
-var laterMigrations = []struct{ sqlite, postgres string }{}
+var laterMigrations = []struct{ sqlite, postgres string }{
+	// 13: the moderation log is cleaned by age, and the names of a computer are found by its hardware id in any case.
+	// SQLite's index holds all that internal/history/shared.go reads to pick the sessions, so the list of all computers
+	// does not visit the rows. PostgreSQL's is a hash: a player can send a hardware id of any length, and a btree refuses
+	// a row with a value above 2.7 KB. ANALYZE, because it has no statistics of an expression before.
+	{
+		sqlite: `CREATE INDEX modlog_ts ON modlog(ts);
+	CREATE INDEX player_sessions_hwid ON player_sessions(lower(hwid), lower(name), server_id, joined_at) WHERE lower(hwid)<>'';`,
+		postgres: `CREATE INDEX modlog_ts ON modlog(ts);
+	CREATE INDEX player_sessions_hwid ON player_sessions USING hash (lower(hwid)) WHERE lower(hwid)<>'';
+	ANALYZE player_sessions;`,
+	},
+}
 
 func migrationCount() int { return len(migrations) + len(laterMigrations) }
 

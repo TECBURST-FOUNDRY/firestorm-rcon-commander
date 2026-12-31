@@ -222,6 +222,15 @@ func TestBackupFailuresAreNotSilent(t *testing.T) {
 	defer s.Close()
 }
 
+// openAtVersion opens a database with only the first n migrations, like an old commander (n at most 12). Not for
+// parallel tests.
+func openAtVersion(path string, n int) (*Store, error) {
+	first, later := migrations, laterMigrations
+	defer func() { migrations, laterMigrations = first, later }()
+	migrations, laterMigrations = first[:n], nil
+	return OpenFile(path)
+}
+
 // Review 2 (PoC MigrateV2ToV3 and V1ToV3): migrated bans have no sources, retired_servers exists; only a v1 database
 // gets a backup.
 func TestMigrationsToTheCurrentVersion(t *testing.T) {
@@ -237,7 +246,7 @@ func TestMigrationsToTheCurrentVersion(t *testing.T) {
 		if err := s.DB.QueryRow(`SELECT COUNT(*) FROM retired_servers`).Scan(&rt); err != nil {
 			t.Fatal(err)
 		}
-		if v != len(migrations) || withSources != 0 {
+		if v != migrationCount() || withSources != 0 {
 			t.Fatalf("version %d, bans with sources %d", v, withSources)
 		}
 		fi, err := os.Stat(path + ".pre-rbac")
@@ -247,10 +256,7 @@ func TestMigrationsToTheCurrentVersion(t *testing.T) {
 	}
 	t.Run("v2", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "panel.db")
-		saved := migrations
-		migrations = migrations[:2]
-		s, err := OpenFile(path)
-		migrations = saved
+		s, err := openAtVersion(path, 2)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -265,10 +271,7 @@ func TestMigrationsToTheCurrentVersion(t *testing.T) {
 // (their creator is unknown); used and already revoked ones stay as they were.
 func TestMigration5RevokesPendingInvites(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "panel.db")
-	saved := migrations
-	migrations = migrations[:4]
-	s, err := OpenFile(path)
-	migrations = saved
+	s, err := openAtVersion(path, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,10 +301,7 @@ func TestMigration5RevokesPendingInvites(t *testing.T) {
 // with stored groups counts as granted, one with neither as waiting; local accounts are not touched.
 func TestMigration8BackfillsEverGranted(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "panel.db")
-	saved := migrations
-	migrations = saved[:7]
-	s, err := OpenFile(path)
-	migrations = saved
+	s, err := openAtVersion(path, 7)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -46,7 +46,8 @@ const ipOnly = computed(() => !!props.known.ip && !props.known.hwid && !props.kn
     <legend class="label">{{ t('players.duration') }}</legend>
     <div class="grid grid-cols-3 gap-2 sm:grid-cols-5"><button v-for="d in BAN_DURATIONS" :key="d.k" type="button" class="chip justify-center !whitespace-normal text-center" :aria-pressed="options.duration === d.v" @click="options.duration = d.v">{{ t(`duration.${d.k}`) }}</button></div>
   </fieldset>
-  <fieldset class="m-0 flex flex-col gap-1 rounded-xl border border-border p-3" :aria-describedby="`${idPrefix}-by-hint`">
+  <!-- several players at once have no list of identifiers to tick -->
+  <slot name="ids"><fieldset class="m-0 flex flex-col gap-1 rounded-xl border border-border p-3" :aria-describedby="`${idPrefix}-by-hint`">
     <legend class="label px-1">{{ t('banBy.title') }}</legend>
     <div class="flex flex-wrap items-center gap-x-1">
       <p :id="`${idPrefix}-by-hint`" class="m-0 min-w-0 flex-1 text-muted">{{ t('banBy.hint') }}</p>
@@ -61,7 +62,7 @@ const ipOnly = computed(() => !!props.known.ip && !props.known.hwid && !props.kn
     </label>
     <p v-if="options.ids.ip" class="m-0 flex items-start gap-2 text-warn" role="status"><TriangleAlert :size="18" class="mt-0.5 flex-none" aria-hidden="true" />{{ t('banBy.ipHint') }}</p>
     <p v-if="none" class="field-error m-0" role="alert" :data-testid="`${idPrefix}-by-error`">{{ t('banBy.needOne') }}</p>
-  </fieldset>
+  </fieldset></slot>
   <ReachPicker :options="options" :scope-count="scopeCount" />
   <p class="m-0 flex items-start gap-2 text-muted"><TriangleAlert :size="18" class="mt-0.5 flex-none" aria-hidden="true" />{{ note ?? t('players.banNote') }}</p>
 </template>

@@ -37,13 +37,18 @@ type Kind = 'hwid' | 'steamId' | 'uuid'
 const ident = (s: Session, k: Kind | 'ip') => s[k] || s.keys?.[k] || ''
 const ids = (s: Session) => [ident(s, 'hwid') && `h:${ident(s, 'hwid')}`, ident(s, 'steamId') && `s:${ident(s, 'steamId')}`, ident(s, 'uuid') && `u:${ident(s, 'uuid')}`, s.id && `i:${s.id}`].filter(Boolean).map((x) => (x as string).toLowerCase())
 
-export function groupPeople(sessions: readonly Session[]): Person[] {
+/**
+ * by 'computer' only a HWID joins sessions: the list of computers with several names is counted and paged by the server
+ * per computer, so two of them stay two entries even when they share a SteamID or UUID.
+ */
+export function groupPeople(sessions: readonly Session[], by: 'person' | 'computer' = 'person'): Person[] {
   const sorted = [...sessions].sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
   const parent = sorted.map((_, i) => i)
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)))
   const owner = new Map<string, number>()
   sorted.forEach((s, i) => {
     for (const id of ids(s)) {
+      if (by === 'computer' && /^[su]:/.test(id)) continue
       const o = owner.get(id)
       if (o === undefined) owner.set(id, i)
       else parent[find(i)] = find(o)

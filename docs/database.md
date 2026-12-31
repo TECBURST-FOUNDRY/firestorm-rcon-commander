@@ -177,6 +177,9 @@ logged in full. A row whose data the database refuses for good (SQLSTATE class 2
 logged and dropped, so it cannot block the ones behind it; any other failure (a full or read-only database, a
 failover, a deadlock) keeps the row.
 
+A stop during the clean-up of old identifiers ends it after the batch it is at and writes its audit entry. The program
+waits for that for 20 s at most, while the other steps of the stop run.
+
 Text from players is cleaned once, where a game log line or the player list is read (NUL removed, invalid UTF-8
 replaced), so the list, the log, the history and the bans see the same name and the same identifiers; bans made
 before that are compared in their cleaned form. A login name, a search text or an audit filter that holds such

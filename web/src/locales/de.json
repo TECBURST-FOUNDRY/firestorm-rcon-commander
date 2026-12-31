@@ -9,7 +9,7 @@
     "done": "Fertig", "fixErrors": "Bitte zuerst korrigieren:", "skipToContent": "Zum Inhalt springen",
     "remove": "Entfernen"
   },
-  "nav": { "primary": "Hauptnavigation", "config": "Konfigurationsdatei", "retention": "Datenschutz: Aufbewahrung", "providers": "Login-Anbieter", "groups": "Gruppen vom Login-Anbieter","fleet": "Server", "bans": "Bans", "updates": "Updates", "menu": "Menü", "admin": "Verwaltung", "users": "Benutzer", "roles": "Rollen", "access": "Rechte prüfen", "audit": "Audit-Log", "account": "Konto", "security": "Sicherheit", "tokens": "API-Token"},
+  "nav": { "collapse": "Seitenleiste einklappen", "expand": "Seitenleiste ausklappen", "primary": "Hauptnavigation", "config": "Konfigurationsdatei", "retention": "Datenschutz: Aufbewahrung", "providers": "Login-Anbieter", "groups": "Gruppen vom Login-Anbieter","fleet": "Server", "bans": "Bans", "updates": "Updates", "menu": "Menü", "admin": "Verwaltung", "users": "Benutzer", "roles": "Rollen", "access": "Rechte prüfen", "audit": "Audit-Log", "account": "Konto", "security": "Sicherheit", "tokens": "API-Token"},
   "menu": {
     "displayAndLanguage": "Anzeige und Sprache", "phoneHelp": "Auf dem Handy: gib im Browser die Adresse deines PCs im Heimnetz ein, zum Beispiel http://192.168.1.20:8790. Der Commander muss dafür so gestartet sein, dass er das Heimnetz bedient.", "phoneHelpLabel": "Am Handy öffnen", "language": "Sprache", "theme": "Design", "themeAuto": "Automatisch (wie das Gerät)", "themeNameLight": "Hell", "themeNameDark": "Dunkel", "themeLight": "Zum hellen Design wechseln", "themeDark": "Zum dunklen Design wechseln",
     "password": "Passwort ändern", "logout": "Abmelden", "logoutFailed": "Du bist noch angemeldet. Bitte versuche es erneut.",
@@ -104,6 +104,7 @@
     "noAccess": "Dein Konto hat noch keinen Zugriff auf einen Server. Frage einen Administrator."
   },
   "server": {
+    "details": "Serverdetails",
     "map": "Map", "players": "Spieler", "bots": "Bots", "version": "Version", "service": "Dienst", "sections": "Bereiche des Servers",
     "notFound": "Diesen Server gibt es nicht.",
     "hint_connecting": "Verbindung per RCON wird aufgebaut. Spieleraktionen gehen erst, wenn sie steht.",
@@ -113,6 +114,7 @@
   "tabs": { "players": "Spieler", "chat": "Chat", "log": "Log", "console": "Konsole", "map": "Map und Runde", "service": "Start und Stopp", "history": "Verlauf", "settings": "Einstellungen" },
   "kind": { "chat": "Chat", "player": "Spieler", "admin": "Admin", "vote": "Abstimmungen", "map": "Map", "game": "Spiel", "rcon": "RCON", "panel": "Commander", "other": "Sonstiges" },
   "players": {
+    "details": "Details öffnen",
     "makeAdmin": "Zum Admin machen", "makeAdminTitle": "{name} zum Admin machen?", "makeAdminBody": "{name} kann dann im Spiel jeden Serverbefehl ausführen: Spieler kicken, die Map wechseln, andere zum Admin machen. Die Rechte und das Protokoll des Commanders gelten dort nicht. Das Spiel speichert es nicht: Es endet, wenn der Spieler geht.", "makeAdminSureTitle": "Bist du dir wirklich sicher?", "makeAdminSure": "{name} bekommt die volle Kontrolle über diesen Spielserver.", "makeAdminYes": "Ja, zum Admin machen",
     "done_makeadmin": "{name} ist jetzt Admin.", "revokeAdmin": "Admin-Rechte entziehen", "revokeAdminTitle": "{name} die Admin-Rechte entziehen?", "revokeAdminBody": "Das Spiel kann das nur, indem es den Spieler rauswirft. {name} kann sofort wieder beitreten, dann ohne Admin-Rechte. Wer in der eigenen Admin-Liste des Spiels steht, bekommt sie wieder.", "revokeAdminYes": "Entziehen und rauswerfen", "done_revokeadmin": "{name} wurde rausgeworfen, um die Admin-Rechte zu entziehen.",
     "targetChanged": "Dieser Spieler hat den Server verlassen, oder die Nummer gehört jetzt jemand anderem. Schließe das Fenster und wähle den Spieler erneut.",
@@ -275,7 +277,27 @@
   },
   "find": {
     "truncated": "Es werden Personen aus den neuesten {shown} von {total} passenden Besuchen gezeigt. Grenze die Suche ein, um ältere zu sehen.",
-    "title": "Spieler finden", "intro": "Durchsucht den Verlauf aller Server nach Name, IP oder Kennung. Einträge mit gleicher HWID, SteamID oder UUID gelten als eine Person, ein Ban deckt also jeden Namen ab.", "search": "Name oder Kennung suchen", "start": "Mindestens 2 Zeichen eingeben, um alle Server zu durchsuchen.", "none": "Niemand gefunden.", "count": "{n} Person gefunden | {n} Personen gefunden", "lastSeen": "zuletzt gesehen {when}", "aliases": "Auch gesehen als:", "names": "{n} Namen", "sharedTitle": "Mehrere Namen, ein PC", "sharedHint": "Diese PCs (gleiche Hardware-ID) waren unter mehr als einem Namen da. Das kann auch eine Familie sein.", "more": "+{n} weitere", "sessions": "{n} Besuch | {n} Besuche"
+    "namesMissing": "Andere Namen können fehlen: {total} PCs mit mehreren Namen passen, gelesen wurden nur die {shown} zuletzt gesehenen. Grenze die Suche ein, um alle zu sehen.",
+    "title": "Spieler finden", "intro": "Durchsucht den Verlauf aller Server nach Name, IP oder Kennung. Einträge mit gleicher HWID, SteamID oder UUID gelten als eine Person, ein Ban deckt also jeden Namen ab.", "search": "Name oder Kennung suchen", "start": "Mindestens 2 Zeichen eingeben, um alle Server zu durchsuchen.", "none": "Niemand gefunden.", "count": "{n} Person gefunden | {n} Personen gefunden", "lastSeen": "zuletzt gesehen {when}", "aliases": "Auch gesehen als:", "names": "{n} Namen", "sharedTitle": "Mehrere Namen, ein PC", "sharedHint": "Diese PCs (gleiche Hardware-ID) waren unter mehr als einem Namen da. Das kann auch eine Familie sein.", "sharedBan": "Ein Ban aus dieser Liste gilt nur für diesen einen PC. Such nach dem Namen, um verknüpfte PCs einzubeziehen.", "more": "+{n} weitere", "sessions": "{n} Besuch | {n} Besuche"
+  },
+  "keys": {
+    "ctrl": "Strg", "shift": "Umschalt", "space": "Leertaste", "enter": "Eingabe"
+  },
+  "palette": {
+    "title": "Befehle", "hint": "Seiten, Server und Aktionen suchen", "none": "Nichts gefunden.", "keys": "Tastenkürzel",
+    "group_nav": "Gehe zu", "group_server": "Server", "group_actions": "Aktionen", "lettersOff": "Kürzel mit nur einer Taste ausschalten",
+    "lettersOn": "Kürzel mit nur einer Taste einschalten"
+  },
+  "table": {
+    "select": "{name} auswählen", "selectAll": "Alle Zeilen dieser Seite auswählen", "menu": "Aktionen für {name}", "move": "Zwischen den Zeilen einer Tabelle wechseln",
+    "range": "Mehrere Zeilen einer Tabelle auswählen", "toggle": "Zeile auswählen", "all": "Alle Zeilen der Seite auswählen", "open": "Zeile öffnen",
+    "openMenu": "Menü der Zeile öffnen", "esc": "Details schließen, danach die Auswahl aufheben"
+  },
+  "bulk": {
+    "selected": "{n} ausgewählt", "clear": "Auswahl aufheben", "title": "{action}: {n} Spieler | {action}: {n} Spieler", "noUndo": "Das lässt sich nicht rückgängig machen.",
+    "botsOut": "{n} Bot wird ausgelassen. | {n} Bots werden ausgelassen.", "kickNote": "Die Spieler werden entfernt und können sofort wieder beitreten. Um sie fernzuhalten, nimm Bannen.", "banNote": "Die Spieler werden sofort gekickt. Jeden Ban kannst du später unter Bans aufheben.", "banBy": "Jeder Spieler wird über alle bekannten HWIDs, SteamIDs und UUIDs gebannt. Die IP-Adresse wird nicht verwendet.",
+    "noId": "Nur die IP-Adresse ist bekannt. Banne diesen Spieler einzeln, um über die IP zu bannen.", "progress": "{done} von {n}", "stop": "Stoppen", "done": "Erledigt für {n} von {total}.",
+    "failed": "Fehlgeschlagen für {n} Spieler: | Fehlgeschlagen für {n} Spieler:", "notSent": "Gestoppt: Für {n} Spieler wurde nichts gesendet. | Gestoppt: Für {n} Spieler wurde nichts gesendet."
   },
   "pager": { "label": "Seiten", "prev": "Vorherige Seite", "next": "Nächste Seite", "range": "{from}-{to} von {total}", "page": "Seite {n} von {m}", "size": "Pro Seite" },
   "commands": { "title": "Befehle", "search": "Befehle suchen", "failed": "Die Befehlsliste konnte nicht geladen werden.", "none": "Kein Befehl passt.", "count": "{n} Befehl | {n} Befehle", "risky": "Riskant", "syntax": "Syntax:" },

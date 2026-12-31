@@ -8,6 +8,8 @@ import { useMedia } from './useMedia'
 
 export const customTitle = ref('')
 export const fillScreen = ref(false)
+/** Desktop: the page draws its own edges and width (a server's page: its head runs from side to side). */
+export const bareMain = ref(false)
 
 /** The value belongs to the page that set it last: a page that leaves may end only after the next one is set up. */
 const owners = new WeakMap<Ref, symbol>()
@@ -26,6 +28,15 @@ export const usePageTitle = (title: MaybeRefOrGetter<string | undefined>) => whi
  */
 export function usePageFill() {
   const on = useMedia('(max-width: 1023px) and (min-height: 520px)')
+  whileShown(fillScreen, false, () => on.value)
+  return on
+}
+
+export const useBareMain = (on: MaybeRefOrGetter<boolean>) => whileShown(bareMain, false, () => toValue(on))
+
+/** Desktop: the page is as high as the window and its table scrolls in its own box. A very low window scrolls as a normal page. */
+export function useTableFill() {
+  const on = useMedia('(min-width: 1024px) and (min-height: 480px)')
   whileShown(fillScreen, false, () => on.value)
   return on
 }

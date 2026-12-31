@@ -4,6 +4,8 @@
 package history
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"slices"
 	"strings"
@@ -65,6 +67,102 @@ func TestSharedHardware(t *testing.T) {
 		rows, total, err := r.SharedHardware(t.Context(), c.q)
 		if err != nil || namesOf(rows) != c.want || total != c.total {
 			t.Errorf("%s: %q %d %v, want %q %d", name, namesOf(rows), total, err, c.want, c.total)
+		}
+	}
+}
+
+// A player can send a hardware id of any length. It is stored and found like any other (a btree index of PostgreSQL would
+// refuse the row; the letters are random, because a text that compresses well passes there).
+func TestSharedHardwareWithAVeryLongID(t *testing.T) {
+	r, add := sharedRig(t)
+	raw := make([]byte, 16<<10)
+	rand.Read(raw)
+	long := hex.EncodeToString(raw)
+	add("s1", "Joe", long, 2*time.Hour)
+	add("s1", "Smurf", strings.ToUpper(long), time.Hour)
+	for name, q := range map[string]SharedQuery{"all": {All: true}, "by id": {HWIDs: []string{long}}} {
+		q.Allowed = []string{"s1"}
+		if rows, total, err := r.SharedHardware(t.Context(), q); err != nil || total != 1 || namesOf(rows) != "s1:Smurf s1:Joe" {
+			t.Errorf("%s: %q %d %v", name, namesOf(rows), total, err)
+		}
+	}
+}
+
+// planOf is the query plan of a statement as the database prints it. PostgreSQL chooses by the size of the table, so it
+// gets a large history first, which goes away with the transaction: the plan is the one it takes in use.
+func planOf(t *testing.T, st *store.Store, q string, args ...any) string {
+	t.Helper()
+	tx, err := st.DB.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	explain := `EXPLAIN QUERY PLAN `
+	if st.Postgres() {
+		explain = `EXPLAIN `
+		ago := func(col string) string {
+			return `to_char(timestamp '2026-12-20' - ` + col + ` * interval '1 minute', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`
+		}
+		for _, q := range []string{
+			`INSERT INTO player_sessions(server_id,player_id,name,hwid,joined_at,left_at)
+				SELECT 's'||i%5, '1', 'player'||i%30000, 'HW'||i%20000, ` + ago(`i`) + `, ` + ago(`i`) + ` FROM generate_series(1,200000) AS i`,
+			`INSERT INTO modlog(server_id,day,ts,kind,text)
+				SELECT 's'||i%5, '2026-12-20', ` + ago(`i`) + `, 'chat', 'a line of the chat' FROM generate_series(1,200000) AS i`,
+			`ANALYZE player_sessions`, `ANALYZE modlog`,
+		} {
+			if _, err := tx.Exec(q); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	rows, err := tx.Query(explain+q, args...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	plan := ""
+	for rows.Next() {
+		var id, parent, unused int
+		var line string
+		if st.Postgres() {
+			err = rows.Scan(&line)
+		} else {
+			err = rows.Scan(&id, &parent, &unused, &line)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		plan += line + "\n"
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return plan
+}
+
+// Computers are found through the index of the hardware ids. On SQLite the index alone picks the sessions, for the list
+// of all computers too; PostgreSQL's index holds only the ids, so that list reads the table there.
+func TestSharedHardwareUsesTheIndex(t *testing.T) {
+	r, _ := sharedRig(t)
+	want := "COVERING INDEX player_sessions_hwid"
+	if r.db.Postgres() {
+		want = "player_sessions_hwid"
+	}
+	ids, servers := `["a","b"]`, `["s1","s2"]`
+	count, page, newest := sharedSQL(r.db, false)
+	plans := map[string]string{
+		"count of some":  planOf(t, r.db, count, servers, ids),
+		"page of some":   planOf(t, r.db, page, servers, ids, 50, 0),
+		"their sessions": planOf(t, r.db, newest, servers, ids, 100),
+	}
+	if !r.db.Postgres() {
+		count, page, _ = sharedSQL(r.db, true)
+		plans["count of all"] = planOf(t, r.db, count, servers)
+		plans["page of all"] = planOf(t, r.db, page, servers, 50, 0)
+	}
+	for name, plan := range plans {
+		if !strings.Contains(plan, want) {
+			t.Errorf("%s:\n%s", name, plan)
 		}
 	}
 }

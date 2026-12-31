@@ -9,7 +9,7 @@
     "done": "Terminé", "fixErrors": "Corrigez d'abord ceci :", "skipToContent": "Aller au contenu",
     "remove": "Retirer"
   },
-  "nav": { "primary": "Navigation principale", "config": "Fichier de configuration", "retention": "Confidentialité : conservation", "providers": "Fournisseurs de connexion", "groups": "Groupes du fournisseur","fleet": "Serveurs", "bans": "Bannissements", "updates": "Mises à jour", "menu": "Menu", "admin": "Administration", "users": "Utilisateurs", "roles": "Rôles", "access": "Vérifier les droits", "audit": "Journal d'audit", "account": "Compte", "security": "Sécurité", "tokens": "Jetons d'API"},
+  "nav": { "collapse": "Réduire la barre latérale", "expand": "Agrandir la barre latérale", "primary": "Navigation principale", "config": "Fichier de configuration", "retention": "Confidentialité : conservation", "providers": "Fournisseurs de connexion", "groups": "Groupes du fournisseur","fleet": "Serveurs", "bans": "Bannissements", "updates": "Mises à jour", "menu": "Menu", "admin": "Administration", "users": "Utilisateurs", "roles": "Rôles", "access": "Vérifier les droits", "audit": "Journal d'audit", "account": "Compte", "security": "Sécurité", "tokens": "Jetons d'API"},
   "menu": {
     "displayAndLanguage": "Affichage et langue", "phoneHelp": "Sur le téléphone : saisissez dans le navigateur l'adresse de votre PC sur le réseau local, par exemple http://192.168.1.20:8790. Le Commander doit avoir été démarré pour servir le réseau local.", "phoneHelpLabel": "Ouvrir sur le téléphone", "language": "Langue", "theme": "Thème", "themeAuto": "Automatique (comme l’appareil)", "themeNameLight": "Clair", "themeNameDark": "Sombre", "themeLight": "Passer au thème clair", "themeDark": "Passer au thème sombre",
     "password": "Changer le mot de passe", "logout": "Se déconnecter", "logoutFailed": "Vous êtes toujours connecté. Réessayez.",
@@ -104,6 +104,7 @@
     "noAccess": "Votre compte n'a encore accès à aucun serveur. Demandez à un administrateur."
   },
   "server": {
+    "details": "Détails du serveur",
     "map": "Map", "players": "Joueurs", "bots": "bots", "version": "Version", "service": "Service", "sections": "Sections du serveur",
     "notFound": "Ce serveur n'existe pas.",
     "hint_connecting": "Connexion RCON en cours. Les actions sur les joueurs ne sont pas disponibles tant qu'elle n'est pas établie.",
@@ -113,6 +114,7 @@
   "tabs": { "players": "Joueurs", "chat": "Chat", "log": "Log", "console": "Console", "map": "Map et manche", "service": "Démarrage et arrêt", "history": "Historique", "settings": "Paramètres" },
   "kind": { "chat": "Chat", "player": "Joueurs", "admin": "Admin", "vote": "Votes", "map": "Map", "game": "Jeu", "rcon": "RCON", "panel": "Panneau", "other": "Autre" },
   "players": {
+    "details": "Ouvrir les détails",
     "makeAdmin": "Nommer admin", "makeAdminTitle": "Nommer {name} admin ?", "makeAdminBody": "{name} pourra lancer toutes les commandes du serveur en jeu : expulser des joueurs, changer la carte, nommer d'autres admins. Les droits et le journal du Commander ne s'y appliquent pas. Le jeu ne l'enregistre pas : cela prend fin quand le joueur part.", "makeAdminSureTitle": "Vraiment sûr ?", "makeAdminSure": "{name} aura le contrôle total de ce serveur de jeu.", "makeAdminYes": "Oui, nommer admin",
     "done_makeadmin": "{name} est maintenant admin.", "revokeAdmin": "Retirer les droits d'admin", "revokeAdminTitle": "Retirer les droits d'admin à {name} ?", "revokeAdminBody": "Le jeu ne peut le faire qu'en expulsant le joueur. {name} peut revenir aussitôt, sans droits d'admin. Une personne inscrite dans la liste d'admins du jeu les retrouve.", "revokeAdminYes": "Retirer et expulser", "done_revokeadmin": "{name} a été expulsé pour lui retirer les droits d'admin.",
     "targetChanged": "Ce joueur a quitté le serveur, ou le numéro appartient maintenant à quelqu'un d'autre. Fermez cette fenêtre et choisissez de nouveau le joueur.",
@@ -275,7 +277,27 @@
   },
   "find": {
     "truncated": "Personnes tirées des {shown} visites les plus récentes sur {total} correspondantes. Affinez la recherche pour voir les plus anciennes.",
-    "title": "Trouver un joueur", "intro": "Recherche dans l’historique de tous les serveurs par nom, IP ou identifiant. Les entrées partageant un HWID, SteamID ou UUID forment une seule personne : un ban couvre tous ses noms.", "search": "Rechercher un nom ou un identifiant", "start": "Saisissez au moins 2 caractères pour chercher sur tous les serveurs.", "none": "Aucun joueur trouvé.", "count": "{n} personne trouvée | {n} personnes trouvées", "lastSeen": "vu {when}", "aliases": "Aussi vu comme :", "names": "{n} noms", "sharedTitle": "Plusieurs noms, un seul PC", "sharedHint": "Ces PC (même ID matériel) ont joué sous plusieurs noms. Il peut aussi s'agir d'une famille.", "more": "+{n} de plus", "sessions": "{n} visite | {n} visites"
+    "namesMissing": "D'autres noms peuvent manquer : {total} PC avec plusieurs noms correspondent, et seuls les {shown} vus en dernier ont été lus. Affinez la recherche pour tous les voir.",
+    "title": "Trouver un joueur", "intro": "Recherche dans l’historique de tous les serveurs par nom, IP ou identifiant. Les entrées partageant un HWID, SteamID ou UUID forment une seule personne : un ban couvre tous ses noms.", "search": "Rechercher un nom ou un identifiant", "start": "Saisissez au moins 2 caractères pour chercher sur tous les serveurs.", "none": "Aucun joueur trouvé.", "count": "{n} personne trouvée | {n} personnes trouvées", "lastSeen": "vu {when}", "aliases": "Aussi vu comme :", "names": "{n} noms", "sharedTitle": "Plusieurs noms, un seul PC", "sharedHint": "Ces PC (même ID matériel) ont joué sous plusieurs noms. Il peut aussi s'agir d'une famille.", "sharedBan": "Un ban depuis cette liste ne couvre que ce PC. Recherchez le nom pour inclure les PC liés.", "more": "+{n} de plus", "sessions": "{n} visite | {n} visites"
+  },
+  "keys": {
+    "ctrl": "Ctrl", "shift": "Maj", "space": "Espace", "enter": "Entrée"
+  },
+  "palette": {
+    "title": "Commandes", "hint": "Chercher une page, un serveur ou une action", "none": "Aucun résultat.", "keys": "Raccourcis clavier",
+    "group_nav": "Aller à", "group_server": "Serveurs", "group_actions": "Actions", "lettersOff": "Désactiver les raccourcis à une touche",
+    "lettersOn": "Activer les raccourcis à une touche"
+  },
+  "table": {
+    "select": "Sélectionner {name}", "selectAll": "Sélectionner toutes les lignes de cette page", "menu": "Actions pour {name}", "move": "Passer d'une ligne à l'autre dans un tableau",
+    "range": "Sélectionner plusieurs lignes dans un tableau", "toggle": "Sélectionner la ligne", "all": "Sélectionner toutes les lignes de la page", "open": "Ouvrir la ligne",
+    "openMenu": "Ouvrir le menu de la ligne", "esc": "Fermer les détails, puis effacer la sélection"
+  },
+  "bulk": {
+    "selected": "{n} sélectionné(s)", "clear": "Effacer la sélection", "title": "{action} : {n} joueur | {action} : {n} joueurs", "noUndo": "Cette action est irréversible.",
+    "botsOut": "{n} bot est ignoré. | {n} bots sont ignorés.", "kickNote": "Les joueurs sont retirés et peuvent revenir tout de suite. Pour les tenir à distance, utilisez Bannir.", "banNote": "Les joueurs sont kickés tout de suite. Vous pourrez lever chaque bannissement dans Bannissements.", "banBy": "Chaque joueur est banni par tous les HWID, SteamID et UUID connus. L'adresse IP n'est pas utilisée.",
+    "noId": "Seule l'adresse IP est connue. Bannissez ce joueur séparément pour bannir par IP.", "progress": "{done} sur {n}", "stop": "Arrêter", "done": "Fait pour {n} sur {total}.",
+    "failed": "Échec pour {n} joueur : | Échec pour {n} joueurs :", "notSent": "Arrêté : rien n'a été envoyé pour {n} joueur. | Arrêté : rien n'a été envoyé pour {n} joueurs."
   },
   "pager": { "label": "Pages", "prev": "Page précédente", "next": "Page suivante", "range": "{from}-{to} sur {total}", "page": "Page {n} sur {m}", "size": "Par page" },
   "commands": { "title": "Commandes", "search": "Rechercher une commande", "failed": "La liste des commandes n'a pas pu être chargée.", "none": "Aucune commande ne correspond.", "count": "{n} commande | {n} commandes", "risky": "Risquée", "syntax": "Syntaxe :" },
