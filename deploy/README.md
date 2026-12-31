@@ -27,6 +27,7 @@ The package is private until the owner makes it public. Log in first (`docker lo
 | [`compose/compose.external-proxy.yaml`](compose/compose.external-proxy.yaml), [`nginx/`](nginx/rcon-commander.conf) | the same behind your own Traefik or nginx |
 | [`portainer/`](portainer/README.md) | stacks to paste into Portainer's web editor |
 | [`kubernetes/`](kubernetes/kustomization.yaml) | kustomize base (SQLite) and overlays `postgres`, `postgres-cnpg` |
+| [`wine-update/`](wine-update/firestorm-wine-update) | not for a container: the update command for a game server under Wine on the same Linux machine: [wine-update.md](../docs/wine-update.md) |
 | [`config.example.yaml`](config.example.yaml) | roles and login providers as code ([config.md](../docs/config.md)) |
 | [`podman/`](podman/rcon-commander.container), [`systemd/`](systemd/rcon-commander.service) | Quadlet and a user service |
 

@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,9 +57,9 @@ entries = {}
 for name, text in files.items():
     with open(os.path.join(root, name), "w") as f: f.write(text)
     entries[name] = {"last_change": "", "last_checksum": hashlib.sha256(text.encode()).hexdigest().upper()}
-if how == "interrupted": sys.exit(0)   # like tapatcher after SIGINT
 if os.path.exists(os.path.join(root, "` + oldMap + `")): os.unlink(os.path.join(root, "` + oldMap + `"))
-shutil.rmtree(os.path.join(root, "patch"))
+if how != "patches left": shutil.rmtree(os.path.join(root, "patch"))
+if how == "no list": sys.exit(0)   # tapatcher ends with 0 after an interruption, too
 with open(os.path.join(root, "ta-manifest.json"), "w") as f: json.dump({"Product": "firestorm", "Entries": entries}, f)
 `
 
@@ -254,6 +256,22 @@ func TestUpdateInOneGo(t *testing.T) {
 	e.has(e.game+".previous", version, "=200")
 }
 
+// The real server answers Python's own name with 403.
+func TestVersionLookupNamesItself(t *testing.T) {
+	e := setup(t)
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.UserAgent(), "Python") {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		fmt.Fprintf(w, `{"games":[{"tag":"firestorm","legacy_data_path":%q}],"game":{"version_number":200}}`, srv.URL)
+	}))
+	defer srv.Close()
+	e.config("PRODUCTS_URL=" + srv.URL)
+	e.want(0, "newest 200", "check")
+}
+
 func TestPreparedCopyIsUsedAndDataCarriedOver(t *testing.T) {
 	e := setup(t)
 	e.config("KEEP_MINE=('UDKGame/Config/CQ-*.ini')")
@@ -321,7 +339,8 @@ func TestFailuresLeaveTheInstallation(t *testing.T) {
 		code                          int
 	}{
 		{"patcher fails", "fail", "", "the patcher failed", 7},
-		{"patcher was interrupted", "interrupted", "", "did not finish", 8},
+		{"patcher left its patches", "patches left", "", "did not finish", 8},
+		{"patcher wrote no list", "no list", "", "did not finish", 8},
 		{"wrong build", "wrong build", "", "is build 7, not 200", 8},
 		{"no space", "ok", "SPARE_GB=99999999", "not enough space", 5},
 		{"no version", "ok", "PRODUCTS_URL=file:///nowhere", "cannot read the newest version", 6},

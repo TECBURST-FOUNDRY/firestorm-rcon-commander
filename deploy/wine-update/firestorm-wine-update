@@ -122,7 +122,9 @@ def tree(root):
 
 def newest(url, product):
     def fetch(u):
-        with urllib.request.urlopen(u, timeout=30) as r:
+        # the server refuses Python's own name for itself (403)
+        request = urllib.request.Request(u, headers={"User-Agent": "firestorm-wine-update"})
+        with urllib.request.urlopen(request, timeout=30) as r:
             return json.load(r)
     for game in fetch(url)["games"]:
         if game.get("tag", "").lower() == product.lower():
@@ -174,7 +176,10 @@ def carry(live, new, files, *patterns):
 
 mode, args = sys.argv[1], sys.argv[2:]
 if mode == "newest":
-    newest(*args)
+    try:
+        newest(*args)
+    except (OSError, ValueError, KeyError) as err:
+        sys.exit(f"{type(err).__name__}: {err}")
 elif mode == "exchange":
     exchange(*args)
 elif mode == "product":

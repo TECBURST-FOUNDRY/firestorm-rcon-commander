@@ -173,6 +173,10 @@ all mutes when a new map starts (mutes last one round).
   that user. `-update-command-dir` limits the program (argv[0]) of an update
   command set through the API to one directory; the operator's `-seed-server`
   is exempt.
+- For a game server under Wine there is an example in `deploy/wine-update/`
+  (`docs/wine-update.md`): it patches a copy in a systemd unit of its own and
+  swaps it in. Its time limit must stay below the 45 minutes the panel gives a
+  stop and an update together (`updateTimeout`).
 - Goroutines an instance starts (pending actions, kicks, unmute) belong to the
   instance: removing or reconfiguring a server cancels them, kills a running
   update command and, if the game was stopped for the update, starts it again.
