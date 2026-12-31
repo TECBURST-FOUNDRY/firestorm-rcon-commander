@@ -180,6 +180,8 @@ func TestProgramWaitsForTheCleanUp(t *testing.T) {
 	if err := self.Signal(syscall.SIGTERM); err != nil {
 		t.Fatal(err)
 	}
+	// an impatient second one must not end the process while the first is being handled
+	time.AfterFunc(400*time.Millisecond, func() { _ = self.Signal(syscall.SIGTERM) })
 	select {
 	case err := <-ended:
 		if err != nil {

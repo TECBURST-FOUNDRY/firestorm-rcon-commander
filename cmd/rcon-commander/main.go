@@ -380,8 +380,11 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 		Engine: &config.Engine{DB: st, RBAC: rb, IDP: ip, Auth: au, Fleet: fl, Audit: al, PublicURLFlag: opts.publicURLFlag}}
 	deps := api.Deps{Auth: au, Fleet: fl, Bans: bs, History: hist, Updates: upd, RBAC: rb, Audit: al, Keys: keys, IDP: ip, Config: cfg, Version: version, UI: ui, SourceURL: opts.sourceURL,
 		TrustedProxies: opts.trustedProxies, AllowedHosts: opts.allowedHosts}
-	waitRetention = startRetention(ctx, st, hist, al)
-	defer stop() // before the steps above are undone, also when a listener failed: the clean-up ends with ctx
+	// ended before the steps above are undone, also when a listener failed. Not with stop(): that gives the signals
+	// back, and a second Ctrl+C would then kill the program in the middle of its stop.
+	cleanUp, endCleanUp := context.WithCancel(ctx)
+	defer endCleanUp()
+	waitRetention = startRetention(cleanUp, st, hist, al)
 	// Shutdown waits for every open request and an event stream (a browser tab) never ends by itself: the streams
 	// are told to end when it begins, so a stop does not wait out the full five seconds. Other requests are left
 	// to finish.
