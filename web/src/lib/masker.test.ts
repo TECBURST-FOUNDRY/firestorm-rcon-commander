@@ -88,6 +88,27 @@ describe('maskText formats', () => {
     expect(maskShown('\ud83d\ude80\u200b\u{e0001}1.2.3.4\ud83d\ude80')).toBe(`\ud83d\ude80\u200b\u{e0001}${MASK}\ud83d\ude80`)
     expect(maskShown('1.\u20682.3.4\u2069 x')).toBe(`${MASK} x`)
   })
+  it('an IPv6 address at the end of a sentence', () => {
+    expect(maskText('from fe80::1. And 2001:db8::... or fe80::1:')).toBe(`from ${MASK}. And ${MASK}... or ${MASK}:`)
+    expect(maskText('at 12:30:45. ok: yes')).toBe('at 12:30:45. ok: yes')
+  })
+  it('an identifier stays hidden when an address begins in its end', () => {
+    for (const s of ['player a076c4156-3071::1. left', 'player a076c4156-3071::1 left', 'a076c4156-255.10.0.9 x']) expect(maskText(s), s).not.toMatch(/a076|\d{2}/)
+  })
+  it('colons alone are no address', () => {
+    for (const s of ['a ::: b', `gg ${':'.repeat(60)} wp`, 'Name::x', 'a:b', '12:30:45::: x', 'bad::: gg']) { expect(maskText(s)).toBe(s); expect(maskShown(`${s}\u200b`)).toBe(`${s}\u200b`) }
+  })
+  it('finds the next address when the one before it is hidden', () => {
+    expect(maskShown('1.2.3.4\u200b5.6.\u200b7.8')).not.toMatch(/\d/)
+  })
+  it('a private use character is not taken for a hidden one', () => {
+    expect(maskShown('\ue000 hi\u200b')).toBe('\ue000 hi\u200b')
+  })
+  it('a very long line takes no time', () => {
+    const n = 100_000, t = performance.now()
+    for (const s of [':'.repeat(n) + 'g\u200b', '1:'.repeat(n / 2) + 'z\u200b', ':'.repeat(n) + 'a', '.:'.repeat(n / 2) + '1', 'fe80::1' + '.'.repeat(n), '0a1b2c3d-'.repeat(n / 9) + '_', 'hwid ' + ' '.repeat(n)]) maskShown(s)
+    expect(performance.now() - t).toBeLessThan(5000) // was 15 s for the first alone
+  })
   it('leaves the rest as it is', () => {
     expect(maskShown('\u20681.2.3.4\u2069 (3) \u2068Kane\u2069')).toBe(`\u2068${MASK}\u2069 (3) \u2068Kane\u2069`) // our own isolates
     for (const s of ['👩\u200d🚀 gg ❤️', 'a\tb\nc', 'خادم عربي']) expect(maskShown(s)).toBe(s)

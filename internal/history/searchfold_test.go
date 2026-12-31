@@ -4,6 +4,7 @@
 package history
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -62,22 +63,22 @@ func TestSearchOutsideASCIIPagesAndKeepsTheRights(t *testing.T) {
 		r.Track("s1", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: fmt.Sprint(i + 1), Name: fmt.Sprintf("Žan%d", i)}, t0.Add(time.Duration(i)*time.Minute))
 	}
 	r.Track("s2", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "7", Name: "Žan-hidden"}, t0)
-	rows, total, err := r.Find(Query{Q: "ŽAN", Limit: 2, Offset: 1, Allowed: []string{"s1"}})
+	rows, total, err := r.Find(context.Background(), Query{Q: "ŽAN", Limit: 2, Offset: 1, Allowed: []string{"s1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if total != 5 || len(rows) != 2 || rows[0].Name != "Žan3" || rows[1].Name != "Žan2" {
 		t.Errorf("total %d rows %+v", total, rows)
 	}
-	if _, total, _ = r.Find(Query{Q: "žan", Allowed: []string{"s1", "s2"}}); total != 6 {
+	if _, total, _ = r.Find(context.Background(), Query{Q: "žan", Allowed: []string{"s1", "s2"}}); total != 6 {
 		t.Errorf("both servers: %d", total)
 	}
 	// an identifier is matched only where the caller reads identifiers: "é" names nobody, but the hwid has one
 	r.Track("s1", gamelog.Event{Kind: gamelog.KindHWID, PlayerID: "1", HWID: "HW-é-1"}, t0)
-	if _, n, _ := r.Find(Query{Q: "hw-É", Allowed: []string{"s1"}}); n != 0 {
+	if _, n, _ := r.Find(context.Background(), Query{Q: "hw-É", Allowed: []string{"s1"}}); n != 0 {
 		t.Errorf("an identifier was matched for a caller without the right: %d", n)
 	}
-	if _, n, _ := r.Find(Query{Q: "hw-É", Allowed: []string{"s1"}, Identifiers: []string{"s1"}}); n != 1 {
+	if _, n, _ := r.Find(context.Background(), Query{Q: "hw-É", Allowed: []string{"s1"}, Identifiers: []string{"s1"}}); n != 1 {
 		t.Errorf("an identifier was not matched for a caller with the right: %d", n)
 	}
 }
@@ -112,7 +113,7 @@ func TestFoldedSearchSpeed(t *testing.T) {
 		t.Fatal(err)
 	}
 	t0 := time.Now()
-	rows, total, err := r.Find(Query{Q: "MÜLLER", Limit: 50, Unrestricted: true})
+	rows, total, err := r.Find(context.Background(), Query{Q: "MÜLLER", Limit: 50, Unrestricted: true})
 	took := time.Since(t0)
 	t.Logf("20000 sessions, search outside ASCII: %d matches, %d rows, %v", total, len(rows), took)
 	if err != nil || total != 100 || len(rows) != 50 {

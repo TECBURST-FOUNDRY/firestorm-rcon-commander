@@ -56,6 +56,10 @@ updates and service control. It ships as one program.
   one pass at a time. The moderation log is written without IP, HWID, UUID and SteamID.
 - Player list: `ClientVarList ID Name Team Ping Score Kills Deaths KDR Credits IP Admin`
   (first row is the header). Player refs in commands are `pid<ID>`.
+- Bots: `ServerInfo` tells their number. They are not expected in `ClientVarList`: in the public source of Renegade X,
+  whose RCON Firestorm seems to use, it lists people only, bots have a list of their own (`BotVarList`) and a `b` before
+  their number (`GDI,b260,Name`). A row with such a number is skipped, so a server with only bots counts as empty. Not
+  confirmed on a Firestorm server with bots yet.
 - The server has no unban, ban list or mute state over RCON (`Help` lists
   kick, kickban, fkick, mineban, mineunban, textmute, textunmute, ...).
   `KickBan` writes into the game's own config in a format not yet observed.
@@ -454,7 +458,13 @@ thing drawn already has them, on the login and setup pages too.
   partner) are taken out of a name, a reason, chat and log lines where they are
   shown, in every language: `bidiSafe()`, which `t()` does for its parameters and
   `iso()` and `<MaskedText>` do by themselves. The marks LRM, RLM and ALM stay. The
-  value itself is not changed; a search in the browser compares with `searchText()`.
+  value itself is not changed.
+- **A search compares what can be seen:** the typed text and the name both without
+  the characters that take no room (marks, joiners and variation selectors too),
+  in the browser with `searchText()`, on the server with `textsafe.Needle`. The
+  two rules are checked against `internal/textsafe/testdata/seen.json`. A typed
+  text of nothing but such characters is looked for as it is on the server. In
+  privacy mode `searchesSensitive()` decides whether a text may be sent.
 - **A value that is copied, saved or sent holds no isolating characters.**
   When a message becomes a value (the name of a copied role), it goes through
   `plainText()`.

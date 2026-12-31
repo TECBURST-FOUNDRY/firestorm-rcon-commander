@@ -19,7 +19,8 @@ import { errorMessage } from '../i18n'
 import { BAN_FILTERS, BAN_ORDER, BAN_SORTS, banDir, banPatch, banStatus, banValue, liftable, liftTargets, onlyThisPage, parseBanFilter, type BanFilterKey, type BanSort, type BanStart } from '../lib/banList'
 import { NOTHING, selectionOf, sortAfterClick, sortRows, type Column, type MenuItem } from '../lib/dataTable'
 import { fmtDateTime, fmtNumber } from '../lib/format'
-import { containsSensitive, maskShown } from '../lib/masker'
+import { maskShown } from '../lib/masker'
+import { searchesSensitive } from '../lib/searchTerm'
 import { usePickedPlayers } from '../lib/pickedPlayers'
 import { useInFlight } from '../lib/playerActions'
 import { NEW_LIST, usePagedList, useSearchText, type Entry } from '../lib/tableState'
@@ -47,7 +48,7 @@ const filter = computed(() => parseBanFilter(one(route.query.state)))
 const setFilter = (v: BanFilterKey) => write({ ...NEW_LIST, state: v === 'active' ? undefined : v }, { push: true })
 const server = computed(() => one(route.query.server)) // '' any, '*' all servers only, otherwise a server id
 const setServer = (v: string) => write({ ...NEW_LIST, server: v || undefined }, { push: true })
-const blocked = computed(() => prefs.privacy && containsSensitive(needle.value))
+const blocked = computed(() => prefs.privacy && searchesSensitive(needle.value))
 const counts = ref<Record<BanFilterKey, number> | null>(null)
 const ACTIVE = { active: 'true', inactive: 'false', all: 'all' } as const
 const { rows, error, busy, stale, load, paging, total, setPage, setSize } = usePagedList({

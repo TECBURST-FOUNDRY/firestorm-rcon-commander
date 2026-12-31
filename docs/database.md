@@ -230,6 +230,11 @@ replaced), so the list, the log, the history and the bans see the same name and 
 before that are compared in their cleaned form. A login name, a search text or an audit filter that holds such
 characters finds nothing, and the database is not asked: it is an unknown name, counted like one.
 
+A search of the history finds a name by what can be seen of it. The name is stored as it is and there is no second
+column: a search for ASCII text reads the visits once more to pick those with something else than visible ASCII in them.
+Over 500,000 visits (SQLite, NVMe disk, `BenchmarkSearchLargeHistory`) a search takes about 0.55 s instead of 0.34 s, with
+a letter outside ASCII in every name 0.7 to 0.9 s, and 1.4 s for two letters that stand apart in most of these names.
+
 ## Known differences
 
 - **Names.** Login names, role names, provider names and server names are unique without regard to case. SQLite folds

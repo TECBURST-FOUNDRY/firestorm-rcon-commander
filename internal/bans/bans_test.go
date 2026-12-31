@@ -203,3 +203,23 @@ func TestEnforcementDoesNotWaitForTheDatabase(t *testing.T) {
 	release()
 	<-lifted
 }
+
+// A ban is found by what can be seen of its name and reason; what a caller may not read stays redacted.
+func TestListByTheVisibleName(t *testing.T) {
+	s, _ := newSvc(t)
+	for _, n := range []string{"Bor\u2069\u202eabc42", "\u2069\u202e", "Kane", "👩\u200d🚀", "می\u200cخواهم"} {
+		if _, err := s.Create(Input{Name: n, Identity: Identity{HWID: "h-" + n}, Reason: "spa\u200bm"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for q, want := range map[string]int{"borabc42": 1, "Bor\u2069\u202eabc42": 1, "\u2068Kane\u2069": 1, "\u2069\u202e": 2, "👩🚀": 1, "👩\u200d🚀": 1,
+		"میخواهم": 1, "می\u200cخواهم": 1, "spam": 5, "": 5, "  ": 5, "\u200e": 0, "Kane\x00": 0, "h-borabc": 1} {
+		if got := s.List(Filter{Q: q}); len(got) != want {
+			t.Errorf("%q finds %d, want %d", q, len(got), want)
+		}
+	}
+	hidden := Filter{Q: "borabc42", Identifiers: func(*Ban) bool { return false }, Redact: func(x string) string { return strings.ReplaceAll(x, "Bor\u2069", "[ip]") }}
+	if got := s.List(hidden); len(got) != 0 {
+		t.Errorf("the search saw the name before it was redacted: %d", len(got))
+	}
+}

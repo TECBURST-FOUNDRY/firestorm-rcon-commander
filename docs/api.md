@@ -753,6 +753,10 @@ The two streams below still work; the UI uses only `/api/events?server=`.
   all servers with `history.view` (`serverId` tells which), same paging and
   substring match on name, ip, hwid, uuid, steamId (`%` and `_` are literal);
   without `players.view_identifiers` on a row's server only the name matches.
+  Characters that take no room on the screen (U+2069, U+200D, ...) are left out of `q` and of the text it is compared
+  with, so a player is found by the name as it is shown; the answer holds the stored name. (Only a control character of
+  ASCII inside an identifier is not looked for: `HW<U+0001>7` is not found with `HW7`, nor as it is.) A `q` of nothing but
+  such characters is compared as it is.
 - `GET /api/history/shared?q=&limit=&offset=` -> `Session[]`: computers (hardware ids) that played under more than one
   name, the one seen last first: the newest session of each name on each server. `limit` and `offset` count computers, and
   so does `X-Total-Count`. With `q` only the computers of the sessions that `GET /api/history?q=` finds (its newest 1000); an
@@ -786,7 +790,8 @@ empty tag) counts like all servers.
   `canLift` says whether the caller may lift each ban. Values or `known` as
   described under "Identifier keys"; `q` matches name and reason (redacted for
   callers who may not read the ban's identifiers) and the identifier values of
-  rows whose reach and sources the caller may read them on.
+  rows whose reach and sources the caller may read them on; characters nobody
+  sees are left out as in the history search.
 - `POST /api/bans` -> `201 Ban`
   `{reason, durationMinutes?, reach?, serverId?, tags?, name?, matchIp?, announce?,` and either
   the values `hwid?, steamId?, uuid?, ip?` or `sessionId, identifiers?, aliasKeys?, aliasSessions?}`.

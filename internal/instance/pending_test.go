@@ -144,6 +144,21 @@ func TestQueuedActionSurvivesARestart(t *testing.T) {
 	}
 }
 
+// Bots do not keep a server from being empty (ServerInfo of the test server names two): the game leaves them out of
+// ClientVarList, and a row with the number of a bot, as in its log ("GDI,b260,Name"), is no player either.
+func TestServerWithOnlyBotsIsEmpty(t *testing.T) {
+	e, d := pendEnv(t, nil)
+	if err := e.in.SetPendingBy(olga, "restart"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "player seen", func() bool { s := e.in.Summary(); return s.Players == 1 && s.Bots == 2 })
+	e.setPlayers([]string{"b260", "Havoc", "0", "0", "100", "3", "1", "3.0", "200", "", "None"}, []string{"b261", "Mobius", "1", "0", "0", "0", "0", "0.0", "0", "", "None"})
+	eventually(t, "it ran with only bots on", func() bool { return len(d.done()) > 0 })
+	if s := e.in.Summary(); s.Players != 0 {
+		t.Errorf("%d players, want 0", s.Players)
+	}
+}
+
 // A commander that is stopped in the middle of the action does not run it again.
 func TestRunningActionIsNotRepeatedAfterARestart(t *testing.T) {
 	var runs atomic.Int32

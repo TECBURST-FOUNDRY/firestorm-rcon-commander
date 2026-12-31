@@ -4,6 +4,7 @@
 package history
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -154,27 +155,27 @@ func TestFindRestrictionsAndNamesOnlyQuery(t *testing.T) {
 	now := time.Now()
 	r.Track("a", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "1", Name: "Anna", IP: "203.0.113.24", HWID: "hw-secret"}, now)
 	r.Track("b", gamelog.Event{Kind: gamelog.KindEnter, PlayerID: "2", Name: "Bob", IP: "203.0.113.25", HWID: "hw-other"}, now)
-	all, total, _ := r.Find(Query{Allowed: []string{"a", "b"}, Identifiers: []string{"a", "b"}, Q: "hw-"})
+	all, total, _ := r.Find(context.Background(), Query{Allowed: []string{"a", "b"}, Identifiers: []string{"a", "b"}, Q: "hw-"})
 	if total != 2 || len(all) != 2 {
 		t.Fatalf("identifier match: %d", total)
 	}
-	_, total, _ = r.Find(Query{Allowed: []string{"a", "b"}, Identifiers: nil, Q: "hw-"})
+	_, total, _ = r.Find(context.Background(), Query{Allowed: []string{"a", "b"}, Identifiers: nil, Q: "hw-"})
 	if total != 0 {
 		t.Fatalf("without identifiers the value must not match: %d", total)
 	}
-	_, total, _ = r.Find(Query{Allowed: []string{"a", "b"}, Identifiers: []string{"b"}, Q: "hw-secret"})
+	_, total, _ = r.Find(context.Background(), Query{Allowed: []string{"a", "b"}, Identifiers: []string{"b"}, Q: "hw-secret"})
 	if total != 0 {
 		t.Fatal("identifiers only on the allowed subset")
 	}
-	rows, total, _ := r.Find(Query{Allowed: []string{"a"}, Identifiers: []string{"a"}, Q: "bob"})
+	rows, total, _ := r.Find(context.Background(), Query{Allowed: []string{"a"}, Identifiers: []string{"a"}, Q: "bob"})
 	if total != 0 || len(rows) != 0 {
 		t.Fatal("servers outside Allowed are invisible")
 	}
-	rows, total, _ = r.Find(Query{Allowed: []string{"a", "b"}, Q: "anna"})
+	rows, total, _ = r.Find(context.Background(), Query{Allowed: []string{"a", "b"}, Q: "anna"})
 	if total != 1 || rows[0].ID == 0 {
 		t.Fatalf("names match without identifiers, rows carry an id: %+v", rows)
 	}
-	if _, total, _ = r.Find(Query{Allowed: nil, Q: ""}); total != 0 {
+	if _, total, _ = r.Find(context.Background(), Query{Allowed: nil, Q: ""}); total != 0 {
 		t.Fatal("no allowed servers, no rows")
 	}
 	if s, ok, _ := r.ByID(rows[0].ID); !ok || s.Name != "Anna" {

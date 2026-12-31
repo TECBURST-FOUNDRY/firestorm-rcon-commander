@@ -60,7 +60,7 @@ func BenchmarkLargeHistory(b *testing.B) {
 		b.Fatal(err)
 	}
 	// the update of a commander from schema version 12: how long the start takes to build the indexes
-	for _, q := range []string{`DROP INDEX modlog_ts`, `DROP INDEX player_sessions_hwid`, `DELETE FROM schema_version WHERE version > 12`} {
+	for _, q := range []string{`DROP INDEX modlog_ts`, `DROP INDEX player_sessions_hwid`, `ALTER TABLE servers DROP COLUMN password_enc`, `DELETE FROM schema_version WHERE version > 12`} {
 		if _, err := st.DB.Exec(q); err != nil {
 			b.Fatal(err)
 		}

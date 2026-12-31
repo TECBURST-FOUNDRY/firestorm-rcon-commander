@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/textsafe"
 )
 
 // Reach of a ban.
@@ -393,7 +394,10 @@ func (s *Service) Get(id int64) (Ban, error) {
 // List returns bans, newest first. The rows are copied under the lock and filtered after it is released: the
 // callbacks of the filter (rights, redaction of a long text) never hold up Match, which enforces the bans.
 func (s *Service) List(f Filter) []Ban {
-	q := norm(f.Q)
+	if !store.Storable(f.Q) { // stored text is cleaned: nothing holds such a value
+		return []Ban{}
+	}
+	q := textsafe.NewNeedle(f.Q)
 	s.mu.RLock()
 	rows := make([]Ban, 0, len(s.bans))
 	for i := len(s.bans) - 1; i >= 0; i-- {
@@ -423,14 +427,14 @@ func (s *Service) List(f Filter) []Ban {
 		if f.ServerID != "" && f.ServerID != AllServers && (b.Reach != ReachServer || *b.ServerID != f.ServerID) {
 			continue
 		}
-		if q != "" {
+		if q.Text != "" {
 			hay := b.Name + " " + b.Reason
 			if f.Identifiers == nil || f.Identifiers(b) {
 				hay += " " + b.HWID + " " + b.SteamID + " " + b.UUID + " " + b.IP
 			} else if f.Redact != nil {
 				hay = f.Redact(b.Name) + " " + f.Redact(b.Reason)
 			}
-			if !strings.Contains(norm(hay), q) {
+			if !q.In(hay) { // after Redact, which has to see the text as it is
 				continue
 			}
 		}
