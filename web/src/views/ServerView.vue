@@ -66,7 +66,7 @@ const inFar = computed(() => far.value.some((x) => x.key === tab.value.key))
 usePageTitle(() => s.value?.name)
 
 watch(() => [s.value?.name, tab.value.key], () => {
-  if (s.value) document.title = `${s.value.name} · ${t(`tabs.${tab.value.key}`)} · ${t('app.short')}`
+  if (s.value) document.title = `${bidiSafe(s.value.name)} · ${t(`tabs.${tab.value.key}`)} · ${t('app.short')}`
 }, { immediate: true })
 // a server removed elsewhere ends this view
 watch(() => fleet.loaded && !fleet.byId(id.value) && !ctx.detail.value, (gone) => { if (gone && notFound.value) void router.replace('/') })
