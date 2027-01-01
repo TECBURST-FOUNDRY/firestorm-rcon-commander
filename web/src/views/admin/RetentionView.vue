@@ -11,7 +11,6 @@ import PageHeader from '../../components/PageHeader.vue'
 import ManagedBadge from '../../components/ManagedBadge.vue'
 import { api } from '../../api'
 import { errorMessage } from '../../i18n'
-import { readRetention } from '../../lib/retention'
 import { useToasts } from '../../stores/toast'
 
 const { t } = useI18n()
@@ -37,11 +36,11 @@ onMounted(load)
 
 async function save() {
   retentionError.value = ''
-  const days = readRetention(retention.value)
-  if (days === null) { retentionError.value = t('config.retentionInvalid'); return }
+  const v = (retention.value as string).trim()
+  if (!/^\d{1,4}$/.test(v) || +v > 3650) { retentionError.value = t('config.retentionInvalid'); return }
   busy.value = true
   try {
-    const r = await api.setRetention(days)
+    const r = await api.setRetention(+v)
     retention.value = String(r.retentionDays)
     toasts.ok(t('config.retentionSaved'))
   } catch (e) { retentionError.value = errorMessage(e); if ((e as { code?: string }).code === 'managed_by_config') await load() } finally { busy.value = false }
