@@ -1,0 +1,26 @@
+# The secret scan: every file on each run (`make secrets`), the whole history weekly (`make secrets-history`). The
+# version of gitleaks stands in .github/actions/tool. Comments in the code cannot switch it off
+# (--ignore-gitleaks-allow). A value that only looks like a secret gets an entry here: this value in this file, and why.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "made-up Discord ids (counting digits) in the example configuration and its documentation"
+condition = "AND"
+paths = ['''^deploy/config\.example\.yaml$''', '''^docs/config\.md$''']
+regexTarget = "secret"
+regexes = ['''^111222333444555666$''', '''^123456789012345678$''']
+
+[[allowlists]]
+description = "made-up hardware id and UUID of a test player; the test proves that they are not shown"
+condition = "AND"
+paths = ['''^internal/api/rbac_test\.go$''']
+regexTarget = "secret"
+regexes = ['''^c6d3cd1e1-3eb9-9471-fa82-69aa7638e1cc$''', '''^cfa71afe6-4379-b16ca-51ff-16c7c05dc5e$''']
+
+[[allowlists]]
+description = "a key combination"
+condition = "AND"
+paths = ['''^web/src/components/DataTable\.vue$''']
+regexTarget = "secret"
+regexes = ['''^shift\+ArrowDown$''']

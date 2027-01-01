@@ -1,6 +1,10 @@
-.PHONY: dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners check-cleanup lint-workflows deploy-check stack-test k8s-test check ci
+.PHONY: help dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners check-cleanup lint lint-go lint-go-version lint-web lint-workflows secrets secrets-history deploy-check stack-test k8s-test check ci clean
 
 # One entrypoint per check: CI calls exactly these targets (.github/workflows/ci.yml).
+
+# This list: every target with the first sentence of the comment above it.
+help:
+	@awk '/^# /{ c = c substr($$0, 2); next } /^[a-z][a-z0-9-]*:([^=]|$$)/{ sub(/:.*/, ""); sub(/^ /, "", c); i = index(c ". ", ". "); printf "%-18s %s\n", $$0, substr(c, 1, i - 1); c = "" } /^$$/{ c = "" }' Makefile
 
 # Version stamped into the binary: the tag on release builds, else tag-commits-hash.
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
@@ -51,21 +55,25 @@ licenses:
 licenses-check:
 	go run ./scripts/licenses -check
 
+# Go tests with the race detector, and the checks of the UI.
 test:
 	go vet ./...
 	go test -race ./...
 	@if [ -f web/package.json ]; then npm --prefix web run typecheck && npm --prefix web test && npm --prefix web run i18n:check; fi
 
+# Writes the Go format.
 fmt:
 	gofmt -w cmd internal web
 
+# go vet on every package.
 vet:
 	go vet ./...
 
+# Fails when a Go file is not formatted.
 fmt-check:
 	@test -z "$$(gofmt -l cmd internal web)" || { gofmt -l cmd internal web; echo "gofmt: files above need formatting"; exit 1; }
 
-# PACKAGES: what to test; CI passes the packages a change can break (scripts/ci_plan.py packages).
+# The Go tests of PACKAGES with the race detector. CI passes the packages a change can break (scripts/ci_plan.py packages).
 PACKAGES ?= ./...
 RACE ?= -race
 go-test:
@@ -77,8 +85,8 @@ go-test-postgres:
 	@test -n "$$PANEL_TEST_DATABASE_URL" || { echo "go-test-postgres: set PANEL_TEST_DATABASE_URL, e.g. postgres://user:password@127.0.0.1:5432/rcon_test?sslmode=disable"; exit 1; }
 	go test $(RACE) $(PACKAGES)
 
-# Typecheck, unit tests and the i18n key check of the UI (no build; `make build` builds it).
-web-check:
+# ESLint, typecheck, unit tests and the i18n key check of the UI (no build; `make build` builds it).
+web-check: lint-web
 	npm --prefix web run typecheck
 	npm --prefix web test
 	npm --prefix web run i18n:check
@@ -111,6 +119,40 @@ check-runners:
 check-cleanup:
 	@r="$$(python3 scripts/ci-cleanup-guard.py --self-test)" || { echo "$$r"; exit 1; }
 	python3 scripts/ci-cleanup-guard.py
+
+# Mistakes in the Go code: golangci-lint with .golangci.yml. The second run reads the files that only Windows compiles.
+# At most 2 at once and a soft memory limit: the programs then need 1.2 GiB of the 2 GiB of the CI job.
+LINT_GO = GOMEMLIMIT=1200MiB golangci-lint run --concurrency 2
+lint-go: lint-go-version
+	$(LINT_GO)
+	GOOS=windows CGO_ENABLED=0 $(LINT_GO) ./cmd/... ./internal/instance ./internal/keyfile ./internal/store
+
+# Fails when golangci-lint is not the version of .github/actions/tool. Another one finds other things than CI.
+lint-go-version:
+	@want="$$(sed -n 's#.*/golangci-lint/releases/download/v\([0-9.]*\)/.*#\1#p' .github/actions/tool/action.yml)"; \
+	have="$$(golangci-lint version --short 2>/dev/null || echo none)"; \
+	test "$$want" = "$$have" || { echo "golangci-lint: $$have is installed, CI uses $$want (github.com/golangci/golangci-lint/releases)"; exit 1; }
+
+# Mistakes in the code of the UI: ESLint with web/eslint.config.js.
+lint-web:
+	npm --prefix web run lint
+
+# All linters and the secret scan.
+lint: lint-go lint-web lint-workflows secrets
+
+# Secrets in the files of the current commit and in what is staged: gitleaks with .gitleaks.toml. Git hands it the files
+# as one commit without a parent (an object nothing refers to), so neither node_modules nor a .env is read. Values are
+# never printed.
+GITLEAKS = gitleaks git --no-banner --redact --ignore-gitleaks-allow -v -c .gitleaks.toml
+NOBODY = GIT_AUTHOR_NAME=x GIT_AUTHOR_EMAIL=x GIT_COMMITTER_NAME=x GIT_COMMITTER_EMAIL=x
+secrets:
+	@c="$$($(NOBODY) git commit-tree -m 'files to scan' 'HEAD^{tree}')" || exit 1; $(GITLEAKS) --log-opts="$$c" .
+	@$(GITLEAKS) --pre-commit --staged .
+
+# Secrets in every commit of every branch. Weekly in CI (.github/workflows/security.yml).
+secrets-history:
+	@test "$$(git rev-parse --is-shallow-repository)" = false || { echo "secrets-history: this is a shallow clone"; exit 1; }
+	@$(GITLEAKS) --log-opts=--all .
 
 # The container image and its deployment files: Dockerfile lint, the Kubernetes
 # base and its overlays rendered and validated against the API schema (the CloudNativePG
@@ -147,17 +189,25 @@ stack-test:
 k8s-test:
 	go test -tags stacktest -count=1 -timeout 14m -v -run 'TestKubernetes' ./scripts/stacktest
 
-# Before a push, about a minute: format, vet, types, translations, the pipeline's own rules, and the tests the change
-# can reach compared with BASE. The whole suite, the builds and everything with containers run in CI.
+# Before a push, about a minute: format, vet, linters, secrets, types, translations, the pipeline's own rules, and the tests the change
+# can reach compared with BASE. The whole suite, the builds and everything with containers run in CI. A tool that is not
+# installed (golangci-lint also: in another version) is named and left to CI.
 BASE ?= origin/dev
 check: fmt-check vet check-pins check-runners check-cleanup
 	python3 scripts/ci_plan.py --self-test
 	@if command -v actionlint > /dev/null; then $(MAKE) --no-print-directory lint-workflows; else echo "actionlint is not installed: CI checks the workflow files"; fi
+	@if $(MAKE) --no-print-directory lint-go-version 2> /dev/null; then $(MAKE) --no-print-directory lint-go; else echo "golangci-lint did not run: CI does it"; fi
+	@if command -v gitleaks > /dev/null; then $(MAKE) --no-print-directory secrets; else echo "gitleaks is not installed: CI looks for secrets"; fi
+	npm --prefix web run lint
 	@p="$$(python3 scripts/ci_plan.py packages --since $(BASE))" || exit 1; if [ -n "$$p" ]; then go test -p 2 $$p; fi
 	npm --prefix web run typecheck
 	npm --prefix web test -- --changed $(BASE) --passWithNoTests
 	npm --prefix web run i18n:check
 
-# The complete set that needs no containers, as CI runs it (actionlint has to be installed).
-ci: fmt-check vet check-pins check-runners check-cleanup lint-workflows go-test web-check licenses-check build
+# The complete set that needs no containers, as CI runs it (golangci-lint, gitleaks and actionlint have to be installed).
+ci: fmt-check vet lint-go secrets check-pins check-runners check-cleanup lint-workflows go-test web-check licenses-check build
 	python3 scripts/ci_plan.py --self-test
+
+# Removes what the targets above build: bin, dist and the UI in web/dist (only files git ignores).
+clean:
+	git clean -fdXq -- bin dist web/dist

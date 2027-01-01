@@ -73,13 +73,15 @@ are unsure whether an idea fits, open an issue and ask first.
 1. Fork the repository and create a branch from `dev`:
    `feature/<topic>`, `fix/<topic>` or `docs/<topic>`.
 2. Make your change, with tests (see below).
-3. Run the light checks (about a minute; `npm --prefix web ci` once before):
+3. Run the light checks (one to two minutes; `npm --prefix web ci` once before):
 
    ```sh
-   make check   # gofmt, go vet, UI types and translations, the tests your change can reach
+   make check   # gofmt, go vet, linters, secrets, UI types and translations, the tests your change can reach
    ```
 
    It compares with `origin/dev`; with another name for this repository: `make check BASE=upstream/dev`.
+   golangci-lint, gitleaks and actionlint run when they are installed (golangci-lint in the version of
+   `.github/actions/tool/action.yml`); otherwise CI runs them.
    CI runs the rest: the whole suite, the builds and everything with containers.
 
 4. Commit with a sign-off (see [Licensing of contributions](#licensing-of-contributions)):
@@ -97,7 +99,7 @@ are unsure whether an idea fits, open an issue and ask first.
 
 **Go (`cmd/`, `internal/`)**
 
-- `gofmt`, `go vet ./...` and the tests pass.
+- `gofmt`, `go vet ./...`, `make lint-go` and the tests pass.
 - Standard library first. The allowed dependencies are listed in
   [`AGENTS.md`](AGENTS.md); a new one needs a strong reason in the pull request.
 - Tests sit next to the code. A bug fix comes with a test that fails without
