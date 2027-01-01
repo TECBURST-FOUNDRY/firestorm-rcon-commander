@@ -56,6 +56,7 @@ if [[ -n $image ]]; then
   docker run -d --name rcbt-panel --network host --read-only --cap-drop=ALL --security-opt no-new-privileges \
     -e "PANEL_LISTEN=127.0.0.1:$panel_port" -e "PANEL_MANIFEST_URL=$GAME_ADDRESS/manifest.json" "$image" > /dev/null
   browser=$(sed -n 's/^FROM //p' Dockerfile)
+  time docker pull -q "$browser"
   docker run -d --name rcbt-browser --network host --shm-size 256m --entrypoint /headless-shell/headless-shell "$browser" \
     --no-sandbox --disable-gpu --remote-debugging-address=127.0.0.1 "--remote-debugging-port=$cdp_port" about:blank > /dev/null
   export BROWSER_CDP=http://127.0.0.1:$cdp_port
@@ -70,4 +71,9 @@ wait_for "the commander" curl -sf "$PANEL_ADDRESS/api/health"
 if [[ -n $image ]]; then wait_for "the browser" curl -sf "$BROWSER_CDP/json/version"; fi
 SETUP_CODE=$(setup_code); mask "$SETUP_CODE"; export SETUP_CODE
 
+# measuring, goes again
+t0=$(date +%s)
+( while sleep 1; do echo "M $(($(date +%s)-t0)) $(docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}};' | tr '\n' ' ')"; done ) & pids+=($!)
 ./node_modules/.bin/playwright test
+docker exec rcbt-browser sh -c 'cat /sys/fs/cgroup/memory.peak; cat /sys/fs/cgroup/memory.max; free -m' || true
+docker images --format '{{.Repository}} {{.Size}}'; cat /sys/fs/cgroup/memory.peak; nproc
