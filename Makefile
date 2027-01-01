@@ -1,4 +1,4 @@
-.PHONY: help vet-windows dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners check-cleanup lint lint-go lint-go-version lint-web lint-workflows secrets secrets-history deploy-check stack-test k8s-test check ci clean
+.PHONY: help vet-windows dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners check-cleanup next-version lint lint-go lint-go-version lint-web lint-workflows secrets secrets-history deploy-check stack-test k8s-test check ci clean
 
 # One entrypoint per check: CI calls exactly these targets (.github/workflows/ci.yml).
 
@@ -120,6 +120,10 @@ check-cleanup:
 	@r="$$(python3 scripts/ci-cleanup-guard.py --self-test)" || { echo "$$r"; exit 1; }
 	python3 scripts/ci-cleanup-guard.py
 
+# The number the next release gets, from the commits since the last one. It goes into VERSION.
+next-version:
+	@python3 scripts/release_version.py next
+
 # Mistakes in the Go code: golangci-lint with .golangci.yml. The second run reads the files that only Windows compiles.
 # At most 2 at once and a soft memory limit: the programs then need 1.2 GiB of the 2 GiB of the CI job.
 LINT_GO = GOMEMLIMIT=1200MiB golangci-lint run -c .golangci.yml --concurrency 2
@@ -132,7 +136,7 @@ lint-go: lint-go-version
 GO_FILES = go list -f '{{with .GoFiles}}{{$$.Dir}} {{.}}{{end}}' ./...
 WINDOWS_PACKAGES = { GOOS=linux $(GO_FILES) && GOOS=windows $(GO_FILES); } | sort | uniq -u | sed "s|^$$PWD/\([^ ]*\) .*|./\1|" | sort -u
 
-# go vet on those packages for Windows. It compiles what lint-go needs (the job warm-cache of CI).
+# go vet for Windows on the packages that have files of their own there. It compiles what lint-go needs (the job warm-cache of CI).
 vet-windows:
 	@p="$$($(WINDOWS_PACKAGES))"; test -n "$$p" || { echo "vet-windows: no packages for Windows"; exit 1; }; \
 	set -x; GOOS=windows CGO_ENABLED=0 go vet $$p
@@ -215,6 +219,7 @@ k8s-test:
 BASE ?= origin/dev
 check: fmt-check vet check-pins check-runners check-cleanup
 	python3 scripts/ci_plan.py --self-test
+	python3 scripts/release_version.py --self-test
 	@if command -v actionlint > /dev/null; then $(MAKE) --no-print-directory lint-workflows; else echo "actionlint is not installed: CI checks the workflow files"; fi
 	@if $(MAKE) --no-print-directory lint-go-version 2> /dev/null; then $(MAKE) --no-print-directory lint-go; else echo "golangci-lint did not run: CI does it"; fi
 	@if command -v gitleaks > /dev/null; then $(MAKE) --no-print-directory secrets; else echo "gitleaks is not installed: CI looks for secrets"; fi
@@ -227,6 +232,7 @@ check: fmt-check vet check-pins check-runners check-cleanup
 # The complete set that needs no containers, as CI runs it (golangci-lint, gitleaks and actionlint have to be installed).
 ci: fmt-check vet lint-go secrets check-pins check-runners check-cleanup lint-workflows go-test web-check licenses-check build
 	python3 scripts/ci_plan.py --self-test
+	python3 scripts/release_version.py --self-test
 
 # Removes what the targets above build, by name: a binary started from bin or dist keeps its data in a folder next to it
 # (cmd/rcon-commander/easystart.go). Nothing runs in web/dist, so there everything goes that git ignores.

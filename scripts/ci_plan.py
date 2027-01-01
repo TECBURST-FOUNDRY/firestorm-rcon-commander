@@ -6,7 +6,6 @@
   ci_plan.py plan                    the jobs of this run, as job outputs (.github/workflows/ci.yml, job `changes`)
   ci_plan.py packages [--database]   the Go packages whose tests the change can break (--database: only those with a database)
   ci_plan.py packages --since REF    the same for this working copy against REF (make check)
-  ci_plan.py full-run SHA            exit 0 when a run has tested everything at SHA (release.yml)
   ci_plan.py runners                 every job runs on our own runners, or says why not
   ci_plan.py --self-test             the rules below against examples and against the files the tests really read
 
@@ -16,7 +15,7 @@ The three promises:
      (EXPENSIVE) run when their inputs changed, and not again when the pull request tested exactly this content.
      While the commit before has no green run everything runs, so a failure is never hidden by the next push.
   3. Nothing is released that was not tested completely: the push to main runs everything unless a push run of
-     that commit already did. release.yml asks for the same proof.
+     that commit already did. Only then ci.yml calls release.yml.
 """
 import fnmatch
 import json
@@ -74,7 +73,7 @@ NOT_ON_DRAFTS = ["build", "image", "stack-test", "k8s-test"]
 # the jobs a pull request from a fork leaves out: they need our image builder. dev runs them after the merge.
 NOT_ON_FORKS = ["image", "stack-test"]
 # checked by lint, which runs always
-WORKFLOWS = [".github/workflows/*", ".github/actionlint.yaml", "scripts/ci-cleanup-guard.py", ".golangci.yml", ".gitleaks.toml"]
+WORKFLOWS = [".github/workflows/*", ".github/actionlint.yaml", "scripts/ci-cleanup-guard.py", "scripts/release_version.py", ".golangci.yml", ".gitleaks.toml"]
 # shared inputs: the pipeline itself, the build entry points, the number of the next release
 EVERYTHING = [".github/workflows/ci.yml", ".github/actions/*", "scripts/ci_plan.py", "Makefile", "VERSION"]
 # inputs of no job but lint (unless a rule above names the file)
@@ -336,7 +335,7 @@ def github_examples():
         globals()["out"] = lambda *cmd: "tree1\nparent1\n"
         subprocess.run = lambda *a, **k: Found
         for conclusions, want in [(["success"], False), (["failure"], True), ([], True), (["null"], True), (["failure", "success"], False)]:
-            answers = {"head_sha=": conclusions}
+            answers = {"head_sha=a&event=push": conclusions}
             if left_untested("o/r", "a") != want:
                 bad.append(f"left_untested with the runs {conclusions} is {not want}")
         good = {"/commits/a/pulls": ["7 head1"], "git/commits/head1": ["tree1"], "compare/parent1...head1": ["0"],
@@ -369,9 +368,27 @@ def gate_lines(ci):
             bad.append(f"{gate} does not wait for {sorted(missing)}")
     if not re.search(r"^    if: always\(\)$", block(ci, "ci-ok"), re.M):
         bad.append("ci-ok has to run always: GitHub takes a skipped required check for a green one")
-    for part in ("needs.smoke.result == 'success'", "!contains(needs.*.result, 'failure')", "!contains(needs.*.result, 'cancelled')"):
-        if part not in block(ci, "image-publish"):
-            bad.append(f"image-publish lost its condition {part}")
+    # word for word: a changed condition is changed here, too
+    for job, want in {
+        "image-publish": "!cancelled() && needs.changes.outputs.publish == 'true' && needs.smoke.result == 'success' "
+                         "&& !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')",
+        "release": "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'success' "
+                   "&& (needs.changes.outputs.mode == 'full' || needs.changes.outputs.mode == 'promoted')",
+    }.items():
+        found = re.search(r"^    if: >-\n((?:      .*\n)+)", block(ci, job), re.M)
+        if not found or " ".join(found[1].split()) != want:
+            bad.append(f"the condition of {job} is not the one that was tested")
+    # without !cancelled() GitHub skips a job after a run whose checks were left out
+    called = open(".github/workflows/release.yml", encoding="utf-8").read()
+    jobs = re.findall(r"^  ([\w-]+):", called[called.index("\njobs:"):], re.M)
+    for job, more in {"decide": "", "release": " && needs.decide.result == 'success' && needs.decide.outputs.tag != ''",
+                      "image": " && needs.decide.outputs.tag != '' && needs.release.result == 'success'"}.items():
+        if job not in jobs or f"    if: ${{{{ !cancelled(){more} }}}}" not in block(called, job).splitlines():
+            bad.append(f"the condition of {job} in release.yml is not the one that was tested")
+    if len(jobs) != 3:
+        bad.append(f"release.yml has other jobs than the self-test knows: {jobs}")
+    if not {"changes", "ci-ok"} <= needs_of(ci, "release"):
+        bad.append("release does not wait for ci-ok")
     # an output that is not declared counts as not planned
     declared = set(re.findall(r"^      ([\w-]+): \$\{\{ steps\.plan\.outputs\.\1 \}\}$", block(ci, "changes"), re.M))
     if wrong := declared ^ (set(JOBS) | {"mode", "publish", "warm"}):
@@ -484,9 +501,6 @@ if __name__ == "__main__":
         packages("--database" in args)
     elif args[:2] == ["packages", "--since"] and len(args) == 3:
         packages(False, args[2])
-    elif args[:1] == ["full-run"] and len(args) == 2:
-        if not tested_completely(green_jobs(os.environ["REPO"], args[1], "push")):
-            sys.exit(f"::error::no run has tested everything at {args[1]}")
     elif args == ["runners"]:
         sys.exit(runners())
     elif args == ["--self-test"]:

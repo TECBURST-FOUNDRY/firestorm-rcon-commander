@@ -4,7 +4,7 @@ name: CI
 #   pull request  lint and the jobs whose inputs changed, and of the Go tests only the packages the change reaches
 #   dev           the quick jobs completely, on the merged result. stack-test and k8s-test when their inputs changed,
 #                 not again when the pull request tested exactly this content. The image is published.
-#   main          everything, once per commit, before a release can be made from it
+#   main          everything, once per commit. When VERSION names a new number, release.yml then makes the release.
 # ci-ok is the single check to require.
 #
 # Runners: our own (TECBURST/ci-runners), each job on the smallest class that fits. They have no Docker daemon and no
@@ -84,9 +84,13 @@ jobs:
     if: needs.changes.outputs.lint == 'true'
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-m', vars.CI_RUNNER || 'tecburst-ci') }}
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read   # the title
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0   # the tags: is VERSION a number the next release may have
           persist-credentials: false
       - uses: $/.github/actions/setup-go
       - name: gofmt
@@ -113,6 +117,15 @@ jobs:
         run: make lint-workflows
       - name: pinned actions, own runners
         run: make check-pins check-runners
+      - name: the number of the next release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        # the title becomes the title of the commit on dev; asked now, since a run started again carries the old one
+        run: |
+          python3 scripts/release_version.py --self-test
+          if [[ $PR ]]; then PR_TITLE=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .title); export PR_TITLE; fi
+          python3 scripts/release_version.py check
       - name: everything stored has a lifetime
         run: make check-cleanup
         env:
@@ -386,16 +399,23 @@ jobs:
           echo "$GH_TOKEN" | crane auth login ghcr.io -u "$ACTOR" --password-stdin
           trap 'crane auth logout ghcr.io' EXIT
           # Tags are immutable: a commit that has its image keeps it. Only "not found" means free.
-          if out=$(crane manifest "$IMAGE:$GITHUB_SHA" 2>&1); then
-            echo "::notice::$IMAGE:$GITHUB_SHA exists, nothing to publish"; exit 0
-          elif ! grep -qiE 'manifest unknown|not found|name unknown' <<<"$out"; then
-            echo "::error::cannot tell whether $IMAGE:$GITHUB_SHA exists: $out"; exit 1
+          # crane writes warnings next to a good answer, so they stay out of it.
+          err="$RUNNER_TEMP/err" missing='manifest unknown|not found|name unknown'
+          if got=$(crane digest "$IMAGE:$GITHUB_SHA" 2>"$err"); then
+            echo "::notice::$IMAGE:$GITHUB_SHA exists, nothing to publish"
+          elif ! grep -qiE "$missing" "$err"; then
+            echo "::error::cannot tell whether $IMAGE:$GITHUB_SHA exists: $(cat "$err")"; exit 1
+          else
+            user=$(cat ~/.config/ci-handover/username)
+            crane auth login --insecure "$CI_HANDOVER" -u "$user" --password-stdin < ~/.config/ci-handover/password
+            crane copy --insecure "$CI_HANDOVER/$user/firestorm-rcon-commander@$WANT" "$IMAGE:$GITHUB_SHA"
+            # the registry may need some seconds until it knows a new tag
+            for _ in $(seq 12); do
+              if got=$(crane digest "$IMAGE:$GITHUB_SHA" 2>"$err") || ! grep -qiE "$missing" "$err"; then break; fi
+              sleep 5
+            done
           fi
-          user=$(cat ~/.config/ci-handover/username)
-          crane auth login --insecure "$CI_HANDOVER" -u "$user" --password-stdin < ~/.config/ci-handover/password
-          crane copy --insecure "$CI_HANDOVER/$user/firestorm-rcon-commander@$WANT" "$IMAGE:$GITHUB_SHA"
-          got=$(crane digest "$IMAGE:$GITHUB_SHA")
-          [[ $got == "$WANT" ]] || { echo "::error::published $got, scanned was $WANT"; exit 1; }
+          [[ $got == "$WANT" ]] || { echo "::error::published ${got:-nothing}, scanned was $WANT: $(cat "$err")"; exit 1; }
           # an older run that ends late does not move :dev back
           if [[ $REF == refs/heads/dev && $(gh api "repos/$GITHUB_REPOSITORY/commits/dev" --jq .sha) == "$GITHUB_SHA" ]]; then
             crane tag "$IMAGE:$GITHUB_SHA" dev
@@ -475,3 +495,15 @@ jobs:
             | "\(if .value.result == $expected then "ok   " else "WRONG" end) \(.key): \(.value.result)"' | tee result
           echo "mode: $(jq -r .mode <<<"$PLAN")"
           if grep -q '^WRONG' result || ! grep -q '^ok    changes' result; then echo "::error::see the jobs marked WRONG"; exit 1; fi
+
+  # Only main, only after ci-ok (!cancelled(): also when the checks were left out because dev had done them): on main the plan is everything, or nothing because a push run of this commit did it.
+  release:
+    name: release
+    needs: [changes, ci-ok]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'success'
+      && (needs.changes.outputs.mode == 'full' || needs.changes.outputs.mode == 'promoted')
+    permissions:
+      contents: write   # the tag and the release
+      packages: write   # the release tags of the image
+    uses: ./.github/workflows/release.yml
