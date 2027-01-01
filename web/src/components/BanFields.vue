@@ -25,7 +25,7 @@ export const BAN_DURATIONS = [
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { TriangleAlert } from 'lucide-vue-next'
+import { TriangleAlert } from '@lucide/vue'
 import Sensitive from './Sensitive.vue'
 import { canBanBy, ID_KEYS, type KnownIds } from '../lib/banIds'
 import ReachPicker from './ReachPicker.vue'

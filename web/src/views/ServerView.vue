@@ -22,7 +22,7 @@ import {
   Users,
   TriangleAlert,
   X,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { provideServer } from '../lib/serverContext'
 import { playersIn } from '../lib/serverList'
 import { lazyView } from '../lib/lazyView'

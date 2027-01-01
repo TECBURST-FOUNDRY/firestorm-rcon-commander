@@ -8,7 +8,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { bidiSafe } from '../i18n/bidi'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Search } from 'lucide-vue-next'
+import { Search } from '@lucide/vue'
 import { caps, commands, findCommands, isMac, type Command, type Group } from '../lib/shortcuts'
 import { dialogOpened } from '../lib/openDialogs'
 

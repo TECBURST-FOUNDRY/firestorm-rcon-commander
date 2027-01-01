@@ -5,7 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Download, Info, Play, RotateCw, Square, Timer, X } from 'lucide-vue-next'
+import { Download, Info, Play, RotateCw, Square, Timer, X } from '@lucide/vue'
 import { errorMessage } from '../../i18n'
 import { useServer } from '../../lib/serverContext'
 import { useServerPerms } from '../../lib/perms'

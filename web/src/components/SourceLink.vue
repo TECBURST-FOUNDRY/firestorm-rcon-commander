@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 // "Source code": the AGPL asks a modified deployment to offer its users the source. The URL is the -source-url setting.
 import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Code } from 'lucide-vue-next'
+import { Code } from '@lucide/vue'
 import { useMeta } from '../stores/meta'
 
 const { t } = useI18n()

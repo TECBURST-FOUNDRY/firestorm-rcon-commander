@@ -21,7 +21,7 @@ import {
   Sun,
   TriangleAlert,
   WifiOff,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import AppSidebar from './AppSidebar.vue'
 import BrandLogo from './BrandLogo.vue'
 import CommandPalette from './CommandPalette.vue'

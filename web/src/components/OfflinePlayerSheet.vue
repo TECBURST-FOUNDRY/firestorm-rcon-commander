@@ -7,7 +7,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { Ban as BanIcon, History } from 'lucide-vue-next'
+import { Ban as BanIcon, History } from '@lucide/vue'
 import Dialog from './Dialog.vue'
 import HistoryBanDialog from './HistoryBanDialog.vue'
 import { api, type Session } from '../api'

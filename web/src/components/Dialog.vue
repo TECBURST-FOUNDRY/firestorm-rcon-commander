@@ -5,7 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 import { bidiSafe } from '../i18n/bidi'
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { X } from 'lucide-vue-next'
+import { X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { dialogOpened } from '../lib/openDialogs'
 import { backdropGesture } from '../lib/backdrop'

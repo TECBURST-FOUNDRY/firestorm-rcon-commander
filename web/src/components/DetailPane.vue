@@ -7,7 +7,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { bidiSafe } from '../i18n/bidi'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { X } from 'lucide-vue-next'
+import { X } from '@lucide/vue'
 
 defineProps<{ title: string }>()
 const emit = defineEmits<{ close: [] }>()

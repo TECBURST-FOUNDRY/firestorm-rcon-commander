@@ -7,6 +7,9 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { createSSRApp, h, type Component } from 'vue'
+import { renderToString } from 'vue/server-renderer'
+import * as icons from '@lucide/vue'
 
 const src = fileURLToPath(new URL('..', import.meta.url))
 
@@ -154,5 +157,19 @@ describe('direction', () => {
   it('allows nothing that is gone', () => {
     for (const [file, text] of ALLOWED)
       expect(readFileSync(join(src, file), 'utf8'), `${file}: ${text}`).toContain(text)
+  })
+})
+
+describe('the icons that turn round', () => {
+  // style.css names them by the class the icon package writes: another name there and they silently stop turning
+  const css = readFileSync(join(src, 'style.css'), 'utf8')
+  const names = [...new Set([...css.matchAll(/\.lucide-([a-z0-9-]+)/g)].map((m) => m[1]!))]
+  it('are in the list', () => expect(names.length).toBeGreaterThan(10))
+  it.each(names)('%s carries its class', async (name) => {
+    const component = name.replace(/(^|-)([a-z0-9])/g, (_, _dash, c: string) => c.toUpperCase())
+    const icon = (icons as unknown as Record<string, Component>)[component]
+    expect(icon, component).toBeDefined()
+    const html = await renderToString(createSSRApp({ render: () => h(icon!) }))
+    expect(/class="([^"]*)"/.exec(html)?.[1]?.split(' ')).toContain(`lucide-${name}`)
   })
 })

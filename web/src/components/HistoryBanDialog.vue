@@ -9,7 +9,7 @@ Copyright (C) 2026 TECBURST and contributors
 // admin sees only choose which kinds count.
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Ban as BanIcon } from 'lucide-vue-next'
+import { Ban as BanIcon } from '@lucide/vue'
 import Dialog from './Dialog.vue'
 import AnnounceField from './AnnounceField.vue'
 import BanFields from './BanFields.vue'

@@ -5,7 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { LogOut } from 'lucide-vue-next'
+import { LogOut } from '@lucide/vue'
 import BrandLogo from '../components/BrandLogo.vue'
 import { useAuth } from '../stores/auth'
 

@@ -20,7 +20,7 @@ import {
   Smartphone,
   TriangleAlert,
   Trash2,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { api, type Security, type SessionRow, type TotpSetup } from '../api'
 import { errorMessage } from '../i18n'
 import { fmtDateTime, fmtRelative } from '../lib/format'

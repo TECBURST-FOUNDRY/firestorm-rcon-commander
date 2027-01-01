@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Fingerprint, KeyRound, Loader2, LogIn, ShieldCheck } from 'lucide-vue-next'
+import { Fingerprint, KeyRound, Loader2, LogIn, ShieldCheck } from '@lucide/vue'
 import { safeNext } from '../lib/safeNext'
 import BrandLogo from '../components/BrandLogo.vue'
 import SourceLink from '../components/SourceLink.vue'

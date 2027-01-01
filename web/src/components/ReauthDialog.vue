@@ -7,7 +7,7 @@ Copyright (C) 2026 TECBURST and contributors
 // from the authenticator app, a recovery code or a passkey.
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Fingerprint, Loader2 } from 'lucide-vue-next'
+import { Fingerprint, Loader2 } from '@lucide/vue'
 import Dialog from './Dialog.vue'
 import { api, isMock } from '../api'
 import { errorMessage } from '../i18n'

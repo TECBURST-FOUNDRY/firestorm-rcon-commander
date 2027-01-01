@@ -8,7 +8,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { bidiSafe } from '../i18n/bidi'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Search, ShieldAlert, X } from 'lucide-vue-next'
+import { Search, ShieldAlert, X } from '@lucide/vue'
 import type { CommandHelp } from '../api'
 import { filterCommands, isRiskyName } from '../lib/commands'
 

@@ -51,7 +51,8 @@ dist: ui licenses-check
 licenses:
 	go run ./scripts/licenses
 
-# Fails when THIRD_PARTY_LICENSES.md is not what `make licenses` writes now (a dependency was added, removed or updated).
+# Fails when THIRD_PARTY_LICENSES.md is not what `make licenses` writes now (a dependency came or went, or its
+# licence text changed).
 licenses-check:
 	go run ./scripts/licenses -check
 

@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { bidiSafe } from '../../i18n/bidi'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowLeftRight, Flag, Megaphone, Map as MapIcon } from 'lucide-vue-next'
+import { ArrowLeftRight, Flag, Megaphone, Map as MapIcon } from '@lucide/vue'
 import { useWide } from '../../lib/useMedia'
 import { api, type ServerAction } from '../../api'
 import { errorMessage } from '../../i18n'

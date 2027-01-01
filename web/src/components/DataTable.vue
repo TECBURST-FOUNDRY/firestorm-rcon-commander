@@ -8,7 +8,7 @@ Copyright (C) 2026 TECBURST and contributors
 // rules are in lib/dataTable.ts; what the rows are and what is done with them is the page's business.
 import { computed, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, onUpdated, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowDown, ArrowUp, MoreHorizontal } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, MoreHorizontal } from '@lucide/vue'
 import RowMenu from './RowMenu.vue'
 import {
   allState,

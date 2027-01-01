@@ -22,7 +22,7 @@ import {
   Sun,
   Wifi,
   WifiOff,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import BrandLogo from './BrandLogo.vue'
 import DisplayPrefs from './DisplayPrefs.vue'
 import LanguageMenu from './LanguageMenu.vue'

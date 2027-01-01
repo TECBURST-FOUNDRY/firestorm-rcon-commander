@@ -4,7 +4,7 @@ Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-vue-next'
+import { AlertTriangle, CheckCircle2, Info, X } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { useToasts } from '../stores/toast'
 import MaskedText from './MaskedText.vue'

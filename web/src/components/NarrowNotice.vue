@@ -7,7 +7,7 @@ Copyright (C) 2026 TECBURST and contributors
 // a modal dialog of its own, because a dialog that was open keeps the rest of the page inert, hidden or not.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Smartphone } from 'lucide-vue-next'
+import { Smartphone } from '@lucide/vue'
 import { useMeta } from '../stores/meta'
 import { useMedia } from '../lib/useMedia'
 
