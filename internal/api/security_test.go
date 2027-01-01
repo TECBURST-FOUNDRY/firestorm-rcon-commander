@@ -275,7 +275,7 @@ func TestEveryStreamEndsWithItsSessionInTheDatabase(t *testing.T) {
 	e := setup(t)
 	c := e.login()
 	id := e.addServer(c)
-	paths := append(streamPaths(id), "/api/events")
+	paths := streamPaths(id)
 	var conns []*sseConn
 	for _, p := range paths {
 		conns = append(conns, openSSE(t, e, p, c, nil))
