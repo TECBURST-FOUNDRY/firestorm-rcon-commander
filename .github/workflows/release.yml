@@ -43,7 +43,7 @@ jobs:
           [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::$TAG is not a SemVer tag"; exit 1; }
           [[ $TAG == "v$(cat VERSION)" ]] || { echo "::error::$TAG does not match the file VERSION ($(cat VERSION))"; exit 1; }
           git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA is not on main"; exit 1; }
-          # dev checks only what changed: a release needs the run that checked everything (main makes it)
+          # dev leaves out expensive jobs: a release needs the run that checked everything (main makes it)
           python3 scripts/ci_plan.py full-run "$SHA"
       - uses: $/.github/actions/setup-go
       - uses: $/.github/actions/setup-web

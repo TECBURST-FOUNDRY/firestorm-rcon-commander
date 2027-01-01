@@ -14,7 +14,7 @@ The three promises:
   1. A pull request runs lint and the jobs whose inputs it changes (INPUTS). A path no rule knows runs everything.
   2. Every push to dev runs the quick jobs completely: two green branches can be red together. The expensive ones
      (EXPENSIVE) run when their inputs changed, and not again when the pull request tested exactly this content.
-     After a commit without a green run everything runs, so a failure is never hidden by the next push.
+     While the commit before has no green run everything runs, so a failure is never hidden by the next push.
   3. Nothing is released that was not tested completely: the push to main runs everything unless a push run of
      that commit already did. release.yml asks for the same proof.
 """
@@ -151,11 +151,9 @@ def tested_completely(runs):
 
 
 def left_untested(repo, sha):
-    """Whether the push of this commit ended without a green run (failed, cancelled, or never started). A run that is
-    still going does not count as that: it reports for itself."""
-    runs = api(f"repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&event=push",
-               '.workflow_runs[]|if .status=="completed" then .conclusion else "going" end')
-    return not {"success", "going"} & set(runs)
+    """Whether the push of this commit has no green run: failed, cancelled, never started, or still going. The next
+    push only sees its own change, so it may leave out nothing before this one is known to be good."""
+    return "success" not in api(f"repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&event=push", ".workflow_runs[].conclusion")
 
 
 def tested_in_pull_request(repo, sha, need):
@@ -229,12 +227,17 @@ def plan():
             fh.write("\n".join(lines) + "\n")
 
 
+def every_package(mode, event):
+    """A push tests the merged result with every package."""
+    return mode == "full" or event == "push"
+
+
 def packages(database, since=None):
     if since:   # committed, not committed and new files
         base = out("git", "merge-base", since, "HEAD").strip()
         files = (out("git", "diff", "--name-only", "--no-renames", base) + out("git", "ls-files", "-o", "--exclude-standard")).splitlines()
-    else:   # a push tests the merged result with every package
-        files = changed_files() if os.environ.get("MODE") != "full" and os.environ.get("EVENT") != "push" else None
+    else:
+        files = None if every_package(os.environ.get("MODE"), os.environ.get("EVENT")) else changed_files()
     root = os.getcwd()
     dirs = dict(l.split("|") for l in out("go", "list", "-f", "{{.Dir}}|{{.ImportPath}}", "./...").splitlines())
     dirs = {os.path.relpath(d, root): p for d, p in dirs.items()}
@@ -321,6 +324,61 @@ def ci_ok_examples(ci, planned, green):
             if ci_ok_says(ci, plan_, results) != want]
 
 
+def github_examples():
+    """The questions to GitHub, with pretended answers."""
+    bad, answers = [], {}
+    real = globals()["api"], globals()["out"], subprocess.run
+
+    class Found:
+        returncode = 0
+    try:
+        globals()["api"] = lambda path, jq: next((a for part, a in answers.items() if part in path), [])
+        globals()["out"] = lambda *cmd: "tree1\nparent1\n"
+        subprocess.run = lambda *a, **k: Found
+        for conclusions, want in [(["success"], False), (["failure"], True), ([], True), (["null"], True), (["failure", "success"], False)]:
+            answers = {"head_sha=": conclusions}
+            if left_untested("o/r", "a") != want:
+                bad.append(f"left_untested with the runs {conclusions} is {not want}")
+        good = {"/commits/a/pulls": ["7 head1"], "git/commits/head1": ["tree1"], "compare/parent1...head1": ["0"],
+                "head_sha=head1&status=success&event=pull_request": ["9"], "runs/9/jobs": ["image", "stack-test"]}
+        for what, change, want in [
+            ("the same content", {}, "7"),
+            ("other content", {"git/commits/head1": ["tree2"]}, None),
+            ("an older base", {"compare/parent1...head1": ["2"]}, None),
+            ("no green run", {"head_sha=head1&status=success&event=pull_request": []}, None),
+            ("the job did not run", {"runs/9/jobs": ["image"]}, None),
+            ("no pull request", {"/commits/a/pulls": []}, None),
+        ]:
+            answers = good | change
+            if (got := tested_in_pull_request("o/r", "a", {"stack-test"})) != want:
+                bad.append(f"tested_in_pull_request, {what}: {got}")
+    finally:
+        globals()["api"], globals()["out"], subprocess.run = real
+    source = open(__file__, encoding="utf-8").read()
+    asked = re.findall(r"tested_completely\(green_jobs\((.*?)\)\)", source)
+    if not [a for a in asked if a.startswith(("repo", "os."))] or [a for a in asked if a.startswith(("repo", "os.")) and not a.endswith('"push"')]:
+        bad.append("only runs of pushes prove that a commit was tested completely")
+    return bad
+
+
+def gate_lines(ci):
+    """What ci-ok and image-publish need in ci.yml to stop a bad commit."""
+    bad = []
+    for gate, others in (("ci-ok", {"changes", "smoke", "image-publish"}), ("image-publish", {"smoke"})):
+        if missing := (set(JOBS) | others) - needs_of(ci, gate):
+            bad.append(f"{gate} does not wait for {sorted(missing)}")
+    if not re.search(r"^    if: always\(\)$", block(ci, "ci-ok"), re.M):
+        bad.append("ci-ok has to run always: GitHub takes a skipped required check for a green one")
+    for part in ("needs.smoke.result == 'success'", "!contains(needs.*.result, 'failure')", "!contains(needs.*.result, 'cancelled')"):
+        if part not in block(ci, "image-publish"):
+            bad.append(f"image-publish lost its condition {part}")
+    # an output that is not declared counts as not planned
+    declared = set(re.findall(r"^      ([\w-]+): \$\{\{ steps\.plan\.outputs\.\1 \}\}$", block(ci, "changes"), re.M))
+    if wrong := declared ^ (set(JOBS) | {"mode", "publish", "warm"}):
+        bad.append(f"outputs of the job changes, missing or unknown: {sorted(wrong)}")
+    return bad
+
+
 def self_test():
     everything = set(JOBS)
     go = {"lint", "go-test", "go-test-postgres"}
@@ -375,15 +433,35 @@ def self_test():
             bad.append(f"{what}: {mode} {sorted(jobs)} publish={publish}, want {want_mode} {sorted(want)} publish={want_publish}")
     # nothing is published and no run is green without every job
     ci = open(".github/workflows/ci.yml", encoding="utf-8").read()
-    for gate in ("ci-ok", "image-publish"):
-        if missing := everything - needs_of(ci, gate):
-            bad.append(f"{gate} does not wait for {sorted(missing)}")
+    bad += gate_lines(ci) + github_examples()
+    if [every_package(*a) for a in (("filtered", "push"), ("reused", "push"), ("full", "pull_request"), ("filtered", "pull_request"))] != [True, True, True, False]:
+        bad.append("every_package: a push and a complete run test all packages")
     planned = {j: "true" for j in JOBS} | {"publish": "true", "mode": "full"}
     green = {j: "success" for j in needs_of(ci, "ci-ok")}
     if not shutil.which("jq") and not os.environ.get("CI"):
         print("jq is not installed: the examples for ci-ok run in CI only", file=sys.stderr)
     else:
         bad += ci_ok_examples(ci, planned, green)
+    # every tracked file is known to a rule
+    for f in out("git", "ls-files").splitlines():
+        known = matches(f, EVERYTHING + WORKFLOWS + NOTHING) or any(matches(f, p) for p in INPUTS.values())
+        if not known and not f.startswith("scripts/"):
+            bad.append(f"{f}: no rule knows this file, so every change to it runs everything")
+    # what the tests read outside their own folder is declared
+    for f in out("git", "ls-files", "*_test.go", "web/src/*.test.ts").splitlines():
+        text = open(f, encoding="utf-8").read()
+        refs = re.findall(r"""["'`]((?:\.\./)+[\w./-]+)["'`]""", text)
+        refs += ["/".join(re.findall(r'"([^"]*)"', args)) for args in re.findall(r'Join\(((?:"[^"]*"(?:, )?)+)', text) if args.startswith('".."')]
+        for ref in refs:
+            path = os.path.normpath(os.path.join(os.path.dirname(f), ref))
+            if path == "." or not os.path.exists(path) or (f.startswith("web/") and path.startswith("web/")):
+                continue   # "." is the route scan (declared above) and scripts/dist (its files are named there)
+            probe = path + "/x.go" if os.path.isdir(path) else path
+            job = "web-test" if f.startswith("web/") else "go-test"
+            if not matches(probe, INPUTS[job]):
+                bad.append(f"{f} reads {path}, which does not start {job}")
+            if job == "go-test" and not any(fnmatch.fnmatchcase(probe, p) and f.startswith(d) for p, d in READ_BY_GO.items()):
+                bad.append(f"{f} reads {path}: missing in READ_BY_GO")
     own = "    runs-on: ${{ format('{0}-m', vars.CI_RUNNER || 'tecburst-ci') }}"
     if bad_runners(own) or bad_runners(own + " # race detector") or bad_runners("    runs-on: ubuntu-24.04 # hosted: kind"):
         bad.append("runners: an allowed line is refused")
@@ -393,7 +471,7 @@ def self_test():
         bad.append("runners: a job of a pull request must keep forks off our runners")
     if not tested_completely([everything | {"ci-ok"}]) or tested_completely([everything - {"k8s-test"}, {"k8s-test"}]):
         bad.append("tested_completely: one run must have done all of it")
-    print("\n".join(bad) or f"ci_plan: {len(cases) + len(decisions)} examples, ci-ok and every tracked file ok")
+    print("\n".join(bad) or f"ci_plan: {len(cases) + len(decisions)} examples and every tracked file ok")
     return 1 if bad else 0
 
 
