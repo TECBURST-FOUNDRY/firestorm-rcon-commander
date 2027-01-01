@@ -381,15 +381,22 @@ jobs:
           echo "$GH_TOKEN" | crane auth login ghcr.io -u "$ACTOR" --password-stdin
           trap 'crane auth logout ghcr.io' EXIT
           # Tags are immutable: a commit that has its image keeps it. Only "not found" means free.
-          if out=$(crane manifest "$IMAGE:$GITHUB_SHA" 2>&1); then
-            echo "::notice::$IMAGE:$GITHUB_SHA exists, nothing to publish"; exit 0
-          elif ! grep -qiE 'manifest unknown|not found|name unknown' <<<"$out"; then
+          missing='manifest unknown|not found|name unknown'
+          if out=$(crane digest "$IMAGE:$GITHUB_SHA" 2>&1); then
+            echo "::notice::$IMAGE:$GITHUB_SHA exists, nothing to publish"
+            got=$out
+          elif ! grep -qiE "$missing" <<<"$out"; then
             echo "::error::cannot tell whether $IMAGE:$GITHUB_SHA exists: $out"; exit 1
+          else
+            user=$(cat ~/.config/ci-handover/username)
+            crane auth login --insecure "$CI_HANDOVER" -u "$user" --password-stdin < ~/.config/ci-handover/password
+            crane copy --insecure "$CI_HANDOVER/$user/firestorm-rcon-commander@$WANT" "$IMAGE:$GITHUB_SHA"
+            # the registry may need some seconds until it knows a new tag
+            for _ in $(seq 12); do
+              if got=$(crane digest "$IMAGE:$GITHUB_SHA" 2>&1) || ! grep -qiE "$missing" <<<"$got"; then break; fi
+              sleep 5
+            done
           fi
-          user=$(cat ~/.config/ci-handover/username)
-          crane auth login --insecure "$CI_HANDOVER" -u "$user" --password-stdin < ~/.config/ci-handover/password
-          crane copy --insecure "$CI_HANDOVER/$user/firestorm-rcon-commander@$WANT" "$IMAGE:$GITHUB_SHA"
-          got=$(crane digest "$IMAGE:$GITHUB_SHA")
           [[ $got == "$WANT" ]] || { echo "::error::published $got, scanned was $WANT"; exit 1; }
           # an older run that ends late does not move :dev back
           if [[ $REF == refs/heads/dev && $(gh api "repos/$GITHUB_REPOSITORY/commits/dev" --jq .sha) == "$GITHUB_SHA" ]]; then
