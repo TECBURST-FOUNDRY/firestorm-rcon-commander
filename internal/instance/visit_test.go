@@ -608,3 +608,37 @@ func TestFailedLookupWaitsForTheNextPoll(t *testing.T) {
 		t.Errorf("%d lookups after one poll", n.Load())
 	}
 }
+
+// The log named only the SteamID of who is there now; the session in the history then shows that she is not the one the
+// visit was taken over from. Her own ban does not wait because the other one was kicked just before.
+func TestHistoryShowsThatATakenOverVisitIsSomebodyElses(t *testing.T) {
+	e := quiet(t)
+	e.in.trackPlayer(hwidLine("HW-A"), time.Now())
+	e.hist.Wait()
+	e.lose()
+	e.setPlayers(cheater)
+	hit, release := storetest.PauseAfter(t, isLookup)
+	e.in.pollPlayers(context.Background())
+	<-hit
+	e.in.mu.Lock()
+	asked := e.in.idents["9"]
+	e.in.mu.Unlock()
+	ev := hwidLine("")
+	ev.SteamID = "ST-B"
+	e.in.trackPlayer(ev, time.Now())
+	e.in.mu.Lock()
+	e.in.kicked["9"] = time.Now()
+	e.in.mu.Unlock()
+	hers := history.Session{Name: "Cheater", IP: "5.5.5.5", HWID: "HW-B", SteamID: "ST-B", JoinedAt: time.Now()}
+	if !e.in.fillIdentity("9", asked, hers, true, true) {
+		t.Fatal("her session was not taken")
+	}
+	e.in.mu.Lock()
+	d := *e.in.idents["9"]
+	_, held := e.in.kicked["9"]
+	e.in.mu.Unlock()
+	release()
+	if d.hwid != "HW-B" || d.steam != "ST-B" || d.taken != nil || held {
+		t.Errorf("hwid %q steam %q, still taken over: %v, kick held: %v", d.hwid, d.steam, d.taken != nil, held)
+	}
+}

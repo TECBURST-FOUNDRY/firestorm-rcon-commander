@@ -37,6 +37,26 @@ defaults:
   run:
     shell: bash
 
+# What must never happen, worst first | the job and a test that stops it | the fault it was seen red with. All faults are in
+# the pull request that brought this table. A new risk, or a new expensive check, gets a row here.
+# somebody gets in without the second factor, or with another's login | go-test: TestRequiredTwoFactor..., TestOIDC... | DELETE of the factor open; state, nonce not compared
+# somebody acts without the right for it, or for that server | go-test: TestRouteTable..., TestBanReach | the right counts on any server; a ban lifted beyond the own servers
+# access outlives its end (session, stream, token, link) | go-test: TestEveryStreamEnds..., TestTokensStop..., TestInviteEnds... | stream asks nothing; sessions stay
+# somebody guesses codes without end, or gives himself rights | go-test: TestWrongRecoveryCodes..., TestBindingCeiling... | wrong code not counted; ceiling by today's servers
+# identifiers, passwords or keys reach somebody without the right | go-test: TestIdentifiersNeverReach..., TestLiveLinesAreRedacted... | live line, backlog line, player uuid raw
+# the wrong player is banned or kicked | go-test: TestBanPlayerChecksTheName..., web-test: bulk.test.ts | name not checked; dialog does not send it
+# a ban does not hold (restart, second tag, kick that failed) | go-test: TestBansHoldTheSame..., TestBannedPlayerWhoStays... | matchIp lost on load; no second kick
+# an update loses or damages data, or an old program opens it | go-test: TestMigration..., TestOlderProgramRefuses... | backfill left out; version not compared
+# sealed passwords cannot be read again, or stay readable | go-test: TestTheStartOnSQLiteRefuses..., TestOldPasswordsAreSealed... | missing key file accepted; clear text stays
+# the copy from SQLite to PostgreSQL loses rows or keys | go-test-postgres: TestCopy... | not tried: needs PostgreSQL
+# a backup cannot be restored, the stack does not come back | stack-test | not tried: containers
+# the overlay for Kubernetes does not start | k8s-test | not tried: containers
+# a server restarts or updates under its players, or gets a command nobody gave | go-test: TestPendingNeedsTwoEmptyPolls, TestAdminMessages | one empty poll; separators
+# the Wine script leaves no working installation | go-test: deploy/wine-update | swap while the game runs; patcher checksum, copy after the carry-over not checked
+# the image does not start, the UI does not work in a browser | smoke, browser-test | smoke not tried; the retention cannot be saved
+# a red or left out check counts as green, an untested commit is released | changes: ci_plan.py --self-test | ci-ok takes skipped for fine; proof by a run by hand
+# a broken archive or checksum list | go-test: TestPackLinuxTarAndSums | unit file missing; folder in the list. Not covered: whether the archives start on Windows and arm64
+# Static checks (lint, deploy-check, the licenses in build; security.yml): cheap, one line for all of them; no fault was tried.
 jobs:
   changes:
     name: changes

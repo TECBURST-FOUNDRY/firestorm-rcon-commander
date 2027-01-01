@@ -354,3 +354,33 @@ func TestNewTOTPEnrolmentStartsWithoutTheOldLock(t *testing.T) {
 		t.Fatal("a new authenticator starts locked")
 	}
 }
+
+// Wrong recovery codes at the login step count towards the cap of the account, like those of a reauth.
+func TestWrongRecoveryCodesAtTheLoginStepCountTowardsTheCap(t *testing.T) {
+	t.Parallel()
+	s, _, _ := setup(t)
+	now := fixedClock(s)
+	uid, _ := victimWithTOTP(t, s)
+	for i := 0; i < SecondFactorCap; i++ {
+		*now = now.Add(s.MaxDelay + time.Second) // the gate of the username paces them
+		client := fmt.Sprintf("2001:db8:%x::1", i)
+		r, err := s.LoginWith(context.Background(), client, "victim", "victim-password-123", "")
+		if err != nil || r.Pending == "" {
+			t.Fatalf("password step %d: %v %+v", i, err, r)
+		}
+		st, _, err := s.BeginStep2(r.Pending, client)
+		if err != nil {
+			t.Fatalf("second step %d: %v", i, err)
+		}
+		if _, locked := st.Locked(); locked {
+			t.Fatalf("locked after %d wrong codes, the cap is %d", i, SecondFactorCap)
+		}
+		if one(st.CheckRecovery("AAAAA-AAAAA")) {
+			t.Fatal("a wrong recovery code was accepted")
+		}
+		st.Fail()
+	}
+	if s.secondRetry(uid) <= 0 {
+		t.Fatalf("%d wrong recovery codes did not lock the account", SecondFactorCap)
+	}
+}
