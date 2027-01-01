@@ -18,6 +18,19 @@ updates:
     labels: [dependencies]
     groups:
       web-minor-patch: { update-types: [minor, patch] }
+  # The browser test: Playwright, and the browser it operates in CI.
+  - package-ecosystem: npm
+    directory: /scripts/browsertest
+    target-branch: dev
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    labels: [dependencies]
+  - package-ecosystem: docker
+    directory: /scripts/browsertest
+    target-branch: dev
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    labels: [dependencies]
   - package-ecosystem: github-actions
     directories: [/, /.github/actions/*]
     target-branch: dev

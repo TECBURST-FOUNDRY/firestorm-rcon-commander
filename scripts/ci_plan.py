@@ -59,13 +59,15 @@ INPUTS = {
     # run before a release covers it here, too.
     "stack-test": ["deploy/compose/*", "deploy/portainer/*", "Dockerfile", ".dockerignore", "docs/server-setup.md",
                    "scripts/stacktest/*", "internal/store/*", "internal/auth/*", "internal/config/*", "cmd/*"],
+    # operates the UI of the image in a browser: whatever is in the program, and how the image puts it together
+    "browser-test": GO_BUILD + ["web/*", "Dockerfile", ".dockerignore", "scripts/browsertest/*"],
     "k8s-test": ["deploy/kubernetes/*", "Dockerfile", ".dockerignore", "scripts/stacktest/*k8s*", "scripts/stacktest/helpers_test.go"],
 }
 JOBS = list(INPUTS)
 # the jobs a draft leaves out (its fast lane); they run when the pull request is marked ready
-NOT_ON_DRAFTS = ["build", "image", "stack-test", "k8s-test"]
+NOT_ON_DRAFTS = ["build", "image", "stack-test", "browser-test", "k8s-test"]
 # the jobs a pull request from a fork leaves out: they need our image builder. dev runs them after the merge.
-NOT_ON_FORKS = ["image", "stack-test"]
+NOT_ON_FORKS = ["image", "stack-test", "browser-test"]
 # checks of the workflow files are steps of lint
 WORKFLOWS = [".github/workflows/*", ".github/actionlint.yaml"]
 # shared inputs: the pipeline itself, the build entry points, the number of the next release
@@ -77,7 +79,7 @@ NOTHING = ["docs/*", "*.md", "LICENSE", ".gitignore", ".github/CODEOWNERS", ".gi
 
 # files that are in no program and no image
 TEST_FILES = ["*_test.go", "*/testdata/*"]
-BUILT = ["build", "image", "stack-test", "deploy-check"]
+BUILT = ["build", "image", "stack-test", "browser-test", "deploy-check"]
 
 
 def matches(path, patterns):
@@ -103,7 +105,7 @@ def jobs_for(files):
             return set(JOBS), True
         jobs |= hit
     # the containers of these run the image that the job `image` built
-    if "stack-test" in jobs:
+    if jobs & {"stack-test", "browser-test"}:
         jobs.add("image")
     # every job planned means a complete run: the names of its jobs are the proof a release asks for
     return jobs, workflows or jobs == set(JOBS)
@@ -281,10 +283,12 @@ def self_test():
         (["README.md", "docs/design.md"], set()),
         (["docs/options.md"], {"go-test", "go-test-postgres"}),
         (["docs/server-setup.md"], {"stack-test", "image"}),
-        (["web/src/App.vue"], {"web-test", "build", "image"}),
-        (["internal/rcon/client.go"], go | {"build", "image"}),
-        (["internal/store/store.go"], go | {"build", "image", "stack-test"}),
+        (["web/src/App.vue"], {"web-test", "build", "image", "browser-test"}),
+        (["internal/rcon/client.go"], go | {"build", "image", "browser-test"}),
+        (["internal/store/store.go"], go | {"build", "image", "stack-test", "browser-test"}),
         (["scripts/dist/main.go"], go),
+        (["scripts/browsertest/panel.spec.js"], {"browser-test", "image"}),
+        (["scripts/browsertest/gameserver/main.go"], go | {"browser-test", "image"}),
         (["internal/privacy/testdata/redact.json"], go | {"web-test"}),
         (["internal/store/store_test.go"], go),
         (["packaging/START-HERE.txt"], {"go-test"}),
@@ -292,9 +296,9 @@ def self_test():
         (["deploy/README.md"], {"deploy-check"}),
         (["deploy/wine-update/firestorm-wine-update"], {"deploy-check", "go-test"}),
         ([".github/workflows/release.yml"], {"lint"}),
-        (["web/public/manifest.webmanifest"], {"web-test", "build", "image", "go-test"}),
-        (["internal/config/file.go"], go | {"build", "image", "stack-test", "deploy-check"}),
-        (["Dockerfile"], {"deploy-check", "image", "stack-test", "k8s-test"}),
+        (["web/public/manifest.webmanifest"], {"web-test", "build", "image", "browser-test", "go-test"}),
+        (["internal/config/file.go"], go | {"build", "image", "stack-test", "browser-test", "deploy-check"}),
+        (["Dockerfile"], {"deploy-check", "image", "stack-test", "browser-test", "k8s-test"}),
     ]
     bad = [f"{files}: {sorted(got)}, want {sorted(want)}" for files, want in cases if (got := jobs_for(files)[0]) != want]
     if jobs_for(["Dockerfile", "internal/api/x.go", "web/src/App.vue"]) != (everything, True):
