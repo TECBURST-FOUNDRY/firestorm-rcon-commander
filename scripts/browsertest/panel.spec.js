@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { chromium, expect, test } from '@playwright/test'
 
 const env = (name) => process.env[name] || (() => { throw new Error(`${name} is missing: start the test with run.sh`) })()
-const PANEL = env('PANEL_ADDRESS'), GAME = env('GAME_ADDRESS'), RCON_PORT = env('RCON_PORT')
+const PANEL = env('PANEL_ADDRESS'), COMMANDS = env('GAME_COMMANDS'), RCON_PORT = env('RCON_PORT')
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const players = json('players.json')
 const pid = (name) => `pid${players.find((p) => p.name === name).id}`
@@ -35,9 +35,10 @@ async function refused(...want) {
   errors = []
 }
 
-const commands = async () => (await fetch(`${GAME}/commands`)).json()
+/** What the game server received, in order. */
+const commands = () => readFileSync(COMMANDS, 'utf8').split('\n').filter(Boolean)
 /** Every command so far that names a player. */
-const aimed = async () => (await commands()).filter((c) => /\bpid\d/.test(c))
+const aimed = () => commands().filter((c) => /\bpid\d/.test(c))
 
 const row = (name) => page.getByTestId('data-row').filter({ has: page.getByRole('link', { name, exact: true }) })
 const dialog = (p, title) => p.getByRole('dialog', { name: title })
@@ -174,10 +175,10 @@ test('on a phone: the same kick, and nobody else was hit', async () => {
   await dialog(p, 'Kick Dora').getByTestId('no-reason').tap()
   await expect(player('Dora')).toHaveCount(0)
   // two more looks at the player list: whatever follows a kick or the ban has happened
-  const looks = async () => (await commands()).filter((c) => c.startsWith('ClientVarList')).length
-  const before = await looks()
+  const looks = () => commands().filter((c) => c.startsWith('ClientVarList')).length
+  const before = looks()
   await expect.poll(looks).toBeGreaterThanOrEqual(before + 2)
-  expect(await aimed()).toEqual([`Kick ${pid('Bert')}`, `ForceKick ${pid('Cora')} Banned: Cheating`, `Kick ${pid('Dora')}`])
+  expect(aimed()).toEqual([`Kick ${pid('Bert')}`, `ForceKick ${pid('Cora')} Banned: Cheating`, `Kick ${pid('Dora')}`])
   await expect(p.getByTestId('player-row')).toHaveCount(2)
   await expect(player('Anna')).toBeVisible()
   await expect(player('Emil')).toBeVisible()

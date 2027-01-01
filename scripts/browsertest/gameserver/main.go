@@ -2,15 +2,15 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 // Command gameserver is the simulated game server of the browser test (scripts/browsertest): the fake RCON server of the
-// Go tests with players who join once the commander is connected, and who are gone after a kick. The test reads over
-// HTTP which commands arrived. It is part of no program, image or release.
+// Go tests with players who join once the commander is connected, and who are gone after a kick. It writes every command
+// that arrives into a file, for the test to read. It is part of no program, image or release. Without net/http, which
+// takes CI longer to compile than everything else here.
 package main
 
 import (
 	"encoding/json"
 	"flag"
 	"log"
-	"net/http"
 	"os"
 	"strconv"
 	"strings"
@@ -33,6 +33,7 @@ func (p player) who() string { return p.Team + "," + p.ID + "," + p.Name }
 
 type game struct {
 	srv     *rcontest.Server
+	record  *os.File
 	waiting []player // who joins after the first look at the player list
 
 	mu      sync.Mutex
@@ -42,6 +43,9 @@ type game struct {
 func (g *game) handle(cmd string) ([][]string, string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if _, err := g.record.WriteString(cmd + "\n"); err != nil {
+		log.Fatal(err)
+	}
 	verb, rest, _ := strings.Cut(cmd, " ")
 	switch verb {
 	case "ClientVarList":
@@ -76,7 +80,7 @@ func (g *game) handle(cmd string) ([][]string, string) {
 
 func main() {
 	rcon := flag.String("rcon", "127.0.0.1:0", "address of the game server; its password is in RCON_PASSWORD")
-	web := flag.String("http", "127.0.0.1:0", "address of /commands (what arrived, in order) and /manifest.json (the newest version of the game)")
+	record := flag.String("record", "commands.log", "file for the commands that arrive, one per line")
 	file := flag.String("players", "players.json", "the players who join")
 	flag.Parse()
 	g := &game{}
@@ -87,15 +91,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	if g.record, err = os.Create(*record); err != nil {
+		log.Fatal(err)
+	}
 	if g.srv, err = rcontest.Listen(*rcon, os.Getenv("RCON_PASSWORD")); err != nil {
 		log.Fatal(err)
 	}
 	g.srv.SetHandler(g.handle)
-	http.HandleFunc("GET /commands", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(append([]string{}, g.srv.Commands()...))
-	})
-	http.HandleFunc("GET /manifest.json", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"game":{"version_number":18775,"version_name":"Release 1.0.1250"}}`))
-	})
-	log.Fatal(http.ListenAndServe(*web, nil))
+	select {}
 }
