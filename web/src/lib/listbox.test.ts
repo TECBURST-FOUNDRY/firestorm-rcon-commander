@@ -39,15 +39,7 @@ describe('listboxKey', () => {
 })
 
 describe('type-ahead', () => {
-  const labels = [
-    ['English', 'en'],
-    ['Deutsch', 'de'],
-    ['Français', 'fr'],
-    ['Polski', 'pl'],
-    ['Português (Brasil)', 'pt-BR'],
-    ['Русский', 'ru'],
-    ['日本語', 'ja'],
-  ]
+  const labels = [['English', 'en'], ['Deutsch', 'de'], ['Français', 'fr'], ['Polski', 'pl'], ['Português (Brasil)', 'pt-BR'], ['Русский', 'ru'], ['日本語', 'ja']]
   it('builds a prefix and forgets it after the timeout', () => {
     expect(typeahead('', 0, 'p', 100)).toBe('p')
     expect(typeahead('p', 100, 'o', 200)).toBe('po')

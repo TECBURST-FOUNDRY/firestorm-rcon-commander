@@ -34,7 +34,5 @@ describe('placeOf', () => {
 })
 
 describe('byteLength', () => {
-  it('counts UTF-8 bytes', () => {
-    expect(byteLength('aä€')).toBe(1 + 2 + 3)
-  })
+  it('counts UTF-8 bytes', () => { expect(byteLength('aä€')).toBe(1 + 2 + 3) })
 })

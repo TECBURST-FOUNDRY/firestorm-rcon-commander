@@ -4,10 +4,7 @@
 /** True when the page was opened on this PC or inside a home network (localhost, 127.x, 10.x, 172.16-31.x, 192.168.x, [::1], .local):
  *  an address that a friend or a phone elsewhere cannot reach. A public name or address is not "local". */
 export function isLocalHost(hostname: string): boolean {
-  const h = hostname
-    .trim()
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
+  const h = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '')
   if (!h) return false
   if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h === '::1') return true
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h)

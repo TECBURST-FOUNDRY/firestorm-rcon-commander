@@ -74,8 +74,11 @@ linters:
       - linters: [noctx]
         text: 'database/sql\.'
       # File names come from the command line, the configuration of the host, or the data folder: whoever sets them
-      # owns the computer. The one name that can come from the web UI goes through readSecretFile
-      # (internal/config/engine.go), which keeps it inside the secrets folder, symbolic links resolved.
+      # owns the computer. Two can come from the API. The secret file of a login provider goes through readSecretFile
+      # (internal/config/engine.go), which keeps it inside the secrets folder, symbolic links resolved. The password
+      # file of a server (internal/instance, ReadPasswordFile) has to be inside -password-dir, links resolved too,
+      # when it is saved (internal/fleet, checkPasswordFile), and without that option the API takes none; when it is
+      # opened later it is not checked again. It is read up to 256 bytes and one line, and never shown.
       - linters: [gosec]
         text: 'G304|G703'
       # Every query is put together from constants of this code (column lists, conditions, placeholders); values are

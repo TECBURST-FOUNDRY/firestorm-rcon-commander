@@ -16,12 +16,7 @@ describe('setup code in the address', () => {
   it('takes the code out of the address at once, keeping the history state', () => {
     const calls: unknown[][] = []
     const state = { position: 3 }
-    takeSetupCode({ pathname: '/setup', search: '', hash: '#code=ABCDE-FGHJK' }, {
-      state,
-      replaceState: (...a: unknown[]) => {
-        calls.push(a)
-      },
-    } as never)
+    takeSetupCode({ pathname: '/setup', search: '', hash: '#code=ABCDE-FGHJK' }, { state, replaceState: (...a: unknown[]) => { calls.push(a) } } as never)
     expect(calls).toEqual([[state, '', '/setup']])
     expect(heldSetupCode()).toBe('ABCDE-FGHJK')
     expect(heldSetupCode()).toBe('') // once
@@ -29,12 +24,7 @@ describe('setup code in the address', () => {
 
   it('leaves other pages alone', () => {
     const calls: unknown[][] = []
-    takeSetupCode({ pathname: '/login', search: '', hash: '#code=ABCDE-FGHJK' }, {
-      state: null,
-      replaceState: (...a: unknown[]) => {
-        calls.push(a)
-      },
-    } as never)
+    takeSetupCode({ pathname: '/login', search: '', hash: '#code=ABCDE-FGHJK' }, { state: null, replaceState: (...a: unknown[]) => { calls.push(a) } } as never)
     expect(calls).toEqual([])
     expect(heldSetupCode()).toBe('')
   })

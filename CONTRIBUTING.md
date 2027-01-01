@@ -110,7 +110,6 @@ are unsure whether an idea fits, open an issue and ask first.
 
 **UI (`web/`)**
 
-- `make lint-web` passes: ESLint and the format of Prettier (`make fmt` writes it).
 - Every user-facing string goes through vue-i18n. Add the key to
   `web/src/locales/en.json` first, then to every other file in
   `web/src/locales/`. All 14 files stay complete; `npm run i18n:check` fails otherwise. If you cannot

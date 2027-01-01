@@ -4,8 +4,5 @@
 // Attributes every element may have and the types of Vue do not know yet.
 export {}
 declare module '@vue/runtime-dom' {
-  interface HTMLAttributes {
-    popover?: '' | 'auto' | 'manual' | 'hint'
-    autofocus?: boolean | ''
-  }
+  interface HTMLAttributes { popover?: '' | 'auto' | 'manual' | 'hint'; autofocus?: boolean | '' }
 }

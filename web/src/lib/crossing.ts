@@ -14,14 +14,8 @@ export function useCrossing<S>(wide: Readonly<Ref<boolean>>, o: { take: () => vo
   let taking = false
   watch(wide, (v) => {
     if (v) start.value = o.give()
-    else {
-      taking = true
-      o.take()
-    }
-    void nextTick(() => {
-      start.value = undefined
-      taking = false
-    })
+    else { taking = true; o.take() }
+    void nextTick(() => { start.value = undefined; taking = false })
   })
   return {
     start,

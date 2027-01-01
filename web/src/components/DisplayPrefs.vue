@@ -5,15 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import {
-  browserZone,
-  isTimeFormat,
-  isValidZone,
-  listTimeZones,
-  setTimeFormat,
-  setTimeZone,
-  timePrefs,
-} from '../lib/format'
+import { browserZone, isTimeFormat, isValidZone, listTimeZones, setTimeFormat, setTimeZone, timePrefs } from '../lib/format'
 import { usePrefs } from '../stores/prefs'
 
 const props = defineProps<{ idPrefix: string }>()
@@ -25,12 +17,7 @@ const draft = ref(mode.value === 'other' ? timePrefs.zone : '')
 const zones = listTimeZones()
 const invalid = computed(() => draft.value !== '' && !zones.includes(draft.value) && !isValidZone(draft.value))
 
-watch(
-  () => timePrefs.zone,
-  (z) => {
-    if (z !== 'local' && z !== 'UTC') draft.value = z
-  },
-)
+watch(() => timePrefs.zone, (z) => { if (z !== 'local' && z !== 'UTC') draft.value = z })
 
 function onFormat(e: Event) {
   const v = (e.target as HTMLSelectElement).value
@@ -38,16 +25,9 @@ function onFormat(e: Event) {
 }
 function onMode(e: Event) {
   const v = (e.target as HTMLSelectElement).value
-  if (v === 'local') {
-    draft.value = ''
-    setTimeZone('local')
-  } else if (v === 'utc') {
-    draft.value = ''
-    setTimeZone('UTC')
-  } else {
-    draft.value = browserZone()
-    setTimeZone(draft.value)
-  }
+  if (v === 'local') { draft.value = ''; setTimeZone('local') }
+  else if (v === 'utc') { draft.value = ''; setTimeZone('UTC') }
+  else { draft.value = browserZone(); setTimeZone(draft.value) }
 }
 function onDraft() {
   if (mode.value !== 'other') return
@@ -82,21 +62,7 @@ function onDraft() {
         <option value="other">{{ t('menu.zoneOther') }}</option>
       </select>
       <template v-if="mode === 'other'">
-        <input
-          :id="`${props.idPrefix}-tzs`"
-          v-model="draft"
-          class="input mt-2"
-          type="text"
-          :list="`${props.idPrefix}-tzl`"
-          :placeholder="t('menu.zoneSearch')"
-          :aria-label="t('menu.zoneSearch')"
-          :aria-invalid="invalid"
-          autocomplete="off"
-          autocapitalize="off"
-          spellcheck="false"
-          @input="onDraft"
-          @change="onDraft"
-        />
+        <input :id="`${props.idPrefix}-tzs`" v-model="draft" class="input mt-2" type="text" :list="`${props.idPrefix}-tzl`" :placeholder="t('menu.zoneSearch')" :aria-label="t('menu.zoneSearch')" :aria-invalid="invalid" autocomplete="off" autocapitalize="off" spellcheck="false" @input="onDraft" @change="onDraft">
         <datalist :id="`${props.idPrefix}-tzl`"><option v-for="z in zones" :key="z" :value="z" /></datalist>
         <p v-if="invalid" class="field-error" role="alert">{{ t('menu.zoneInvalid') }}</p>
       </template>

@@ -8,8 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { i18n } from '../i18n'
 import SearchNotices from './SearchNotices.vue'
 
-const render = (shown: number, total: number, computers: number) =>
-  renderToString(createSSRApp(SearchNotices, { shown, total, computers }).use(i18n))
+const render = (shown: number, total: number, computers: number) => renderToString(createSSRApp(SearchNotices, { shown, total, computers }).use(i18n))
 const VISITS = 'Showing people from the newest 1000 of 1500 matching visits.'
 const NAMES = 'Other names may be missing: 201 PCs with several names match'
 
@@ -42,9 +41,13 @@ describe('what a player search left out', () => {
   // An entry of the start list is one PC, one of a search is a person with every linked PC: the text about a ban follows the list.
   it('says what a ban covers above the list it is true for', () => {
     const src = readFileSync(new URL('./PlayerSearch.vue', import.meta.url), 'utf8')
-    for (const key of ['find.intro', 'find.sharedBan']) expect(src.split(`t('${key}')`)).toHaveLength(2) // each stands once
-    expect(src).toMatch(/<p v-if="wide && !start"[^>]*>\s*\{\{ t\('find\.intro'\)/)
-    // on wide and narrow screens
-    expect(src).toMatch(/<template v-if="start"\s*>(?:(?!<\/template)[\s\S])*t\('find\.sharedBan'\)/)
+    const lines = src.split('\n')
+    const only = (key: string) => {
+      const found = lines.filter((l) => l.includes(`t('${key}')`))
+      expect(found).toHaveLength(1)
+      return found[0]!.trim()
+    }
+    expect(only('find.intro')).toMatch(/^<p v-if="wide && !start"/)
+    expect(only('find.sharedBan')).toMatch(/^<template v-if="start">/) // on wide and narrow screens
   })
 })

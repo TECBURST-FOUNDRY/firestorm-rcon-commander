@@ -8,31 +8,14 @@ import { refusal, Refused, sendAction, sendBan, useInFlight } from './playerActi
 const { action, banPlayer } = vi.hoisted(() => ({ action: vi.fn(), banPlayer: vi.fn() }))
 vi.mock('../api', () => ({ api: { action, banPlayer } }))
 
-const players = [
-  { id: '1', name: 'Ann', joinedAt: 'x' },
-  { id: '2', name: 'Bob' },
-  { id: '3', name: 'Cid' },
-]
+const players = [{ id: '1', name: 'Ann', joinedAt: 'x' }, { id: '2', name: 'Bob' }, { id: '3', name: 'Cid' }]
 
 describe('bulk action', () => {
-  beforeEach(() => {
-    action.mockReset()
-    banPlayer.mockReset()
-  })
+  beforeEach(() => { action.mockReset(); banPlayer.mockReset() })
   it('goes on after a failure and says which player failed: an error of the API and a refusal of the game', async () => {
-    action.mockImplementation((_s: string, b: { playerId: string }) =>
-      b.playerId === '1'
-        ? Promise.resolve({ output: 'Kicked Ann' })
-        : b.playerId === '2'
-          ? Promise.reject(new Error('409'))
-          : Promise.resolve({ output: 'Error: Player not found' }),
-    )
+    action.mockImplementation((_s: string, b: { playerId: string }) => (b.playerId === '1' ? Promise.resolve({ output: 'Kicked Ann' }) : b.playerId === '2' ? Promise.reject(new Error('409')) : Promise.resolve({ output: 'Error: Player not found' })))
     const steps: number[] = []
-    const r = await runBulk(
-      players,
-      (p) => sendAction('srv', 'kick', p),
-      (n) => steps.push(n),
-    )
+    const r = await runBulk(players, (p) => sendAction('srv', 'kick', p), (n) => steps.push(n))
     expect(r.ok.map((p) => p.name)).toEqual(['Ann'])
     expect(r.failed.map((f) => f.target.name)).toEqual(['Bob', 'Cid'])
     expect(r.failed[1]!.error).toBeInstanceOf(Refused)
@@ -40,62 +23,30 @@ describe('bulk action', () => {
     expect(steps).toEqual([1, 2, 3])
   })
   it('sends one request at a time, each with whom the list showed', async () => {
-    let open = 0
-    let most = 0
-    action.mockImplementation(async () => {
-      most = Math.max(most, ++open)
-      await Promise.resolve()
-      open--
-      return { output: 'ok' }
-    })
+    let open = 0; let most = 0
+    action.mockImplementation(async () => { most = Math.max(most, ++open); await Promise.resolve(); open--; return { output: 'ok' } })
     await runBulk(players, (p) => sendAction('srv', 'warn', p, 'Hi'))
     expect(most).toBe(1)
-    expect(action.mock.calls[0]).toEqual([
-      'srv',
-      { action: 'warn', playerId: '1', text: 'Hi', playerName: 'Ann', playerJoinedAt: 'x', announce: undefined },
-    ])
+    expect(action.mock.calls[0]).toEqual(['srv', { action: 'warn', playerId: '1', text: 'Hi', playerName: 'Ann', playerJoinedAt: 'x', announce: undefined }])
   })
   it('stops when told to', async () => {
     action.mockResolvedValue({ output: 'ok' })
     let n = 0
-    const r = await runBulk(
-      players,
-      (p) => sendAction('srv', 'kick', p),
-      () => {
-        n++
-      },
-      () => n >= 1,
-    )
+    const r = await runBulk(players, (p) => sendAction('srv', 'kick', p), () => { n++ }, () => n >= 1)
     expect(r.ok).toHaveLength(1)
     expect(r.unsent.map((p) => p.name)).toEqual(['Bob', 'Cid'])
     expect(action).toHaveBeenCalledTimes(1)
   })
   it('counts one as not sent that was stopped while it was still looking', async () => {
-    let stop = false
-    let sent = 0
-    const r = await runBulk(
-      players,
-      async (p, stopped) => {
-        if (p.id === '2') stop = true
-        await Promise.resolve()
-        if (stopped()) throw new NotSent()
-        sent++
-      },
-      undefined,
-      () => stop,
-    )
+    let stop = false; let sent = 0
+    const r = await runBulk(players, async (p, stopped) => { if (p.id === '2') stop = true; await Promise.resolve(); if (stopped()) throw new NotSent(); sent++ }, undefined, () => stop)
     expect([r.ok.length, r.failed.length, sent]).toEqual([1, 0, 1])
     expect(r.unsent.map((p) => p.name)).toEqual(['Bob', 'Cid'])
   })
   it('bans through the call for one player, with name and time of joining', async () => {
     banPlayer.mockResolvedValue({})
     await sendBan('srv', players[0]!, { reason: 'Spam', identifiers: ['hwid'] })
-    expect(banPlayer).toHaveBeenCalledWith('srv', '1', {
-      reason: 'Spam',
-      identifiers: ['hwid'],
-      playerName: 'Ann',
-      playerJoinedAt: 'x',
-    })
+    expect(banPlayer).toHaveBeenCalledWith('srv', '1', { reason: 'Spam', identifiers: ['hwid'], playerName: 'Ann', playerJoinedAt: 'x' })
   })
 })
 
@@ -123,22 +74,10 @@ it('sends the same action for the same player once at a time, and holds up nobod
   const sent: string[] = []
   const ends: (() => void)[] = []
   const f = useInFlight()
-  const go = (id: string, action: string, server = 'srv') =>
-    f.once(server, id, action, () => {
-      sent.push(`${server} ${id} ${action}`)
-      return new Promise<void>((r) => {
-        ends.push(r)
-      })
-    })
+  const go = (id: string, action: string, server = 'srv') => f.once(server, id, action, () => { sent.push(`${server} ${id} ${action}`); return new Promise<void>((r) => { ends.push(r) }) })
   const all = [go('1', 'team'), go('1', 'team'), go('2', 'team'), go('1', 'kill'), go('1', 'team', 'srv2')]
   expect(sent).toEqual(['srv 1 team', 'srv 2 team', 'srv 1 kill', 'srv2 1 team'])
-  expect([
-    f.busy('srv', '1'),
-    f.busy('srv', '2'),
-    f.busy('srv', '12'),
-    f.busy('srv2', '2'),
-    f.busy('srv', undefined),
-  ]).toEqual([true, true, false, false, false])
+  expect([f.busy('srv', '1'), f.busy('srv', '2'), f.busy('srv', '12'), f.busy('srv2', '2'), f.busy('srv', undefined)]).toEqual([true, true, false, false, false])
   ends.forEach((e) => e())
   expect(await Promise.all(all)).toEqual([true, false, true, true, true])
   expect(f.busy('srv', '1')).toBe(false)
@@ -148,10 +87,8 @@ it('sends the same action for the same player once at a time, and holds up nobod
 
 it('closing stops the run, closing again leaves it although its request hangs', () => {
   const job = { stopped: false, hidden: false }
-  closeJob(job)
-  expect(job).toEqual({ stopped: true, hidden: false })
-  closeJob(job)
-  expect(job).toEqual({ stopped: true, hidden: true })
+  closeJob(job); expect(job).toEqual({ stopped: true, hidden: false })
+  closeJob(job); expect(job).toEqual({ stopped: true, hidden: true })
 })
 
 it('drops only the second click on a button', () => {

@@ -63,8 +63,6 @@ describe('grantErrorMessage', () => {
   it('explains that a group never authorises a direct grant, for provider accounts only', () => {
     expect(grantErrorMessage(refused, false)).toBe(errorMessage(refused))
     expect(grantErrorMessage(refused, true)).toMatch(/through a group/)
-    expect(grantErrorMessage(new ApiError(403, 'forbidden', { reason: 'self' }), true)).not.toMatch(
-      /group or Discord role/,
-    )
+    expect(grantErrorMessage(new ApiError(403, 'forbidden', { reason: 'self' }), true)).not.toMatch(/group or Discord role/)
   })
 })

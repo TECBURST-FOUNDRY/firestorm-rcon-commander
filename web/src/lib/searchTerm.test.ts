@@ -15,23 +15,17 @@ describe('a text the server searches for', () => {
   it('is held back in privacy mode when it holds an identifier, whatever stands inside', () => {
     for (const id of ['203.0.113.77', '0a1b2c3d-4e5f-6789-abcd-ef0123456789', '0x0110000100ABCDEF']) {
       expect(searchesSensitive(id)).toBe(true)
-      for (const c of ['\u200b', '\u2069', '\u200e', '\u0001', '\ufe0f'])
-        for (let i = 1; i < id.length; i++)
-          expect(searchesSensitive(id.slice(0, i) + c + id.slice(i)), `${id} at ${i}`).toBe(true)
+      for (const c of ['\u200b', '\u2069', '\u200e', '\u0001', '\ufe0f']) for (let i = 1; i < id.length; i++) expect(searchesSensitive(id.slice(0, i) + c + id.slice(i)), `${id} at ${i}`).toBe(true)
     }
     expect(searchesSensitive('abc\u200b1.2.3.4')).toBe(true)
     expect(searchesSensitive('Bor\u2069abc42')).toBe(false)
   })
   it('every search that privacy mode can hold back uses that check', () => {
     const src = new URL('..', import.meta.url)
-    const bad = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(
-      (f) => f.endsWith('.vue') && /\bcontainsSensitive\b/.test(readFileSync(new URL(f, src), 'utf8')),
-    )
+    const bad = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.vue') && /\bcontainsSensitive\b/.test(readFileSync(new URL(f, src), 'utf8')))
     expect(bad).toEqual([])
   })
   it('"Find player" counts and sends the letters that can be seen', () => {
-    expect(readFileSync(new URL('../components/PlayerSearch.vue', import.meta.url), 'utf8')).toContain(
-      'const term = computed(() => searchTerm(q.value))',
-    )
+    expect(readFileSync(new URL('../components/PlayerSearch.vue', import.meta.url), 'utf8')).toContain('const term = computed(() => searchTerm(q.value))')
   })
 })

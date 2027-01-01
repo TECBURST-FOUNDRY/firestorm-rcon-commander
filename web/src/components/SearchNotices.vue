@@ -9,8 +9,7 @@ import { API_MAX_LIMIT } from '../lib/paging'
 
 defineProps<{
   /** Visits fetched, and visits the search matches. */
-  shown: number
-  total: number
+  shown: number; total: number
   /** Computers with several names among the matches; the API answers with the names of the first API_MAX_LIMIT. */
   computers: number
 }>()
@@ -19,7 +18,5 @@ const { t } = useI18n()
 
 <template>
   <p v-if="shown < total" class="mb-2 mt-0 text-muted" role="status">{{ t('find.truncated', { shown, total }) }}</p>
-  <p v-if="computers > API_MAX_LIMIT" class="mb-2 mt-0 text-muted" role="status">
-    {{ t('find.namesMissing', { shown: API_MAX_LIMIT, total: computers }) }}
-  </p>
+  <p v-if="computers > API_MAX_LIMIT" class="mb-2 mt-0 text-muted" role="status">{{ t('find.namesMissing', { shown: API_MAX_LIMIT, total: computers }) }}</p>
 </template>

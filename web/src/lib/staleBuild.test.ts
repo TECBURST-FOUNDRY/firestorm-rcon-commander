@@ -2,18 +2,9 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 import { describe, expect, it, vi } from 'vitest'
-import {
-  entryOf,
-  isChunkError,
-  isNewerBuild,
-  nothingToLose,
-  recoverFromStaleBuild,
-  RELOAD_GAP_MS,
-  type RecoverDeps,
-} from './staleBuild'
+import { entryOf, isChunkError, isNewerBuild, nothingToLose, recoverFromStaleBuild, RELOAD_GAP_MS, type RecoverDeps } from './staleBuild'
 
-const page = (entry: string) =>
-  `<!doctype html><html><head><script type="module" crossorigin src="${entry}"></script><link rel="stylesheet" href="/assets/index-x.css"></head><body></body></html>`
+const page = (entry: string) => `<!doctype html><html><head><script type="module" crossorigin src="${entry}"></script><link rel="stylesheet" href="/assets/index-x.css"></head><body></body></html>`
 
 function deps(over: Partial<RecoverDeps> & { html?: string; entry?: string | null } = {}) {
   const store = new Map<string, string>()
@@ -31,12 +22,7 @@ function deps(over: Partial<RecoverDeps> & { html?: string; entry?: string | nul
 
 describe('isChunkError / entryOf', () => {
   it('knows the failure of loading a file of the build in each browser', () => {
-    for (const m of [
-      'Failed to fetch dynamically imported module: https://x/assets/Foo-1.js',
-      'error loading dynamically imported module',
-      'Importing a module script failed.',
-      'Unable to preload CSS for /assets/a.css',
-    ])
+    for (const m of ['Failed to fetch dynamically imported module: https://x/assets/Foo-1.js', 'error loading dynamically imported module', 'Importing a module script failed.', 'Unable to preload CSS for /assets/a.css'])
       expect(isChunkError(new TypeError(m))).toBe(true)
     expect(isChunkError(new Error('x is undefined'))).toBe(false)
     expect(isChunkError(undefined)).toBe(false)
@@ -72,13 +58,7 @@ describe('recoverFromStaleBuild', () => {
     expect(d.say).toHaveBeenCalledWith('loadFailed')
   })
   it('says "connection lost" when the server cannot be reached, and does not reload', async () => {
-    for (const fetchIndex of [
-      async () => {
-        throw new TypeError('Failed to fetch')
-      },
-      async () => ({ status: 503, text: '' }),
-      async () => ({ status: 502, text: '' }),
-    ]) {
+    for (const fetchIndex of [async () => { throw new TypeError('Failed to fetch') }, async () => ({ status: 503, text: '' }), async () => ({ status: 502, text: '' })]) {
       const { d } = deps({ fetchIndex })
       expect(await recoverFromStaleBuild('/a', d)).toBe('connection')
       expect(d.say).toHaveBeenCalledWith('connectionLost')
@@ -93,27 +73,16 @@ describe('a page that notices an update itself', () => {
     expect(await isNewerBuild(deps({ html: page('/assets/index-OLD.js') }).d)).toBe(false)
   })
   it('takes nothing but a clear answer for an update', async () => {
-    expect(
-      await isNewerBuild(
-        deps({
-          fetchIndex: async () => {
-            throw new Error('down')
-          },
-        }).d,
-      ),
-    ).toBe(false)
-    expect(
-      await isNewerBuild(deps({ fetchIndex: async () => ({ status: 502, text: page('/assets/index-NEW.js') }) }).d),
-    ).toBe(false)
+    expect(await isNewerBuild(deps({ fetchIndex: async () => { throw new Error('down') } }).d)).toBe(false)
+    expect(await isNewerBuild(deps({ fetchIndex: async () => ({ status: 502, text: page('/assets/index-NEW.js') }) }).d)).toBe(false)
     expect(await isNewerBuild(deps({ html: '<html>login of a proxy</html>' }).d)).toBe(false)
     expect(await isNewerBuild(deps({ entry: null }).d)).toBe(false)
   })
   it('loads anew by itself only when nothing is lost', () => {
-    const root = (o: { values?: string[]; keep?: boolean }) =>
-      ({
-        querySelector: (s: string) => (s === '[data-keep]' && o.keep ? {} : null),
-        querySelectorAll: () => (o.values ?? []).map((value) => ({ value })),
-      }) as unknown as ParentNode
+    const root = (o: { values?: string[]; keep?: boolean }) => ({
+      querySelector: (s: string) => (s === '[data-keep]' && o.keep ? {} : null),
+      querySelectorAll: () => (o.values ?? []).map((value) => ({ value })),
+    }) as unknown as ParentNode
     expect(nothingToLose(root({ values: ['', ''] }), false)).toBe(true)
     expect(nothingToLose(root({}), true)).toBe(false)
     expect(nothingToLose(root({ values: ['', 'half a sentence'] }), false)).toBe(false)

@@ -6,7 +6,6 @@
   ci_plan.py plan                    the jobs of this run, as job outputs (.github/workflows/ci.yml, job `changes`)
   ci_plan.py packages [--database]   the Go packages whose tests the change can break (--database: only those with a database)
   ci_plan.py packages --since REF    the same for this working copy against REF (make check)
-  ci_plan.py full-run SHA            exit 0 when a run has tested everything at SHA (release.yml)
   ci_plan.py runners                 every job runs on our own runners, or says why not
   ci_plan.py --self-test             the rules below against examples and against the files the tests really read
 
@@ -16,7 +15,7 @@ The three promises:
      (EXPENSIVE) run when their inputs changed, and not again when the pull request tested exactly this content.
      While the commit before has no green run everything runs, so a failure is never hidden by the next push.
   3. Nothing is released that was not tested completely: the push to main runs everything unless a push run of
-     that commit already did. release.yml asks for the same proof.
+     that commit already did. Only then ci.yml calls release.yml.
 """
 import fnmatch
 import json
@@ -39,6 +38,7 @@ READ_BY_GO = {
     "deploy/systemd/rcon-commander.service": "scripts/dist",
     "deploy/wine-update/*": "deploy/wine-update",
     "packaging/*": "scripts/dist",
+    "Makefile": "scripts/dist",
     "web/public/*": "internal/api",
     # the route scan reads every source file
     "cmd/*.go": "internal/api",
@@ -62,19 +62,21 @@ INPUTS = {
     # run before a release covers it here, too.
     "stack-test": ["deploy/compose/*", "deploy/portainer/*", "Dockerfile", ".dockerignore", "docs/server-setup.md",
                    "scripts/stacktest/*", "internal/store/*", "internal/auth/*", "internal/config/*", "cmd/*"],
+    # operates the UI of the image in a browser: whatever is in the program, and how the image puts it together
+    "browser-test": GO_BUILD + ["web/*", "Dockerfile", ".dockerignore", "scripts/browsertest/*"],
     "k8s-test": ["deploy/kubernetes/*", "Dockerfile", ".dockerignore", "scripts/stacktest/*k8s*", "scripts/stacktest/helpers_test.go"],
 }
 JOBS = list(INPUTS)
 # minutes of containers each: a push to dev leaves them out when the pull request had them green with the same content.
 # All other jobs but `image` (built when there is something to publish) run on every push to dev.
-EXPENSIVE = ["stack-test", "k8s-test"]
+EXPENSIVE = ["stack-test", "browser-test", "k8s-test"]
 ON_EVERY_PUSH = [j for j in JOBS if j != "image" and j not in EXPENSIVE]
 # the jobs a draft leaves out (its fast lane); they run when the pull request is marked ready
-NOT_ON_DRAFTS = ["build", "image", "stack-test", "k8s-test"]
+NOT_ON_DRAFTS = ["build", "image", "stack-test", "browser-test", "k8s-test"]
 # the jobs a pull request from a fork leaves out: they need our image builder. dev runs them after the merge.
-NOT_ON_FORKS = ["image", "stack-test"]
+NOT_ON_FORKS = ["image", "stack-test", "browser-test"]
 # checked by lint, which runs always
-WORKFLOWS = [".github/workflows/*", ".github/actionlint.yaml", "scripts/ci-cleanup-guard.py", ".golangci.yml", ".gitleaks.toml"]
+WORKFLOWS = [".github/workflows/*", ".github/actionlint.yaml", "scripts/ci-cleanup-guard.py", "scripts/release_version.py", ".golangci.yml", ".gitleaks.toml"]
 # shared inputs: the pipeline itself, the build entry points, the number of the next release
 EVERYTHING = [".github/workflows/ci.yml", ".github/actions/*", "scripts/ci_plan.py", "Makefile", "VERSION"]
 # inputs of no job but lint (unless a rule above names the file)
@@ -84,7 +86,7 @@ NOTHING = ["docs/*", "*.md", "LICENSE", ".gitignore", ".github/CODEOWNERS", ".gi
 
 # files that are in no program and no image
 TEST_FILES = ["*_test.go", "*/testdata/*"]
-BUILT = ["build", "image", "stack-test", "deploy-check"]
+BUILT = ["build", "image", "stack-test", "browser-test", "deploy-check"]
 
 
 def matches(path, patterns):
@@ -107,7 +109,7 @@ def jobs_for(files):
             return set(JOBS)
         jobs |= hit
     # the containers of these run the image that the job `image` built
-    if "stack-test" in jobs:
+    if jobs & {"stack-test", "browser-test"}:
         jobs.add("image")
     return jobs
 
@@ -336,7 +338,7 @@ def github_examples():
         globals()["out"] = lambda *cmd: "tree1\nparent1\n"
         subprocess.run = lambda *a, **k: Found
         for conclusions, want in [(["success"], False), (["failure"], True), ([], True), (["null"], True), (["failure", "success"], False)]:
-            answers = {"head_sha=": conclusions}
+            answers = {"head_sha=a&event=push": conclusions}
             if left_untested("o/r", "a") != want:
                 bad.append(f"left_untested with the runs {conclusions} is {not want}")
         good = {"/commits/a/pulls": ["7 head1"], "git/commits/head1": ["tree1"], "compare/parent1...head1": ["0"],
@@ -369,9 +371,27 @@ def gate_lines(ci):
             bad.append(f"{gate} does not wait for {sorted(missing)}")
     if not re.search(r"^    if: always\(\)$", block(ci, "ci-ok"), re.M):
         bad.append("ci-ok has to run always: GitHub takes a skipped required check for a green one")
-    for part in ("needs.smoke.result == 'success'", "!contains(needs.*.result, 'failure')", "!contains(needs.*.result, 'cancelled')"):
-        if part not in block(ci, "image-publish"):
-            bad.append(f"image-publish lost its condition {part}")
+    # word for word: a changed condition is changed here, too
+    for job, want in {
+        "image-publish": "!cancelled() && needs.changes.outputs.publish == 'true' && needs.smoke.result == 'success' "
+                         "&& !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')",
+        "release": "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'success' "
+                   "&& (needs.changes.outputs.mode == 'full' || needs.changes.outputs.mode == 'promoted')",
+    }.items():
+        found = re.search(r"^    if: >-\n((?:      .*\n)+)", block(ci, job), re.M)
+        if not found or " ".join(found[1].split()) != want:
+            bad.append(f"the condition of {job} is not the one that was tested")
+    # without !cancelled() GitHub skips a job after a run whose checks were left out
+    called = open(".github/workflows/release.yml", encoding="utf-8").read()
+    jobs = re.findall(r"^  ([\w-]+):", called[called.index("\njobs:"):], re.M)
+    for job, more in {"decide": "", "release": " && needs.decide.result == 'success' && needs.decide.outputs.tag != ''",
+                      "image": " && needs.decide.outputs.tag != '' && needs.release.result == 'success'"}.items():
+        if job not in jobs or f"    if: ${{{{ !cancelled(){more} }}}}" not in block(called, job).splitlines():
+            bad.append(f"the condition of {job} in release.yml is not the one that was tested")
+    if len(jobs) != 3:
+        bad.append(f"release.yml has other jobs than the self-test knows: {jobs}")
+    if not {"changes", "ci-ok"} <= needs_of(ci, "release"):
+        bad.append("release does not wait for ci-ok")
     # an output that is not declared counts as not planned
     declared = set(re.findall(r"^      ([\w-]+): \$\{\{ steps\.plan\.outputs\.\1 \}\}$", block(ci, "changes"), re.M))
     if wrong := declared ^ (set(JOBS) | {"mode", "publish", "warm"}):
@@ -391,10 +411,12 @@ def self_test():
         ([".golangci.yml", ".gitleaks.toml"], {"lint"}),
         (["docs/options.md"], {"lint", "go-test", "go-test-postgres"}),
         (["docs/server-setup.md"], {"lint", "stack-test", "image"}),
-        (["web/src/App.vue"], {"lint", "web-test", "build", "image"}),
-        (["internal/rcon/client.go"], go | {"build", "image"}),
-        (["internal/store/store.go"], go | {"build", "image", "stack-test"}),
+        (["web/src/App.vue"], {"lint", "web-test", "build", "image", "browser-test"}),
+        (["internal/rcon/client.go"], go | {"build", "image", "browser-test"}),
+        (["internal/store/store.go"], go | {"build", "image", "stack-test", "browser-test"}),
         (["scripts/dist/main.go"], go),
+        (["scripts/browsertest/panel.spec.js"], {"lint", "browser-test", "image"}),
+        (["scripts/browsertest/gameserver/main.go"], go | {"browser-test", "image"}),
         (["internal/privacy/testdata/redact.json"], go | {"web-test"}),
         (["internal/store/store_test.go"], go),
         (["packaging/START-HERE.txt"], {"lint", "go-test"}),
@@ -402,21 +424,21 @@ def self_test():
         (["deploy/README.md"], {"lint", "deploy-check"}),
         (["deploy/wine-update/firestorm-wine-update"], {"lint", "deploy-check", "go-test"}),
         ([".github/workflows/release.yml"], {"lint"}),
-        (["web/public/manifest.webmanifest"], {"lint", "web-test", "build", "image", "go-test"}),
-        (["internal/config/file.go"], go | {"build", "image", "stack-test", "deploy-check"}),
-        (["Dockerfile"], {"lint", "deploy-check", "image", "stack-test", "k8s-test"}),
+        (["web/public/manifest.webmanifest"], {"lint", "web-test", "build", "image", "browser-test", "go-test"}),
+        (["internal/config/file.go"], go | {"build", "image", "stack-test", "browser-test", "deploy-check"}),
+        (["Dockerfile"], {"lint", "deploy-check", "image", "stack-test", "browser-test", "k8s-test"}),
     ]
     bad = [f"{files}: {sorted(got)}, want {sorted(want)}" for files, want in cases if (got := jobs_for(files)) != want]
     quick, dev, main, yes = set(ON_EVERY_PUSH), ("push", "refs/heads/dev"), ("push", "refs/heads/main"), lambda need: "1"
-    if quick != everything - {"image", "stack-test", "k8s-test"}:
+    if quick != everything - {"image", "stack-test", "browser-test", "k8s-test"}:
         bad.append(f"every push to dev runs the quick jobs, not {sorted(quick)}")
-    image_only = ["web/src/App.vue"]
+    ui = ["web/src/App.vue"]
     stack = ["docs/server-setup.md"]
     decisions = [   # what, the answer, mode, jobs, published
         ("dev: documents only", decide(*dev, ["README.md"]), "filtered", quick, False),
         ("dev: new content", decide(*dev, stack), "filtered", quick | {"image", "stack-test"}, True),
         ("dev: tested in the pull request", decide(*dev, stack, tested=yes), "reused", quick | {"image"}, True),
-        ("dev: nothing expensive", decide(*dev, image_only, tested=yes), "filtered", quick | {"image"}, True),
+        ("dev: nothing expensive", decide(*dev, ["LICENSE"], tested=yes), "filtered", quick | {"image"}, True),
         ("dev: every job planned is a complete run", decide(*dev, ["Dockerfile"]), "full", everything, True),
         ("dev: the same, tested before", decide(*dev, ["Dockerfile"], tested=yes), "reused", quick | {"image"}, True),
         ("dev: the commit before is red", decide(*dev, ["README.md"], before_red=True, tested=yes), "full", everything, True),
@@ -424,8 +446,8 @@ def self_test():
         ("main: not tested yet", decide(*main, None), "full", everything, True),
         ("main: tested completely", decide(*main, None, main_done=True), "promoted", set(), False),
         ("by hand", decide("workflow_dispatch", "refs/heads/dev", None), "full", everything, False),
-        ("pull request", decide("pull_request", "", image_only), "filtered", {"lint", "web-test", "build", "image"}, False),
-        ("draft", decide("pull_request", "", image_only, draft=True), "filtered", {"lint", "web-test"}, False),
+        ("pull request", decide("pull_request", "", ui), "filtered", {"lint", "web-test", "build", "image", "browser-test"}, False),
+        ("draft", decide("pull_request", "", ui, draft=True), "filtered", {"lint", "web-test"}, False),
         ("draft of everything", decide("pull_request", "", None, draft=True), "filtered", everything - set(NOT_ON_DRAFTS), False),
         ("fork", decide("pull_request", "", None, fork=True), "filtered", everything - set(NOT_ON_FORKS), False),
     ]
@@ -484,9 +506,6 @@ if __name__ == "__main__":
         packages("--database" in args)
     elif args[:2] == ["packages", "--since"] and len(args) == 3:
         packages(False, args[2])
-    elif args[:1] == ["full-run"] and len(args) == 2:
-        if not tested_completely(green_jobs(os.environ["REPO"], args[1], "push")):
-            sys.exit(f"::error::no run has tested everything at {args[1]}")
     elif args == ["runners"]:
         sys.exit(runners())
     elif args == ["--self-test"]:

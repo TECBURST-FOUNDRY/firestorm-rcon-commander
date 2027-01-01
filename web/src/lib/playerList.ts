@@ -31,74 +31,22 @@ export function usePlayerList() {
     const names = new Map(all.value.map((p) => [p.id, who(p)]))
     try {
       const r = await api.otherNames(server)
-      if (mine === asked)
-        others.value = Object.fromEntries(
-          Object.entries(r).flatMap(([id, n]) => (names.has(id) ? [[names.get(id)!, n]] : [])),
-        )
-    } catch {
-      /* a hint only: the next change of the list asks again */
-    }
+      if (mine === asked) others.value = Object.fromEntries(Object.entries(r).flatMap(([id, n]) => (names.has(id) ? [[names.get(id)!, n]] : [])))
+    } catch { /* a hint only: the next change of the list asks again */ }
   }
-  watch(
-    () =>
-      [
-        ctx.id.value,
-        perms.can('history.view')
-          ? all.value
-              .filter((p) => p.hwid || p.keys?.hwid)
-              .map(who)
-              .sort()
-              .join('|')
-          : '',
-      ] as const,
-    ([server, players], old) => {
-      clearTimeout(askTimer)
-      if (server !== old?.[0] || !players) {
-        asked++
-        others.value = {}
-      }
-      // a map change moves many players at once: one question for all of them
-      if (players) askTimer = setTimeout(() => void askNames(server), server === old?.[0] && old[1] ? 1500 : 0)
-    },
-    { immediate: true },
-  )
-  onBeforeUnmount(() => {
+  watch(() => [ctx.id.value, perms.can('history.view') ? all.value.filter((p) => p.hwid || p.keys?.hwid).map(who).sort().join('|') : ''] as const, ([server, players], old) => {
     clearTimeout(askTimer)
-    asked++
-  })
+    if (server !== old?.[0] || !players) { asked++; others.value = {} }
+    // a map change moves many players at once: one question for all of them
+    if (players) askTimer = setTimeout(() => void askNames(server), server === old?.[0] && old[1] ? 1500 : 0)
+  }, { immediate: true })
+  onBeforeUnmount(() => { clearTimeout(askTimer); asked++ })
 
-  const counts = computed(() => ({
-    GDI: all.value.filter((p) => p.team === 'GDI').length,
-    Nod: all.value.filter((p) => p.team === 'Nod').length,
-  }))
-  const stats = (p: Player) =>
-    isoList(
-      [
-        p.team,
-        `${fmtNumber(p.score)} ${t('players.pts')}`,
-        `${fmtKd(p)} K/D (${p.kills}/${p.deaths})`,
-        p.bot ? '' : `${p.ping} ms`,
-      ].filter(Boolean),
-      ' · ',
-    )
+  const counts = computed(() => ({ GDI: all.value.filter((p) => p.team === 'GDI').length, Nod: all.value.filter((p) => p.team === 'Nod').length }))
+  const stats = (p: Player) => isoList([p.team, `${fmtNumber(p.score)} ${t('players.pts')}`, `${fmtKd(p)} K/D (${p.kills}/${p.deaths})`, p.bot ? '' : `${p.ping} ms`].filter(Boolean), ' · ')
   const byId = (id: string) => all.value.find((p) => p.id === id)
   /** The player as the dialogs take her. */
-  const target = (p: Player): TargetPlayer => ({
-    note: namesOf(p).length ? `${stats(p)} · ${t('find.aliases')} ${isoList(namesOf(p))}` : stats(p),
-    bot: p.bot,
-    id: p.id,
-    name: p.name,
-    joinedAt: p.joinedAt,
-    team: p.team,
-    muted: p.muted,
-    admin: p.admin,
-    spectator: p.team === 'Spectator',
-    hwid: p.hwid,
-    steamId: p.steamId,
-    uuid: p.uuid,
-    ip: p.ip,
-    keys: p.keys,
-  })
+  const target = (p: Player): TargetPlayer => ({ note: namesOf(p).length ? `${stats(p)} · ${t('find.aliases')} ${isoList(namesOf(p))}` : stats(p), bot: p.bot, id: p.id, name: p.name, joinedAt: p.joinedAt, team: p.team, muted: p.muted, admin: p.admin, spectator: p.team === 'Spectator', hwid: p.hwid, steamId: p.steamId, uuid: p.uuid, ip: p.ip, keys: p.keys })
   return { all, counts, namesOf, stats, byId, target }
 }
 export type PlayerList = ReturnType<typeof usePlayerList>

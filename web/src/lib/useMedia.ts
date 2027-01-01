@@ -6,9 +6,7 @@ import { onUnmounted, ref } from 'vue'
 export function useMedia(query: string) {
   const mq = window.matchMedia(query)
   const matches = ref(mq.matches)
-  const fn = () => {
-    matches.value = mq.matches
-  }
+  const fn = () => { matches.value = mq.matches }
   mq.addEventListener('change', fn)
   onUnmounted(() => mq.removeEventListener('change', fn))
   return matches

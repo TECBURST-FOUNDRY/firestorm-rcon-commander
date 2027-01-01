@@ -16,13 +16,9 @@ const auth = useAuth()
 const router = useRouter()
 const route = useRoute()
 // a 401 anywhere (REST or stream) sends the user back to the login page
-watch(
-  () => auth.me,
-  (me) => {
-    if (!me && auth.checked && route.path !== '/login')
-      void router.replace({ path: '/login', query: { next: route.fullPath } })
-  },
-)
+watch(() => auth.me, (me) => {
+  if (!me && auth.checked && route.path !== '/login') void router.replace({ path: '/login', query: { next: route.fullPath } })
+})
 </script>
 
 <template>

@@ -4,7 +4,8 @@
 // Rules that find mistakes, none of taste. `npm run lint`; the version of every part stands in package-lock.json.
 //
 // typescript-eslint needs the compiler API of TypeScript 6, which TypeScript 7 no longer has. So `typescript` in
-// package.json is TypeScript 6 for the linter (its command is tsc6), and `@typescript/native` is the TypeScript 7 that
+// package.json is TypeScript 6 (its command is tsc6): for the linter, and for Vue's compiler, which loads `typescript` in
+// the build to read the types of props that a component imports (vue/compiler-sfc/register-ts.js). `@typescript/native` is the TypeScript 7 that
 // checks the types (tsc). What is lost: TypeScript 6 does not read .vue files, so everything imported from one has the
 // type any here; rules about any are therefore off. `npm run typecheck` sees those types. Once typescript-eslint works
 // with TypeScript 7 alone (its issue 13496), `typescript` becomes 7 again and the alias goes.
@@ -38,12 +39,7 @@ export default defineConfig(
     files: ['**/*.{ts,vue}'],
     languageOptions: {
       globals: globals.browser,
-      parserOptions: {
-        parser: tseslint.parser,
-        projectService: true,
-        tsconfigRootDir: import.meta.dirname,
-        extraFileExtensions: ['.vue'],
-      },
+      parserOptions: { parser: tseslint.parser, projectService: true, tsconfigRootDir: import.meta.dirname, extraFileExtensions: ['.vue'] },
     },
     rules: {
       // the compiler does these, and better
@@ -92,11 +88,7 @@ export default defineConfig(
   // `${NAME}` is text of the configuration file there; the mock takes any request body as it comes
   {
     files: ['**/*.test.ts', 'src/mock/**'],
-    rules: {
-      'no-template-curly-in-string': 'off',
-      '@typescript-eslint/no-base-to-string': 'off',
-      '@typescript-eslint/require-array-sort-compare': 'off',
-    },
+    rules: { 'no-template-curly-in-string': 'off', '@typescript-eslint/no-base-to-string': 'off', '@typescript-eslint/require-array-sort-compare': 'off' },
   },
   { files: ['public/**/*.js'], languageOptions: { globals: globals.browser } },
   { files: ['*.{js,ts}', 'scripts/**/*.mjs'], languageOptions: { globals: globals.node } },

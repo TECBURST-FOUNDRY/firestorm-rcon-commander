@@ -12,21 +12,11 @@ class FakeES {
   onerror: (() => void) | null = null
   closed = false
   listeners = new Map<string, (ev: { data: string }) => void>()
-  constructor(public url: string) {
-    FakeES.all.push(this)
-  }
-  addEventListener(name: string, fn: (ev: { data: string }) => void) {
-    this.listeners.set(name, fn)
-  }
-  close() {
-    this.closed = true
-  }
-  emit(name: string, data: unknown) {
-    this.listeners.get(name)?.({ data: JSON.stringify(data) })
-  }
-  static get open() {
-    return FakeES.all.filter((e) => !e.closed)
-  }
+  constructor(public url: string) { FakeES.all.push(this) }
+  addEventListener(name: string, fn: (ev: { data: string }) => void) { this.listeners.set(name, fn) }
+  close() { this.closed = true }
+  emit(name: string, data: unknown) { this.listeners.get(name)?.({ data: JSON.stringify(data) }) }
+  static get open() { return FakeES.all.filter((e) => !e.closed) }
 }
 
 /** A document that only knows its visibility and who listens for it. */
@@ -34,16 +24,9 @@ function fakeDocument() {
   const fns = new Set<() => void>()
   const doc = {
     visibilityState: 'visible' as 'visible' | 'hidden',
-    addEventListener: (_: string, fn: () => void) => {
-      fns.add(fn)
-    },
-    removeEventListener: (_: string, fn: () => void) => {
-      fns.delete(fn)
-    },
-    set(v: 'visible' | 'hidden') {
-      doc.visibilityState = v
-      fns.forEach((f) => f())
-    },
+    addEventListener: (_: string, fn: () => void) => { fns.add(fn) },
+    removeEventListener: (_: string, fn: () => void) => { fns.delete(fn) },
+    set(v: 'visible' | 'hidden') { doc.visibilityState = v; fns.forEach((f) => f()) },
     listeners: () => fns.size,
   }
   return doc
@@ -61,10 +44,7 @@ describe('the page and its event stream', () => {
     vi.stubGlobal('document', doc)
     setActivePinia(createPinia())
   })
-  afterEach(() => {
-    vi.useRealTimers()
-    vi.unstubAllGlobals()
-  })
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
   it('holds one stream while visible and none while hidden, and loads fresh data when it returns', () => {
     const fleet = useFleet()

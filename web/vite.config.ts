@@ -15,12 +15,6 @@ export default defineConfig({
     proxy: { '/api': { target: 'http://127.0.0.1:8790', changeOrigin: false } },
   },
   // flags stay files (cached, not in the JS bundle); everything else keeps Vite's 4 kB default
-  build: {
-    outDir: 'dist',
-    emptyOutDir: false,
-    chunkSizeWarningLimit: 600,
-    assetsInlineLimit: (file, content) =>
-      file.includes('flag-icons') ? false : content.length <= 4096 ? undefined : false,
-  },
+  build: { outDir: 'dist', emptyOutDir: false, chunkSizeWarningLimit: 600, assetsInlineLimit: (file, content) => (file.includes('flag-icons') ? false : content.length <= 4096 ? undefined : false) },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 })

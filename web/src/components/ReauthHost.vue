@@ -29,28 +29,12 @@ onMounted(async () => {
 
 const hasTotp = ref(false)
 const hasPasskey = ref(false)
-watch(
-  () => adminReauth.state.open,
-  async (open) => {
-    if (!open || adminReauth.state.method !== 'second') return
-    try {
-      const s = await api.security()
-      hasTotp.value = s.totp
-      hasPasskey.value = s.passkeys.length > 0
-    } catch {
-      /* the dialog still takes a recovery code */
-    }
-  },
-)
+watch(() => adminReauth.state.open, async (open) => {
+  if (!open || adminReauth.state.method !== 'second') return
+  try { const s = await api.security(); hasTotp.value = s.totp; hasPasskey.value = s.passkeys.length > 0 } catch { /* the dialog still takes a recovery code */ }
+})
 </script>
 
 <template>
-  <ReauthDialog
-    :open="adminReauth.state.open"
-    :method="adminReauth.state.method"
-    :provider="adminReauth.state.provider"
-    :has-totp="hasTotp"
-    :has-passkey="hasPasskey"
-    @done="adminReauth.done"
-  />
+  <ReauthDialog :open="adminReauth.state.open" :method="adminReauth.state.method" :provider="adminReauth.state.provider" :has-totp="hasTotp" :has-passkey="hasPasskey" @done="adminReauth.done" />
 </template>

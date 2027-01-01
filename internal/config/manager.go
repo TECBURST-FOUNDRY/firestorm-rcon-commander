@@ -158,6 +158,7 @@ func (m *Manager) Current() ([]byte, error) {
 // (and that of the secret files it names), and a retry of bindings that wait for users. A bad file at start is
 // logged and shown; the commander starts with what the database holds.
 func (m *Manager) Start(ctx context.Context) {
+	logBrokenState(m.Engine.DB)
 	m.Reload("start", nil, false)
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
@@ -700,21 +701,42 @@ func (m *Manager) UseHostAuthority() error {
 
 // Owns says whether the file owns a setting now (the UI refuses to change it).
 //
-// A database that does not answer reads as "owned": the careful answer, the UI then refuses the change.
+// A list that cannot be read (the database does not answer, or the value is broken: BrokenStateError) reads as "owned":
+// the careful answer, the UI then refuses the change.
 func (m *Manager) Owns(setting string) bool {
+	owned, _ := m.OwnsErr(setting)
+	return owned
+}
+
+// OwnsErr is Owns that also says why the list could not be read.
+func (m *Manager) OwnsErr(setting string) (bool, error) {
 	owned, err := OwnedSettings(m.Engine.DB)
-	return err != nil || owned[setting]
+	return err != nil || owned[setting], err
 }
 
 // Owned lists the settings the file owns.
 func (m *Manager) Owned() []string {
 	out := []string{}
-	owned, _ := OwnedSettings(m.Engine.DB) // display only: the UI also asks Owns before it changes anything
+	owned, err := OwnedSettings(m.Engine.DB)
+	if err != nil { // as Owns
+		return []string{SettingRetention, SettingLocalLogin}
+	}
 	for k := range owned {
 		out = append(out, k)
 	}
 	sort.Strings(out)
 	return out
+}
+
+// BrokenOwners is the settings key of the list of what the file owns when it cannot be read, else "": every setting then
+// counts as owned, and no change of the file helps.
+func (m *Manager) BrokenOwners() string {
+	_, err := OwnedSettings(m.Engine.DB)
+	var broken *BrokenStateError
+	if errors.As(err, &broken) {
+		return broken.Key
+	}
+	return ""
 }
 
 // RetentionDays is the identifier retention in days (0 = keep forever).

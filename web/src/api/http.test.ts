@@ -7,17 +7,13 @@ import { createHttpTransport, onUnauthorized, WRITE_HEADER } from './http'
 import { errorMessage } from '../i18n'
 
 const json = (status: number, body?: unknown) =>
-  new Response(body === undefined ? null : JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  })
+  new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 function setup(res: Response | (() => Promise<Response>)) {
   const fn = vi.fn(async () => (typeof res === 'function' ? res() : res))
   return { fn, t: createHttpTransport(fn as unknown as typeof fetch) }
 }
-const headersOf = (fn: ReturnType<typeof vi.fn>) =>
-  (fn.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>
+const headersOf = (fn: ReturnType<typeof vi.fn>) => (fn.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>
 
 afterEach(() => onUnauthorized(() => {}))
 
@@ -56,26 +52,18 @@ describe('http transport', () => {
   })
 
   it('maps non-JSON errors to unknown and network failures to network', async () => {
-    const a = await setup(new Response('<html>', { status: 500 }))
-      .t.request('GET', '/servers')
-      .catch((x) => x)
+    const a = await setup(new Response('<html>', { status: 500 })).t.request('GET', '/servers').catch((x) => x)
     expect(a).toMatchObject({ status: 500, code: 'unknown' })
-    const b = await setup(() => Promise.reject(new TypeError('fetch failed')))
-      .t.request('GET', '/servers')
-      .catch((x) => x)
+    const b = await setup(() => Promise.reject(new TypeError('fetch failed'))).t.request('GET', '/servers').catch((x) => x)
     expect(b).toMatchObject({ status: 0, code: 'network' })
   })
 
   it('notifies on 401 except for the login call', async () => {
     const seen = vi.fn()
     onUnauthorized(seen)
-    await setup(json(401, { error: { code: 'unauthorized' } }))
-      .t.request('GET', '/servers')
-      .catch(() => {})
+    await setup(json(401, { error: { code: 'unauthorized' } })).t.request('GET', '/servers').catch(() => {})
     expect(seen).toHaveBeenCalledTimes(1)
-    await setup(json(401, { error: { code: 'invalid_password' } }))
-      .t.request('POST', '/auth/login', { password: 'x' })
-      .catch(() => {})
+    await setup(json(401, { error: { code: 'invalid_password' } })).t.request('POST', '/auth/login', { password: 'x' }).catch(() => {})
     expect(seen).toHaveBeenCalledTimes(1)
   })
 })
@@ -99,30 +87,13 @@ describe('writing', () => {
     vi.useFakeTimers()
     try {
       let done!: (r: Response) => void
-      const t = createHttpTransport(
-        (() =>
-          new Promise<Response>((r) => {
-            done = r
-          })) as unknown as typeof fetch,
-      )
-      const read = t.request('GET', '/x')
-      expect(writing()).toBe(false)
-      done(new Response('{}'))
-      await read
-      const write = t.request('POST', '/x', {})
+      const t = createHttpTransport((() => new Promise<Response>((r) => { done = r })) as unknown as typeof fetch)
+      const read = t.request('GET', '/x'); expect(writing()).toBe(false); done(new Response('{}')); await read
+      const write = t.request('POST', '/x', {}); expect(writing()).toBe(true); done(new Response('{}')); await write
       expect(writing()).toBe(true)
-      done(new Response('{}'))
-      await write
-      expect(writing()).toBe(true)
-      vi.advanceTimersByTime(WRITE_SETTLE_MS)
-      expect(writing()).toBe(false)
-      const bad = t.request('POST', '/x', {}).catch(() => 'no')
-      done(new Response('{}', { status: 500 }))
-      expect(await bad).toBe('no')
-      vi.advanceTimersByTime(WRITE_SETTLE_MS)
-      expect(writing()).toBe(false)
-    } finally {
-      vi.useRealTimers()
-    }
+      vi.advanceTimersByTime(WRITE_SETTLE_MS); expect(writing()).toBe(false)
+      const bad = t.request('POST', '/x', {}).catch(() => 'no'); done(new Response('{}', { status: 500 })); expect(await bad).toBe('no')
+      vi.advanceTimersByTime(WRITE_SETTLE_MS); expect(writing()).toBe(false)
+    } finally { vi.useRealTimers() }
   })
 })

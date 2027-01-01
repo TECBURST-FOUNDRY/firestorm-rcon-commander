@@ -6,19 +6,14 @@ import { describe, expect, it } from 'vitest'
 import { customTitle, usePageTitle } from './page'
 import { usePicked } from './usePicked'
 
-const page = (title: () => string | undefined) => {
-  const s = effectScope()
-  s.run(() => usePageTitle(title))
-  return s
-}
+const page = (title: () => string | undefined) => { const s = effectScope(); s.run(() => usePageTitle(title)); return s }
 
 describe('usePageTitle', () => {
   it('follows the data and goes with the page', async () => {
     const name = ref<string>()
     const a = page(() => name.value)
     expect(customTitle.value).toBe('')
-    name.value = 'Server 1'
-    await nextTick()
+    name.value = 'Server 1'; await nextTick()
     expect(customTitle.value).toBe('Server 1')
     a.stop()
     expect(customTitle.value).toBe('')
@@ -27,8 +22,7 @@ describe('usePageTitle', () => {
     const old = ref('Old')
     const a = page(() => old.value)
     const b = page(() => 'New')
-    old.value = 'Old, renamed'
-    await nextTick()
+    old.value = 'Old, renamed'; await nextTick()
     expect(customTitle.value).toBe('New')
     a.stop()
     expect(customTitle.value).toBe('New')

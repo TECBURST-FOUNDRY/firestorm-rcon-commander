@@ -10,28 +10,13 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>
 
 export function isReminderDismissed(store: Store | null, userId: string): boolean {
   if (!store || !userId) return false
-  try {
-    return store.getItem(reminderKey(userId)) === '1'
-  } catch {
-    return false
-  }
+  try { return store.getItem(reminderKey(userId)) === '1' } catch { return false }
 }
 
 /** Remember the dismissal; false when the browser refuses to store it (the banner then stays hidden only until reload). */
 export function dismissReminder(store: Store | null, userId: string): boolean {
   if (!store || !userId) return false
-  try {
-    store.setItem(reminderKey(userId), '1')
-    return true
-  } catch {
-    return false
-  }
+  try { store.setItem(reminderKey(userId), '1'); return true } catch { return false }
 }
 
-export const browserStore = (): Store | null => {
-  try {
-    return localStorage
-  } catch {
-    return null
-  }
-}
+export const browserStore = (): Store | null => { try { return localStorage } catch { return null } }

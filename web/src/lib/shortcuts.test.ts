@@ -6,11 +6,8 @@ import { caps, findCommands, isLetter, matches, pick, takesText, type Where } fr
 
 const run = vi.fn()
 const list = [
-  { id: 'palette', keys: 'mod+k', run, inSearch: true },
-  { id: 'privacy', keys: 'alt+p', run, always: true },
-  { id: 'search', keys: '/', run },
-  { id: 'help', keys: '?', run },
-  { id: 'row', keys: 'ArrowDown' },
+  { id: 'palette', keys: 'mod+k', run, inSearch: true }, { id: 'privacy', keys: 'alt+p', run, always: true },
+  { id: 'search', keys: '/', run }, { id: 'help', keys: '?', run }, { id: 'row', keys: 'ArrowDown' },
 ]
 const at = (w: Partial<Where> = {}): Where => ({ typing: false, dialog: false, letters: true, mac: false, ...w })
 const hit = (e: Parameters<typeof pick>[1], w?: Partial<Where>) => pick(list, e, at(w))?.id
@@ -46,9 +43,7 @@ describe('shortcuts', () => {
   it('single keys can be switched off', () => {
     expect(hit({ key: '/' }, { letters: false })).toBeUndefined()
     expect(hit({ key: 'k', ctrlKey: true }, { letters: false })).toBe('palette')
-    expect(isLetter('/')).toBe(true)
-    expect(isLetter('mod+k')).toBe(false)
-    expect(isLetter('Enter')).toBe(false)
+    expect(isLetter('/')).toBe(true); expect(isLetter('mod+k')).toBe(false); expect(isLetter('Enter')).toBe(false)
   })
   it('leaves other combinations and listed-only keys alone', () => {
     expect(hit({ key: 'k' })).toBeUndefined()
@@ -76,9 +71,7 @@ it('finds commands by every word, the ones that start with the text first', () =
   expect(findCommands(l, ' ')).toHaveLength(4)
   const ar = [{ label: 'فتح \u2068Clan Arena #1\u2069 الآن' }] // a name in an Arabic label is isolated; nobody types that
   expect(findCommands(ar, 'clan arena #1')).toEqual(ar)
-  expect(findCommands([{ label: '\u2068Kane\u2069' }, { label: 'a kane' }].reverse(), 'kane')[0]!.label).toContain(
-    'Kane',
-  )
+  expect(findCommands([{ label: '\u2068Kane\u2069' }, { label: 'a kane' }].reverse(), 'kane')[0]!.label).toContain('Kane')
 })
 
 it('draws the keys', () => {

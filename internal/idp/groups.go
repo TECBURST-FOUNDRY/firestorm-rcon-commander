@@ -55,7 +55,7 @@ func (s *Service) reloadGroups() error {
 			return err
 		}
 		if err := store.ReadJSON(raw, &i.Groups); err != nil {
-			log.Printf("idp: account %s is in no group: %v", i.UserID, err)
+			log.Printf("idp: account %s is in no group: %v. The next sign-in through the provider reads them again", i.UserID, err)
 			i.Groups = nil
 		}
 		i.LastOK, i.ValidUntil, i.LastTry, i.Refreshable = store.ParseTime(ok), store.ParseTime(valid), store.ParseTime(try), ref != 0

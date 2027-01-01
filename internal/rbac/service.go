@@ -202,15 +202,14 @@ func (s *Service) load() error {
 	for _, r := range Templates() {
 		roles[r.ID] = r
 	}
-	var req2fa []string
 	// a setting that cannot be read is not "no built-in role requires two factors": the snapshot would drop the
 	// requirement. The old snapshot stays instead.
-	raw2fa, _, err := s.db.SettingErr(keyBuiltin2FA)
+	req2fa, broken, err := s.builtin2FA()
 	if err != nil {
 		return err
 	}
-	if err := store.ReadJSON(raw2fa, &req2fa); err != nil {
-		return fmt.Errorf("the built-in roles that require two factors: %w", err)
+	if broken != nil {
+		log.Printf("rbac: every built-in role requires two factors, because the setting %s cannot be read: %v. Switch it off for one built-in role in the UI (Roles) to write it anew, then set the others", keyBuiltin2FA, broken)
 	}
 	for id, r := range roles {
 		for _, b := range req2fa {
@@ -235,7 +234,7 @@ func (s *Service) load() error {
 		}
 		var ps []Perm
 		if err := store.ReadJSON(raw, &ps); err != nil {
-			log.Printf("rbac: role %s grants nothing: its permissions: %v", r.ID, err)
+			log.Printf("rbac: role %s grants nothing: its permissions (roles.permissions): %v. Save its permissions again in the UI, or in the configuration file that owns it", r.ID, err)
 			ps = nil
 		}
 		r.Perms = ps
@@ -264,6 +263,7 @@ func (s *Service) load() error {
 		}
 		b.Managed = owner == ManagedConfig
 		b.Scope.Kind = kind
+		var err error // of this row alone
 		switch kind {
 		case ScopeServers:
 			err = store.ReadJSON(raw, &b.Scope.Servers)
@@ -271,7 +271,7 @@ func (s *Service) load() error {
 			err = store.ReadJSON(raw, &b.Scope.Tags)
 		}
 		if err != nil {
-			log.Printf("rbac: binding %d applies nowhere: its scope: %v", b.ID, err)
+			log.Printf("rbac: binding %d applies nowhere: its scope (bindings.scope_values): %v. Remove it and add it again", b.ID, err)
 			b.Scope.Servers, b.Scope.Tags = nil, nil
 		}
 		bs = append(bs, b)

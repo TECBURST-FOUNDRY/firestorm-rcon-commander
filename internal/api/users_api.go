@@ -332,11 +332,9 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, audit.UserCreate, "", u.Username, "") // first, so every later row has its account
 	// rollback undoes the account and says so in the audit log, if it is so
 	rollback := func() {
-		err := s.d.RBAC.RemoveSubject(rbac.UserSubject(u.ID))
-		if err == nil {
-			err = s.d.Auth.DeleteUser(u.ID)
-		}
-		if err != nil {
+		// both steps, whatever the first says: an account that stays keeps its name taken, and a binding without one grants nothing
+		logFailed("remove the access of the half-made account "+u.Username, s.d.RBAC.RemoveSubject(rbac.UserSubject(u.ID)))
+		if err := s.d.Auth.DeleteUser(u.ID); err != nil {
 			logFailed("remove the half-made account "+u.Username, err)
 			return
 		}

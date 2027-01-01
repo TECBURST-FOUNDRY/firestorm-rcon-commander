@@ -8,19 +8,11 @@ import { isMock } from '../api'
 import { confirm } from '../components/confirm'
 import { t } from '../i18n'
 
-export const webauthnSupported = () =>
-  isMock || (typeof window !== 'undefined' && !!window.PublicKeyCredential && !!navigator.credentials)
+export const webauthnSupported = () => isMock || (typeof window !== 'undefined' && !!window.PublicKeyCredential && !!navigator.credentials)
 
 /** Mock mode has no authenticator: a dialog stands in for the browser's passkey prompt. */
 async function simulatedPrompt(): Promise<unknown> {
-  if (
-    !(await confirm({
-      title: t('passkey.simulateTitle'),
-      body: t('passkey.simulateBody'),
-      confirmLabel: t('passkey.simulateApprove'),
-    }))
-  )
-    throw new DOMException('cancelled', 'NotAllowedError')
+  if (!(await confirm({ title: t('passkey.simulateTitle'), body: t('passkey.simulateBody'), confirmLabel: t('passkey.simulateApprove') }))) throw new DOMException('cancelled', 'NotAllowedError')
   return { simulated: true }
 }
 
@@ -39,11 +31,7 @@ const bufToB64u = (b: ArrayBuffer | ArrayBufferView | null | undefined): string 
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-interface JsonDescriptor {
-  id: string
-  type: string
-  transports?: string[]
-}
+interface JsonDescriptor { id: string; type: string; transports?: string[] }
 const desc = (d: JsonDescriptor) => ({ ...d, id: b64uToBuf(d.id) }) as PublicKeyCredentialDescriptor
 
 /** Asks the authenticator to create a passkey; the answer is what POST .../finish takes. */
@@ -61,16 +49,9 @@ export async function createPasskey(options: unknown): Promise<unknown> {
   if (!cred) throw new DOMException('cancelled', 'NotAllowedError')
   const r = cred.response as AuthenticatorAttestationResponse
   return {
-    id: cred.id,
-    rawId: bufToB64u(cred.rawId),
-    type: cred.type,
-    authenticatorAttachment: cred.authenticatorAttachment ?? undefined,
+    id: cred.id, rawId: bufToB64u(cred.rawId), type: cred.type, authenticatorAttachment: cred.authenticatorAttachment ?? undefined,
     clientExtensionResults: cred.getClientExtensionResults(),
-    response: {
-      clientDataJSON: bufToB64u(r.clientDataJSON),
-      attestationObject: bufToB64u(r.attestationObject),
-      transports: r.getTransports?.() ?? [],
-    },
+    response: { clientDataJSON: bufToB64u(r.clientDataJSON), attestationObject: bufToB64u(r.attestationObject), transports: r.getTransports?.() ?? [] },
   }
 }
 
@@ -79,25 +60,13 @@ export async function getPasskey(options: unknown): Promise<unknown> {
   if (isMock) return simulatedPrompt()
   const pk = (options as { publicKey: Record<string, any> }).publicKey
   const cred = (await navigator.credentials.get({
-    publicKey: {
-      ...pk,
-      challenge: b64uToBuf(pk.challenge),
-      allowCredentials: (pk.allowCredentials ?? []).map(desc),
-    } as PublicKeyCredentialRequestOptions,
+    publicKey: { ...pk, challenge: b64uToBuf(pk.challenge), allowCredentials: (pk.allowCredentials ?? []).map(desc) } as PublicKeyCredentialRequestOptions,
   })) as PublicKeyCredential | null
   if (!cred) throw new DOMException('cancelled', 'NotAllowedError')
   const r = cred.response as AuthenticatorAssertionResponse
   return {
-    id: cred.id,
-    rawId: bufToB64u(cred.rawId),
-    type: cred.type,
-    authenticatorAttachment: cred.authenticatorAttachment ?? undefined,
+    id: cred.id, rawId: bufToB64u(cred.rawId), type: cred.type, authenticatorAttachment: cred.authenticatorAttachment ?? undefined,
     clientExtensionResults: cred.getClientExtensionResults(),
-    response: {
-      clientDataJSON: bufToB64u(r.clientDataJSON),
-      authenticatorData: bufToB64u(r.authenticatorData),
-      signature: bufToB64u(r.signature),
-      userHandle: bufToB64u(r.userHandle),
-    },
+    response: { clientDataJSON: bufToB64u(r.clientDataJSON), authenticatorData: bufToB64u(r.authenticatorData), signature: bufToB64u(r.signature), userHandle: bufToB64u(r.userHandle) },
   }
 }

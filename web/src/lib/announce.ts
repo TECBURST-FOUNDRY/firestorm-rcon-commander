@@ -11,16 +11,7 @@ const MAX_NAME = 40
 const MAX_REASON = 100
 
 const plain = (s: string, max: number) =>
-  [
-    ...s
-      .replace(/\p{Default_Ignorable_Code_Point}/gu, ' ')
-      .replace(/[^\p{L}\p{M}\p{Nd}_\-.,:!?()[\]'+*=~#@/]/gu, ' ')
-      .replace(/ +/g, ' ')
-      .trim(),
-  ]
-    .slice(0, max)
-    .join('')
-    .trim()
+  [...s.replace(/\p{Default_Ignorable_Code_Point}/gu, ' ').replace(/[^\p{L}\p{M}\p{Nd}_\-.,:!?()[\]'+*=~#@/]/gu, ' ').replace(/ +/g, ' ').trim()].slice(0, max).join('').trim()
 
 /** "" when there is no name to show. `minutes` counts for a ban only; 0 is permanent. */
 export function announceLine(kind: AnnounceKind, name: string, reason: string, minutes = 0): string {
@@ -34,8 +25,7 @@ export function announceLine(kind: AnnounceKind, name: string, reason: string, m
 
 function length(minutes: number): string {
   if (minutes <= 0) return ' permanent'
-  const [n, unit] =
-    minutes % 1440 === 0 ? [minutes / 1440, 'day'] : minutes % 60 === 0 ? [minutes / 60, 'hour'] : [minutes, 'minute']
+  const [n, unit] = minutes % 1440 === 0 ? [minutes / 1440, 'day'] : minutes % 60 === 0 ? [minutes / 60, 'hour'] : [minutes, 'minute']
   return `${String(n).startsWith('8') || n === 11 || n === 18 ? 'n' : ''} ${n} ${unit}`
 }
 

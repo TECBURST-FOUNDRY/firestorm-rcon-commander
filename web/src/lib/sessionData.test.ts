@@ -7,13 +7,9 @@ import { clearSessionData, consoleHistoryKey } from './sessionData'
 function fakeStorage(init: Record<string, string>) {
   const m = new Map(Object.entries(init))
   return {
-    get length() {
-      return m.size
-    },
+    get length() { return m.size },
     key: (i: number) => [...m.keys()][i] ?? null,
-    removeItem: (k: string) => {
-      m.delete(k)
-    },
+    removeItem: (k: string) => { m.delete(k) },
     keys: () => [...m.keys()],
   }
 }
@@ -24,7 +20,5 @@ describe('clearSessionData', () => {
     clearSessionData(s)
     expect(s.keys()).toEqual(['other'])
   })
-  it('does not throw without storage', () => {
-    expect(() => clearSessionData(undefined)).not.toThrow()
-  })
+  it('does not throw without storage', () => { expect(() => clearSessionData(undefined)).not.toThrow() })
 })

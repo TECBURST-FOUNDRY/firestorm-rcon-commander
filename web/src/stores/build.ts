@@ -25,9 +25,7 @@ export const useBuild = defineStore('build', () => {
         return
       }
       updated.value = true
-    } finally {
-      asking = false
-    }
+    } finally { asking = false }
   }
   return { updated, check, reload: () => location.reload() }
 })

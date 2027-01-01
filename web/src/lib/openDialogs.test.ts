@@ -9,18 +9,12 @@ const page = { render: () => null }
 const settle = () => new Promise((r) => setTimeout(r, 5))
 let router: Router
 beforeEach(async () => {
-  router = createRouter({
-    history: createMemoryHistory(),
-    routes: ['/', '/a', '/b'].map((path) => ({ path, component: page })),
-  })
+  router = createRouter({ history: createMemoryHistory(), routes: ['/', '/a', '/b'].map((path) => ({ path, component: page })) })
   backClosesDialog(router)
   await router.push('/a')
   await router.push('/b')
 })
-const back = async () => {
-  router.back()
-  await settle()
-}
+const back = async () => { router.back(); await settle() }
 const at = () => [router.currentRoute.value.path, router.options.history.location]
 
 describe('backClosesDialog', () => {

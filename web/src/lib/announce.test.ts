@@ -7,14 +7,11 @@ import { announceLine, gameReason, type AnnounceKind } from './announce'
 import de from '../locales/de.json'
 
 // The backend (internal/announce) is tested against the same file.
-const cases = JSON.parse(
-  readFileSync(new URL('../../../internal/announce/testdata/lines.json', import.meta.url), 'utf8'),
-) as { kind: string; name: string; reason: string; minutes: number; line: string }[]
+const cases = JSON.parse(readFileSync(new URL('../../../internal/announce/testdata/lines.json', import.meta.url), 'utf8')) as { kind: string; name: string; reason: string; minutes: number; line: string }[]
 
 describe('the preview matches the line the server sends', () => {
   for (const c of cases.filter((x) => ['ban', 'kick', 'mute'].includes(x.kind)))
-    it(`${c.kind} ${c.name} ${c.reason} ${c.minutes}`, () =>
-      expect(announceLine(c.kind as AnnounceKind, c.name, c.reason, c.minutes)).toBe(c.line))
+    it(`${c.kind} ${c.name} ${c.reason} ${c.minutes}`, () => expect(announceLine(c.kind as AnnounceKind, c.name, c.reason, c.minutes)).toBe(c.line))
 })
 
 describe('gameReason', () => {

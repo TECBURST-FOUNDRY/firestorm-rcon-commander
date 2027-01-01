@@ -15,5 +15,4 @@ export function savedThemeMode(get: (k: string) => string | null): ThemeMode {
   const v = get(THEME_KEY)
   return isThemeMode(v) ? v : get(OLD_THEME_KEY) === 'light' ? 'light' : 'auto'
 }
-export const themeOf = (mode: ThemeMode, systemLight: boolean): Theme =>
-  mode === 'auto' ? (systemLight ? 'light' : 'dark') : mode
+export const themeOf = (mode: ThemeMode, systemLight: boolean): Theme => (mode === 'auto' ? (systemLight ? 'light' : 'dark') : mode)

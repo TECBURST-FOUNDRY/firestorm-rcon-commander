@@ -6,9 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { redactText } from './index'
 
 // The backend (internal/privacy) is tested against the same file.
-const cases = JSON.parse(
-  readFileSync(new URL('../../../internal/privacy/testdata/redact.json', import.meta.url), 'utf8'),
-) as { name: string; in: string; out: string }[]
+const cases = JSON.parse(readFileSync(new URL('../../../internal/privacy/testdata/redact.json', import.meta.url), 'utf8')) as { name: string; in: string; out: string }[]
 
 describe('mock redaction matches the backend', () => {
   for (const c of cases) it(c.name, () => expect(redactText(c.in)).toBe(c.out))

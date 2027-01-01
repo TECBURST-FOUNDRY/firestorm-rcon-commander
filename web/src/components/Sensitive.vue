@@ -14,13 +14,7 @@ import { copyText, selectContents } from '../lib/copyText'
 import { useToasts } from '../stores/toast'
 
 // `keyed`: the opaque key sent instead of the value (see lib/keys.ts); '' = sent but unknown, undefined = not redacted.
-const props = defineProps<{
-  value: string
-  kind: 'ip' | 'hwid' | 'uuid' | 'steam'
-  copy?: boolean
-  empty?: string
-  keyed?: string
-}>()
+const props = defineProps<{ value: string; kind: 'ip' | 'hwid' | 'uuid' | 'steam'; copy?: boolean; empty?: string; keyed?: string }>()
 const { t } = useI18n()
 const prefs = usePrefs()
 const toasts = useToasts()
@@ -41,27 +35,13 @@ async function doCopy() {
 </script>
 
 <template>
-  <span v-if="!value && keyed" class="badge" :data-testid="`known-${kind}`"
-    ><span class="sr-only">{{ label }}: </span>{{ t('sensitive.known') }}</span
-  >
+  <span v-if="!value && keyed" class="badge" :data-testid="`known-${kind}`"><span class="sr-only">{{ label }}: </span>{{ t('sensitive.known') }}</span>
   <span v-else-if="!value && keyed === ''" class="text-muted">{{ t('sensitive.unknown') }}</span>
   <span v-else-if="!value" class="text-muted">{{ empty ?? '–' }}</span>
-  <span
-    v-else-if="prefs.privacy"
-    class="mono select-none text-muted"
-    role="img"
-    :aria-label="t('sensitive.hidden', { kind: label })"
-    >{{ MASK }}</span
-  >
+  <span v-else-if="prefs.privacy" class="mono select-none text-muted" role="img" :aria-label="t('sensitive.hidden', { kind: label })">{{ MASK }}</span>
   <span v-else class="inline-flex items-center gap-1 align-middle">
     <span ref="valueEl" class="mono break-all">{{ value }}</span>
-    <button
-      v-if="copy"
-      type="button"
-      class="btn btn-ghost btn-sm !min-h-7 !min-w-7 !px-1"
-      :aria-label="t('sensitive.copy', { kind: label })"
-      @click.stop="doCopy"
-    >
+    <button v-if="copy" type="button" class="btn btn-ghost btn-sm !min-h-7 !min-w-7 !px-1" :aria-label="t('sensitive.copy', { kind: label })" @click.stop="doCopy">
       <Check v-if="copied" :size="14" aria-hidden="true" /><Copy v-else :size="14" aria-hidden="true" />
     </button>
   </span>

@@ -7,17 +7,8 @@ import { computed, shallowRef } from 'vue'
 
 export function usePicked<T>() {
   const item = shallowRef<T | null>(null)
-  const open = computed({
-    get: () => item.value !== null,
-    set: (v) => {
-      if (!v) item.value = null
-    },
-  })
+  const open = computed({ get: () => item.value !== null, set: (v) => { if (!v) item.value = null } })
   /** Closes the sheet, then runs the action: a confirm or a form opens on the page, not on top of the sheet. */
-  function then(act: (x: T) => unknown) {
-    const x = item.value
-    item.value = null
-    if (x !== null) void act(x)
-  }
+  function then(act: (x: T) => unknown) { const x = item.value; item.value = null; if (x !== null) void act(x) }
   return { item, open, then }
 }

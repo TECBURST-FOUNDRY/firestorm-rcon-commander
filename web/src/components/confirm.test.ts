@@ -4,12 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { confirm, confirmState, confirmTwice } from './confirm'
 
-const answer = (v: boolean) => {
-  confirmState.open = false
-  const r = confirmState.resolve
-  confirmState.resolve = null
-  r?.(v)
-}
+const answer = (v: boolean) => { confirmState.open = false; const r = confirmState.resolve; confirmState.resolve = null; r?.(v) }
 const soon = () => new Promise((r) => setTimeout(r, 5))
 /** The second question opens a moment after the answer to the first: how long that is depends on the computer. */
 const second = () => vi.waitFor(() => expect(confirmState.open).toBe(true))
@@ -20,8 +15,7 @@ describe('confirmTwice', () => {
   it('is true only after both questions, and the second one is the careful one', async () => {
     const p = confirmTwice(one, two)
     expect(confirmState.opts).toEqual(one)
-    answer(true)
-    await second()
+    answer(true); await second()
     expect(confirmState.open).toBe(true)
     expect(confirmState.opts).toEqual({ ...two, careful: true })
     answer(true)
@@ -36,9 +30,7 @@ describe('confirmTwice', () => {
   })
   it('a no to the second question is a no', async () => {
     const p = confirmTwice(one, two)
-    answer(true)
-    await second()
-    answer(false)
+    answer(true); await second(); answer(false)
     expect(await p).toBe(false)
   })
   it('a question that another one replaces counts as no', async () => {

@@ -4,10 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { dismissReminder, isReminderDismissed, reminderKey } from './pwReminder'
 
-const memory = () => {
-  const m = new Map<string, string>()
-  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
-}
+const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } }
 
 describe('initial-password banner dismissal', () => {
   it('is shown until dismissed, and the choice is per user', () => {
@@ -19,14 +16,7 @@ describe('initial-password banner dismissal', () => {
     expect(reminderKey('u_a')).not.toBe(reminderKey('u_b'))
   })
   it('survives a storage that throws or is missing', () => {
-    const broken = {
-      getItem: () => {
-        throw new Error('denied')
-      },
-      setItem: () => {
-        throw new Error('denied')
-      },
-    }
+    const broken = { getItem: () => { throw new Error('denied') }, setItem: () => { throw new Error('denied') } }
     expect(isReminderDismissed(broken, 'u_a')).toBe(false)
     expect(dismissReminder(broken, 'u_a')).toBe(false)
     expect(isReminderDismissed(null, 'u_a')).toBe(false)

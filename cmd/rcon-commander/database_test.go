@@ -12,7 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/audit"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/auth"
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/config"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/instance"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
@@ -57,6 +59,7 @@ func TestNoCommandReportsTheDatabaseURL(t *testing.T) {
 		"reset":   func() error { return resetUserTwoFactor(dir, url, "admin") },
 		"restore": func() error { return restoreAdminAccount(dir, url, &bytes.Buffer{}) },
 		"enable":  func() error { return enableLocalLogin(dir, url, &bytes.Buffer{}) },
+		"repair":  func() error { return repairConfigState(dir, url, &bytes.Buffer{}) },
 	} {
 		start := time.Now()
 		err := run()
@@ -114,8 +117,53 @@ func TestRestoreAdminAndEnableLocalLoginOnTheConfiguredDatabase(t *testing.T) {
 	}
 }
 
+func TestRepairConfigState(t *testing.T) {
+	dir := t.TempDir()
+	st, err := storetest.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetSetting(config.SettingServerPins, `{"eu one`); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetSetting(config.SettingRolePins, `{"staff":"r1"}`); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	for _, want := range []string{config.SettingServerPins, "nothing was changed"} {
+		var out bytes.Buffer
+		if err := repairConfigState(dir, storetest.DatabaseURL(dir), &out); err != nil || !strings.Contains(out.String(), want) {
+			t.Fatalf("%q %v, want %q", out.String(), err, want)
+		}
+	}
+	st, err = storetest.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	defer func() {
+		var out bytes.Buffer
+		if err := confirmConfigNames(dir, storetest.DatabaseURL(dir), []string{"server:EU One"}, &out); err != nil || !strings.Contains(out.String(), "wait for one") {
+			t.Errorf("confirm: %q %v", out.String(), err)
+		}
+		if err := confirmConfigNames(dir, storetest.DatabaseURL(dir), nil, &out); err == nil {
+			t.Error("confirmed without names")
+		}
+	}()
+	rows, err := audit.New(st).List(audit.Filter{Action: audit.ConfigApply, Limit: 10})
+	if st.Setting(config.SettingServerPins) != "{}" || st.Setting(config.SettingRolePins) != `{"staff":"r1"}` || err != nil || len(rows) != 1 {
+		t.Errorf("pins %q, roles %q, %d audit rows, %v", st.Setting(config.SettingServerPins), st.Setting(config.SettingRolePins), len(rows), err)
+	}
+}
+
 func TestRecoveryCommandsNeverStartAnInstall(t *testing.T) {
 	dir := t.TempDir()
+	if err := repairConfigState(dir, "", &bytes.Buffer{}); err == nil {
+		t.Fatal("repair-config-state accepted a directory without a database")
+	}
+	if err := confirmConfigNames(dir, "", []string{"role:x"}, &bytes.Buffer{}); err == nil {
+		t.Fatal("confirm-config-names accepted a directory without a database")
+	}
 	if err := restoreAdminAccount(dir, "", &bytes.Buffer{}); err == nil {
 		t.Fatal("restore-admin accepted a directory without a database")
 	}

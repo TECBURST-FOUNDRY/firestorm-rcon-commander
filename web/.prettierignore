@@ -1,6 +1,0 @@
-# written by npm
-package-lock.json
-# the build
-dist/
-# prose
-*.md

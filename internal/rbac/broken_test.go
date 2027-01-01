@@ -3,20 +3,83 @@
 
 package rbac
 
-import "testing"
+import (
+	"bytes"
+	"log"
+	"os"
+	"strings"
+	"testing"
 
-// A stored value that is broken is not an empty one: nobody loses the duty to have two factors, and the other roles
-// stay in the list when one is switched.
-func TestBrokenTwoFactorListIsNotAnEmptyOne(t *testing.T) {
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store/storetest"
+)
+
+// A list of the roles that require two factors that cannot be read does not stop the start and frees nobody from the
+// duty: every built-in role has it until a switch, in either direction, writes the list anew.
+func TestBrokenTwoFactorListMeansEveryBuiltInRole(t *testing.T) {
+	for i, on := range []bool{false, true, false, false} {
+		old, _ := newSvc(t)
+		if err := old.db.SetSetting(keyBuiltin2FA, []string{`["admin"`, `["admin"`, "", "null"}[i]); err != nil {
+			t.Fatal(err)
+		}
+		s, err := New(old.db)
+		if err != nil {
+			t.Fatalf("the program does not start: %v", err)
+		}
+		requires := func(s *Service) (n int) {
+			for _, r := range s.Roles() {
+				if r.RequireTwoFactor {
+					n++
+				}
+			}
+			return n
+		}
+		if n := requires(s); n != 4 {
+			t.Fatalf("%d built-in roles require two factors, want all 4", n)
+		}
+		if err := s.SetRequireTwoFactor(nil, RoleViewer, on); err != nil {
+			t.Fatal(err)
+		}
+		if _, broken, err := s.builtin2FA(); broken != nil || err != nil {
+			t.Fatalf("switched to %v, the list is still broken: %v %v", on, broken, err)
+		}
+		again, err := New(s.db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r, _ := again.Role(RoleViewer); r.RequireTwoFactor != on || requires(again) != map[bool]int{true: 4, false: 3}[on] {
+			t.Errorf("after switching the viewer to %v: viewer %v, %d roles", on, r.RequireTwoFactor, requires(again))
+		}
+	}
+}
+
+// A database that does not answer is no broken value: the roles are not known, and New says so.
+func TestTwoFactorListThatCannotBeAskedForIsAnError(t *testing.T) {
 	s, _ := newSvc(t)
-	if err := s.db.SetSetting(keyBuiltin2FA, `["admin"`); err != nil {
+	storetest.FailTable(t, s.db, "settings")
+	if _, err := New(s.db); err == nil {
+		t.Error("New took no answer for a list")
+	}
+}
+
+// Only the broken binding is reported, not those read after it.
+func TestBrokenBindingIsReportedAlone(t *testing.T) {
+	s, _ := newSvc(t)
+	for _, u := range []string{"a", "b", "c"} {
+		if _, err := s.AddBinding(RoleViewer, UserSubject(u), AllScope); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.db.DB.Exec(`UPDATE bindings SET scope_kind='servers', scope_values='["eu1"' WHERE subject='user:a'`); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.load(); err == nil {
-		t.Error("loaded: no built-in role requires two factors now")
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	defer log.SetOutput(os.Stderr)
+	if err := s.load(); err != nil {
+		t.Fatal(err)
 	}
-	if err := s.SetRequireTwoFactor(nil, RoleViewer, true); err == nil {
-		t.Error("the list was replaced by one with this role alone")
+	if n := strings.Count(out.String(), "applies nowhere"); n != 1 {
+		t.Errorf("%d bindings are reported as broken, want 1:\n%s", n, out.String())
 	}
 }
 

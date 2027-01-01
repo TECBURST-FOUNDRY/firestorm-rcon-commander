@@ -15,12 +15,7 @@ const stranger: Person = { id: '1', name: 'Zed', joinedAt: at(500) }
 let store: Map<string, string>
 beforeEach(() => {
   store = new Map()
-  vi.stubGlobal('sessionStorage', {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      store.set(k, v)
-    },
-  })
+  vi.stubGlobal('sessionStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) } })
 })
 
 /** A page with its address: `write` replaces the entry one is on, as the page does. */
@@ -30,17 +25,7 @@ function page(address = '', list: Person[] = [ann, bob], server = 'srv') {
   const complete = ref(true)
   const srv = ref(server)
   const scope = effectScope()
-  const picked = scope.run(() =>
-    usePickedPlayers({
-      server: srv,
-      players,
-      complete,
-      address: () => sel.value,
-      write: (v) => {
-        sel.value = v ?? ''
-      },
-    }),
-  )!
+  const picked = scope.run(() => usePickedPlayers({ server: srv, players, complete, address: () => sel.value, write: (v) => { sel.value = v ?? '' } }))!
   const ids = () => [...picked.selection.value.ids]
   const targets = () => players.value.filter(picked.isPicked).map((p) => p.name)
   return { sel, players, complete, srv, ...picked, ids, targets, leave: () => scope.stop() }
@@ -66,8 +51,7 @@ describe('selection', () => {
     expect(p.sel.value).toBe('1')
     p.set(NOTHING)
     p.sel.value = '1' // back
-    await nextTick()
-    await nextTick()
+    await nextTick(); await nextTick()
     expect(p.ids()).toEqual([])
     expect(p.sel.value).toBe('') // the address follows
   })
@@ -79,8 +63,7 @@ describe('selection', () => {
     await nextTick()
     expect(p.ids()).toEqual([])
     p.sel.value = '1'
-    await nextTick()
-    await nextTick()
+    await nextTick(); await nextTick()
     expect(p.targets()).toEqual([])
     expect(p.sel.value).toBe('')
   })
@@ -89,20 +72,17 @@ describe('selection', () => {
     p.complete.value = false
     p.set(toggleRow(p.selection.value, '1'))
     expect(p.targets()).toEqual(['Ann'])
-    p.players.value = [bob, stranger]
-    p.complete.value = true
+    p.players.value = [bob, stranger]; p.complete.value = true
     await nextTick()
     expect(p.ids()).toEqual([])
   })
   it('keeps who is missing only while the list is not live', async () => {
     const p = page()
     p.set(selectionOf(['1', '2'], '1'))
-    p.complete.value = false
-    p.players.value = []
+    p.complete.value = false; p.players.value = []
     await nextTick()
     expect(p.ids()).toEqual(['1', '2'])
-    p.players.value = [bob]
-    p.complete.value = true
+    p.players.value = [bob]; p.complete.value = true
     await nextTick()
     expect(p.ids()).toEqual(['2'])
     expect(p.selection.value.anchor).toBeNull()
@@ -120,9 +100,7 @@ describe('selection', () => {
     expect(p.ids()).toEqual([])
   })
   it('comes back after a reload, but only for the same people', async () => {
-    const p = page()
-    p.set(selectionOf(['1', '2']))
-    p.leave()
+    const p = page(); p.set(selectionOf(['1', '2'])); p.leave()
     const again = page('1,2', [])
     again.players.value = [stranger, bob]
     await nextTick()
@@ -135,14 +113,11 @@ describe('selection', () => {
     expect(p.sel.value).toBe('')
   })
   it('belongs to one server', async () => {
-    const p = page()
-    p.set(selectionOf(['1']))
-    p.sel.value = ''
-    p.srv.value = 'other'
+    const p = page(); p.set(selectionOf(['1']))
+    p.sel.value = ''; p.srv.value = 'other'
     await nextTick()
     expect(p.ids()).toEqual([])
-    p.sel.value = '1'
-    p.srv.value = 'srv'
+    p.sel.value = '1'; p.srv.value = 'srv'
     expect(p.targets()).toEqual(['Ann'])
   })
   it('writes no name and no identifier into the tab', () => {
@@ -154,16 +129,13 @@ describe('selection', () => {
 
 describe('the open player', () => {
   const opened = (id: string, list: Person[]) => {
-    const open = ref(id)
-    const players = ref(list)
-    const srv = ref('srv')
+    const open = ref(id); const players = ref(list); const srv = ref('srv')
     return { open, players, srv, ...effectScope().run(() => useOpenPlayer({ server: srv, players, id: open }))! }
   }
   it('is not the next one with the number, after closing and "back" neither', async () => {
     const o = opened('1', [ann, bob])
     expect(o.player.value?.name).toBe('Ann')
-    o.open.value = ''
-    o.players.value = [stranger, bob]
+    o.open.value = ''; o.players.value = [stranger, bob]
     await nextTick()
     o.open.value = '1'
     expect(o.player.value).toBeUndefined()
@@ -191,8 +163,7 @@ describe('the open player', () => {
   })
   it('is the one in the menu, though the number is somebody else by now', () => {
     const o = opened('', [stranger])
-    o.choose(ann)
-    o.open.value = '1'
+    o.choose(ann); o.open.value = '1'
     expect(o.player.value).toBeUndefined()
     expect(o.name.value).toBe('Ann')
   })
@@ -201,20 +172,8 @@ describe('the open player', () => {
 describe('rows with an id of their own', () => {
   const server = (id: string): Person => ({ id, joinedAt: ONE_FOR_ALL })
   function fleet(address: string, list: Person[]) {
-    const sel = ref(address)
-    const players = ref(list)
-    const p = effectScope().run(() =>
-      usePickedPlayers({
-        server: ref('@fleet'),
-        players,
-        complete: ref(true),
-        address: () => sel.value,
-        write: (v) => {
-          sel.value = v ?? ''
-        },
-        form: KEY_FORMS.server,
-      }),
-    )!
+    const sel = ref(address); const players = ref(list)
+    const p = effectScope().run(() => usePickedPlayers({ server: ref('@fleet'), players, complete: ref(true), address: () => sel.value, write: (v) => { sel.value = v ?? '' }, form: KEY_FORMS.server }))!
     return { sel, players, ...p }
   }
   it('are selected by their id, kept over a reload, and by no link from elsewhere', () => {
@@ -226,8 +185,7 @@ describe('rows with an id of their own', () => {
   it('leave the selection when they leave the list', async () => {
     const f = fleet('', [server('eu-1'), server('eu-2')])
     f.set(selectionOf(['eu-1', 'eu-2']))
-    f.players.value = [server('eu-1')]
-    await nextTick()
+    f.players.value = [server('eu-1')]; await nextTick()
     expect([...f.selection.value.ids]).toEqual(['eu-1'])
     expect(f.sel.value).toBe('eu-1')
   })

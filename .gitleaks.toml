@@ -1,6 +1,7 @@
 # The secret scan: every file on each run (`make secrets`), the whole history weekly (`make secrets-history`). The
 # version of gitleaks stands in .github/actions/tool. Comments in the code cannot switch it off
-# (--ignore-gitleaks-allow). A value that only looks like a secret gets an entry here: this value in this file, and why.
+# (--ignore-gitleaks-allow). The default rules skip this file, go.mod, go.sum and package-lock.json by name; `make secrets`
+# reads them all the same, but for go.sum (its checksums look like keys). A value that only looks like a secret gets an entry here: this value in this file, and why.
 [extend]
 useDefault = true
 

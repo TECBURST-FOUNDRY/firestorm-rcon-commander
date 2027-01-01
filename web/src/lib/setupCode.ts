@@ -14,10 +14,7 @@ export function codeFromHash(hash: string): string {
 }
 
 /** Reads the code of the current address on /setup and removes the fragment from the address bar. Call it before the router starts. */
-export function takeSetupCode(
-  loc: Pick<Location, 'pathname' | 'search' | 'hash'> = location,
-  hist: Pick<History, 'state' | 'replaceState'> = history,
-): void {
+export function takeSetupCode(loc: Pick<Location, 'pathname' | 'search' | 'hash'> = location, hist: Pick<History, 'state' | 'replaceState'> = history): void {
   if (loc.pathname !== '/setup' || !loc.hash) return
   const code = codeFromHash(loc.hash)
   if (code) held = code

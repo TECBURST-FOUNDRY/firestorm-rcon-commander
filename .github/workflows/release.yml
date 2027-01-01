@@ -1,20 +1,20 @@
 name: Release
 
-# A tag vX.Y.Z on a commit of main that a run of ci.yml tested completely: build once, attach
-# the archives (zip for Windows, tar.gz for Linux) + SHA256SUMS to the GitHub release (created as a draft if missing), and
-# give the container image that ci.yml already built, scanned and pushed under this
-# commit's SHA its release tags. Nothing is rebuilt.
-# Build provenance attestations are not used yet. On a private repository they need
-# GitHub Enterprise Cloud, which this plan does not include.
+# Called by ci.yml on a push to main, once every check of that commit is green. When VERSION names a number that has no
+# tag yet, this is a release: build the archives (zip for Windows, tar.gz for Linux) and SHA256SUMS, create the tag,
+# attach them to the GitHub release (a draft, unless one exists) and give the container image that ci.yml built, tested
+# and scanned for this commit its release tags. The image is not rebuilt. Publishing the draft stays a person's decision.
+# A run that broke off is continued with "re-run failed jobs": every step accepts what it already did for this commit.
+# The tag is a lightweight one: no signing key lies in CI, the commit it names is signed.
+# Build provenance attestations are not used yet.
 on:
-  push:
-    tags: ['v*']
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 defaults:
@@ -22,53 +22,98 @@ defaults:
     shell: bash
 
 jobs:
-  release:
-    runs-on: ${{ format('{0}-m', vars.CI_RUNNER || 'tecburst-ci') }}
-    timeout-minutes: 20
-    permissions:
-      contents: write   # release assets
-      actions: read     # look up the CI run of the commit
+  decide:
+    name: decide
+    # Every job here says !cancelled(): on a commit that dev tested completely the checks of the run are skipped, and
+    # without it GitHub would skip what comes after them, too.
+    if: ${{ !cancelled() }}
+    runs-on: ${{ format('{0}-xs', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}   # empty: nothing to release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 0   # the tags and the commits since the last one
           persist-credentials: false
-      - name: Tag is a release tag on main with green CI
+      - name: Is this commit a release
+        id: tag
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          SHA: ${{ github.sha }}
           REPO: ${{ github.repository }}
         run: |
-          [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::$TAG is not a SemVer tag"; exit 1; }
-          [[ $TAG == "v$(cat VERSION)" ]] || { echo "::error::$TAG does not match the file VERSION ($(cat VERSION))"; exit 1; }
-          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA is not on main"; exit 1; }
-          # dev leaves out expensive jobs: a release needs the run that checked everything (main makes it)
-          python3 scripts/ci_plan.py full-run "$SHA"
+          [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF == refs/heads/main ]] || { echo "::error::a release starts from a push to main"; exit 1; }
+          tag="v$(cat VERSION)"
+          at=$(git rev-parse -q --verify "refs/tags/$tag^{commit}" || true)
+          if [[ -n $at && $at != "$GITHUB_SHA" ]]; then
+            echo "::notice::$tag is released already ($at): nothing to do. A release raises VERSION."; exit 0
+          fi
+          python3 scripts/release_version.py check
+          [[ $(gh api "repos/$REPO/commits/$GITHUB_SHA" --jq .commit.verification.verified) == true ]] || { echo "::error::$GITHUB_SHA has no verified signature"; exit 1; }
+          echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
+
+  release:
+    name: archives and tag
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.result == 'success' && needs.decide.outputs.tag != '' }}
+    runs-on: ${{ format('{0}-m', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 20
+    permissions:
+      contents: write   # the tag and the release assets
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: $/.github/actions/setup-go
       - uses: $/.github/actions/setup-web
       # The same target a developer runs: UI once, then every platform, archives and SHA256SUMS in dist/.
       - name: Build and package
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.decide.outputs.tag }}
         run: |
           make dist VERSION="$TAG"
           cat dist/SHA256SUMS
           (cd dist && sha256sum --check SHA256SUMS)
+      - name: Tag the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.decide.outputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          read -r at type < <(gh api "repos/$REPO/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | \"\(.object.sha) \(.object.type)\"") || true
+          if [[ ${type:-} == tag ]]; then at=$(gh api "repos/$REPO/git/tags/$at" --jq .object.sha); fi   # one made by hand
+          if [[ -z $at ]]; then
+            gh api "repos/$REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --jq .ref
+          elif [[ $at != "$GITHUB_SHA" ]]; then
+            echo "::error::$TAG exists at $at"; exit 1
+          fi
+      # never to a release that people already download from
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.decide.outputs.tag }}
           REPO: ${{ github.repository }}
         run: |
-          gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 \
-            || gh release create "$TAG" -R "$REPO" --draft --verify-tag --title "$TAG" --generate-notes
+          draft=$(gh release list -R "$REPO" --limit 100 --json tagName,isDraft --jq ".[] | select(.tagName == \"$TAG\") | .isDraft")
+          pre=(); if [[ $TAG == *-* ]]; then pre=(--prerelease); fi
+          case $draft in
+            '') gh release create "$TAG" -R "$REPO" "${pre[@]}" --draft --verify-tag --title "Firestorm RCON Commander ${TAG#v}" --generate-notes ;;
+            true) ;;
+            false)
+              have=$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name' | sort)
+              missing=$(cd dist && printf '%s\n' *.tar.gz *.zip SHA256SUMS | sort | comm -23 - <(echo "$have"))
+              [[ -z $missing ]] || { echo "::error::$TAG is published without $missing"; exit 1; }
+              echo "::notice::$TAG is published already, its files stay as they are"; exit 0 ;;
+            *) echo "::error::more than one release is called $TAG"; exit 1 ;;
+          esac
           gh release upload "$TAG" -R "$REPO" --clobber dist/*.tar.gz dist/*.zip dist/SHA256SUMS
 
   # :<version>, :<major.minor> and :latest point at the image of this commit,
   # which ci.yml built, tested and scanned. A pre-release gets :<version> only.
   image:
-    needs: release   # tag is on main and CI was green for this commit
+    name: image tags
+    needs: [decide, release]
+    if: ${{ !cancelled() && needs.decide.outputs.tag != '' && needs.release.result == 'success' }}
     runs-on: ${{ format('{0}-xs', vars.CI_RUNNER || 'tecburst-ci') }}
     timeout-minutes: 10
     permissions:
@@ -89,5 +134,5 @@ jobs:
       - uses: $/.github/actions/promote-image
         with:
           image: ${{ env.IMAGE }}
-          tag: ${{ github.ref_name }}
+          tag: ${{ needs.decide.outputs.tag }}
           sha: ${{ github.sha }}

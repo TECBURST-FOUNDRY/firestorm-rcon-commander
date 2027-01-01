@@ -40,9 +40,7 @@ describe('formatDateTime', () => {
     expect(s).toContain('04:52')
     expect(formatDateTime(iso, o('12', 'UTC'))).toMatch(/7:52\s?PM/)
   })
-  it('empty for null', () => {
-    expect(formatDateTime(null, o('24', 'UTC'))).toBe('')
-  })
+  it('empty for null', () => { expect(formatDateTime(null, o('24', 'UTC'))).toBe('') })
 })
 
 describe('zones', () => {

@@ -14,27 +14,12 @@ const on = defineModel<boolean>({ required: true })
 const { t } = useI18n()
 const id = useId()
 // no reason yet: a tap on a suggestion or the field above fills the gap
-const line = computed(() =>
-  announceLine(props.kind, props.name, gameReason(props.reason, t) || '[reason]', props.minutes),
-)
+const line = computed(() => announceLine(props.kind, props.name, gameReason(props.reason, t) || '[reason]', props.minutes))
 </script>
 
 <template>
   <div class="flex flex-col gap-1" data-testid="announce">
-    <label class="check"
-      ><input v-model="on" type="checkbox" :aria-describedby="on ? id : undefined" />{{ t('announce.tell') }}</label
-    >
-    <p v-if="on" :id="id" class="hint m-0">
-      <template v-if="line"
-        >{{ t('announce.reads') }}
-        <span
-          lang="en"
-          dir="ltr"
-          class="font-semibold text-text [overflow-wrap:anywhere]"
-          data-testid="announce-line"
-          >{{ bidiSafe(line) }}</span
-        ></template
-      ><template v-else>{{ t('announce.noName') }}</template>
-    </p>
+    <label class="check"><input v-model="on" type="checkbox" :aria-describedby="on ? id : undefined" />{{ t('announce.tell') }}</label>
+    <p v-if="on" :id="id" class="hint m-0"><template v-if="line">{{ t('announce.reads') }} <span lang="en" dir="ltr" class="font-semibold text-text [overflow-wrap:anywhere]" data-testid="announce-line">{{ bidiSafe(line) }}</span></template><template v-else>{{ t('announce.noName') }}</template></p>
   </div>
 </template>

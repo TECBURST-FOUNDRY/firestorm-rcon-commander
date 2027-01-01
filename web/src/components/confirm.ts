@@ -12,14 +12,8 @@ export interface ConfirmOptions {
   careful?: boolean
 }
 export const CAREFUL_MS = 1000
-export const confirmState = reactive<{
-  open: boolean
-  opts: ConfirmOptions | null
-  resolve: ((v: boolean) => void) | null
-}>({
-  open: false,
-  opts: null,
-  resolve: null,
+export const confirmState = reactive<{ open: boolean; opts: ConfirmOptions | null; resolve: ((v: boolean) => void) | null }>({
+  open: false, opts: null, resolve: null,
 })
 export function confirm(opts: ConfirmOptions): Promise<boolean> {
   return new Promise((resolve) => {

@@ -522,7 +522,7 @@ func (s *Server) listProviders(w http.ResponseWriter, r *http.Request) {
 	for _, p := range s.d.IDP.List() {
 		out = append(out, s.provBody(p))
 	}
-	writeJSON(w, 200, map[string]any{"publicUrl": s.d.IDP.PublicURL, "callbackBase": s.d.IDP.CallbackBase(), "localLogin": !s.d.Auth.LocalLoginOff(), "localLoginManaged": s.settingManaged(config.SettingLocalLogin), "providers": out})
+	writeJSON(w, 200, map[string]any{"publicUrl": s.d.IDP.PublicURL, "callbackBase": s.d.IDP.CallbackBase(), "localLogin": !s.d.Auth.LocalLoginOff(), "localLoginManaged": s.settingManaged(config.SettingLocalLogin), "brokenState": s.brokenOwners(), "providers": out})
 }
 
 type providerInput struct {
@@ -789,8 +789,7 @@ func (s *Server) putLocalLogin(w http.ResponseWriter, r *http.Request) {
 	if !s.needFresh(w, r) { // creates or widens access: a stolen cookie is not enough, the person checks again
 		return
 	}
-	if s.settingManaged(config.SettingLocalLogin) {
-		writeManaged(w, "setting")
+	if s.refuseManaged(w, config.SettingLocalLogin) {
 		return
 	}
 	off := !*in.Enabled

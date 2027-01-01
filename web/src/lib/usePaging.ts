@@ -7,22 +7,10 @@ import { useRoute, useRouter } from 'vue-router'
 import { DEFAULT_PAGE_SIZE, parsePage, parsePageSize } from './paging'
 
 const SIZE_KEY = 'panel.pageSize'
-const stored = (() => {
-  try {
-    return localStorage.getItem(SIZE_KEY)
-  } catch {
-    return null
-  }
-})()
+const stored = (() => { try { return localStorage.getItem(SIZE_KEY) } catch { return null } })()
 // shared by every list, remembered in this browser
 const pageSize = ref(stored ? parsePageSize(stored) : DEFAULT_PAGE_SIZE)
-watch(pageSize, (v) => {
-  try {
-    localStorage.setItem(SIZE_KEY, String(v))
-  } catch {
-    /* private mode */
-  }
-})
+watch(pageSize, (v) => { try { localStorage.setItem(SIZE_KEY, String(v)) } catch { /* private mode */ } })
 
 export function usePaging() {
   const route = useRoute()
@@ -31,8 +19,7 @@ export function usePaging() {
   /** `replace`: the correction of a bad page must not add a history entry. */
   function setPage(p: number, replace = false) {
     const query = { ...route.query }
-    if (p <= 1) delete query.page
-    else query.page = String(p)
+    if (p <= 1) delete query.page; else query.page = String(p)
     return (replace ? router.replace : router.push)({ query })
   }
   function setSize(n: number) {

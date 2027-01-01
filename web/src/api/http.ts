@@ -24,13 +24,7 @@ export function createHttpTransport(fetchImpl: typeof fetch = (...a) => fetch(..
   async function raw(method: Method, path: string, body?: unknown): Promise<{ res: Response; data: unknown }> {
     if (method === 'GET') return send(method, path, body)
     writes++
-    try {
-      return await send(method, path, body)
-    } finally {
-      setTimeout(() => {
-        writes--
-      }, WRITE_SETTLE_MS)
-    }
+    try { return await send(method, path, body) } finally { setTimeout(() => { writes-- }, WRITE_SETTLE_MS) }
   }
   async function send(method: Method, path: string, body?: unknown): Promise<{ res: Response; data: unknown }> {
     const headers: Record<string, string> = { Accept: 'application/json' }
@@ -114,11 +108,7 @@ export function createHttpTransport(fetchImpl: typeof fetch = (...a) => fetch(..
           .catch(() => {})
         const delay = Math.min(15000, 500 * 2 ** attempt) + Math.random() * 300
         attempt++
-        void (opts.beforeRetry?.() ?? Promise.resolve())
-          .catch(() => {})
-          .then(() => {
-            if (!closed) timer = setTimeout(connect, delay)
-          })
+        void (opts.beforeRetry?.() ?? Promise.resolve()).catch(() => {}).then(() => { if (!closed) timer = setTimeout(connect, delay) })
       }
     }
     connect()

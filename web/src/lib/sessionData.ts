@@ -7,9 +7,7 @@ const CONSOLE_PREFIX = 'panel.console.'
 export const consoleHistoryKey = (serverId: string) => `${CONSOLE_PREFIX}${serverId}`
 
 /** Remove what a signed-in session left in the browser (console history); on logout and on 401. */
-export function clearSessionData(
-  storage: Pick<Storage, 'length' | 'key' | 'removeItem'> | undefined = globalThis.sessionStorage,
-) {
+export function clearSessionData(storage: Pick<Storage, 'length' | 'key' | 'removeItem'> | undefined = globalThis.sessionStorage) {
   if (!storage) return
   try {
     const keys: string[] = []
@@ -18,7 +16,5 @@ export function clearSessionData(
       if (k?.startsWith(CONSOLE_PREFIX)) keys.push(k)
     }
     for (const k of keys) storage.removeItem(k)
-  } catch {
-    /* storage unavailable */
-  }
+  } catch { /* storage unavailable */ }
 }
