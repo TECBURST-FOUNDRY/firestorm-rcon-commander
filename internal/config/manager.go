@@ -728,6 +728,17 @@ func (m *Manager) Owned() []string {
 	return out
 }
 
+// BrokenOwners is the settings key of the list of what the file owns when it cannot be read, else "": every setting then
+// counts as owned, and no change of the file helps.
+func (m *Manager) BrokenOwners() string {
+	_, err := OwnedSettings(m.Engine.DB)
+	var broken *BrokenStateError
+	if errors.As(err, &broken) {
+		return broken.Key
+	}
+	return ""
+}
+
 // RetentionDays is the identifier retention in days (0 = keep forever).
 func RetentionDays(db *store.Store) int {
 	n, _ := strconv.Atoi(db.Setting(history.RetentionSetting))

@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/descope/virtualwebauthn"
+
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/audit"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/config"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/mfa"
@@ -145,6 +147,11 @@ func TestBrokenOwnersAreNamedInTheAnswer(t *testing.T) {
 	if !strings.Contains(string(r.Body), config.SettingOwners) {
 		t.Errorf("%s", r.Body)
 	}
+	for _, path := range []string{"/api/config", "/api/providers"} {
+		if got := jsonOf(e.expect(e.do("GET", path, nil, nil, admin), 200, "").Body)["brokenState"]; got != config.SettingOwners {
+			t.Errorf("%s: brokenState %v", path, got)
+		}
+	}
 	e.expect(e.do("PUT", "/api/auth/local-login", m{"enabled": false}, nil, admin), 409, "config_state_broken")
 }
 
@@ -168,4 +175,38 @@ func TestLogoutCookieFollowsTheConnection(t *testing.T) {
 			t.Errorf("%s: %q", host, r.H["Set-Cookie"])
 		}
 	}
+}
+
+// A session that knows the password alone ends with the first factor. One that survived adds no factor of its own.
+func TestEnrolmentSessionAddsNothingToAFactor(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	e.newUser("ann", rbac.RoleViewer, rbac.AllScope)
+	if err := e.rbac.SetRequireTwoFactor(nil, rbac.RoleViewer, true); err != nil {
+		t.Fatal(err)
+	}
+	p := newPasskeyRig(e, e.userIDByName("ann"))
+	ann, other := e.loginAs("ann", "a-long-enough-pass"), e.loginAs("ann", "a-long-enough-pass")
+	// what the other session began before there was a factor
+	begun := e.expect(e.do("POST", "/api/account/passkeys/begin", m{"name": "x"}, nil, other), 200, "")
+	opts, err := virtualwebauthn.ParseAttestationOptions(string(begun.Body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer := json.RawMessage(virtualwebauthn.CreateAttestationResponse(p.rp, p.auth, p.cred, *opts))
+	theirs := decodeSecret(t, jsonOf(e.expect(e.do("POST", "/api/account/totp", m{}, nil, other), 200, "").Body)["secret"].(string))
+	storetest.Fail(t, e.st, func(q string) bool {
+		return strings.HasPrefix(q, "SELECT token_hash FROM auth_sessions WHERE user_id=? AND")
+	})
+	q := newPasskeyRig(e, e.userIDByName("ann"))
+	r, _ := q.register(ann, "Laptop")
+	storetest.Heal(e.st)
+	e.expect(r, 201, "")
+	if e.stage(other) != "enrol" {
+		t.Fatal("the other session ended, so this test proves nothing")
+	}
+	e.expect(e.do("POST", "/api/account/totp/confirm", m{"code": mfa.Code(theirs, time.Now())}, nil, other), 409, "second_factor_exists")
+	e.expect(e.do("POST", "/api/account/passkeys/finish", answer, nil, other), 409, "second_factor_exists")
+	e.expect(e.do("POST", "/api/account/totp", m{}, nil, other), 409, "second_factor_exists")
+	e.expect(e.do("POST", "/api/account/passkeys/begin", m{"name": "x"}, nil, other), 409, "second_factor_exists")
 }

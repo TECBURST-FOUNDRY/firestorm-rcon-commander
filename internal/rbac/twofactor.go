@@ -5,6 +5,7 @@ package rbac
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
@@ -17,11 +18,15 @@ const keyBuiltin2FA = "builtin_require_2fa"
 // builtin2FA reads that setting. broken says that its value cannot be read: every built-in role then counts as one that
 // requires two factors, and the program runs. err is the database not answering.
 func (s *Service) builtin2FA() (ids []string, broken, err error) {
-	raw, _, err := s.db.SettingErr(keyBuiltin2FA)
+	raw, found, err := s.db.SettingErr(keyBuiltin2FA)
 	if err != nil {
 		return nil, nil, err
 	}
-	if broken = store.ReadJSON(raw, &ids); broken != nil {
+	broken = store.ReadJSON(raw, &ids)
+	if found && broken == nil && ids == nil { // "" and null are never written
+		broken = fmt.Errorf("%w: %q is no list", store.ErrBroken, raw)
+	}
+	if broken != nil {
 		ids = nil
 		for _, r := range Templates() {
 			ids = append(ids, r.ID)

@@ -11,9 +11,10 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../components/PageHeader.vue'
 import { Fingerprint, KeyRound, Loader2, LogOut, Plus, ShieldCheck, Smartphone, TriangleAlert, Trash2 } from 'lucide-vue-next'
-import { api, type FirstFactor, type Security, type SessionRow, type TotpSetup } from '../api'
+import { api, type Security, type SessionRow, type TotpSetup } from '../api'
 import { errorMessage } from '../i18n'
 import { fmtDateTime, fmtRelative } from '../lib/format'
+import { useFirstFactor } from '../lib/firstFactor'
 import { createPasskey, webauthnSupported } from '../lib/webauthn'
 import { reauthResult, useReauth } from '../lib/useReauth'
 import ReauthDialog from '../components/ReauthDialog.vue'
@@ -36,14 +37,12 @@ const setup = ref<TotpSetup | null>(null)
 const code = ref('')
 const codeError = ref('')
 const passkeyName = ref('')
-const codes = ref<string[]>([])
-const codesOpen = ref(false)
-const wasEnrol = ref(false)
-/** what should have followed the first factor and failed: a notice that stays, the codes dialog would cover a toast */
-const notDone = ref<NonNullable<FirstFactor['notDone']>>([])
-const done = (step: 'other_sessions' | 'recovery_codes') => { notDone.value = notDone.value.filter((x) => x !== step) }
 
 const enrolOnly = computed(() => auth.me?.stage === 'enrol')
+
+const { codes, codesOpen, added, closed: codesClosed, renewed, done, notices } = useFirstFactor({
+  enrolOnly: () => enrolOnly.value, refresh: () => auth.load(), reload: load, leave: () => router.replace('/'),
+})
 
 async function load() {
   try {
@@ -68,15 +67,6 @@ async function run<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined>
   } catch (e) { toasts.error(errorMessage(e)); return undefined } finally { busy.value = false; await load() }
 }
 
-/** The first factor of an enrolment-only login opens the full session: the page goes on to the app. */
-async function afterEnrol({ recoveryCodes: recovery, notDone: left }: FirstFactor) {
-  if (left?.length) notDone.value = left // a second one later leaves an open notice alone
-  wasEnrol.value = enrolOnly.value
-  await auth.load()
-  if (notDone.value.length) await load() // the page stays open: now with the sessions, which an enrolment may not see
-  if (recovery?.length) { codes.value = recovery; codesOpen.value = true } else await codesClosed()
-}
-async function codesClosed() { if (wasEnrol.value && !enrolOnly.value && !notDone.value.length) await router.replace('/') }
 
 async function startTotp() { const r = await run(() => api.totpBegin()); if (r) { setup.value = r; code.value = ''; codeError.value = '' } }
 async function confirmTotp() {
@@ -86,7 +76,7 @@ async function confirmTotp() {
     const r = await api.totpConfirm(code.value.trim())
     setup.value = null; code.value = ''
     toasts.ok(t('twofactor.totpOn'))
-    await load(); await afterEnrol(r)
+    await added(r).catch((e: unknown) => toasts.error(errorMessage(e))) // the form of the code is gone
   } catch (e) { codeError.value = errorMessage(e) } finally { busy.value = false }
 }
 async function removeTotp() {
@@ -103,7 +93,7 @@ async function addPasskey() {
     const r = await api.passkeyAddFinish(answer)
     passkeyName.value = ''
     toasts.ok(t('passkey.added'))
-    await load(); await afterEnrol(r)
+    await added(r)
   } catch (e) {
     if ((e as DOMException)?.name === 'NotAllowedError' || (e as DOMException)?.name === 'AbortError') toasts.info(t('passkey.cancelled'))
     else toasts.error(errorMessage(e))
@@ -125,7 +115,7 @@ async function saveRename() {
 const setLogin = (v: boolean) => run(() => api.setPasskeyLogin(v), v ? t('passkey.loginOn') : t('passkey.loginOff'))
 async function regenerate() {
   const r = await run(() => api.recoveryCodes())
-  if (r) { done('recovery_codes'); wasEnrol.value = false; codes.value = r.recoveryCodes; codesOpen.value = true }
+  if (r) renewed(r.recoveryCodes)
 }
 async function signOut(s: SessionRow) {
   if (s.current) { if (await auth.logout()) await router.replace('/login'); return }
@@ -144,8 +134,8 @@ const methodText = (m: string) => (['password', 'password+totp', 'password+recov
       <p v-if="sec.twoFactorLockedUntil" class="m-0 flex items-start gap-2 rounded-xl border border-warn p-3 text-warn" role="alert" data-testid="totp-locked">
         <TriangleAlert :size="20" class="mt-0.5 flex-none" aria-hidden="true" /><span>{{ t('security.lockedNote', { when: fmtDateTime(sec.twoFactorLockedUntil) }) }}</span>
       </p>
-      <p v-for="step in notDone" :key="step" class="m-0 flex items-start gap-2 rounded-xl border border-warn p-3 text-warn" role="alert" :data-testid="`not-done-${step}`">
-        <TriangleAlert :size="20" class="mt-0.5 flex-none" aria-hidden="true" /><span>{{ t(`twofactor.notDone_${step}`) }}</span>
+      <p v-for="n in notices()" :key="n" class="m-0 flex items-start gap-2 rounded-xl border border-warn p-3 text-warn" role="alert" :data-testid="`twofactor-${n}`">
+        <TriangleAlert :size="20" class="mt-0.5 flex-none" aria-hidden="true" /><span>{{ t(`twofactor.${n}`) }}</span>
       </p>
       <p v-if="enrolOnly && !sec.hasSecondFactor" class="m-0 flex items-start gap-2 rounded-xl border border-warn p-3 text-warn" role="alert" data-testid="enrol-required">
         <TriangleAlert :size="20" class="mt-0.5 flex-none" aria-hidden="true" /><span>{{ t('security.required') }}</span>

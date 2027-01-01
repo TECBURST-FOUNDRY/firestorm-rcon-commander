@@ -141,6 +141,15 @@ func TestRepairConfigState(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
+	defer func() {
+		var out bytes.Buffer
+		if err := confirmConfigNames(dir, storetest.DatabaseURL(dir), []string{"server:EU One"}, &out); err != nil || !strings.Contains(out.String(), "wait for one") {
+			t.Errorf("confirm: %q %v", out.String(), err)
+		}
+		if err := confirmConfigNames(dir, storetest.DatabaseURL(dir), nil, &out); err == nil {
+			t.Error("confirmed without names")
+		}
+	}()
 	rows, err := audit.New(st).List(audit.Filter{Action: audit.ConfigApply, Limit: 10})
 	if st.Setting(config.SettingServerPins) != "{}" || st.Setting(config.SettingRolePins) != `{"staff":"r1"}` || err != nil || len(rows) != 1 {
 		t.Errorf("pins %q, roles %q, %d audit rows, %v", st.Setting(config.SettingServerPins), st.Setting(config.SettingRolePins), len(rows), err)
@@ -151,6 +160,9 @@ func TestRecoveryCommandsNeverStartAnInstall(t *testing.T) {
 	dir := t.TempDir()
 	if err := repairConfigState(dir, "", &bytes.Buffer{}); err == nil {
 		t.Fatal("repair-config-state accepted a directory without a database")
+	}
+	if err := confirmConfigNames(dir, "", []string{"role:x"}, &bytes.Buffer{}); err == nil {
+		t.Fatal("confirm-config-names accepted a directory without a database")
 	}
 	if err := restoreAdminAccount(dir, "", &bytes.Buffer{}); err == nil {
 		t.Fatal("restore-admin accepted a directory without a database")

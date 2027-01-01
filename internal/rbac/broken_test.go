@@ -16,9 +16,9 @@ import (
 // A list of the roles that require two factors that cannot be read does not stop the start and frees nobody from the
 // duty: every built-in role has it until a switch, in either direction, writes the list anew.
 func TestBrokenTwoFactorListMeansEveryBuiltInRole(t *testing.T) {
-	for _, on := range []bool{false, true} {
+	for i, on := range []bool{false, true, false, false} {
 		old, _ := newSvc(t)
-		if err := old.db.SetSetting(keyBuiltin2FA, `["admin"`); err != nil {
+		if err := old.db.SetSetting(keyBuiltin2FA, []string{`["admin"`, `["admin"`, "", "null"}[i]); err != nil {
 			t.Fatal(err)
 		}
 		s, err := New(old.db)

@@ -160,12 +160,17 @@ tokens, users and settings are not part of the export.
 `unknown_provider`, `unknown_server`, `unknown_tag`, `group_super_admin`, `lockout`, `inline_secret`, `secret_file`,
 `secret_env`, `secret_env_upload`, `secret_file_provider`, `secret_shared`, `public_url_required`, `public_url_upload`,
 `unknown_user` (upload only), `forbidden_grant`, `issuer_secret` (upload only); the stored upload's refusals `uploader_gone`, `uploader_disabled`,
-`uploader_no_access`; `server_twice`, `file_changed`, `broken_state`; warnings `server_renamed`, `role_renamed`, `server_deleted`, `token_bindings_removed`, `reload_failed`, `restart_required`. Messages are
+`uploader_no_access`; `server_twice`, `file_changed`, `broken_state`, `name_unconfirmed`; warnings `server_renamed`, `role_renamed`, `server_deleted`, `token_bindings_removed`, `reload_failed`, `restart_required`. Messages are
 English text for the host.
 
 `broken_state`: the commander remembers in its database which settings the file owns (`config_owned_settings`) and which
 server and role each of its names means (`config_server_pins`, `config_role_pins`). The value the message names is damaged.
 It is not taken for "nothing": a name could then mean another server than before. The cause is in the log. Run
-`rcon-commander -repair-config-state` on the host (with `-data` or the database options); it empties the damaged value. The
-names are then looked up as at the first time, so check that each still means the right server or role (a renamed one has
-its new name), then reload the file.
+`rcon-commander -repair-config-state` on the host (with `-data` or the database options), then reload the file. What can
+be read of the value is kept.
+
+`name_unconfirmed`: what a name stood for was lost with such a value. Looked up again it could mean another role or server
+than before, one with more rights, so the file is refused until a person decides. If the role or server has another name
+now, write that name into the file. Then confirm it on the host, for example
+`rcon-commander -confirm-config-names "role:Staff" "server:EU One"` (the message gives the argument; options such as `-data`
+stand before it). The command says what each name means from now on, for a role with its permissions. Then reload the file.

@@ -73,6 +73,8 @@ jobs:
       - uses: $/.github/actions/tool
         with:
           name: gitleaks
+      # Works without credentials because the repository is public. Pull requests of strangers are read, too: a made-up key
+      # in one turns this red until .gitleaks.toml lists it.
       - run: git fetch --quiet origin '+refs/pull/*/head:refs/remotes/pull/*'
       - run: make secrets-history
 

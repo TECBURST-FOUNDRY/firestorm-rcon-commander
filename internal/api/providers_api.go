@@ -522,7 +522,7 @@ func (s *Server) listProviders(w http.ResponseWriter, r *http.Request) {
 	for _, p := range s.d.IDP.List() {
 		out = append(out, s.provBody(p))
 	}
-	writeJSON(w, 200, map[string]any{"publicUrl": s.d.IDP.PublicURL, "callbackBase": s.d.IDP.CallbackBase(), "localLogin": !s.d.Auth.LocalLoginOff(), "localLoginManaged": s.settingManaged(config.SettingLocalLogin), "providers": out})
+	writeJSON(w, 200, map[string]any{"publicUrl": s.d.IDP.PublicURL, "callbackBase": s.d.IDP.CallbackBase(), "localLogin": !s.d.Auth.LocalLoginOff(), "localLoginManaged": s.settingManaged(config.SettingLocalLogin), "brokenState": s.brokenOwners(), "providers": out})
 }
 
 type providerInput struct {

@@ -207,6 +207,7 @@ type plan struct {
 	retention   *int
 	owners      []string
 	prevOwned   map[string]bool // the settings the file owned before this run
+	lost        lostPins
 
 	pre         *Prefetched
 	pins        map[string]string // lower-case server name in the file -> server id, as stored
@@ -467,12 +468,16 @@ func (p *plan) collect() {
 
 // readState reads what the commander remembers of earlier runs.
 func (p *plan) readState() {
-	var errs [3]error
+	var errs [4]error
 	p.prevOwned, errs[0] = OwnedSettings(p.e.DB)
 	p.pins, errs[1] = loadPins(p.e.DB)
 	p.rolePins, errs[2] = loadPinsOf(p.e.DB, SettingRolePins)
+	errs[3] = readState(p.e.DB, SettingLostPins, &p.lost)
 	for _, err := range errs {
 		p.dbFail(err)
+	}
+	if len(p.probs) == 0 {
+		p.checkLostPins()
 	}
 }
 
@@ -1661,6 +1666,12 @@ func (p *plan) execute(commit bool) (post func(), err error) {
 	}
 	if raw, _ := json.Marshal(p.newPins); string(raw) != e.DB.Setting(SettingServerPins) && !(len(p.newPins) == 0 && e.DB.Setting(SettingServerPins) == "") {
 		if _, err = tx.Exec(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, SettingServerPins, string(raw)); err != nil {
+			return nil, err
+		}
+		pinsChanged = true
+	}
+	if p.lost != (lostPins{}) { // every name of the file has its pin now, or waits for its server
+		if _, err = tx.Exec(`DELETE FROM settings WHERE key=?`, SettingLostPins); err != nil {
 			return nil, err
 		}
 		pinsChanged = true

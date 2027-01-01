@@ -236,10 +236,30 @@ func (s *Server) firstFactor(w http.ResponseWriter, r *http.Request, p *prin, ha
 	writeJSON(w, status, body)
 }
 
+// enrolled refuses an enrolment-only session of an account that has a second factor by now, and says whether it did: such
+// a session knows the password alone, and would add a factor of its own beside the one of the owner.
+func (s *Server) enrolled(w http.ResponseWriter, p *prin) bool {
+	if p.Stage != auth.StageEnrol {
+		return false
+	}
+	has, err := s.d.Auth.HasSecondFactorErr(p.User.ID)
+	if err != nil {
+		writeInternal(w, err)
+		return true
+	}
+	if has {
+		writeErr(w, 409, "second_factor_exists", nil)
+	}
+	return has
+}
+
 // POST /api/account/totp -> {secret, uri, qr}
 func (s *Server) totpBegin(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.self(w, r)
 	if !ok || !s.needReauth(w, r) {
+		return
+	}
+	if s.enrolled(w, p) {
 		return
 	}
 	secret, uri, err := s.d.Auth.BeginTOTP(p.User.ID, p.User.Username, "RCON Commander")
@@ -274,6 +294,9 @@ func (s *Server) totpConfirm(w http.ResponseWriter, r *http.Request) {
 	// recovery codes, which must not happen to the codes of a factor added meanwhile
 	s.factorMu.Lock()
 	defer s.factorMu.Unlock()
+	if s.enrolled(w, p) {
+		return
+	}
 	keys, err := s.d.Auth.Passkeys(p.User.ID) // before the code is used up
 	if err != nil {
 		writeInternal(w, err)
@@ -419,6 +442,9 @@ func (s *Server) passkeyBegin(w http.ResponseWriter, r *http.Request) {
 	if !ok || !s.needReauth(w, r) {
 		return
 	}
+	if s.enrolled(w, p) {
+		return
+	}
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
 		name = "Passkey"
@@ -480,6 +506,9 @@ func (s *Server) passkeyFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	s.factorMu.Lock() // see totpConfirm
 	defer s.factorMu.Unlock()
+	if s.enrolled(w, p) {
+		return
+	}
 	raw, _ := json.Marshal(cred)
 	had, err := s.d.Auth.HasSecondFactorErr(p.User.ID)
 	if err != nil {

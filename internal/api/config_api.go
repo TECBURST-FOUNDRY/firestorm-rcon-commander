@@ -29,6 +29,14 @@ func (s *Server) settingManaged(setting string) bool {
 	return s.d.Config != nil && s.d.Config.Owns(setting)
 }
 
+// brokenOwners is config.Manager.BrokenOwners.
+func (s *Server) brokenOwners() string {
+	if s.d.Config == nil {
+		return ""
+	}
+	return s.d.Config.BrokenOwners()
+}
+
 // refuseManaged answers the change of a setting the config file owns, and says whether it did.
 func (s *Server) refuseManaged(w http.ResponseWriter, setting string) bool {
 	if s.d.Config == nil {
@@ -110,7 +118,7 @@ func (s *Server) configGet(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, map[string]any{"status": st, "content": content, "contentError": contentError, "retentionDays": config.RetentionDays(s.d.Config.Engine.DB),
-		"owned": m.Owned(), "managed": counts, "version": config.Version})
+		"owned": m.Owned(), "brokenState": m.BrokenOwners(), "managed": counts, "version": config.Version})
 }
 
 func resultBody(res *config.Result) map[string]any {

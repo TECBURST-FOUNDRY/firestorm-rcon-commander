@@ -256,7 +256,7 @@ export const ERROR_CODES = [
   'runtime_unavailable', 'runtime_failed', 'server_name_taken', 'invalid_server',
   'ban_not_found', 'no_identifier', 'internal',
   'invalid_code', 'two_factor_expired', 'two_factor_required', 'reauth_required', 'totp_active', 'no_public_url', 'no_passkey', 'too_many_passkeys', 'invalid_passkey', 'passkey_exists', 'no_second_factor', 'reauth_method', 'second_factor_locked', 'token_role', 'too_many_tokens', 'conflict',
-  'managed_by_config', 'config_invalid', 'config_readonly', 'config_none', 'config_state_broken',
+  'managed_by_config', 'config_invalid', 'config_readonly', 'config_none', 'config_state_broken', 'second_factor_exists',
   'user_taken', 'user_disabled', 'provider_user', 'provider_id_taken', 'provider_name_taken', 'issuer_locked', 'public_url_required', 'role_name_taken', 'role_in_use', 'lockout', 'role_builtin', 'invite_invalid', 'invalid_setup_code',
 ] as const
 export type ErrorCode = (typeof ERROR_CODES)[number]
@@ -375,7 +375,7 @@ export interface Provider {
   /** the configuration file owns the provider */
   managed?: boolean
 }
-export interface ProvidersAnswer { publicUrl: string; callbackBase: string; localLogin: boolean; localLoginManaged?: boolean; providers: Provider[] }
+export interface ProvidersAnswer { publicUrl: string; callbackBase: string; localLogin: boolean; localLoginManaged?: boolean; /** as in ConfigAnswer */ brokenState?: string; providers: Provider[] }
 export interface ProviderInput {
   id?: string
   kind?: ProviderKind
@@ -477,6 +477,8 @@ export interface ConfigAnswer {
   retentionDays: number
   /** settings the file owns: `localLogin`, `identifierRetentionDays` */
   owned: string[]
+  /** the setting that says what the file owns, when it cannot be read: everything is locked then */
+  brokenState?: string
   /** objects the file owns, per kind */
   managed: { roles: number; bindings: number; providers: number; serverTags: number }
   version?: number

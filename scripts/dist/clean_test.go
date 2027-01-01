@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -42,6 +43,11 @@ func TestCleanKeepsTheDataOfAStartedBinary(t *testing.T) {
 	for _, args := range [][]string{{"git", "init", "-q"}, {"make", "clean"}} {
 		c := exec.Command(args[0], args[1:]...)
 		c.Dir = dir
+		for _, v := range os.Environ() { // a GIT_DIR of a hook would point at the real repository
+			if !strings.HasPrefix(v, "GIT_") {
+				c.Env = append(c.Env, v)
+			}
+		}
 		if out, err := c.CombinedOutput(); err != nil {
 			t.Fatalf("%v: %v\n%s", args, err, out)
 		}

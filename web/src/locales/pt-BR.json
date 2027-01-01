@@ -227,6 +227,7 @@
     "config_readonly": "O arquivo de configuração vem da opção -config do host e não pode ser alterado aqui.",
     "config_none": "Não há arquivo de configuração para ler.",
     "config_state_broken": "O valor salvo {key} não pode ser lido, então não dá para saber o que pertence ao arquivo de configuração. Nada foi alterado. No computador do commander, execute rcon-commander com a opção -repair-config-state.",
+    "second_factor_exists": "Esta conta já tem um segundo fator. Saia e entre de novo com ele para adicionar outro.",
     "provider_user": "Esta conta pertence a um provedor de login e não tem senha.",
     "provider_id_taken": "Este id de provedor já foi usado e não pode ser reutilizado.",
     "provider_name_taken": "Já existe um provedor com este nome.",
@@ -819,6 +820,8 @@
     "notDone_other_sessions": "O segundo fator está ligado, mas não foi possível encerrar suas outras sessões. Use “Encerrar todas as outras sessões” abaixo.",
     "notDone_recovery_codes": "O segundo fator está ligado, mas não foi possível criar códigos de recuperação. Use “Criar novos códigos de recuperação” abaixo.",
     "notDone_full_session": "O segundo fator está ligado, mas não foi possível concluir este login. Saia e entre de novo.",
+    "later_other_sessions": "Também não foi possível encerrar suas outras sessões. Depois de entrar de novo, encerre-as nesta página.",
+    "later_recovery_codes": "Também não foi possível criar códigos de recuperação. Depois de entrar de novo, crie-os nesta página.",
     "usePasskey": "Usar uma passkey"
   },
   "managed": {

@@ -26,6 +26,31 @@ func ReadJSON(raw string, v any) error {
 	return nil
 }
 
+// ReadStringMap is ReadStrings for a JSON map of strings: of a broken one it returns the pairs that can be read.
+func ReadStringMap(raw string) (map[string]string, error) {
+	all := map[string]string{}
+	err := ReadJSON(raw, &all)
+	if err == nil {
+		return all, nil
+	}
+	out := map[string]string{}
+	d := json.NewDecoder(strings.NewReader(raw))
+	if t, terr := d.Token(); terr != nil || t != json.Delim('{') {
+		return out, err
+	}
+	for d.More() {
+		k, kerr := d.Token()
+		var v any
+		if kerr != nil || d.Decode(&v) != nil {
+			break
+		}
+		if s, ok := v.(string); ok {
+			out[k.(string)] = s // the decoder takes nothing but a string for a key
+		}
+	}
+	return out, err
+}
+
 // ReadStrings reads a stored JSON list of strings. Of a broken one it returns the strings that can be read, up to where
 // the text stops being JSON, together with the error: for lists where less is worse than a part (the tags of a ban). Where
 // a part could mean more access than was given, use ReadJSON and take nothing.
