@@ -197,7 +197,7 @@ A damaged value never stops the start. The log names it and what to do; until th
 
 | Damaged | Until it is written anew |
 |---|---|
-| the built-in roles that require two factors (setting `builtin_require_2fa`) | all of them do; switch the requirement of one of them in the UI, either way |
+| the built-in roles that require two factors (setting `builtin_require_2fa`) | all of them do, and the UI shows it; switch it off for one of them, and on again if it should stay |
 | permissions of a role, scope of a binding | the role grants nothing, the binding applies nowhere |
 | tags of a ban or a server | those that can be read count, the rest is lost |
 | what belongs to the configuration file (above) | the file is refused, what was applied last keeps running, and the UI does not change the settings the file can own |

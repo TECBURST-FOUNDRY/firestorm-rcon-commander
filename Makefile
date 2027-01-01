@@ -170,7 +170,7 @@ NOBODY = GIT_AUTHOR_NAME=x GIT_AUTHOR_EMAIL=x GIT_COMMITTER_NAME=x GIT_COMMITTER
 secrets:
 	@c="$$($(NOBODY) git commit-tree -m 'files to scan' 'HEAD^{tree}')" || exit 1; $(SCAN) --log-opts="$$c"
 	@$(GITLEAKS) --pre-commit --staged .
-	@for f in $(SKIPPED_BY_NAME); do t="$$(git show ":$$f")" && echo "$$t" | gitleaks stdin $(GITLEAKS_OPTIONS) -l warn || { echo "in $$f"; exit 1; }; done
+	@for f in $(SKIPPED_BY_NAME); do t="$$(git show ":$$f")" && printf '%s\n' "$$t" | gitleaks stdin $(GITLEAKS_OPTIONS) -l warn || { echo "in $$f"; exit 1; }; done
 
 # Secrets in every commit this clone has, also what only a merge commit brought in. Weekly in CI, there with the commits
 # of all pull requests (.github/workflows/security.yml).

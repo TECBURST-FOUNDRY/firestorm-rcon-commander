@@ -39,6 +39,9 @@ const passkeyName = ref('')
 const codes = ref<string[]>([])
 const codesOpen = ref(false)
 const wasEnrol = ref(false)
+/** what should have followed the first factor and failed: a notice that stays, the codes dialog would cover a toast */
+const notDone = ref<NonNullable<FirstFactor['notDone']>>([])
+const done = (step: 'other_sessions' | 'recovery_codes') => { notDone.value = notDone.value.filter((x) => x !== step) }
 
 const enrolOnly = computed(() => auth.me?.stage === 'enrol')
 
@@ -66,13 +69,14 @@ async function run<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined>
 }
 
 /** The first factor of an enrolment-only login opens the full session: the page goes on to the app. */
-async function afterEnrol({ recoveryCodes: recovery, notDone }: FirstFactor) {
-  for (const step of notDone ?? []) toasts.error(t(`twofactor.notDone_${step}`)) // the factor is on all the same
+async function afterEnrol({ recoveryCodes: recovery, notDone: left }: FirstFactor) {
+  if (left?.length) notDone.value = left // a second one later leaves an open notice alone
   wasEnrol.value = enrolOnly.value
   await auth.load()
-  if (recovery?.length) { codes.value = recovery; codesOpen.value = true } else if (wasEnrol.value) await router.replace('/')
+  if (notDone.value.length) await load() // the page stays open: now with the sessions, which an enrolment may not see
+  if (recovery?.length) { codes.value = recovery; codesOpen.value = true } else await codesClosed()
 }
-async function codesClosed() { if (wasEnrol.value && !enrolOnly.value) await router.replace('/') }
+async function codesClosed() { if (wasEnrol.value && !enrolOnly.value && !notDone.value.length) await router.replace('/') }
 
 async function startTotp() { const r = await run(() => api.totpBegin()); if (r) { setup.value = r; code.value = ''; codeError.value = '' } }
 async function confirmTotp() {
@@ -121,13 +125,13 @@ async function saveRename() {
 const setLogin = (v: boolean) => run(() => api.setPasskeyLogin(v), v ? t('passkey.loginOn') : t('passkey.loginOff'))
 async function regenerate() {
   const r = await run(() => api.recoveryCodes())
-  if (r) { wasEnrol.value = false; codes.value = r.recoveryCodes; codesOpen.value = true }
+  if (r) { done('recovery_codes'); wasEnrol.value = false; codes.value = r.recoveryCodes; codesOpen.value = true }
 }
 async function signOut(s: SessionRow) {
   if (s.current) { if (await auth.logout()) await router.replace('/login'); return }
   await run(() => api.revokeSession(s.id), t('sessions.signedOut'))
 }
-async function signOutOthers() { await run(() => api.revokeOtherSessions(), t('sessions.signedOutOthers')) }
+async function signOutOthers() { await run(async () => { await api.revokeOtherSessions(); done('other_sessions') }, t('sessions.signedOutOthers')) }
 const methodText = (m: string) => (['password', 'password+totp', 'password+recovery', 'password+passkey', 'passkey', 'provider'].includes(m) ? t(`sessions.method_${m.replace('+', '_')}`) : m)
 </script>
 
@@ -139,6 +143,9 @@ const methodText = (m: string) => (['password', 'password+totp', 'password+recov
     <template v-if="sec">
       <p v-if="sec.twoFactorLockedUntil" class="m-0 flex items-start gap-2 rounded-xl border border-warn p-3 text-warn" role="alert" data-testid="totp-locked">
         <TriangleAlert :size="20" class="mt-0.5 flex-none" aria-hidden="true" /><span>{{ t('security.lockedNote', { when: fmtDateTime(sec.twoFactorLockedUntil) }) }}</span>
+      </p>
+      <p v-for="step in notDone" :key="step" class="m-0 flex items-start gap-2 rounded-xl border border-warn p-3 text-warn" role="alert" :data-testid="`not-done-${step}`">
+        <TriangleAlert :size="20" class="mt-0.5 flex-none" aria-hidden="true" /><span>{{ t(`twofactor.notDone_${step}`) }}</span>
       </p>
       <p v-if="enrolOnly && !sec.hasSecondFactor" class="m-0 flex items-start gap-2 rounded-xl border border-warn p-3 text-warn" role="alert" data-testid="enrol-required">
         <TriangleAlert :size="20" class="mt-0.5 flex-none" aria-hidden="true" /><span>{{ t('security.required') }}</span>
