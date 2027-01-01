@@ -16,7 +16,7 @@ import re
 import subprocess
 import sys
 
-NUMBER = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
+NUMBER = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-(?!0\d+(?:\.|$))[0-9A-Za-z-]+(?:\.(?!0\d+(?:\.|$))[0-9A-Za-z-]+)*)?")
 TITLE = re.compile(r"(\w+)(\([^)]*\))?(!)?: ")
 
 
@@ -48,8 +48,8 @@ def problem(version, last, messages, newest=(0, 0, 0), tagged=False, here=False)
     parsed = numbers(version)
     if not parsed:
         return f"{version} is not a SemVer number"
-    if here or tagged and (parsed[0] > newest or parsed == (newest, False)):
-        return None   # the newest release, until the next one is prepared
+    if here or tagged and (parsed[0] > newest or parsed in ((newest, False), (last, False))):
+        return None   # the newest release (also as it was at an older commit), until the next one is prepared
     if parsed[0] <= newest:
         return f"VERSION says {version}, but {'.'.join(map(str, newest))} is released already"
     want = following(last, messages)
@@ -60,6 +60,10 @@ def problem(version, last, messages, newest=(0, 0, 0), tagged=False, here=False)
 
 def out(*cmd):
     return subprocess.run(cmd, check=True, stdout=subprocess.PIPE, text=True).stdout
+
+
+def log(commits):
+    return [m.strip() for m in out("git", "log", "-z", "--no-merges", "--format=%B", commits).split("\0") if m.strip()]
 
 
 def releases(*args):
@@ -73,7 +77,13 @@ def history(head="HEAD"):
     if not tags:
         return (0, 0, 0), ["feat: first release"]
     last, tag = max(tags)
-    return last, [m.strip() for m in out("git", "log", "-z", "--format=%B", f"{tag}..{head}").split("\0") if m.strip()]
+    return last, log(f"{tag}..{head}")
+
+
+def squashed(title, commits):
+    """The messages a pull request can leave on dev. GitHub takes the title of a single commit instead of its own, and
+    the footers of all of them come along."""
+    return [title] + (commits if len(commits) == 1 else [f"x: y\n\n{c.partition(chr(10))[2]}" for c in commits])
 
 
 def self_test():
@@ -88,7 +98,7 @@ def self_test():
         ((1, 2, 3), [], (1, 2, 4)),
     ]
     bad = [f"{last} {msgs}: {got}, want {want}" for last, msgs, want in examples if (got := following(last, msgs)) != want]
-    for version, fine in [("0.4.0", True), ("0.4.0-rc.1", True), ("1.0.0", True), ("0.3.2", False), ("0.3.1", False), ("0.4", False), ("v0.4.0", False), ("0.04.0", False), ("", False), ("0.4.0\r", False), (" 0.4.0", False), ("0.4.0-rc..1", False)]:
+    for version, fine in [("0.4.0", True), ("0.4.0-rc.1", True), ("1.0.0", True), ("0.3.2", False), ("0.3.1", False), ("0.4", False), ("v0.4.0", False), ("0.04.0", False), ("", False), ("0.4.0\r", False), (" 0.4.0", False), ("0.4.0-rc..1", False), ("0.4.0-rc.01", False), ("0.4.0-rc.10", True), ("0.4.0-0a", True)]:
         if (problem(version, (0, 3, 1), ["feat: a"]) is None) != fine:
             bad.append(f"VERSION {version}: {'refused' if fine else 'accepted'}")
     if problem("0.4.0", (0, 3, 1), ["feat: a"], (0, 5, 0)) is None or problem("0.6.0", (0, 3, 1), ["feat: a"], (0, 5, 0)):
@@ -96,6 +106,11 @@ def self_test():
     for version, here, fine in [("0.5.0", False, True), ("0.4.0", False, False), ("0.4.0", True, True), ("0.6.0-rc.1", False, True), ("0.5.0-rc.1", False, False)]:
         if (problem(version, (0, 3, 1), ["feat: a"], (0, 5, 0), True, here) is None) != fine:
             bad.append(f"VERSION {version}, tagged{' here' if here else ''}, newest 0.5.0: {'refused' if fine else 'accepted'}")
+    if problem("0.3.1", (0, 3, 1), [], (0, 4, 0), True):
+        bad.append("a run of an older commit is started again after the next release: its VERSION is still right")
+    for commits, want in [(["feat: a"], 1), (["feat: a", "fix: b"], 0), (["fix: a\n\nBREAKING CHANGE: c", "fix: b"], 2)]:
+        if (got := max(map(level, squashed("docs: t", commits)))) != want:
+            bad.append(f"squashed {commits}: {got}, want {want}")
     print("\n".join(bad) or f"release_version: {len(examples)} numbers and the checks of VERSION ok")
     return 1 if bad else 0
 
@@ -110,8 +125,10 @@ if __name__ == "__main__":
     elif args == ["check"]:
         title = os.environ.get("PR_TITLE")
         last, messages = history("HEAD^1") if title else history()   # a pull request is checked out as its merge
+        if title:
+            messages += squashed(title, log("HEAD^1..HEAD^2"))
         tag = "v" + version
-        wrong = problem(version, last, messages + [title] * bool(title), max([n for n, _ in releases()], default=(0, 0, 0)),
+        wrong = problem(version, last, messages, max([n for n, _ in releases()], default=(0, 0, 0)),
                         tag in out("git", "tag").split(), tag in out("git", "tag", "--points-at", "HEAD").split())
         if wrong:
             sys.exit(f"::error::{wrong}")

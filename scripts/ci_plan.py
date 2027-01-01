@@ -380,10 +380,10 @@ def gate_lines(ci):
             bad.append(f"the condition of {job} is not the one that was tested")
     # without !cancelled() GitHub skips a job after a run whose checks were left out
     called = open(".github/workflows/release.yml", encoding="utf-8").read()
-    jobs = re.findall(r"^  ([\w-]+):\n", called[called.index("\njobs:"):], re.M)
+    jobs = re.findall(r"^  ([\w-]+):", called[called.index("\njobs:"):], re.M)
     for job, more in {"decide": "", "release": " && needs.decide.result == 'success' && needs.decide.outputs.tag != ''",
                       "image": " && needs.decide.outputs.tag != '' && needs.release.result == 'success'"}.items():
-        if job not in jobs or f"    if: ${{{{ !cancelled(){more} }}}}\n" not in block(called, job):
+        if job not in jobs or f"    if: ${{{{ !cancelled(){more} }}}}" not in block(called, job).splitlines():
             bad.append(f"the condition of {job} in release.yml is not the one that was tested")
     if len(jobs) != 3:
         bad.append(f"release.yml has other jobs than the self-test knows: {jobs}")
