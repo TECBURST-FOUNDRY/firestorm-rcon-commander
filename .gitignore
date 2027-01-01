@@ -14,3 +14,5 @@ web/dist/*
 /dist/
 /cmd/rcon-commander/rcon-commander
 /cmd/rcon-commander/rcon-commander.exe
+scripts/browsertest/node_modules/
+scripts/browsertest/out/

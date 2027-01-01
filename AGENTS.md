@@ -38,6 +38,7 @@ Design: `docs/design.md`. API contract: `docs/api.md` (change it together with
 - `make build` — UI build, then `go build` with the UI embedded -> `bin/rcon-commander`
 - `make go-test-postgres` — the Go tests on PostgreSQL (needs `PANEL_TEST_DATABASE_URL`, a throwaway database)
 - `make deploy-check` — the deployment files (needs hadolint, kubectl and docker compose; no cluster); `make stack-test` and `make k8s-test` run them for real (Docker, kind): CI does both when their inputs change and on `main`
+- `make browser-test` — operates the UI in a browser against the real program, with a simulated game server (`scripts/browsertest`; the browser once: `cd scripts/browsertest && npm ci && npx playwright install --only-shell chromium`, or `BROWSERTEST_BROWSER=/path/to/chromium`). `BROWSERTEST_IMAGE=...` tests an image instead (Docker), as CI does. One path per flow that matters; a rule gets a Go or unit test. Any error in the page fails it, an answer like 401 has to be named in its step
 - `make licenses` — writes `THIRD_PARTY_LICENSES.md` after a dependency changed (`make licenses-check` in CI)
 - `make lint` — golangci-lint (the version of `.github/actions/tool`), ESLint, actionlint, gitleaks; `make help` lists all targets, `make clean` removes what they built
 - `make test` — Go tests, UI type check, unit tests, i18n check

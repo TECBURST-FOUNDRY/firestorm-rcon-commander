@@ -62,17 +62,19 @@ INPUTS = {
     # run before a release covers it here, too.
     "stack-test": ["deploy/compose/*", "deploy/portainer/*", "Dockerfile", ".dockerignore", "docs/server-setup.md",
                    "scripts/stacktest/*", "internal/store/*", "internal/auth/*", "internal/config/*", "cmd/*"],
+    # operates the UI of the image in a browser: whatever is in the program, and how the image puts it together
+    "browser-test": GO_BUILD + ["web/*", "Dockerfile", ".dockerignore", "scripts/browsertest/*"],
     "k8s-test": ["deploy/kubernetes/*", "Dockerfile", ".dockerignore", "scripts/stacktest/*k8s*", "scripts/stacktest/helpers_test.go"],
 }
 JOBS = list(INPUTS)
 # minutes of containers each: a push to dev leaves them out when the pull request had them green with the same content.
 # All other jobs but `image` (built when there is something to publish) run on every push to dev.
-EXPENSIVE = ["stack-test", "k8s-test"]
+EXPENSIVE = ["stack-test", "browser-test", "k8s-test"]
 ON_EVERY_PUSH = [j for j in JOBS if j != "image" and j not in EXPENSIVE]
 # the jobs a draft leaves out (its fast lane); they run when the pull request is marked ready
-NOT_ON_DRAFTS = ["build", "image", "stack-test", "k8s-test"]
+NOT_ON_DRAFTS = ["build", "image", "stack-test", "browser-test", "k8s-test"]
 # the jobs a pull request from a fork leaves out: they need our image builder. dev runs them after the merge.
-NOT_ON_FORKS = ["image", "stack-test"]
+NOT_ON_FORKS = ["image", "stack-test", "browser-test"]
 # checked by lint, which runs always
 WORKFLOWS = [".github/workflows/*", ".github/actionlint.yaml", "scripts/ci-cleanup-guard.py", "scripts/release_version.py", ".golangci.yml", ".gitleaks.toml"]
 # shared inputs: the pipeline itself, the build entry points, the number of the next release
@@ -84,7 +86,7 @@ NOTHING = ["docs/*", "*.md", "LICENSE", ".gitignore", ".github/CODEOWNERS", ".gi
 
 # files that are in no program and no image
 TEST_FILES = ["*_test.go", "*/testdata/*"]
-BUILT = ["build", "image", "stack-test", "deploy-check"]
+BUILT = ["build", "image", "stack-test", "browser-test", "deploy-check"]
 
 
 def matches(path, patterns):
@@ -107,7 +109,7 @@ def jobs_for(files):
             return set(JOBS)
         jobs |= hit
     # the containers of these run the image that the job `image` built
-    if "stack-test" in jobs:
+    if jobs & {"stack-test", "browser-test"}:
         jobs.add("image")
     return jobs
 
@@ -409,10 +411,12 @@ def self_test():
         ([".golangci.yml", ".gitleaks.toml"], {"lint"}),
         (["docs/options.md"], {"lint", "go-test", "go-test-postgres"}),
         (["docs/server-setup.md"], {"lint", "stack-test", "image"}),
-        (["web/src/App.vue"], {"lint", "web-test", "build", "image"}),
-        (["internal/rcon/client.go"], go | {"build", "image"}),
-        (["internal/store/store.go"], go | {"build", "image", "stack-test"}),
+        (["web/src/App.vue"], {"lint", "web-test", "build", "image", "browser-test"}),
+        (["internal/rcon/client.go"], go | {"build", "image", "browser-test"}),
+        (["internal/store/store.go"], go | {"build", "image", "stack-test", "browser-test"}),
         (["scripts/dist/main.go"], go),
+        (["scripts/browsertest/panel.spec.js"], {"lint", "browser-test", "image"}),
+        (["scripts/browsertest/gameserver/main.go"], go | {"browser-test", "image"}),
         (["internal/privacy/testdata/redact.json"], go | {"web-test"}),
         (["internal/store/store_test.go"], go),
         (["packaging/START-HERE.txt"], {"lint", "go-test"}),
@@ -420,21 +424,21 @@ def self_test():
         (["deploy/README.md"], {"lint", "deploy-check"}),
         (["deploy/wine-update/firestorm-wine-update"], {"lint", "deploy-check", "go-test"}),
         ([".github/workflows/release.yml"], {"lint"}),
-        (["web/public/manifest.webmanifest"], {"lint", "web-test", "build", "image", "go-test"}),
-        (["internal/config/file.go"], go | {"build", "image", "stack-test", "deploy-check"}),
-        (["Dockerfile"], {"lint", "deploy-check", "image", "stack-test", "k8s-test"}),
+        (["web/public/manifest.webmanifest"], {"lint", "web-test", "build", "image", "browser-test", "go-test"}),
+        (["internal/config/file.go"], go | {"build", "image", "stack-test", "browser-test", "deploy-check"}),
+        (["Dockerfile"], {"lint", "deploy-check", "image", "stack-test", "browser-test", "k8s-test"}),
     ]
     bad = [f"{files}: {sorted(got)}, want {sorted(want)}" for files, want in cases if (got := jobs_for(files)) != want]
     quick, dev, main, yes = set(ON_EVERY_PUSH), ("push", "refs/heads/dev"), ("push", "refs/heads/main"), lambda need: "1"
-    if quick != everything - {"image", "stack-test", "k8s-test"}:
+    if quick != everything - {"image", "stack-test", "browser-test", "k8s-test"}:
         bad.append(f"every push to dev runs the quick jobs, not {sorted(quick)}")
-    image_only = ["web/src/App.vue"]
+    ui = ["web/src/App.vue"]
     stack = ["docs/server-setup.md"]
     decisions = [   # what, the answer, mode, jobs, published
         ("dev: documents only", decide(*dev, ["README.md"]), "filtered", quick, False),
         ("dev: new content", decide(*dev, stack), "filtered", quick | {"image", "stack-test"}, True),
         ("dev: tested in the pull request", decide(*dev, stack, tested=yes), "reused", quick | {"image"}, True),
-        ("dev: nothing expensive", decide(*dev, image_only, tested=yes), "filtered", quick | {"image"}, True),
+        ("dev: nothing expensive", decide(*dev, ["LICENSE"], tested=yes), "filtered", quick | {"image"}, True),
         ("dev: every job planned is a complete run", decide(*dev, ["Dockerfile"]), "full", everything, True),
         ("dev: the same, tested before", decide(*dev, ["Dockerfile"], tested=yes), "reused", quick | {"image"}, True),
         ("dev: the commit before is red", decide(*dev, ["README.md"], before_red=True, tested=yes), "full", everything, True),
@@ -442,8 +446,8 @@ def self_test():
         ("main: not tested yet", decide(*main, None), "full", everything, True),
         ("main: tested completely", decide(*main, None, main_done=True), "promoted", set(), False),
         ("by hand", decide("workflow_dispatch", "refs/heads/dev", None), "full", everything, False),
-        ("pull request", decide("pull_request", "", image_only), "filtered", {"lint", "web-test", "build", "image"}, False),
-        ("draft", decide("pull_request", "", image_only, draft=True), "filtered", {"lint", "web-test"}, False),
+        ("pull request", decide("pull_request", "", ui), "filtered", {"lint", "web-test", "build", "image", "browser-test"}, False),
+        ("draft", decide("pull_request", "", ui, draft=True), "filtered", {"lint", "web-test"}, False),
         ("draft of everything", decide("pull_request", "", None, draft=True), "filtered", everything - set(NOT_ON_DRAFTS), False),
         ("fork", decide("pull_request", "", None, fork=True), "filtered", everything - set(NOT_ON_FORKS), False),
     ]

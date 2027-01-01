@@ -1,4 +1,4 @@
-.PHONY: help vet-windows dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners check-cleanup next-version lint lint-go lint-go-version lint-web lint-workflows secrets secrets-history deploy-check stack-test k8s-test check ci clean
+.PHONY: help vet-windows dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners check-cleanup next-version lint lint-go lint-go-version lint-web lint-workflows secrets secrets-history deploy-check stack-test browser-test k8s-test check ci clean
 
 # One entrypoint per check: CI calls exactly these targets (.github/workflows/ci.yml).
 
@@ -208,6 +208,14 @@ deploy-check:
 # in the log; see scripts/stacktest.
 stack-test:
 	go test -tags stacktest -count=1 -timeout 14m -v -run 'TestServerStack|TestPortainer' ./scripts/stacktest
+
+# The UI operated in a browser against the real program; only the game server is simulated (scripts/browsertest/run.sh).
+# Tests bin/rcon-commander, which it builds first, in the browser that Playwright installs (once:
+# `cd scripts/browsertest && npm ci && npx playwright install --only-shell chromium`) or in BROWSERTEST_BROWSER (the path of a
+# Chromium). With BROWSERTEST_IMAGE it tests that image, in a browser image (needs Docker).
+browser-test: $(if $(BROWSERTEST_IMAGE),,build)
+	npm --prefix scripts/browsertest ci --ignore-scripts --no-audit --no-fund
+	scripts/browsertest/run.sh
 
 # The postgres overlay on a kind cluster with Pod Security restricted: needs Docker, kind and kubectl.
 k8s-test:
