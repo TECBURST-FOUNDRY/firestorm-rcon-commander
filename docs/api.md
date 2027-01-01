@@ -33,7 +33,7 @@ The UI under `/` is the embedded `web/dist`. This file is the contract between
   `runtime_unavailable` (server has runtime `none`), `runtime_failed` (params.output),
   `server_name_taken`, `invalid_server`, `ban_not_found`, `no_identifier`,
   `conflict` (params.reason `credentials_changed`), `user_taken`, `user_disabled`, `role_name_taken`, `role_in_use`, `lockout`,
-  `role_builtin`, `invite_invalid`, `invalid_setup_code`, `managed_by_config`, `config_invalid`, `config_readonly`, `config_none`, `config_not_uploaded`, `internal`.
+  `role_builtin`, `invite_invalid`, `invalid_setup_code`, `managed_by_config`, `config_invalid`, `config_readonly`, `config_none`, `config_not_uploaded`, `config_state_broken`, `internal`.
 - HTTP status per code: `unauthorized` 401, `forbidden` 403, `bad_request`
   `invalid_player` `invalid_map` `missing_text` `unknown_action`
   `invalid_server` (params.field) `no_identifier` 400, `internal` 500 (503 when the database does not answer: nothing was decided or changed, try again; the UI keeps the session), `not_found` `ban_not_found` 404 (a ban
@@ -449,13 +449,15 @@ Routes marked (E) are open to an enrolment-only session.
   account is switched or created). `return` is one of the three local pages, else `/account/security`.
 - `POST /api/account/totp` (E, fresh) -> `{secret, uri, qr}` (the QR code is a PNG `data:` URL made on the server, no
   external service; the secret is encrypted at rest with the key file `mfa-secret-key`, separate from the others);
-  `POST /api/account/totp/confirm` (E) `{code}` -> `{recoveryCodes}` (shown once, only when it was the first factor);
+  `POST /api/account/totp/confirm` (E) `{code}` -> `{recoveryCodes, notDone?}` (shown once, only when it was the first factor);
   `DELETE /api/account/totp` (fresh).
 - `POST /api/account/passkeys/begin` (E, fresh) `{name}` -> creation options; `POST /api/account/passkeys/finish` (E) with
-  the browser's answer -> `201 {id, recoveryCodes?}`; `PATCH /api/account/passkeys/{id}` `{name}`;
+  the browser's answer -> `201 {id, recoveryCodes?, notDone?}`; `PATCH /api/account/passkeys/{id}` `{name}`;
   `DELETE /api/account/passkeys/{id}` (fresh); `PUT /api/account/passkey-login` `{enabled}` (fresh).
 - The first factor ends the account's other sessions and turns an enrolment-only session into a full one with a **new
-  session id** (new cookie). Removing the last factor of an account a role requires one for is `409 two_factor_required`;
+  session id** (new cookie). A step that fails does not undo the factor nor keep the others from being done; the answer
+  is still a success and lists it in `notDone`: `other_sessions` (they still live: `DELETE /api/account/sessions`),
+  `recovery_codes` (none were made), `full_session` (sign in again). Removing the last factor of an account a role requires one for is `409 two_factor_required`;
   with no factor left the recovery codes go too. `POST /api/account/recovery-codes` (fresh) -> `{recoveryCodes}`.
 - An account keeps at most 50 sessions per login stage (a full session, or one that only knows the password and still has to enrol or give a second factor): a login beyond that ends the oldest one of its stage, never the one just made, and logins that know only the password never end a full session.
 - `GET /api/account/sessions` -> `[{id, method, stage, createdAt, expiresAt, current}]`; `DELETE
@@ -596,7 +598,7 @@ Format and rules: `docs/config.md`. Every route here needs `auth.manage` (global
 
 **Names the file waits for.** `POST /api/users` (and the acceptance of an invite) and `POST /api/servers`, or a rename through `PATCH /api/servers/{id}`, onto a name the file in use keeps entries for answer `403 forbidden {reason: waiting_binding|waiting_tags, binding}` when the caller could not grant those entries (grant ceiling, direct authority, Super admin only from a direct Super admin, `servers.tags`); `binding` names the entry. `DELETE /api/users/{id}` is `409 managed_by_config {object: binding}` while the user holds a binding the file owns. A role the file's name is pinned to that gets new permissions is judged like a rename onto the name: every binding of the file that resolves to the role (pinned or not) must be grantable by the caller with the resulting permissions (a rename without new permissions stays exempt). A role that leaves the file removes the bindings of API tokens to it (audit `binding.remove`) and revokes a token left with none (`token.revoke`); the answer's `warnings` name the tokens (`token_bindings_removed`). Every server name the file uses is held: `serverTags` entries, and `servers` scopes of bindings (for a create the caller must hold the role everywhere, for a rename over the renamed server), whether the name is free, pinned to another server or retired; only a name pinned to the very server that is renamed back onto it passes unchecked. The audit row of a refusal names `servers.tags` for `waiting_tags` and `rbac.manage` for `waiting_binding`. A server renamed after the file named it keeps its entries (`warnings`: `server_renamed`), and so does a role made in the UI that a binding's role name was pinned to (`role_renamed`); a server that was deleted leaves a tombstone: the entries apply to no server, `warnings`: `server_deleted`, and a server that takes the name later does not inherit them. A reload that has to read a file that changed meanwhile answers `status.error` with `file_changed`; when the services cannot re-read a committed change `status.error` is `reload_failed` until they could.
 
-New error codes: `managed_by_config` 409, `config_invalid` 422, `config_readonly` 409, `config_none` 409, `config_not_uploaded` 409.
+New error codes: `managed_by_config` 409, `config_invalid` 422, `config_readonly` 409, `config_none` 409, `config_not_uploaded` 409, `config_state_broken` 409 `{key}` (the local-login switch and the retention: the stored list of what the file owns, `key`, cannot be read, so nobody may change them; `-repair-config-state` on the host writes it anew. A file is then refused with the problem `broken_state`).
 
 ### Identifier keys
 

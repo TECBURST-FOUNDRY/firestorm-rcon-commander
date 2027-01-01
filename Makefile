@@ -1,4 +1,4 @@
-.PHONY: help dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners check-cleanup lint lint-go lint-go-version lint-web lint-workflows secrets secrets-history deploy-check stack-test k8s-test check ci clean
+.PHONY: help vet-windows dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners check-cleanup lint lint-go lint-go-version lint-web lint-workflows secrets secrets-history deploy-check stack-test k8s-test check ci clean
 
 # One entrypoint per check: CI calls exactly these targets (.github/workflows/ci.yml).
 
@@ -43,7 +43,7 @@ dist: ui licenses-check
 		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build -trimpath -ldflags "$(LDFLAGS)" -o dist/bin/$$os-$$arch/$$exe ./cmd/rcon-commander; \
 		go run ./scripts/dist pack -version "$(VERSION)" -os $$os -arch $$arch -bin dist/bin/$$os-$$arch/$$exe -out dist; \
 	done
-	rm -r dist/bin
+	@$(CLEAN_DIST_BIN)
 	go run ./scripts/dist sums -out dist
 
 # THIRD_PARTY_LICENSES.md: the licence texts of the Go modules linked into the program, of the Go standard library and of
@@ -122,10 +122,20 @@ check-cleanup:
 
 # Mistakes in the Go code: golangci-lint with .golangci.yml. The second run reads the files that only Windows compiles.
 # At most 2 at once and a soft memory limit: the programs then need 1.2 GiB of the 2 GiB of the CI job.
-LINT_GO = GOMEMLIMIT=1200MiB golangci-lint run --concurrency 2
+LINT_GO = GOMEMLIMIT=1200MiB golangci-lint run -c .golangci.yml --concurrency 2
 lint-go: lint-go-version
 	$(LINT_GO)
-	GOOS=windows CGO_ENABLED=0 $(LINT_GO) ./cmd/... ./internal/instance ./internal/keyfile ./internal/store
+	@p="$$($(WINDOWS_PACKAGES))"; test -n "$$p" || { echo "lint-go: no packages for Windows"; exit 1; }; \
+	set -x; GOOS=windows CGO_ENABLED=0 $(LINT_GO) $$p
+
+# The packages that have other files on Windows than on Linux (_windows.go, but also a build tag such as !unix).
+GO_FILES = go list -f '{{with .GoFiles}}{{$$.Dir}} {{.}}{{end}}' ./...
+WINDOWS_PACKAGES = { GOOS=linux $(GO_FILES) && GOOS=windows $(GO_FILES); } | sort | uniq -u | sed "s|^$$PWD/\([^ ]*\) .*|./\1|" | sort -u
+
+# go vet on those packages for Windows. It compiles what lint-go needs (the job warm-cache of CI).
+vet-windows:
+	@p="$$($(WINDOWS_PACKAGES))"; test -n "$$p" || { echo "vet-windows: no packages for Windows"; exit 1; }; \
+	set -x; GOOS=windows CGO_ENABLED=0 go vet $$p
 
 # Fails when golangci-lint is not the version of .github/actions/tool. Another one finds other things than CI.
 lint-go-version:
@@ -143,16 +153,26 @@ lint: lint-go lint-web lint-workflows secrets
 # Secrets in the files of the current commit and in what is staged: gitleaks with .gitleaks.toml. Git hands it the files
 # as one commit without a parent (an object nothing refers to), so neither node_modules nor a .env is read. Values are
 # never printed.
-GITLEAKS = gitleaks git --no-banner --redact --ignore-gitleaks-allow -v -c .gitleaks.toml
+#
+# After an error of git, gitleaks says "0 commits scanned" and ends with 0: SCAN then fails. The rules skip some files by
+# their name, so the ones of them that people write in are read as text without a name. Not go.sum: its checksums look
+# like keys.
+GITLEAKS_OPTIONS = --no-banner --redact --ignore-gitleaks-allow -v -c .gitleaks.toml
+GITLEAKS = gitleaks git $(GITLEAKS_OPTIONS)
+SCAN = scan() { out="$$($(GITLEAKS) "$$@" . 2>&1)"; rc=$$?; echo "$$out"; test $$rc = 0 || return $$rc; \
+	if echo "$$out" | grep -q 'ERR' || ! echo "$$out" | grep -q '[1-9][0-9]* commits scanned'; then echo "gitleaks could not read the commits"; return 1; fi; }; scan
+SKIPPED_BY_NAME = .gitleaks.toml go.mod web/package-lock.json
 NOBODY = GIT_AUTHOR_NAME=x GIT_AUTHOR_EMAIL=x GIT_COMMITTER_NAME=x GIT_COMMITTER_EMAIL=x
 secrets:
-	@c="$$($(NOBODY) git commit-tree -m 'files to scan' 'HEAD^{tree}')" || exit 1; $(GITLEAKS) --log-opts="$$c" .
+	@c="$$($(NOBODY) git commit-tree -m 'files to scan' 'HEAD^{tree}')" || exit 1; $(SCAN) --log-opts="$$c"
 	@$(GITLEAKS) --pre-commit --staged .
+	@for f in $(SKIPPED_BY_NAME); do t="$$(git show ":$$f")" && echo "$$t" | gitleaks stdin $(GITLEAKS_OPTIONS) -l warn || { echo "in $$f"; exit 1; }; done
 
-# Secrets in every commit of every branch. Weekly in CI (.github/workflows/security.yml).
+# Secrets in every commit this clone has, also what only a merge commit brought in. Weekly in CI, there with the commits
+# of all pull requests (.github/workflows/security.yml).
 secrets-history:
 	@test "$$(git rev-parse --is-shallow-repository)" = false || { echo "secrets-history: this is a shallow clone"; exit 1; }
-	@$(GITLEAKS) --log-opts=--all .
+	@$(SCAN) --log-opts="--all --diff-merges=first-parent"
 
 # The container image and its deployment files: Dockerfile lint, the Kubernetes
 # base and its overlays rendered and validated against the API schema (the CloudNativePG
@@ -189,7 +209,7 @@ stack-test:
 k8s-test:
 	go test -tags stacktest -count=1 -timeout 14m -v -run 'TestKubernetes' ./scripts/stacktest
 
-# Before a push, about a minute: format, vet, linters, secrets, types, translations, the pipeline's own rules, and the tests the change
+# Before a push, one to two minutes: format, vet, linters, secrets, types, translations, the pipeline's own rules, and the tests the change
 # can reach compared with BASE. The whole suite, the builds and everything with containers run in CI. A tool that is not
 # installed (golangci-lint also: in another version) is named and left to CI.
 BASE ?= origin/dev
@@ -208,6 +228,13 @@ check: fmt-check vet check-pins check-runners check-cleanup
 ci: fmt-check vet lint-go secrets check-pins check-runners check-cleanup lint-workflows go-test web-check licenses-check build
 	python3 scripts/ci_plan.py --self-test
 
-# Removes what the targets above build: bin, dist and the UI in web/dist (only files git ignores).
+# Removes what the targets above build, by name: a binary started from bin or dist keeps its data in a folder next to it
+# (cmd/rcon-commander/easystart.go). Nothing runs in web/dist, so there everything goes that git ignores.
 clean:
-	git clean -fdXq -- bin dist web/dist
+	rm -f bin/rcon-commander dist/rcon-commander_*.zip dist/rcon-commander_*.tar.gz dist/SHA256SUMS
+	@$(CLEAN_DIST_BIN)
+	@rmdir bin dist 2>/dev/null || true
+	git clean -fdXq -- web/dist
+
+# The binaries `make dist` packs, and their folders once they are empty.
+CLEAN_DIST_BIN = rm -f dist/bin/*/rcon-commander dist/bin/*/rcon-commander.exe; rmdir dist/bin/* dist/bin 2>/dev/null || true

@@ -54,6 +54,7 @@ These do their work and end. The commander may keep running meanwhile, except fo
 | `-reset-two-factor NAME` | Removes the authenticator app, passkeys and recovery codes of this person, signs them out and ends their API tokens |
 | `-restore-admin` | Gives the account `admin` all rights back and switches it on |
 | `-enable-local-login` | Switches login with a password on again, when no login provider works |
+| `-repair-config-state` | Writes what the commander remembers about the configuration file anew where it cannot be read: the way on when the file is refused with `broken_state`. See [config.md](config.md#problem-codes) |
 | `-check-config FILE` | Checks a configuration file and says in which line a mistake is |
 | `-healthcheck` | Asks `/api/health` of the commander that runs on the `-listen` address: ends with 0 when it answers, else with 1 and one line why. Reads `-listen`, `-lan` and `-allowed-hosts` (and their variables) only. The container image checks itself with it |
 | `-copy-sqlite-to-postgres` | Copies the data into an empty PostgreSQL database. Stop the commander first: the copy is refused while it runs. See [database.md](database.md#moving-from-sqlite-to-postgresql) |

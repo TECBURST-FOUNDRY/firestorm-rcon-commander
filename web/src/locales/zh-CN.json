@@ -226,6 +226,7 @@
     "config_invalid": "配置文件有问题。未做任何更改。",
     "config_readonly": "配置文件来自主机的 -config 选项，这里无法更改。",
     "config_none": "没有可读取的配置文件。",
+    "config_state_broken": "无法读取已保存的值 {key}，因此无法判断哪些内容归配置文件管理。未做任何更改。请在运行 commander 的电脑上使用选项 -repair-config-state 运行 rcon-commander。",
     "provider_user": "此账号属于登录提供方,没有密码。",
     "provider_id_taken": "此提供方 ID 曾被使用,无法再次使用。",
     "provider_name_taken": "已存在同名的提供方。",
@@ -815,6 +816,9 @@
     "setUp": "设置",
     "totpOff": "验证器应用已移除。",
     "totpOn": "验证器应用已开启。",
+    "notDone_other_sessions": "第二重验证已开启，但无法结束您的其他会话。请使用下方的“退出所有其他会话”。",
+    "notDone_recovery_codes": "第二重验证已开启，但无法生成恢复代码。请使用下方的“生成新的恢复码”。",
+    "notDone_full_session": "第二重验证已开启，但无法完成本次登录。请退出后重新登录。",
     "usePasskey": "使用通行密钥"
   },
   "managed": {

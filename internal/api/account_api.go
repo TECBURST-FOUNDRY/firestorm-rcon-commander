@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -199,30 +200,40 @@ func (s *Server) accountSecurity(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, body)
 }
 
-// firstFactor runs after a second factor was added: with no factor before, the account gets its recovery codes (shown
-// once), its other sessions end, and an enrolment-only session becomes a full one (a new session id).
-func (s *Server) firstFactor(w http.ResponseWriter, r *http.Request, p *prin, hadBefore bool, what string) (codes []string, ok bool) {
+// firstFactor runs after a second factor was added and answers the request (status, and the fields of body): with no
+// factor before, the account gets its recovery codes (shown once), its other sessions end, and an enrolment-only session
+// becomes a full one (a new session id).
+//
+// The factor is on by then and the request cannot be repeated (the code is used up). So a step that fails does not keep
+// the others from being done: the answer stays a success and names it in notDone.
+func (s *Server) firstFactor(w http.ResponseWriter, r *http.Request, p *prin, hadBefore bool, what string, status int, body map[string]any) {
 	s.audit(r, audit.TwoFactorEnable, "", p.User.Username, what)
-	if !hadBefore {
-		// the sessions first: codes that were made and then not shown would be lost
-		err := s.d.Auth.RevokeOthers(p.User.ID, token(r))
-		if err == nil {
-			codes, err = s.d.Auth.NewRecoveryCodes(p.User.ID)
+	var codes []string
+	notDone := []string{}
+	failed := func(step string, err error) bool {
+		if err != nil {
+			log.Printf("api: the first second factor of %s is on, but not done: %s: %v", p.User.Username, step, err)
+			notDone = append(notDone, step)
 		}
-		if err != nil { // the factor is on; the person is told that the rest is not done
-			fail(w, err)
-			return nil, false
+		return err != nil
+	}
+	if !hadBefore {
+		failed("other_sessions", s.d.Auth.RevokeOthers(p.User.ID, token(r)))
+		made, err := s.d.Auth.NewRecoveryCodes(p.User.ID)
+		if !failed("recovery_codes", err) {
+			codes = made
 		}
 	}
 	if p.Stage == auth.StageEnrol {
-		res, err := s.d.Auth.Promote(token(r))
-		if err != nil {
-			fail(w, err)
-			return nil, false
+		if res, err := s.d.Auth.Promote(token(r)); !failed("full_session", err) {
+			s.startSession(w, r, res)
 		}
-		s.startSession(w, r, res)
 	}
-	return codes, true
+	body["recoveryCodes"] = codes
+	if len(notDone) > 0 {
+		body["notDone"] = notDone
+	}
+	writeJSON(w, status, body)
 }
 
 // POST /api/account/totp -> {secret, uri, qr}
@@ -263,6 +274,11 @@ func (s *Server) totpConfirm(w http.ResponseWriter, r *http.Request) {
 	// recovery codes, which must not happen to the codes of a factor added meanwhile
 	s.factorMu.Lock()
 	defer s.factorMu.Unlock()
+	keys, err := s.d.Auth.Passkeys(p.User.ID) // before the code is used up
+	if err != nil {
+		writeInternal(w, err)
+		return
+	}
 	// a wrong code counts like a wrong password: the same counters of the second step
 	if !s.secondGuard(w, r, p, func() (bool, error) {
 		switch err := s.d.Auth.ConfirmTOTP(p.User.ID, in.Code); {
@@ -276,17 +292,7 @@ func (s *Server) totpConfirm(w http.ResponseWriter, r *http.Request) {
 	}) {
 		return
 	}
-	keys, err := s.d.Auth.Passkeys(p.User.ID)
-	if err != nil {
-		writeInternal(w, err)
-		return
-	}
-	had := len(keys) > 0
-	codes, ok := s.firstFactor(w, r, p, had, "totp")
-	if !ok {
-		return
-	}
-	writeJSON(w, 200, map[string]any{"recoveryCodes": codes})
+	s.firstFactor(w, r, p, len(keys) > 0, "totp", 200, map[string]any{})
 }
 
 // secondGuard counts an attempt of a code check against the throttle of the second step; it answers 401 or 429 itself.
@@ -493,11 +499,7 @@ func (s *Server) passkeyFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, audit.PasskeyAdd, "", p.User.Username, cer.name)
-	codes, ok := s.firstFactor(w, r, p, had, "passkey "+cer.name)
-	if !ok {
-		return
-	}
-	writeJSON(w, 201, map[string]any{"id": id, "recoveryCodes": codes})
+	s.firstFactor(w, r, p, had, "passkey "+cer.name, 201, map[string]any{"id": id})
 }
 
 func (s *Server) passkeyID(w http.ResponseWriter, r *http.Request) (int64, bool) {

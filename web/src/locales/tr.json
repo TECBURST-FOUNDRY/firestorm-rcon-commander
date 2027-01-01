@@ -226,6 +226,7 @@
     "config_invalid": "Yapılandırma dosyasında sorunlar var. Hiçbir şey değiştirilmedi.",
     "config_readonly": "Yapılandırma dosyası ana makinenin -config seçeneğinden geliyor ve burada değiştirilemez.",
     "config_none": "Okunacak bir yapılandırma dosyası yok.",
+    "config_state_broken": "Kayıtlı {key} değeri okunamıyor, bu yüzden yapılandırma dosyasına neyin ait olduğu bilinmiyor. Hiçbir şey değiştirilmedi. Commander’ın bilgisayarında rcon-commander programını -repair-config-state seçeneğiyle çalıştırın.",
     "provider_user": "Bu hesap bir giriş sağlayıcısına ait ve parolası yok.",
     "provider_id_taken": "Bu sağlayıcı kimliği daha önce kullanıldı ve yeniden kullanılamaz.",
     "provider_name_taken": "Bu ada sahip bir sağlayıcı zaten var.",
@@ -815,6 +816,9 @@
     "setUp": "Kur",
     "totpOff": "Kimlik doğrulayıcı uygulaması kaldırıldı.",
     "totpOn": "Kimlik doğrulayıcı uygulaması açık.",
+    "notDone_other_sessions": "İkinci faktör açık, ancak diğer oturumlarınız sonlandırılamadı. Aşağıdaki “Diğer tüm oturumları kapat” düğmesini kullanın.",
+    "notDone_recovery_codes": "İkinci faktör açık, ancak kurtarma kodları oluşturulamadı. Aşağıdaki “Yeni kurtarma kodları oluştur” düğmesini kullanın.",
+    "notDone_full_session": "İkinci faktör açık, ancak bu giriş tamamlanamadı. Çıkış yapıp yeniden giriş yapın.",
     "usePasskey": "Geçiş anahtarı kullan"
   },
   "managed": {

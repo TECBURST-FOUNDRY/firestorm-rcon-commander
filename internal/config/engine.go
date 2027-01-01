@@ -134,15 +134,11 @@ type Result struct {
 	Stale bool `json:"-"`
 }
 
-// OwnedSettings returns the settings the file owns now. An error is the database not answering: the settings are
-// then not known to be free (the UI must refuse to change them).
+// OwnedSettings returns the settings the file owns now. An error is the database not answering, or a broken value
+// (BrokenStateError): the settings are then not known to be free (the UI must refuse to change them).
 func OwnedSettings(db *store.Store) (map[string]bool, error) {
 	var l []string
-	raw, _, err := db.SettingErr(SettingOwners)
-	if err != nil {
-		return nil, err
-	}
-	if err := store.ReadJSON(raw, &l); err != nil {
+	if err := readState(db, SettingOwners, &l); err != nil {
 		return nil, err
 	}
 	m := map[string]bool{}
@@ -210,6 +206,7 @@ type plan struct {
 	localOff    *bool
 	retention   *int
 	owners      []string
+	prevOwned   map[string]bool // the settings the file owned before this run
 
 	pre         *Prefetched
 	pins        map[string]string // lower-case server name in the file -> server id, as stored
@@ -244,10 +241,19 @@ func (p *plan) actorID() string {
 	return p.actor.UserID
 }
 
-// dbFail records that the database did not answer while the file was planned: the file is refused and nothing is
-// applied (what could not be read is never taken for "nothing there").
+// dbFail records that the state could not be read while the file was planned (the database did not answer, or a stored
+// value is broken): the file is refused and nothing is applied (what could not be read is never taken for "nothing
+// there"). The cause goes to the program log only.
 func (p *plan) dbFail(err error) {
 	if err == nil {
+		return
+	}
+	var broken *BrokenStateError
+	if errors.As(err, &broken) {
+		log.Printf("config: %v", err)
+		p.probs = append(p.probs, Problem{Line: 1, Column: 1, Code: "broken_state",
+			Message: fmt.Sprintf("the stored setting %s cannot be read, nothing was changed", broken.Key),
+			Hint:    RepairHint})
 		return
 	}
 	for _, pr := range p.probs {
@@ -255,6 +261,7 @@ func (p *plan) dbFail(err error) {
 			return
 		}
 	}
+	log.Printf("config: the file was not judged: %v", err)
 	p.probs = append(p.probs, Problem{Line: 1, Column: 1, Code: "database",
 		Message: "the database did not answer, nothing was changed",
 		Hint:    "try again; the file was not judged"})
@@ -437,6 +444,10 @@ func (p *plan) collect() {
 	if p.e.RBAC.Stale() { // the snapshot may differ from the database: a plan made on it could grant what is not there
 		p.dbFail(rbac.ErrStale)
 	}
+	p.readState()
+	if len(p.probs) > 0 { // judged without this, the file would show mistakes it does not have
+		return
+	}
 	p.bsBefore, p.rolesBefore = p.e.RBAC.Snapshot()
 	p.postRoles = map[string]rbac.Role{}
 	for k, v := range p.rolesBefore {
@@ -454,6 +465,17 @@ func (p *plan) collect() {
 	p.checkActor()
 }
 
+// readState reads what the commander remembers of earlier runs.
+func (p *plan) readState() {
+	var errs [3]error
+	p.prevOwned, errs[0] = OwnedSettings(p.e.DB)
+	p.pins, errs[1] = loadPins(p.e.DB)
+	p.rolePins, errs[2] = loadPinsOf(p.e.DB, SettingRolePins)
+	for _, err := range errs {
+		p.dbFail(err)
+	}
+}
+
 // ---- servers and tags ----
 
 func (p *plan) planServers() {
@@ -463,9 +485,6 @@ func (p *plan) planServers() {
 	p.newPins = map[string]string{}
 	p.renamed = map[string]bool{}
 	p.deleted = map[string]bool{}
-	var pinErr error
-	p.pins, pinErr = loadPins(p.e.DB)
-	p.dbFail(pinErr)
 	managed := map[string]bool{}
 	names := map[string]string{}
 	for _, s := range p.e.Fleet.List() {
@@ -544,11 +563,7 @@ func loadPins(db *store.Store) (map[string]string, error) { return loadPinsOf(db
 // loadPinsOf reads one of the stored name -> id pin maps (servers, roles).
 func loadPinsOf(db *store.Store, key string) (map[string]string, error) {
 	m := map[string]string{}
-	raw, _, err := db.SettingErr(key)
-	if err != nil {
-		return m, err
-	}
-	return m, store.ReadJSON(raw, &m)
+	return m, readState(db, key, &m)
 }
 
 // resolveServer finds the server a name in the file stands for. The first time a name resolves, the server id is
@@ -598,9 +613,6 @@ func (p *plan) knownTag(tag string) bool {
 // ---- roles ----
 
 func (p *plan) planRoles() {
-	var pinErr error
-	p.rolePins, pinErr = loadPinsOf(p.e.DB, SettingRolePins)
-	p.dbFail(pinErr)
 	p.newRolePins = map[string]string{}
 	p.roleRenamed = map[string]bool{}
 	byName := map[string]rbac.Role{}
@@ -1612,10 +1624,7 @@ func (p *plan) execute(commit bool) (post func(), err error) {
 		change("setting", "update", SettingRetention)
 	}
 	// ownership of settings
-	prev, err := OwnedSettings(e.DB)
-	if err != nil {
-		return nil, err
-	}
+	prev := p.prevOwned
 	now := map[string]bool{}
 	for _, k := range p.owners {
 		now[k] = true

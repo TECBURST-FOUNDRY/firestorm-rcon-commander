@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 TECBURST and contributors
+
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+)
+
+// `make clean` removes what was built and keeps the data of a commander that was started from there.
+func TestCleanKeepsTheDataOfAStartedBinary(t *testing.T) {
+	if _, err := exec.LookPath("make"); err != nil {
+		t.Skip("no make")
+	}
+	dir := t.TempDir()
+	for name, path := range map[string]string{"Makefile": "../../Makefile", ".gitignore": "../../.gitignore"} {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	kept := []string{"bin/data/panel.db", "dist/data/panel.db", "dist/bin/linux-amd64/data/panel.db", "web/dist/.gitkeep"}
+	built := []string{"bin/rcon-commander", "dist/rcon-commander_1_linux_amd64.tar.gz", "dist/rcon-commander_1_windows_amd64.zip", "dist/SHA256SUMS",
+		"dist/bin/linux-amd64/rcon-commander", "dist/bin/windows-amd64/rcon-commander.exe", "web/dist/assets/index.js"}
+	for _, list := range [][]string{kept, built} {
+		for _, f := range list {
+			p := filepath.Join(dir, filepath.FromSlash(f))
+			if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, args := range [][]string{{"git", "init", "-q"}, {"make", "clean"}} {
+		c := exec.Command(args[0], args[1:]...)
+		c.Dir = dir
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+	for _, f := range kept {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(f))); err != nil {
+			t.Errorf("gone: %v", err)
+		}
+	}
+	for _, f := range append(built, "dist/bin/windows-amd64") {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(f))); err == nil {
+			t.Errorf("still there: %s", f)
+		}
+	}
+}

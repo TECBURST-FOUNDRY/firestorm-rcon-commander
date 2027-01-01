@@ -256,7 +256,7 @@ export const ERROR_CODES = [
   'runtime_unavailable', 'runtime_failed', 'server_name_taken', 'invalid_server',
   'ban_not_found', 'no_identifier', 'internal',
   'invalid_code', 'two_factor_expired', 'two_factor_required', 'reauth_required', 'totp_active', 'no_public_url', 'no_passkey', 'too_many_passkeys', 'invalid_passkey', 'passkey_exists', 'no_second_factor', 'reauth_method', 'second_factor_locked', 'token_role', 'too_many_tokens', 'conflict',
-  'managed_by_config', 'config_invalid', 'config_readonly', 'config_none',
+  'managed_by_config', 'config_invalid', 'config_readonly', 'config_none', 'config_state_broken',
   'user_taken', 'user_disabled', 'provider_user', 'provider_id_taken', 'provider_name_taken', 'issuer_locked', 'public_url_required', 'role_name_taken', 'role_in_use', 'lockout', 'role_builtin', 'invite_invalid', 'invalid_setup_code',
 ] as const
 export type ErrorCode = (typeof ERROR_CODES)[number]
@@ -426,6 +426,8 @@ export interface Security {
   /** the account reached the cap of wrong authenticator or recovery codes: authenticator codes are refused until then */
   twoFactorLockedUntil: string | null
 }
+/** The answer to a new factor. notDone: what should have followed the first one and failed (texts: twofactor.notDone_*). */
+export interface FirstFactor { recoveryCodes: string[] | null; notDone?: ('other_sessions' | 'recovery_codes' | 'full_session')[] }
 export interface TotpSetup { secret: string; uri: string; qr: string }
 export interface SessionRow { id: string; method: string; stage: string; createdAt: string; expiresAt: string; current: boolean }
 export interface TokenInfo {

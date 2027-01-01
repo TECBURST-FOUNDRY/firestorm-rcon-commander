@@ -277,7 +277,7 @@ func (s *Service) load() error {
 			return err
 		}
 		if err := store.ReadJSON(raw, &p.Config); err != nil {
-			log.Printf("idp: provider %s does not work: its configuration: %v", p.ID, err)
+			log.Printf("idp: provider %s does not work: its configuration (providers.config): %v. Save it again in the UI, or in the configuration file that owns it", p.ID, err)
 			p.Config = Config{}
 		}
 		p.Enabled, p.SecretSet = en != 0, set != 0

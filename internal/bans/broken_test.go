@@ -24,3 +24,23 @@ func TestBrokenOriginIsUnknown(t *testing.T) {
 		t.Fatalf("%+v %+v", a, b)
 	}
 }
+
+// A ban whose tags can be read in part holds on the servers with those tags.
+func TestPartlyBrokenTagsOfABanStillHold(t *testing.T) {
+	s, _ := newSvc(t)
+	if _, err := s.Create(Input{Name: "A", Identity: Identity{HWID: "A"}, Reason: "x", Reach: ReachTags, Tags: []string{"eu", "us"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.DB.Exec(`UPDATE bans SET tags='["eu", 7]'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	if s.Match("s1", []string{"eu"}, Identity{HWID: "A"}) == nil {
+		t.Error("the ban holds nowhere")
+	}
+	if s.Match("s2", []string{"us"}, Identity{HWID: "A"}) != nil || s.Match("s3", []string{""}, Identity{HWID: "A"}) != nil {
+		t.Error("the ban holds where nothing says so")
+	}
+}

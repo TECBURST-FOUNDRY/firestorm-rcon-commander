@@ -1496,7 +1496,7 @@ func (i *Instance) Recheck() {
 }
 
 func runArgv(ctx context.Context, argv []string) (string, error) {
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // G204: the update command of the host's configuration, run without a shell
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // G204: the update command of the server, set through the API by who may do that; only with -update-command-dir must the program be in that folder. No shell
 	ownProcessGroup(cmd)
 	cmd.WaitDelay = 5 * time.Second // a child that keeps the output open must not hold the update up after the kill
 	out, err := cmd.CombinedOutput()

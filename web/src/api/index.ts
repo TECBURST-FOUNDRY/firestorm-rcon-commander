@@ -10,7 +10,7 @@ import type {
   GroupBinding, GroupBindingsAnswer, InviteInfo, InviteResult, LoginProviders, Provider, ProviderInput, ProvidersAnswer, TestLoginResult, LogLine, NewUserInput, PlayerBanInput, Role, RolesAnswer, RuntimeAction, Scope, SetupInput,
   ServerDetail, ServerInput, ServerSummary, Session, UpdateStatus,
   ConfigAnswer, ConfigApplied, ConfigCheck, ConfigStatus,
-  LoginOutcome, Security, SessionRow, TokenInfo, TokenInput, TokenOptions, TotpSetup,
+  FirstFactor, LoginOutcome, Security, SessionRow, TokenInfo, TokenInput, TokenOptions, TotpSetup,
 } from './types'
 
 export * from './types'
@@ -69,11 +69,11 @@ export const api = {
   reauthPasskeyBegin: () => transport.request<unknown>('POST', '/account/reauth/passkey/begin', {}),
   reauthPasskeyFinish: (answer: unknown) => transport.request<void>('POST', '/account/reauth/passkey/finish', answer),
   totpBegin: () => transport.request<TotpSetup>('POST', '/account/totp', {}),
-  totpConfirm: (code: string) => transport.request<{ recoveryCodes: string[] | null }>('POST', '/account/totp/confirm', { code }),
+  totpConfirm: (code: string) => transport.request<FirstFactor>('POST', '/account/totp/confirm', { code }),
   totpRemove: () => transport.request<void>('DELETE', '/account/totp'),
   recoveryCodes: () => transport.request<{ recoveryCodes: string[] }>('POST', '/account/recovery-codes', {}),
   passkeyAddBegin: (name: string) => transport.request<unknown>('POST', '/account/passkeys/begin', { name }),
-  passkeyAddFinish: (answer: unknown) => transport.request<{ id: number; recoveryCodes: string[] | null }>('POST', '/account/passkeys/finish', answer),
+  passkeyAddFinish: (answer: unknown) => transport.request<FirstFactor & { id: number }>('POST', '/account/passkeys/finish', answer),
   passkeyRename: (id: number, name: string) => transport.request<void>('PATCH', `/account/passkeys/${id}`, { name }),
   passkeyRemove: (id: number) => transport.request<void>('DELETE', `/account/passkeys/${id}`),
   setPasskeyLogin: (enabled: boolean) => transport.request<void>('PUT', '/account/passkey-login', { enabled }),

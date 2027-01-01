@@ -226,6 +226,7 @@
     "config_invalid": "The configuration file has problems. Nothing was changed.",
     "config_readonly": "The configuration file comes from the -config option of the host and cannot be changed here.",
     "config_none": "There is no configuration file to read.",
+    "config_state_broken": "The stored value {key} cannot be read, so nobody can tell what the configuration file owns. Nothing was changed. On the commander’s computer, run rcon-commander with the option -repair-config-state.",
     "provider_user": "This account belongs to a login provider and has no password.",
     "provider_id_taken": "This provider id was used before and cannot be used again.",
     "provider_name_taken": "A provider with this name exists already.",
@@ -815,6 +816,9 @@
     "setUp": "Set up",
     "totpOff": "Authenticator app removed.",
     "totpOn": "Authenticator app is on.",
+    "notDone_other_sessions": "The second factor is on, but your other sessions could not be ended. Use “Sign out all other sessions” below.",
+    "notDone_recovery_codes": "The second factor is on, but no recovery codes could be made. Use “Make new recovery codes” below.",
+    "notDone_full_session": "The second factor is on, but this sign-in could not be completed. Sign out and sign in again.",
     "usePasskey": "Use a passkey"
   },
   "managed": {

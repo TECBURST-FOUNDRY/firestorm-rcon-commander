@@ -11,7 +11,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../components/PageHeader.vue'
 import { Fingerprint, KeyRound, Loader2, LogOut, Plus, ShieldCheck, Smartphone, TriangleAlert, Trash2 } from 'lucide-vue-next'
-import { api, type Security, type SessionRow, type TotpSetup } from '../api'
+import { api, type FirstFactor, type Security, type SessionRow, type TotpSetup } from '../api'
 import { errorMessage } from '../i18n'
 import { fmtDateTime, fmtRelative } from '../lib/format'
 import { createPasskey, webauthnSupported } from '../lib/webauthn'
@@ -66,7 +66,8 @@ async function run<T>(fn: () => Promise<T>, ok?: string): Promise<T | undefined>
 }
 
 /** The first factor of an enrolment-only login opens the full session: the page goes on to the app. */
-async function afterEnrol(recovery: string[] | null | undefined) {
+async function afterEnrol({ recoveryCodes: recovery, notDone }: FirstFactor) {
+  for (const step of notDone ?? []) toasts.error(t(`twofactor.notDone_${step}`)) // the factor is on all the same
   wasEnrol.value = enrolOnly.value
   await auth.load()
   if (recovery?.length) { codes.value = recovery; codesOpen.value = true } else if (wasEnrol.value) await router.replace('/')
@@ -81,7 +82,7 @@ async function confirmTotp() {
     const r = await api.totpConfirm(code.value.trim())
     setup.value = null; code.value = ''
     toasts.ok(t('twofactor.totpOn'))
-    await load(); await afterEnrol(r.recoveryCodes)
+    await load(); await afterEnrol(r)
   } catch (e) { codeError.value = errorMessage(e) } finally { busy.value = false }
 }
 async function removeTotp() {
@@ -98,7 +99,7 @@ async function addPasskey() {
     const r = await api.passkeyAddFinish(answer)
     passkeyName.value = ''
     toasts.ok(t('passkey.added'))
-    await load(); await afterEnrol(r.recoveryCodes)
+    await load(); await afterEnrol(r)
   } catch (e) {
     if ((e as DOMException)?.name === 'NotAllowedError' || (e as DOMException)?.name === 'AbortError') toasts.info(t('passkey.cancelled'))
     else toasts.error(errorMessage(e))

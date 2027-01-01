@@ -226,6 +226,7 @@
     "config_invalid": "Il file di configurazione ha dei problemi. Non è stato modificato nulla.",
     "config_readonly": "Il file di configurazione proviene dall'opzione -config dell'host e qui non si può modificare.",
     "config_none": "Non c'è nessun file di configurazione da leggere.",
+    "config_state_broken": "Il valore salvato {key} non è leggibile, quindi non si sa che cosa appartiene al file di configurazione. Non è stato modificato nulla. Sul computer del commander esegui rcon-commander con l'opzione -repair-config-state.",
     "provider_user": "Questo account appartiene a un provider di accesso e non ha password.",
     "provider_id_taken": "Questo id provider è già stato usato e non può essere riutilizzato.",
     "provider_name_taken": "Esiste già un provider con questo nome.",
@@ -815,6 +816,9 @@
     "setUp": "Configura",
     "totpOff": "App di autenticazione rimossa.",
     "totpOn": "L'app di autenticazione è attiva.",
+    "notDone_other_sessions": "Il secondo fattore è attivo, ma non è stato possibile chiudere le altre sessioni. Usa “Chiudi tutte le altre sessioni” qui sotto.",
+    "notDone_recovery_codes": "Il secondo fattore è attivo, ma non è stato possibile creare i codici di recupero. Usa “Crea nuovi codici di recupero” qui sotto.",
+    "notDone_full_session": "Il secondo fattore è attivo, ma non è stato possibile completare questo accesso. Esci e accedi di nuovo.",
     "usePasskey": "Usa una passkey"
   },
   "managed": {

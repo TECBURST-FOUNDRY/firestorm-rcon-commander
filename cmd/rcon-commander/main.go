@@ -86,6 +86,7 @@ func main() {
 	copyToPG := flag.Bool("copy-sqlite-to-postgres", false, "stop the commander first: copy <data>/panel.db into the EMPTY PostgreSQL database named by -database-url-file or PANEL_DATABASE_URL in one transaction, compare the row counts, print them and exit; the SQLite file is brought to the current version (RCON passwords sealed), else only read")
 	restoreAdmin := flag.Bool("restore-admin", false, "give the local account admin its Super admin binding back and enable it, in the configured database, and exit: the way back in after the binding was removed")
 	enableLocal := flag.Bool("enable-local-login", false, "switch password login back on in the configured database and exit: the way back in when every provider is down")
+	repairConfig := flag.Bool("repair-config-state", false, "write what the commander remembers of earlier runs of the configuration file (which settings it owns, which server and role its names mean) anew where it cannot be read, in the configured database, and exit: the way on when the file is refused with broken_state; then check the names in the file and reload it")
 	acceptNewKeys := flag.Bool("accept-new-keys", false, "start with new key files although the database holds values sealed with the old ones (they are lost: second-factor secrets, provider client secrets, RCON passwords, identifier keys); on SQLite only the key file of the RCON passwords is checked")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	checkHealth := flag.Bool("healthcheck", false, "ask /api/health of the commander on the -listen address and exit: status 0 when it answers 200, else 1; reads the listen address and allowed hosts only, opens no database or data directory (the health check of the container image)")
@@ -135,6 +136,11 @@ func main() {
 		return
 	case *enableLocal:
 		if err := enableLocalLogin(*data, dbURL, os.Stdout); err != nil {
+			die(err)
+		}
+		return
+	case *repairConfig:
+		if err := repairConfigState(*data, dbURL, os.Stdout); err != nil {
 			die(err)
 		}
 		return
@@ -671,6 +677,33 @@ func enableLocalLogin(dataDir, dbURL string, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintln(out, "password login is on")
+	return nil
+}
+
+// repairConfigState is -repair-config-state.
+func repairConfigState(dataDir, dbURL string, out io.Writer) error {
+	st, err := openForRecovery(dataDir, dbURL)
+	if err != nil {
+		return err
+	}
+	defer closeRecovery(st)
+	was, err := config.RepairState(st)
+	lg := audit.New(st)
+	for key, value := range was {
+		lg.Add(audit.Entry{Actor: auth.HostInviteBy, Action: audit.ConfigApply, Target: key, Detail: "could not be read: emptied on the command line"})
+		fmt.Fprintf(out, "%s could not be read and is empty now. It was: %q\n", key, value)
+	}
+	if n := lg.Flush(); n > 0 {
+		fmt.Fprintf(os.Stderr, "warning: %d audit row(s) could not be written\n", n)
+	}
+	if err != nil {
+		return err
+	}
+	if len(was) == 0 {
+		fmt.Fprintln(out, "everything can be read: nothing was changed")
+		return nil
+	}
+	fmt.Fprintln(out, "check that every server and role name in the configuration file still means the right one (a renamed server or role has its new name), then reload the file or restart the commander")
 	return nil
 }
 

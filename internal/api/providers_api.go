@@ -789,8 +789,7 @@ func (s *Server) putLocalLogin(w http.ResponseWriter, r *http.Request) {
 	if !s.needFresh(w, r) { // creates or widens access: a stolen cookie is not enough, the person checks again
 		return
 	}
-	if s.settingManaged(config.SettingLocalLogin) {
-		writeManaged(w, "setting")
+	if s.refuseManaged(w, config.SettingLocalLogin) {
 		return
 	}
 	off := !*in.Enabled

@@ -226,6 +226,7 @@
     "config_invalid": "Die Konfigurationsdatei hat Probleme. Es wurde nichts geändert.",
     "config_readonly": "Die Konfigurationsdatei stammt aus der Option -config des Hosts und lässt sich hier nicht ändern.",
     "config_none": "Es gibt keine Konfigurationsdatei zum Einlesen.",
+    "config_state_broken": "Der gespeicherte Wert {key} ist nicht lesbar. Deshalb ist unklar, was zur Konfigurationsdatei gehört. Es wurde nichts geändert. Starte auf dem Rechner des Commanders rcon-commander mit der Option -repair-config-state.",
     "provider_user": "Dieses Konto gehört zu einem Login-Anbieter und hat kein Passwort.",
     "provider_id_taken": "Diese Anbieter-ID wurde schon verwendet und kann nicht erneut verwendet werden.",
     "provider_name_taken": "Ein Anbieter mit diesem Namen existiert bereits.",
@@ -815,6 +816,9 @@
     "setUp": "Einrichten",
     "totpOff": "Authenticator-App entfernt.",
     "totpOn": "Authenticator-App ist an.",
+    "notDone_other_sessions": "Der zweite Faktor ist an, aber deine anderen Sitzungen konnten nicht beendet werden. Nutze unten „Alle anderen Sitzungen abmelden“.",
+    "notDone_recovery_codes": "Der zweite Faktor ist an, aber es konnten keine Wiederherstellungscodes erzeugt werden. Nutze unten „Neue Wiederherstellungscodes erzeugen“.",
+    "notDone_full_session": "Der zweite Faktor ist an, aber diese Anmeldung konnte nicht abgeschlossen werden. Melde dich ab und wieder an.",
     "usePasskey": "Passkey verwenden"
   },
   "managed": {

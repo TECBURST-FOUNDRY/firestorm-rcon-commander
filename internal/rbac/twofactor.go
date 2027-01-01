@@ -14,6 +14,22 @@ import (
 // roles have no row in the roles table).
 const keyBuiltin2FA = "builtin_require_2fa"
 
+// builtin2FA reads that setting. broken says that its value cannot be read: every built-in role then counts as one that
+// requires two factors, and the program runs. err is the database not answering.
+func (s *Service) builtin2FA() (ids []string, broken, err error) {
+	raw, _, err := s.db.SettingErr(keyBuiltin2FA)
+	if err != nil {
+		return nil, nil, err
+	}
+	if broken = store.ReadJSON(raw, &ids); broken != nil {
+		ids = nil
+		for _, r := range Templates() {
+			ids = append(ids, r.ID)
+		}
+	}
+	return ids, broken, nil
+}
+
 // TokenPrefix starts the subject of an API token.
 const TokenPrefix = "token:"
 
@@ -109,19 +125,18 @@ func (s *Service) SetRequireTwoFactor(actor *Principal, id string, on bool) erro
 			}
 		}
 	}
-	if old.RequireTwoFactor == on {
+	var list []string
+	var broken error
+	if isBuiltin(id) {
+		var err error
+		if list, broken, err = s.builtin2FA(); err != nil {
+			return err
+		}
+	}
+	if old.RequireTwoFactor == on && broken == nil { // a broken list is written anew: all built-in roles, but for this change
 		return nil
 	}
 	if isBuiltin(id) {
-		var list []string
-		// an unreadable list must not be replaced by one that holds this role alone: the other roles would lose it
-		stored, _, err := s.db.SettingErr(keyBuiltin2FA)
-		if err != nil {
-			return err
-		}
-		if err := store.ReadJSON(stored, &list); err != nil {
-			return err
-		}
 		out := []string{}
 		for _, b := range list {
 			if b != id {

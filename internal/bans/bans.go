@@ -196,15 +196,17 @@ func (s *Service) Reload() error {
 		b.Sources = []string{}
 		if srcs.Valid {
 			if err := store.ReadJSON(srcs.String, &b.Sources); err != nil {
-				log.Printf("bans: the origin of ban %d is unknown: %v", b.ID, err)
+				log.Printf("bans: the origin of ban %d is unknown (bans.sources): %v", b.ID, err)
 				b.Sources, b.SourcesUnknown = []string{}, true
 			}
 		} else {
 			b.SourcesUnknown = true
 		}
-		b.Tags = []string{}
-		if err := store.ReadJSON(tags, &b.Tags); err != nil {
-			log.Printf("bans: ban %d does not apply by tag: its tags: %v", b.ID, err)
+		var terr error
+		if b.Tags, terr = store.ReadStrings(tags); terr != nil {
+			log.Printf("bans: ban %d applies to the tags %q only, the rest of its tags (bans.tags) is lost: %v. Ban the player again with the right tags, then lift this ban", b.ID, b.Tags, terr)
+		}
+		if b.Tags == nil {
 			b.Tags = []string{}
 		}
 		b.MatchIP = m != 0

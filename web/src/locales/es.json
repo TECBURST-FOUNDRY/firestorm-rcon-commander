@@ -226,6 +226,7 @@
     "config_invalid": "El archivo de configuración tiene problemas. No se cambió nada.",
     "config_readonly": "El archivo de configuración procede de la opción -config del host y aquí no se puede cambiar.",
     "config_none": "No hay ningún archivo de configuración que leer.",
+    "config_state_broken": "El valor guardado {key} no se puede leer, así que no se sabe qué pertenece al archivo de configuración. No se ha cambiado nada. En el equipo del commander, ejecuta rcon-commander con la opción -repair-config-state.",
     "provider_user": "Esta cuenta pertenece a un proveedor de inicio de sesión y no tiene contraseña.",
     "provider_id_taken": "Este id de proveedor ya se usó y no se puede volver a usar.",
     "provider_name_taken": "Ya existe un proveedor con este nombre.",
@@ -815,6 +816,9 @@
     "setUp": "Configurar",
     "totpOff": "Aplicación de autenticación quitada.",
     "totpOn": "La aplicación de autenticación está activada.",
+    "notDone_other_sessions": "El segundo factor está activado, pero no se pudieron cerrar tus otras sesiones. Usa «Cerrar todas las demás sesiones» más abajo.",
+    "notDone_recovery_codes": "El segundo factor está activado, pero no se pudieron crear códigos de recuperación. Usa «Crear nuevos códigos de recuperación» más abajo.",
+    "notDone_full_session": "El segundo factor está activado, pero no se pudo completar este inicio de sesión. Cierra la sesión y vuelve a entrar.",
     "usePasskey": "Usar una clave de acceso"
   },
   "managed": {
