@@ -442,7 +442,8 @@ jobs:
         with:
           save: 'true'
       - name: Compile
-        run: go vet ./... && go build -trimpath ./... && go test -race -run '^$' ./... > /dev/null && go test -run '^$' ./... > /dev/null
+        # the vet for Windows: lint reads those files too (make lint-go) and needs the packages compiled
+        run: go vet ./... && GOOS=windows CGO_ENABLED=0 go vet ./cmd/... ./internal/store && go build -trimpath ./... && go test -race -run '^$' ./... > /dev/null && go test -run '^$' ./... > /dev/null
       - name: Remove older caches
         env:
           GH_TOKEN: ${{ github.token }}
