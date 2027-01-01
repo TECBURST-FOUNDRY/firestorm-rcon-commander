@@ -109,7 +109,7 @@ check-runners:
 
 # Everything a workflow stores has a lifetime, and the check itself finds what it should.
 check-cleanup:
-	python3 scripts/ci-cleanup-guard.py --self-test > /dev/null
+	@r="$$(python3 scripts/ci-cleanup-guard.py --self-test)" || { echo "$$r"; exit 1; }
 	python3 scripts/ci-cleanup-guard.py
 
 # The number the next release gets, from the commits since the last one. It goes into VERSION.
