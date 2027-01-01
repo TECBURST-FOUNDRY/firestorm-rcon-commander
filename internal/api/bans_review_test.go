@@ -288,3 +288,35 @@ func TestReasonIsCutAtACharacterBoundary(t *testing.T) {
 		t.Errorf("short reason changed: %q", got)
 	}
 }
+
+// A ban by history session, or by another session of the same person, needs history.view on the server of that
+// session: without it the number of a session would be a way to act on, and to learn about, somebody else's history.
+func TestBanBySessionNeedsTheHistoryOfItsServer(t *testing.T) {
+	t.Parallel()
+	w, zed := zedWorld(t)
+	w.rbac.PutRole(rbac.Role{ID: "banner", Name: "Banner", Perms: []rbac.Perm{rbac.ServersView, rbac.BansView, rbac.PlayersBan}})
+	w.rbac.PutRole(rbac.Role{ID: "reader", Name: "Reader", Perms: []rbac.Perm{rbac.HistoryView}})
+	c := w.newUser("nohistory", "banner", rbac.AllScope)
+	own := w.addSession(t, w.eu1, "8", "Yan", "10.8.8.8", "yyyyyy-1111-2222-3333", "vvvvvv-4444-5555")
+	ban := func(session int64, aliases ...int64) resp {
+		return w.do("POST", "/api/bans", m{"sessionId": session, "aliasSessions": aliases, "identifiers": []string{"hwid"}, "reason": "x",
+			"reach": "server", "serverId": w.eu1}, nil, c)
+	}
+	if r := ban(zed); r.Code != 404 || errCode(r.Body) != "invalid_player" {
+		t.Errorf("a session of a server without history.view: %d %s", r.Code, r.Body)
+	}
+	// with the history of eu1 only: its session works, the one of us1 does not, not as an alias either
+	if _, err := w.rbac.AddBinding("reader", rbac.UserSubject(w.userID("nohistory")), rbac.Scope{Kind: rbac.ScopeServers, Servers: []string{w.eu1}}); err != nil {
+		t.Fatal(err)
+	}
+	c = w.loginAs("nohistory", "a-long-enough-pass")
+	if r := ban(own, zed); r.Code != 404 || errCode(r.Body) != "invalid_player" {
+		t.Errorf("an alias session of a server without history.view: %d %s", r.Code, r.Body)
+	}
+	if n := len(w.bans.List(bans.Filter{})); n != 0 {
+		t.Errorf("%d ban(s) were made", n)
+	}
+	if r := ban(own); r.Code != 201 {
+		t.Errorf("a session of a server with history.view: %d %s", r.Code, r.Body)
+	}
+}

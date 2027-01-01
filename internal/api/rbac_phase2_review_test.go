@@ -687,3 +687,22 @@ func listUsersOf(e *testEnv) []auth.UserInfo {
 	}
 	return l
 }
+
+// C1: the creator of a link still manages users, but lost what it would take to manage this one.
+func TestInviteEndsWhenItsCreatorMayNoLongerManageTheAccount(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.custom("mgr", "Account manager", []rbac.Perm{rbac.UsersManage})
+	mod, err := w.rbac.AddBinding(rbac.RoleModerator, rbac.UserSubject(w.userID("mgr")), rbac.AllScope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr := w.loginAs("mgr", "a-long-enough-pass")
+	r := w.expect(w.do("POST", "/api/users/"+w.userID("mod")+"/invite", nil, nil, mgr), 201, "")
+	tok := jm(t, r)["token"].(string)
+	w.expect(w.do("POST", "/api/invite/lookup", m{"token": tok}, nil, ""), 200, "")
+	w.expect(w.do("DELETE", fmt.Sprintf("/api/bindings/%d", mod.ID), nil, nil, w.admin), 204, "")
+	if _, ar := w.accept(tok, "attacker-chosen-password"); ar.Code != 404 {
+		t.Fatalf("the link opens an account its creator may not manage any more: %d", ar.Code)
+	}
+}

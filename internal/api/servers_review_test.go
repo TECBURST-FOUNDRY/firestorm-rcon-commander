@@ -20,7 +20,7 @@ func TestI2PresentFieldNeedsItsPermissionWhateverTheValue(t *testing.T) {
 	if r := w.do("PATCH", "/api/servers/"+w.eu1, map[string]any{"updateCommand": "/bin/echo token=s3cret"}, nil, w.admin); r.Code != 200 {
 		t.Fatalf("%d %s", r.Code, r.Body)
 	}
-	for _, guess := range []string{"/bin/echo token=wrong", "/bin/echo token=s3cret"} { // the PoC: 403 then 200 told the value
+	for _, guess := range []string{"/bin/echo token=wrong", "/bin/echo token=s3cret", ""} { // the PoC: 403 then 200 told the value
 		if r := w.do("PATCH", "/api/servers/"+w.eu1, map[string]any{"updateCommand": guess}, nil, w.ia); r.Code != 403 {
 			t.Errorf("updateCommand %q by a principal without servers.update_command: %d", guess, r.Code)
 		}

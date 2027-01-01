@@ -6,6 +6,7 @@ package api
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"strings"
@@ -49,18 +50,24 @@ func openSSE(t *testing.T, e *testEnv, path, cookie string, hdr map[string]strin
 // waitFor reads lines until one contains needle; false when the stream ends
 // or d passes first.
 func (c *sseConn) waitFor(needle string, d time.Duration) bool {
+	_, ok := c.find(needle, d)
+	return ok
+}
+
+// find is waitFor that returns the line.
+func (c *sseConn) find(needle string, d time.Duration) (string, bool) {
 	timeout := time.After(d)
 	for {
 		select {
 		case l, ok := <-c.lines:
 			if !ok {
-				return false
+				return "", false
 			}
 			if strings.Contains(l, needle) {
-				return true
+				return l, true
 			}
 		case <-timeout:
-			return false
+			return "", false
 		}
 	}
 }
@@ -256,5 +263,58 @@ func TestPlaceholderHasNoInlineStyle(t *testing.T) {
 	rr := e.do("GET", "/", nil, nil, "")
 	if strings.Contains(string(rr.Body), "style=") || strings.Contains(string(rr.Body), "<script") {
 		t.Fatalf("placeholder needs unsafe-inline under the CSP: %s", rr.Body)
+	}
+}
+
+// A session can end behind the back of this process (the command line resets a password, another process deletes the
+// row): no open stream outlives it by more than one tick.
+func TestEveryStreamEndsWithItsSessionInTheDatabase(t *testing.T) {
+	old := pingEvery
+	pingEvery = 100 * time.Millisecond
+	t.Cleanup(func() { pingEvery = old })
+	e := setup(t)
+	c := e.login()
+	id := e.addServer(c)
+	paths := append(streamPaths(id), "/api/events")
+	var conns []*sseConn
+	for _, p := range paths {
+		conns = append(conns, openSSE(t, e, p, c, nil))
+	}
+	for i, conn := range conns {
+		if !conn.waitFor(": ping", 3*time.Second) {
+			t.Fatalf("%s: no sign of life with a live session", paths[i])
+		}
+	}
+	if _, err := e.st.DB.Exec(`DELETE FROM auth_sessions`); err != nil {
+		t.Fatal(err)
+	}
+	for i, conn := range conns {
+		if !conn.ended(3 * time.Second) {
+			t.Errorf("%s goes on without a session", paths[i])
+		}
+	}
+}
+
+// Live lines go another way than the backlog: whoever may not see identifiers gets none of them on an open stream.
+func TestLiveLinesAreRedactedOnEveryStream(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	for _, c := range []struct {
+		who, cookie string
+		sees        bool
+	}{{"moderator", w.mod, false}, {"admin", w.admin, true}} {
+		for i, p := range []string{"/api/servers/" + w.eu1 + "/log", "/api/events?server=" + w.eu1} {
+			mark := fmt.Sprintf("%s-%d", c.who, i) // the backlog has the lines of the streams before
+			conn := openSSE(t, w.testEnv, p, c.cookie, nil)
+			time.Sleep(200 * time.Millisecond) // the backlog is out, what follows is live
+			w.rcon.Emit("CHAT", "Say;", "GDI,5,Anna", "said:", mark, "from", secretIP)
+			line, ok := conn.find(mark, 3*time.Second)
+			if !ok {
+				t.Errorf("%s as %s: the line never came", p, c.who)
+			} else if strings.Contains(line, secretIP) != c.sees {
+				t.Errorf("%s as %s: %s", p, c.who, line)
+			}
+			conn.close()
+		}
 	}
 }
