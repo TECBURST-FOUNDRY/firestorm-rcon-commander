@@ -17,7 +17,9 @@ The three promises:
   3. Nothing is released that was not tested completely: the push to main runs everything unless a push run of
      that commit already did. Only then ci.yml calls release.yml.
 """
+import contextlib
 import fnmatch
+import io
 import json
 import os
 import re
@@ -248,9 +250,18 @@ def packages(database, since=None):
         name, _, rest = line.partition("|")
         if name.endswith(".test"):
             deps[name[:-5]] = {d.split(" ")[0] for d in rest.split(",")} | {name[:-5]}
+    wanted = reached(files, dirs, deps, [] if since else EVERYTHING)   # a change to the pipeline runs every package in CI, but not before a push
+    if database:
+        wanted = {p for p in wanted if any(d.endswith("/internal/store/storetest") for d in deps[p])}
+    print("\n".join(sorted(wanted)))
+    print(f"{len(wanted)} of {len(deps)} packages with tests", file=sys.stderr)
+
+
+def reached(files, dirs, deps, everything):
+    """The packages whose tests the files can break: their own and everything that is built with them. dirs: folder ->
+    package, deps: package -> all its test program is made of. None: unknown files, so all."""
     wanted = set(deps)
-    # a change to the pipeline runs every package in CI, but not before a push
-    if files is not None and not any(matches(f, ([] if since else EVERYTHING) + ["go.mod", "go.sum"]) for f in files):
+    if files is not None and not any(matches(f, everything + ["go.mod", "go.sum"]) for f in files):
         changed = set()
         for f in files:
             changed |= {dirs[d] for pattern, d in READ_BY_GO.items()
@@ -263,10 +274,7 @@ def packages(database, since=None):
             if d in dirs:
                 changed.add(dirs[d])
         wanted = {p for p, all_of_it in deps.items() if all_of_it & changed}
-    if database:
-        wanted = {p for p in wanted if any(d.endswith("/internal/store/storetest") for d in deps[p])}
-    print("\n".join(sorted(wanted)))
-    print(f"{len(wanted)} of {len(deps)} packages with tests", file=sys.stderr)
+    return wanted
 
 
 # ---- runners ----
@@ -330,11 +338,15 @@ def github_examples():
     """The questions to GitHub, with pretended answers."""
     bad, answers = [], {}
     real = globals()["api"], globals()["out"], subprocess.run
+    env = dict(os.environ)
 
     class Found:
         returncode = 0
     try:
-        globals()["api"] = lambda path, jq: next((a for part, a in answers.items() if part in path), [])
+        def pretend(path, jq):
+            answer = next((a for part, a in answers.items() if part in path), [])
+            return answer(jq) if callable(answer) else answer
+        globals()["api"] = pretend
         globals()["out"] = lambda *cmd: "tree1\nparent1\n"
         subprocess.run = lambda *a, **k: Found
         for conclusions, want in [(["success"], False), (["failure"], True), ([], True), (["null"], True), (["failure", "success"], False)]:
@@ -349,13 +361,37 @@ def github_examples():
             ("an older base", {"compare/parent1...head1": ["2"]}, None),
             ("no green run", {"head_sha=head1&status=success&event=pull_request": []}, None),
             ("the job did not run", {"runs/9/jobs": ["image"]}, None),
+            ("the job failed in a green run", {"runs/9/jobs": lambda jq: ["image"] + ["stack-test"] * ('select(.conclusion=="success")' not in jq)}, None),
             ("no pull request", {"/commits/a/pulls": []}, None),
+            ("a pull request that was not merged", {"/commits/a/pulls": lambda jq: ["7 head1"] * ("select(.merged_at!=null)" not in jq)}, None),
         ]:
             answers = good | change
             if (got := tested_in_pull_request("o/r", "a", {"stack-test"})) != want:
                 bad.append(f"tested_in_pull_request, {what}: {got}")
+        answers = good
+        if tested_in_pull_request("o/r", "a", {"stack-test", "k8s-test"}):
+            bad.append("tested_in_pull_request: one of two jobs is enough")
+
+        # a push of documents to dev, from git to the outputs of the job
+        globals()["out"] = lambda *cmd: "README.md\n" if "diff" in cmd else "parent1\n" if cmd[-1] == "HEAD^1" else "tree1\nparent1\n"
+        push = {"EVENT": "push", "REF": "refs/heads/dev", "REPO": "o/r", "SHA": "a", "BEFORE": "parent1"}
+        for what, change, conclusions, want in [
+            ("one commit after a green one", {}, ["success"], "mode=filtered"),
+            ("one commit after a red one", {}, ["failure"], "mode=full"),
+            ("several commits at once", {"BEFORE": "older"}, ["success"], "mode=full"),
+        ]:
+            os.environ.update(push | change)
+            os.environ.pop("GITHUB_OUTPUT", None)
+            answers = {"head_sha=parent1&event=push": conclusions}
+            said = io.StringIO()
+            with contextlib.redirect_stdout(said):
+                plan()
+            if want not in said.getvalue().splitlines():
+                bad.append(f"plan, {what}: not {want}")
     finally:
         globals()["api"], globals()["out"], subprocess.run = real
+        os.environ.clear()
+        os.environ.update(env)
     source = open(__file__, encoding="utf-8").read()
     asked = re.findall(r"tested_completely\(green_jobs\((.*?)\)\)", source)
     if not [a for a in asked if a.startswith(("repo", "os."))] or [a for a in asked if a.startswith(("repo", "os.")) and not a.endswith('"push"')]:
@@ -448,8 +484,8 @@ def self_test():
         ("by hand", decide("workflow_dispatch", "refs/heads/dev", None), "full", everything, False),
         ("pull request", decide("pull_request", "", ui), "filtered", {"lint", "web-test", "build", "image", "browser-test"}, False),
         ("draft", decide("pull_request", "", ui, draft=True), "filtered", {"lint", "web-test"}, False),
-        ("draft of everything", decide("pull_request", "", None, draft=True), "filtered", everything - set(NOT_ON_DRAFTS), False),
-        ("fork", decide("pull_request", "", None, fork=True), "filtered", everything - set(NOT_ON_FORKS), False),
+        ("draft of everything", decide("pull_request", "", None, draft=True), "filtered", {"lint", "go-test", "go-test-postgres", "web-test", "deploy-check"}, False),
+        ("fork", decide("pull_request", "", None, fork=True), "filtered", everything - {"image", "stack-test", "browser-test"}, False),
     ]
     for what, (mode, jobs, publish), want_mode, want, want_publish in decisions:
         if (mode, jobs, publish) != (want_mode, want, want_publish):
@@ -457,6 +493,16 @@ def self_test():
     # nothing is published and no run is green without every job
     ci = open(".github/workflows/ci.yml", encoding="utf-8").read()
     bad += gate_lines(ci) + github_examples()
+    # b is built with a, c with neither
+    dirs = {d: d for d in READ_BY_GO.values()} | {"internal/a": "a", "internal/b": "b", "internal/c": "c"}
+    deps = {"a": {"a"}, "b": {"a", "b"}, "c": {"c"}}
+    for files, want in [(["internal/a/x.go"], {"a", "b"}), (["internal/b/testdata/x.json"], {"b"}), (["README.md"], set()),
+                        (["go.sum"], {"a", "b", "c"}), (["Makefile"], {"a", "b", "c"}), (None, {"a", "b", "c"})]:
+        if (got := reached(files, dirs, deps, EVERYTHING)) != want:
+            bad.append(f"packages for {files}: {sorted(got)}, want {sorted(want)}")
+    for part in ("store/x.go", "auth/x.go", "config/x.go"):
+        if "stack-test" not in jobs_for([f"internal/{part}"]):
+            bad.append(f"internal/{part} does not start stack-test")
     if [every_package(*a) for a in (("filtered", "push"), ("reused", "push"), ("full", "pull_request"), ("filtered", "pull_request"))] != [True, True, True, False]:
         bad.append("every_package: a push and a complete run test all packages")
     planned = {j: "true" for j in JOBS} | {"publish": "true", "mode": "full"}
