@@ -87,6 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0   # the tags: is VERSION a number the next release may have
           persist-credentials: false
       - uses: $/.github/actions/setup-go
       - name: gofmt
@@ -104,7 +105,7 @@ jobs:
       - name: pinned actions, own runners
         run: make check-pins check-runners
       - name: the number of the next release
-        run: python3 scripts/release_version.py --self-test
+        run: python3 scripts/release_version.py --self-test && python3 scripts/release_version.py check
       - name: everything stored has a lifetime
         run: make check-cleanup
         env:
@@ -467,12 +468,12 @@ jobs:
           echo "mode: $(jq -r .mode <<<"$PLAN")"
           if grep -q '^WRONG' result || ! grep -q '^ok    changes' result; then echo "::error::see the jobs marked WRONG"; exit 1; fi
 
-  # Only main, only after ci-ok: on main the plan is everything, or nothing because a push run of this commit did it.
+  # Only main, only after ci-ok (!cancelled(): also when the checks were left out because dev had done them): on main the plan is everything, or nothing because a push run of this commit did it.
   release:
     name: release
     needs: [changes, ci-ok]
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'success'
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'success'
       && (needs.changes.outputs.mode == 'full' || needs.changes.outputs.mode == 'promoted')
     permissions:
       contents: write   # the tag and the release

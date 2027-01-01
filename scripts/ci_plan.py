@@ -335,7 +335,7 @@ def github_examples():
         globals()["out"] = lambda *cmd: "tree1\nparent1\n"
         subprocess.run = lambda *a, **k: Found
         for conclusions, want in [(["success"], False), (["failure"], True), ([], True), (["null"], True), (["failure", "success"], False)]:
-            answers = {"head_sha=": conclusions}
+            answers = {"head_sha=a&event=push": conclusions}
             if left_untested("o/r", "a") != want:
                 bad.append(f"left_untested with the runs {conclusions} is {not want}")
         good = {"/commits/a/pulls": ["7 head1"], "git/commits/head1": ["tree1"], "compare/parent1...head1": ["0"],
@@ -368,9 +368,18 @@ def gate_lines(ci):
             bad.append(f"{gate} does not wait for {sorted(missing)}")
     if not re.search(r"^    if: always\(\)$", block(ci, "ci-ok"), re.M):
         bad.append("ci-ok has to run always: GitHub takes a skipped required check for a green one")
-    for part in ("needs.smoke.result == 'success'", "!contains(needs.*.result, 'failure')", "!contains(needs.*.result, 'cancelled')"):
-        if part not in block(ci, "image-publish"):
-            bad.append(f"image-publish lost its condition {part}")
+    # word for word: a changed condition is changed here, too
+    for job, want in {
+        "image-publish": "!cancelled() && needs.changes.outputs.publish == 'true' && needs.smoke.result == 'success' "
+                         "&& !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')",
+        "release": "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'success' "
+                   "&& (needs.changes.outputs.mode == 'full' || needs.changes.outputs.mode == 'promoted')",
+    }.items():
+        found = re.search(r"^    if: >-\n((?:      .*\n)+)", block(ci, job), re.M)
+        if not found or " ".join(found[1].split()) != want:
+            bad.append(f"the condition of {job} is not the one that was tested")
+    if not {"changes", "ci-ok"} <= needs_of(ci, "release"):
+        bad.append("release does not wait for ci-ok")
     # an output that is not declared counts as not planned
     declared = set(re.findall(r"^      ([\w-]+): \$\{\{ steps\.plan\.outputs\.\1 \}\}$", block(ci, "changes"), re.M))
     if wrong := declared ^ (set(JOBS) | {"mode", "publish", "warm"}):

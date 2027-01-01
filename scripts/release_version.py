@@ -4,7 +4,7 @@
 """The number of the next release, from the titles of the commits since the last one (Conventional Commits, SemVer).
 
   release_version.py next          what the commits since the newest release ask for (make next-version)
-  release_version.py check         exit 0 when VERSION is that number, or a pre-release of it (release.yml)
+  release_version.py check         exit 0 when VERSION is released already, or is a number the next release may have
   release_version.py --self-test   the rules below against examples
 
 A `feat` raises the middle number, everything else the last one. A breaking change (`!` or a BREAKING CHANGE footer)
@@ -14,7 +14,7 @@ import re
 import subprocess
 import sys
 
-NUMBER = re.compile(r"v?(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$")
+NUMBER = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?")
 TITLE = re.compile(r"(\w+)(\([^)]*\))?(!)?: ")
 
 
@@ -36,15 +36,17 @@ def following(last, messages):
 
 def numbers(text):
     """The three numbers, and whether it is a pre-release. None: no version."""
-    m = NUMBER.fullmatch(text.strip())
+    m = NUMBER.fullmatch(text)
     return m and (tuple(int(n) for n in m.groups()[:3]), bool(m[4]))
 
 
-def problem(version, last, messages):
-    """What is wrong with this VERSION, or None."""
+def problem(version, last, messages, newest=(0, 0, 0)):
+    """What is wrong with this VERSION, or None. `newest` is the highest release anywhere, `last` the one below this commit."""
     parsed = numbers(version)
     if not parsed:
         return f"{version} is not a SemVer number"
+    if parsed[0] <= newest:
+        return f"VERSION says {version}, but {'.'.join(map(str, newest))} is released already"
     want = following(last, messages)
     if parsed[0] < want:
         return f"VERSION says {version}, the commits since {'.'.join(map(str, last))} ask for {'.'.join(map(str, want))}"
@@ -55,9 +57,14 @@ def out(*cmd):
     return subprocess.run(cmd, check=True, stdout=subprocess.PIPE, text=True).stdout
 
 
-def history(skip):
-    """The newest final release below this commit (not the tag `skip`) and the commit messages since then."""
-    tags = [(n[0], t) for t in out("git", "tag", "--merged", "HEAD").split() if (n := numbers(t)) and not n[1] and t != skip]
+def releases(*args):
+    """The final releases, as (numbers, tag)."""
+    return [(n[0], t) for t in out("git", "tag", "--list", "v*", *args).split() if (n := numbers(t[1:])) and not n[1]]
+
+
+def history():
+    """The newest final release below this commit and the commit messages since then."""
+    tags = releases("--merged", "HEAD")
     if not tags:
         return (0, 0, 0), ["feat: first release"]
     last, tag = max(tags)
@@ -76,10 +83,12 @@ def self_test():
         ((1, 2, 3), [], (1, 2, 4)),
     ]
     bad = [f"{last} {msgs}: {got}, want {want}" for last, msgs, want in examples if (got := following(last, msgs)) != want]
-    for version, fine in [("0.4.0", True), ("0.4.0-rc.1", True), ("1.0.0", True), ("0.3.2", False), ("0.3.1", False), ("0.4", False)]:
+    for version, fine in [("0.4.0", True), ("0.4.0-rc.1", True), ("1.0.0", True), ("0.3.2", False), ("0.3.1", False), ("0.4", False), ("v0.4.0", False), ("0.04.0", False), ("", False)]:
         if (problem(version, (0, 3, 1), ["feat: a"]) is None) != fine:
             bad.append(f"VERSION {version}: {'refused' if fine else 'accepted'}")
-    print("\n".join(bad) or f"release_version: {len(examples) + 6} examples ok")
+    if problem("0.4.0", (0, 3, 1), ["feat: a"], (0, 5, 0)) is None or problem("0.6.0", (0, 3, 1), ["feat: a"], (0, 5, 0)):
+        bad.append("a number below the newest release is refused, one above it is not")
+    print("\n".join(bad) or f"release_version: {len(examples)} numbers and the checks of VERSION ok")
     return 1 if bad else 0
 
 
@@ -89,9 +98,11 @@ if __name__ == "__main__":
         sys.exit(self_test())
     version = open("VERSION", encoding="utf-8").read().strip()
     if args == ["next"]:
-        print(".".join(map(str, following(*history(None)))))
+        print(".".join(map(str, following(*history()))))
     elif args == ["check"]:
-        wrong = problem(version, *history("v" + version))
+        if numbers(version) and out("git", "tag", "--list", "v" + version).strip():
+            sys.exit(0)   # the newest release, until the next one is prepared
+        wrong = problem(version, *history(), newest=max([n for n, _ in releases()], default=(0, 0, 0)))
         if wrong:
             sys.exit(f"::error::{wrong}")
     else:

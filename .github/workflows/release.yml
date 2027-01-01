@@ -24,6 +24,9 @@ defaults:
 jobs:
   decide:
     name: decide
+    # Every job here says !cancelled(): on a commit that dev tested completely the checks of the run are skipped, and
+    # without it GitHub would skip what comes after them, too.
+    if: ${{ !cancelled() }}
     runs-on: ${{ format('{0}-xs', vars.CI_RUNNER || 'tecburst-ci') }}
     timeout-minutes: 5
     outputs:
@@ -52,7 +55,7 @@ jobs:
   release:
     name: archives and tag
     needs: decide
-    if: needs.decide.outputs.tag != ''
+    if: ${{ !cancelled() && needs.decide.result == 'success' && needs.decide.outputs.tag != '' }}
     runs-on: ${{ format('{0}-m', vars.CI_RUNNER || 'tecburst-ci') }}
     timeout-minutes: 20
     permissions:
@@ -77,7 +80,8 @@ jobs:
           TAG: ${{ needs.decide.outputs.tag }}
           REPO: ${{ github.repository }}
         run: |
-          at=$(gh api "repos/$REPO/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha")
+          read -r at type < <(gh api "repos/$REPO/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | \"\(.object.sha) \(.object.type)\"") || true
+          if [[ ${type:-} == tag ]]; then at=$(gh api "repos/$REPO/git/tags/$at" --jq .object.sha); fi   # one made by hand
           if [[ -z $at ]]; then
             gh api "repos/$REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --jq .ref
           elif [[ $at != "$GITHUB_SHA" ]]; then
@@ -91,10 +95,16 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           draft=$(gh release list -R "$REPO" --limit 100 --json tagName,isDraft --jq ".[] | select(.tagName == \"$TAG\") | .isDraft")
+          pre=(); if [[ $TAG == *-* ]]; then pre=(--prerelease); fi
           case $draft in
-            '') gh release create "$TAG" -R "$REPO" --draft --verify-tag --title "Firestorm RCON Commander ${TAG#v}" --generate-notes ;;
+            '') gh release create "$TAG" -R "$REPO" "${pre[@]}" --draft --verify-tag --title "Firestorm RCON Commander ${TAG#v}" --generate-notes ;;
             true) ;;
-            *) echo "::notice::$TAG is published already, its files stay as they are"; exit 0 ;;
+            false)
+              have=$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name' | sort)
+              want=$(cd dist && ls -- *.tar.gz *.zip SHA256SUMS | sort)
+              [[ $have == "$want" ]] || { echo "::error::$TAG is published, but without all its files: has $have"; exit 1; }
+              echo "::notice::$TAG is published already, its files stay as they are"; exit 0 ;;
+            *) echo "::error::more than one release is called $TAG"; exit 1 ;;
           esac
           gh release upload "$TAG" -R "$REPO" --clobber dist/*.tar.gz dist/*.zip dist/SHA256SUMS
 
@@ -103,6 +113,7 @@ jobs:
   image:
     name: image tags
     needs: [decide, release]
+    if: ${{ !cancelled() && needs.decide.outputs.tag != '' && needs.release.result == 'success' }}
     runs-on: ${{ format('{0}-xs', vars.CI_RUNNER || 'tecburst-ci') }}
     timeout-minutes: 10
     permissions:

@@ -3,8 +3,8 @@
 name: Promote the image of a commit to release tags
 description: >
   Gives the image published for a commit (<image>:<sha>) its release tags,
-  without rebuilding: <version> and, for a final release, <major.minor> and
-  latest. The version tag is immutable: the action refuses one that names
+  without rebuilding: <version> and, for the newest final release, <major.minor>
+  and latest. The version tag is immutable: the action refuses one that names
   another image, and an image that reports another version.
   Needs a Docker login with write access to the package first.
 inputs:
@@ -37,8 +37,12 @@ runs:
           echo "::error::cannot tell whether $IMAGE:$version exists: $out"; exit 1
         fi
         tags=("$version")
-        if [[ $TAG =~ ^v([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
-          tags+=("${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" latest)
+        # the moving tags never go back: an old run that is started again finds a higher number here
+        if [[ $TAG =~ ^v([0-9]+\.[0-9]+)\.[0-9]+$ ]]; then
+          minor=${BASH_REMATCH[1]}
+          all=$( (crane ls "$IMAGE"; echo "$version") | { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V)
+          if [[ $(grep -F "$minor." <<<"$all" | grep -E "^${minor//./\\.}\." | tail -n 1) == "$version" ]]; then tags+=("$minor"); fi
+          if [[ $(tail -n 1 <<<"$all") == "$version" ]]; then tags+=(latest); fi
         fi
         for t in "${tags[@]}"; do
           crane tag "$IMAGE:$SHA" "$t"
