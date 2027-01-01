@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest'
 import { i18n } from '../i18n'
 import SearchNotices from './SearchNotices.vue'
 
-const render = (shown: number, total: number, computers: number) => renderToString(createSSRApp(SearchNotices, { shown, total, computers }).use(i18n))
+const render = (shown: number, total: number, computers: number) =>
+  renderToString(createSSRApp(SearchNotices, { shown, total, computers }).use(i18n))
 const VISITS = 'Showing people from the newest 1000 of 1500 matching visits.'
 const NAMES = 'Other names may be missing: 201 PCs with several names match'
 

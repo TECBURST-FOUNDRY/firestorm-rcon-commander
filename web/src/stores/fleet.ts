@@ -40,14 +40,22 @@ export const useFleet = defineStore('fleet', () => {
   // events can arrive in bursts (130 servers); coalesce into one render per 200 ms
   const schedule = () => {
     if (flush) return
-    flush = setTimeout(() => { flush = undefined; triggerRef(map) }, 200)
+    flush = setTimeout(() => {
+      flush = undefined
+      triggerRef(map)
+    }, 200)
   }
 
   const all = computed(() => [...map.value.values()])
   const totals = computed(() => {
-    let online = 0, players = 0, outdated = 0
+    let online = 0,
+      players = 0,
+      outdated = 0
     for (const s of map.value.values()) {
-      if (s.state === 'online') { online++; players += s.players }
+      if (s.state === 'online') {
+        online++
+        players += s.players
+      }
       if (s.updateAvailable) outdated++
     }
     return { servers: map.value.size, online, players, outdated }
@@ -65,7 +73,10 @@ export const useFleet = defineStore('fleet', () => {
     if (hidden()) {
       if (!hiddenAt) hiddenAt = Date.now()
       clearTimeout(hideTimer)
-      hideTimer = setTimeout(() => { suspended = true; handle?.suspend() }, HIDDEN_CLOSE_MS)
+      hideTimer = setTimeout(() => {
+        suspended = true
+        handle?.suspend()
+      }, HIDDEN_CLOSE_MS)
       return
     }
     clearTimeout(hideTimer)
@@ -80,16 +91,49 @@ export const useFleet = defineStore('fleet', () => {
 
   function start() {
     if (handle) return
-    handle = streamEvents({
-      onList: (list) => { clock++; for (const s of list) stamp.set(s.id, clock); map.value = new Map(list.map((s) => [s.id, s])); loaded.value = true; triggerRef(map) },
-      onServer: (s) => { stamp.set(s.id, ++clock); map.value.set(s.id, s); schedule() },
-      onRemoved: (id) => { stamp.set(id, ++clock); map.value.delete(id); schedule(); if (focus?.id === id) focus.onGone?.() },
-      onDetail: (d) => { if (focus && d.id === focus.id) { stamp.set(d.id, ++clock); focus.onDetail(d) } },
-      onLine: (l) => { focus?.onLine(l) },
-      onReset: () => { focus?.onReset?.() },
-      onGone: (id) => { map.value.delete(id); schedule(); if (focus?.id === id) focus.onGone?.() },
-      onStatus: (s) => { status.value = s },
-    }, focus?.id ?? null)
+    handle = streamEvents(
+      {
+        onList: (list) => {
+          clock++
+          for (const s of list) stamp.set(s.id, clock)
+          map.value = new Map(list.map((s) => [s.id, s]))
+          loaded.value = true
+          triggerRef(map)
+        },
+        onServer: (s) => {
+          stamp.set(s.id, ++clock)
+          map.value.set(s.id, s)
+          schedule()
+        },
+        onRemoved: (id) => {
+          stamp.set(id, ++clock)
+          map.value.delete(id)
+          schedule()
+          if (focus?.id === id) focus.onGone?.()
+        },
+        onDetail: (d) => {
+          if (focus && d.id === focus.id) {
+            stamp.set(d.id, ++clock)
+            focus.onDetail(d)
+          }
+        },
+        onLine: (l) => {
+          focus?.onLine(l)
+        },
+        onReset: () => {
+          focus?.onReset?.()
+        },
+        onGone: (id) => {
+          map.value.delete(id)
+          schedule()
+          if (focus?.id === id) focus.onGone?.()
+        },
+        onStatus: (s) => {
+          status.value = s
+        },
+      },
+      focus?.id ?? null,
+    )
     suspended = false
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibility)
@@ -103,13 +147,23 @@ export const useFleet = defineStore('fleet', () => {
   function watch(f: Focus): () => void {
     focus = f
     handle?.setServer(f.id)
-    return () => { if (focus === f) { focus = null; handle?.setServer(null) } }
+    return () => {
+      if (focus === f) {
+        focus = null
+        handle?.setServer(null)
+      }
+    }
   }
   function stop() {
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
-    clearTimeout(hideTimer); hiddenAt = 0; suspended = false
-    handle?.close(); handle = null; loaded.value = false
-    map.value = new Map(); stamp.clear()
+    clearTimeout(hideTimer)
+    hiddenAt = 0
+    suspended = false
+    handle?.close()
+    handle = null
+    loaded.value = false
+    map.value = new Map()
+    stamp.clear()
   }
   /** The moment to remember before a request: pass it to `upsert` with the answer. */
   const mark = () => clock
@@ -119,10 +173,33 @@ export const useFleet = defineStore('fleet', () => {
    */
   function upsert(s: ServerSummary, since?: number) {
     if (since !== undefined && (stamp.get(s.id) ?? 0) > since) return
-    map.value.set(s.id, s); triggerRef(map)
+    map.value.set(s.id, s)
+    triggerRef(map)
   }
-  function remove(id: string) { map.value.delete(id); triggerRef(map) }
-  async function refresh() { const l = await api.servers(); map.value = new Map(l.map((s) => [s.id, s])); loaded.value = true; triggerRef(map) }
+  function remove(id: string) {
+    map.value.delete(id)
+    triggerRef(map)
+  }
+  async function refresh() {
+    const l = await api.servers()
+    map.value = new Map(l.map((s) => [s.id, s]))
+    loaded.value = true
+    triggerRef(map)
+  }
 
-  return { all, totals, tags, loaded, status, start, stop, watch, mark, upsert, remove, refresh, byId: (id: string) => map.value.get(id) }
+  return {
+    all,
+    totals,
+    tags,
+    loaded,
+    status,
+    start,
+    stop,
+    watch,
+    mark,
+    upsert,
+    remove,
+    refresh,
+    byId: (id: string) => map.value.get(id),
+  }
 })

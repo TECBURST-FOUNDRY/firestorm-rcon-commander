@@ -18,7 +18,10 @@ function hide() {
   if (bubble?.matches(':popover-open')) bubble.hidePopover()
 }
 /** The bubble may be reached with the pointer (WCAG 1.4.13), so it stays for a moment. */
-const leave = () => { clearTimeout(timer); timer = setTimeout(hide, 120) }
+const leave = () => {
+  clearTimeout(timer)
+  timer = setTimeout(hide, 120)
+}
 
 function show(el: HTMLElement) {
   const text = texts.get(el)
@@ -29,7 +32,13 @@ function show(el: HTMLElement) {
     bubble.addEventListener('pointerenter', () => clearTimeout(timer))
     bubble.addEventListener('pointerleave', leave)
     document.body.append(bubble)
-    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide() }, true)
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape') hide()
+      },
+      true,
+    )
     window.addEventListener('scroll', hide, true)
   }
   owner = el
@@ -43,12 +52,26 @@ export const vTip: Directive<HTMLElement, string | undefined, 'end'> = {
   mounted(el, { value, modifiers }) {
     texts.set(el, value ?? '')
     el.dataset.tip = modifiers.end ? 'end' : 'below'
-    el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'mouse') return; clearTimeout(timer); timer = setTimeout(() => show(el), DELAY) })
+    el.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse') return
+      clearTimeout(timer)
+      timer = setTimeout(() => show(el), DELAY)
+    })
     el.addEventListener('pointerleave', leave)
-    el.addEventListener('focus', () => { if (el.matches(':focus-visible')) { clearTimeout(timer); show(el) } })
+    el.addEventListener('focus', () => {
+      if (el.matches(':focus-visible')) {
+        clearTimeout(timer)
+        show(el)
+      }
+    })
     el.addEventListener('blur', hide)
     el.addEventListener('click', hide)
   },
-  updated(el, { value }) { texts.set(el, value ?? ''); if (owner === el && bubble) bubble.textContent = value ?? '' },
-  unmounted(el) { if (owner === el) hide() },
+  updated(el, { value }) {
+    texts.set(el, value ?? '')
+    if (owner === el && bubble) bubble.textContent = value ?? ''
+  },
+  unmounted(el) {
+    if (owner === el) hide()
+  },
 }

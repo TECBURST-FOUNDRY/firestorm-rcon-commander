@@ -26,7 +26,10 @@ export function useFirstFactor(page: {
   const notDone = ref<Step[]>([])
   let wasEnrol = false
 
-  function show(list: string[]) { codes.value = list; codesOpen.value = true }
+  function show(list: string[]) {
+    codes.value = list
+    codesOpen.value = true
+  }
   async function added({ recoveryCodes, notDone: left }: FirstFactor) {
     wasEnrol = page.enrolOnly()
     if (left?.length) notDone.value = left // a second one later leaves an open notice alone
@@ -35,26 +38,36 @@ export function useFirstFactor(page: {
     await page.reload()
     if (!codesOpen.value) await go()
   }
-  async function go() { if (wasEnrol && !page.enrolOnly() && !notDone.value.length) await page.leave() }
+  async function go() {
+    if (wasEnrol && !page.enrolOnly() && !notDone.value.length) await page.leave()
+  }
   /** The codes were saved. A refresh that failed before is made up for. */
   async function closed() {
     if (wasEnrol && page.enrolOnly() && !notDone.value.includes('full_session')) {
       try {
         await page.refresh()
         await page.reload()
-      } catch { // no answer again: signing in anew always helps, and the notice says so
+      } catch {
+        // no answer again: signing in anew always helps, and the notice says so
         notDone.value = [...notDone.value, 'full_session']
       }
     }
     await go()
   }
   /** New codes, made on request: the person stays on the page. */
-  function renewed(list: string[]) { done('recovery_codes'); wasEnrol = false; show(list) }
-  function done(step: Step) { notDone.value = notDone.value.filter((x) => x !== step) }
+  function renewed(list: string[]) {
+    done('recovery_codes')
+    wasEnrol = false
+    show(list)
+  }
+  function done(step: Step) {
+    notDone.value = notDone.value.filter((x) => x !== step)
+  }
   /** The texts (twofactor.*) of the notices. Without the full session the buttons for the rest do not work yet. */
   function notices(): string[] {
     const first = notDone.value.includes('full_session')
-    return [...notDone.value].sort((a, b) => Number(b === 'full_session') - Number(a === 'full_session'))
+    return [...notDone.value]
+      .sort((a, b) => Number(b === 'full_session') - Number(a === 'full_session'))
       .map((s) => `${first && s !== 'full_session' ? 'later' : 'notDone'}_${s}`)
   }
   return { codes, codesOpen, notDone, added, closed, renewed, done, notices }

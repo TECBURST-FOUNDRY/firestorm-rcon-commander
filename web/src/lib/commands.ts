@@ -6,9 +6,27 @@ import type { CommandHelp } from '../api'
 
 /** Commands that end rounds, remove or promote players, or reshape the server: marked in the list and confirmed before they run. */
 export const RISKY_COMMANDS = new Set([
-  'adminspawn', 'kickban', 'fkick', 'kill', 'changemap', 'map', 'endmap', 'swapteams', 'travel', 'restore', 'cheatbots',
-  'makeadmin', 'makemoderator', 'addmap', 'removemap', 'lockbuildings', 'loadmutator', 'removemutator',
-  'forceseamless', 'forcenonseamless', 'setcommander',
+  'adminspawn',
+  'kickban',
+  'fkick',
+  'kill',
+  'changemap',
+  'map',
+  'endmap',
+  'swapteams',
+  'travel',
+  'restore',
+  'cheatbots',
+  'makeadmin',
+  'makemoderator',
+  'addmap',
+  'removemap',
+  'lockbuildings',
+  'loadmutator',
+  'removemutator',
+  'forceseamless',
+  'forcenonseamless',
+  'setcommander',
 ])
 
 /** Commands that ban in the game's own list: the Bans page never sees those bans (the confirmation says so). */

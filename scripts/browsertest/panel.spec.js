@@ -7,8 +7,14 @@
 import { readFileSync } from 'node:fs'
 import { chromium, expect, test } from '@playwright/test'
 
-const env = (name) => process.env[name] || (() => { throw new Error(`${name} is missing: start the test with run.sh`) })()
-const PANEL = env('PANEL_ADDRESS'), COMMANDS = env('GAME_COMMANDS'), RCON_PORT = env('RCON_PORT')
+const env = (name) =>
+  process.env[name] ||
+  (() => {
+    throw new Error(`${name} is missing: start the test with run.sh`)
+  })()
+const PANEL = env('PANEL_ADDRESS'),
+  COMMANDS = env('GAME_COMMANDS'),
+  RCON_PORT = env('RCON_PORT')
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const players = json('players.json')
 const pid = (name) => `pid${players.find((p) => p.name === name).id}`
@@ -72,7 +78,9 @@ test.afterEach(async ({}, info) => {
   errors = []
   expect(seen, 'errors in the page').toEqual([])
 })
-test.afterAll(async () => { await browser?.close() })
+test.afterAll(async () => {
+  await browser?.close()
+})
 
 test('first start: the setup code makes the administrator', async () => {
   await page.goto('/setup')
@@ -128,7 +136,9 @@ test('a ban removes exactly the chosen player and is in the list of bans', async
   await row('Cora').getByTestId('row-more').click()
   await page.getByTestId('menu-ban').click()
   await dialog(page, 'Ban Cora').getByRole('button', { name: 'Cheating' }).click()
-  await dialog(page, 'Ban Cora').getByRole('button', { name: /^Ban (player|on)/ }).click()
+  await dialog(page, 'Ban Cora')
+    .getByRole('button', { name: /^Ban (player|on)/ })
+    .click()
   await expect.poll(aimed).toEqual([`Kick ${pid('Bert')}`, `ForceKick ${pid('Cora')} Banned: Cheating`])
   await expect(row('Cora')).toHaveCount(0)
   await page.goto('/bans')
@@ -168,8 +178,14 @@ test('Arabic runs from right to left, and back', async () => {
 })
 
 test('on a phone: the same kick, and nobody else was hit', async () => {
-  const phone = await browser.newContext({ baseURL: PANEL, locale: 'en-US', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true,
-    storageState: await context.storageState() })
+  const phone = await browser.newContext({
+    baseURL: PANEL,
+    locale: 'en-US',
+    viewport: { width: 375, height: 667 },
+    isMobile: true,
+    hasTouch: true,
+    storageState: await context.storageState(),
+  })
   context = phone // the picture of a failure
   const p = watch(await phone.newPage())
   await p.goto('/')

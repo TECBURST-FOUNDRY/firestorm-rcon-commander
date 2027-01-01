@@ -21,7 +21,10 @@ const load = (l) => flatten(JSON.parse(raw(l)))
 const data = Object.fromEntries(LOCALES.map((l) => [l, load(l)]))
 const en = data.en
 let bad = 0
-const fail = (m) => { console.error(m); bad++ }
+const fail = (m) => {
+  console.error(m)
+  bad++
+}
 const ph = (s) => [...new Set([...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort().join(',')
 const phs = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1])
 const forms = (s) => String(s).split(' | ').length
@@ -31,20 +34,25 @@ for (const l of LOCALES) for (const k of duplicateKeys(raw(l))) fail(`[${l}] key
 for (const l of LOCALES.slice(1)) {
   for (const k of Object.keys(en)) if (!(k in data[l])) fail(`[${l}] missing key: ${k}`)
   for (const k of Object.keys(data[l])) if (!(k in en)) fail(`[${l}] extra key: ${k}`)
-  for (const k of Object.keys(en)) if (k in data[l] && ph(en[k]) !== ph(data[l][k])) fail(`[${l}] placeholders differ for ${k}: {${ph(en[k])}} vs {${ph(data[l][k])}}`)
+  for (const k of Object.keys(en))
+    if (k in data[l] && ph(en[k]) !== ph(data[l][k]))
+      fail(`[${l}] placeholders differ for ${k}: {${ph(en[k])}} vs {${ph(data[l][k])}}`)
   for (const k of Object.keys(en)) {
     if (!(k in data[l]) || !String(en[k]).includes(' | ')) continue
     const want = TWO_CASE_KEYS.includes(k) ? Math.min(2, META[l].forms) : META[l].forms
-    if (forms(data[l][k]) !== want) fail(`[${l}] ${k} needs ${want} plural form(s) separated by " | ", has ${forms(data[l][k])}`)
+    if (forms(data[l][k]) !== want)
+      fail(`[${l}] ${k} needs ${want} plural form(s) separated by " | ", has ${forms(data[l][k])}`)
   }
   // A form without a {placeholder} that the others have hides a name or a number. Only a form for one fixed number may leave
   // out {n}: zero, one and two of a language with six forms, and the special case of TWO_CASE_KEYS.
   for (const [k, v] of Object.entries(data[l])) {
     const fixed = TWO_CASE_KEYS.includes(k) ? 1 : META[l].forms === 6 ? 3 : 0
-    String(v).split(' | ').forEach((form, i) => {
-      const gone = phs(v).filter((x) => !phs(form).includes(x) && !(x === 'n' && i < fixed))
-      if (gone.length) fail(`[${l}] ${k}: plural form ${i + 1} has no {${[...new Set(gone)].join('}, {')}}`)
-    })
+    String(v)
+      .split(' | ')
+      .forEach((form, i) => {
+        const gone = phs(v).filter((x) => !phs(form).includes(x) && !(x === 'n' && i < fixed))
+        if (gone.length) fail(`[${l}] ${k}: plural form ${i + 1} has no {${[...new Set(gone)].join('}, {')}}`)
+      })
   }
   for (const [k, v] of Object.entries(data[l])) if (typeof v !== 'string' || !v.trim()) fail(`[${l}] empty value: ${k}`)
 }
@@ -52,7 +60,11 @@ const srcDir = new URL('../src', import.meta.url).pathname
 for (const [k, file] of usedKeys(srcDir)) if (!(k in en)) fail(`used but not defined in en.json: ${k} (${file})`)
 for (const k of DYNAMIC_KEYS) if (!(k in en)) fail(`dynamic key not defined in en.json: ${k}`)
 const covered = [...dynamicPrefixes(srcDir)]
-for (const p of covered) if (!DYNAMIC_KEYS.some((k) => k.startsWith(p))) fail(`dynamic prefix "${p}" has no entry in scripts/i18n-dynamic.mjs`)
+for (const p of covered)
+  if (!DYNAMIC_KEYS.some((k) => k.startsWith(p))) fail(`dynamic prefix "${p}" has no entry in scripts/i18n-dynamic.mjs`)
 
-if (bad) { console.error(`\ni18n check failed: ${bad} problem(s)`); process.exit(1) }
+if (bad) {
+  console.error(`\ni18n check failed: ${bad} problem(s)`)
+  process.exit(1)
+}
 console.log(`i18n ok: ${Object.keys(en).length} keys in ${LOCALES.length} locales`)

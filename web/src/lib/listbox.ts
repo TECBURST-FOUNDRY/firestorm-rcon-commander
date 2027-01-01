@@ -33,13 +33,22 @@ export function listboxKey(key: string, s: ListboxKeyState, mod = false): Listbo
     return { type: 'none' }
   }
   switch (key) {
-    case 'ArrowDown': return { type: 'move', active: clamp(s.active + 1, s.count) }
-    case 'ArrowUp': return { type: 'move', active: clamp(s.active - 1, s.count) }
-    case 'Home': return { type: 'move', active: 0 }
-    case 'End': return { type: 'move', active: s.count - 1 }
-    case 'Enter': case ' ': return { type: 'select', active: s.active }
-    case 'Escape': case 'Tab': return { type: 'close' }
-    default: return key.length === 1 ? { type: 'typeahead', char: key } : { type: 'none' }
+    case 'ArrowDown':
+      return { type: 'move', active: clamp(s.active + 1, s.count) }
+    case 'ArrowUp':
+      return { type: 'move', active: clamp(s.active - 1, s.count) }
+    case 'Home':
+      return { type: 'move', active: 0 }
+    case 'End':
+      return { type: 'move', active: s.count - 1 }
+    case 'Enter':
+    case ' ':
+      return { type: 'select', active: s.active }
+    case 'Escape':
+    case 'Tab':
+      return { type: 'close' }
+    default:
+      return key.length === 1 ? { type: 'typeahead', char: key } : { type: 'none' }
   }
 }
 

@@ -42,7 +42,12 @@ export interface ServerSummary {
 }
 
 /** Opaque keys of a person's identifiers (sent instead of the values without players.view_identifiers); a missing key = unknown. */
-export interface IdKeys { ip?: string; hwid?: string; uuid?: string; steamId?: string }
+export interface IdKeys {
+  ip?: string
+  hwid?: string
+  uuid?: string
+  steamId?: string
+}
 
 export interface Player {
   id: string
@@ -158,11 +163,21 @@ export interface UpdateStatus {
 }
 
 export type PlayerAction =
-  | 'kick' | 'forcekick' | 'mute' | 'unmute' | 'kill' | 'team'
-  | 'spectate' | 'unspectate' | 'warn' | 'message' | 'adminmessage' | 'makeadmin' | 'revokeadmin'
+  | 'kick'
+  | 'forcekick'
+  | 'mute'
+  | 'unmute'
+  | 'kill'
+  | 'team'
+  | 'spectate'
+  | 'unspectate'
+  | 'warn'
+  | 'message'
+  | 'adminmessage'
+  | 'makeadmin'
+  | 'revokeadmin'
 export type ServerAction = 'announce' | 'say' | 'changemap' | 'endmap' | 'swapteams'
-export type RuntimeAction =
-  | 'start' | 'stop' | 'restart' | 'restart_when_empty' | 'update_when_empty' | 'cancel_pending'
+export type RuntimeAction = 'start' | 'stop' | 'restart' | 'restart_when_empty' | 'update_when_empty' | 'cancel_pending'
 
 export interface ActionBody {
   action: PlayerAction | ServerAction
@@ -250,14 +265,66 @@ export interface AuthMe {
 }
 
 export const ERROR_CODES = [
-  'unauthorized', 'invalid_credentials', 'forbidden', 'bad_request', 'not_found', 'invalid_password',
-  'too_many_attempts', 'too_many_requests', 'too_many_streams', 'rcon_not_connected', 'rcon_timeout', 'rcon_error',
-  'invalid_player', 'invalid_map', 'missing_text', 'unknown_action', 'player_changed', 'server_busy',
-  'runtime_unavailable', 'runtime_failed', 'server_name_taken', 'invalid_server',
-  'ban_not_found', 'no_identifier', 'internal',
-  'invalid_code', 'two_factor_expired', 'two_factor_required', 'reauth_required', 'totp_active', 'no_public_url', 'no_passkey', 'too_many_passkeys', 'invalid_passkey', 'passkey_exists', 'no_second_factor', 'reauth_method', 'second_factor_locked', 'token_role', 'too_many_tokens', 'conflict',
-  'managed_by_config', 'config_invalid', 'config_readonly', 'config_none', 'config_state_broken', 'second_factor_exists',
-  'user_taken', 'user_disabled', 'provider_user', 'provider_id_taken', 'provider_name_taken', 'issuer_locked', 'public_url_required', 'role_name_taken', 'role_in_use', 'lockout', 'role_builtin', 'invite_invalid', 'invalid_setup_code',
+  'unauthorized',
+  'invalid_credentials',
+  'forbidden',
+  'bad_request',
+  'not_found',
+  'invalid_password',
+  'too_many_attempts',
+  'too_many_requests',
+  'too_many_streams',
+  'rcon_not_connected',
+  'rcon_timeout',
+  'rcon_error',
+  'invalid_player',
+  'invalid_map',
+  'missing_text',
+  'unknown_action',
+  'player_changed',
+  'server_busy',
+  'runtime_unavailable',
+  'runtime_failed',
+  'server_name_taken',
+  'invalid_server',
+  'ban_not_found',
+  'no_identifier',
+  'internal',
+  'invalid_code',
+  'two_factor_expired',
+  'two_factor_required',
+  'reauth_required',
+  'totp_active',
+  'no_public_url',
+  'no_passkey',
+  'too_many_passkeys',
+  'invalid_passkey',
+  'passkey_exists',
+  'no_second_factor',
+  'reauth_method',
+  'second_factor_locked',
+  'token_role',
+  'too_many_tokens',
+  'conflict',
+  'managed_by_config',
+  'config_invalid',
+  'config_readonly',
+  'config_none',
+  'config_state_broken',
+  'second_factor_exists',
+  'user_taken',
+  'user_disabled',
+  'provider_user',
+  'provider_id_taken',
+  'provider_name_taken',
+  'issuer_locked',
+  'public_url_required',
+  'role_name_taken',
+  'role_in_use',
+  'lockout',
+  'role_builtin',
+  'invite_invalid',
+  'invalid_setup_code',
 ] as const
 export type ErrorCode = (typeof ERROR_CODES)[number]
 
@@ -271,7 +338,11 @@ export interface CommandHelp {
 // ---- users, roles, access, audit (docs/api.md "Users, invites and first-run setup") ----
 
 export type ScopeKind = 'all' | 'servers' | 'tags'
-export interface Scope { kind: ScopeKind; servers?: string[]; tags?: string[] }
+export interface Scope {
+  kind: ScopeKind
+  servers?: string[]
+  tags?: string[]
+}
 export interface Binding {
   id: number
   roleId: string
@@ -304,13 +375,22 @@ export interface AdminUser {
   /** authenticator codes are locked until then (too many wrong answers); null = not locked */
   twoFactorLockedUntil: string | null
 }
-export interface InviteResult { token: string; expiresAt: string }
+export interface InviteResult {
+  token: string
+  expiresAt: string
+}
 export interface NewUserInput {
   username: string
   displayName?: string
   bindings?: { roleId: string; scope: Scope }[]
 }
-export interface RoleBinding { id: number; userId: string; username: string; scope: Scope; managed?: boolean }
+export interface RoleBinding {
+  id: number
+  userId: string
+  username: string
+  scope: Scope
+  managed?: boolean
+}
 export interface Role {
   id: string
   name: string
@@ -323,8 +403,16 @@ export interface Role {
   /** the configuration file owns the role: name, permissions, two-factor switch and deletion are locked here */
   managed?: boolean
 }
-export interface CatalogueEntry { permission: string; global: boolean; group: string; requires: string }
-export interface RolesAnswer { roles: Role[]; catalogue: CatalogueEntry[] }
+export interface CatalogueEntry {
+  permission: string
+  global: boolean
+  group: string
+  requires: string
+}
+export interface RolesAnswer {
+  roles: Role[]
+  catalogue: CatalogueEntry[]
+}
 export interface AccessCheck {
   permission: string
   global: boolean
@@ -347,14 +435,33 @@ export interface AuditEntry {
   target: string
   detail: string
 }
-export interface AuditQuery { actor?: string; server?: string; action?: string; from?: string; to?: string }
-export interface InviteInfo { username: string; displayName: string; expiresAt: string }
-export interface SetupInput { code: string; username: string; displayName?: string; password: string }
+export interface AuditQuery {
+  actor?: string
+  server?: string
+  action?: string
+  from?: string
+  to?: string
+}
+export interface InviteInfo {
+  username: string
+  displayName: string
+  expiresAt: string
+}
+export interface SetupInput {
+  code: string
+  username: string
+  displayName?: string
+  password: string
+}
 
 // ---- login providers (docs/api.md "Login providers") ----
 
 export type ProviderKind = 'oidc' | 'discord'
-export interface LoginProviders { local: boolean; providers: { id: string; kind: ProviderKind; name: string }[]; passkeys?: boolean }
+export interface LoginProviders {
+  local: boolean
+  providers: { id: string; kind: ProviderKind; name: string }[]
+  passkeys?: boolean
+}
 export interface Provider {
   id: string
   kind: ProviderKind
@@ -375,7 +482,14 @@ export interface Provider {
   /** the configuration file owns the provider */
   managed?: boolean
 }
-export interface ProvidersAnswer { publicUrl: string; callbackBase: string; localLogin: boolean; localLoginManaged?: boolean; /** as in ConfigAnswer */ brokenState?: string; providers: Provider[] }
+export interface ProvidersAnswer {
+  publicUrl: string
+  callbackBase: string
+  localLogin: boolean
+  localLoginManaged?: boolean
+  /** as in ConfigAnswer */ brokenState?: string
+  providers: Provider[]
+}
 export interface ProviderInput {
   id?: string
   kind?: ProviderKind
@@ -400,17 +514,39 @@ export interface TestLoginResult {
   bindings: { subject: string; roleId: string; roleName: string; scope: Scope }[]
   noAccess: boolean
 }
-export interface GroupBinding extends Binding { subject: string }
-export interface KnownGroup { subject: string; providerId: string; holders: number }
+export interface GroupBinding extends Binding {
+  subject: string
+}
+export interface KnownGroup {
+  subject: string
+  providerId: string
+  holders: number
+}
 /** a configured login provider as the group form needs it (enabled or not, no secrets) */
-export interface BindingProvider { id: string; kind: ProviderKind; name: string; guildId?: string }
-export interface GroupBindingsAnswer { bindings: GroupBinding[]; known: KnownGroup[]; providers: BindingProvider[] }
+export interface BindingProvider {
+  id: string
+  kind: ProviderKind
+  name: string
+  guildId?: string
+}
+export interface GroupBindingsAnswer {
+  bindings: GroupBinding[]
+  known: KnownGroup[]
+  providers: BindingProvider[]
+}
 
 // ---- second factor, passkeys, sessions, API tokens (docs/api.md "Two-factor login, passkeys and API tokens") ----
 
 /** What POST /auth/login answers when a second step is needed (no session yet). */
-export interface LoginOutcome { twoFactor?: { methods: ('totp' | 'passkey' | 'recovery')[]; expiresIn: number } }
-export interface PasskeyInfo { id: number; name: string; createdAt: string; lastUsedAt: string | null }
+export interface LoginOutcome {
+  twoFactor?: { methods: ('totp' | 'passkey' | 'recovery')[]; expiresIn: number }
+}
+export interface PasskeyInfo {
+  id: number
+  name: string
+  createdAt: string
+  lastUsedAt: string | null
+}
 export interface Security {
   provider: string
   required: boolean
@@ -427,9 +563,23 @@ export interface Security {
   twoFactorLockedUntil: string | null
 }
 /** The answer to a new factor. notDone: what should have followed the first one and failed (texts: twofactor.notDone_*). */
-export interface FirstFactor { recoveryCodes: string[] | null; notDone?: ('other_sessions' | 'recovery_codes' | 'full_session')[] }
-export interface TotpSetup { secret: string; uri: string; qr: string }
-export interface SessionRow { id: string; method: string; stage: string; createdAt: string; expiresAt: string; current: boolean }
+export interface FirstFactor {
+  recoveryCodes: string[] | null
+  notDone?: ('other_sessions' | 'recovery_codes' | 'full_session')[]
+}
+export interface TotpSetup {
+  secret: string
+  uri: string
+  qr: string
+}
+export interface SessionRow {
+  id: string
+  method: string
+  stage: string
+  createdAt: string
+  expiresAt: string
+  current: boolean
+}
 export interface TokenInfo {
   id: string
   name: string
@@ -444,15 +594,38 @@ export interface TokenInfo {
   status: 'live' | 'expired' | 'revoked'
   bindings: Binding[]
 }
-export interface TokenInput { name: string; expiresInDays?: number; service?: boolean; bindings: { roleId: string; scope: Scope }[] }
-export interface TokenOptions extends AccessTargets { roles: Role[] }
+export interface TokenInput {
+  name: string
+  expiresInDays?: number
+  service?: boolean
+  bindings: { roleId: string; scope: Scope }[]
+}
+export interface TokenOptions extends AccessTargets {
+  roles: Role[]
+}
 
 // ---- configuration file (docs/api.md "Configuration file") ----
 
 /** One finding in a configuration file. `message` and `hint` are English text from the server and are shown as they are. */
-export interface ConfigProblem { line: number; column: number; path?: string; code: string; message: string; hint?: string }
-export interface ConfigPending { kind: 'user' | 'server'; name: string; line: number; column: number }
-export interface ConfigChange { kind: string; action: string; name: string }
+export interface ConfigProblem {
+  line: number
+  column: number
+  path?: string
+  code: string
+  message: string
+  hint?: string
+}
+export interface ConfigPending {
+  kind: 'user' | 'server'
+  name: string
+  line: number
+  column: number
+}
+export interface ConfigChange {
+  kind: string
+  action: string
+  name: string
+}
 export interface ConfigStatus {
   source: 'flag' | 'ui' | 'none'
   path?: string
@@ -483,5 +656,16 @@ export interface ConfigAnswer {
   managed: { roles: number; bindings: number; providers: number; serverTags: number }
   version?: number
 }
-export interface ConfigCheck { ok: boolean; problems: ConfigProblem[]; changes: ConfigChange[]; pending: ConfigPending[]; warnings: ConfigProblem[] }
-export interface ConfigApplied { changes: ConfigChange[]; pending: ConfigPending[]; warnings: ConfigProblem[]; status: ConfigStatus }
+export interface ConfigCheck {
+  ok: boolean
+  problems: ConfigProblem[]
+  changes: ConfigChange[]
+  pending: ConfigPending[]
+  warnings: ConfigProblem[]
+}
+export interface ConfigApplied {
+  changes: ConfigChange[]
+  pending: ConfigPending[]
+  warnings: ConfigProblem[]
+  status: ConfigStatus
+}

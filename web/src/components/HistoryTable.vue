@@ -45,39 +45,99 @@ const { rows, error, busy, stale, load, paging, setPage, setSize } = usePagedLis
   fetch: (a, p) => api.history(server, a.q, p),
 })
 defineExpose({ text: () => q.value })
-const entries = computed<Entry<Session>[] | null>(() => rows.value && rows.value.map((of) => ({ id: String(of.id), joinedAt: of.joinedAt, of })))
+const entries = computed<Entry<Session>[] | null>(
+  () => rows.value && rows.value.map((of) => ({ id: String(of.id), joinedAt: of.joinedAt, of })),
+)
 type Col = 'name' | 'team' | 'joined' | 'played' | 'ip' | 'hwid'
 const columns = computed<Column<Col>[]>(() => [
-  { key: 'name', label: t('players.name'), head: true }, { key: 'team', label: t('players.teamCol'), from: 640 }, { key: 'joined', label: t('players.joined') }, { key: 'played', label: t('history.colPlayed'), end: true },
-  { key: 'ip', label: 'IP', from: rows.value?.some((s) => s.ip.includes(':')) ? 960 : 800 /* an IPv6 is wider */ }, { key: 'hwid', label: 'HWID', from: 1160 },
+  { key: 'name', label: t('players.name'), head: true },
+  { key: 'team', label: t('players.teamCol'), from: 640 },
+  { key: 'joined', label: t('players.joined') },
+  { key: 'played', label: t('history.colPlayed'), end: true },
+  { key: 'ip', label: 'IP', from: rows.value?.some((s) => s.ip.includes(':')) ? 960 : 800 /* an IPv6 is wider */ },
+  { key: 'hwid', label: 'HWID', from: 1160 },
 ])
 const ban = (s: Session) => dlg.value?.show(banTargetOf(s))
 const canBan = computed(() => perms.can('players.ban'))
-const menu = (s: Session): MenuItem[] => (canBan.value ? [{ key: 'ban', label: t('players.ban'), icon: BanIcon, danger: true, run: () => ban(s) }] : [])
+const menu = (s: Session): MenuItem[] =>
+  canBan.value ? [{ key: 'ban', label: t('players.ban'), icon: BanIcon, danger: true, run: () => ban(s) }] : []
 </script>
 
 <template>
-  <ListTable id="hist" ref="list" v-model:q="q" :label="t('tabs.history')" :search-label="t('history.search')" :entries="entries" :name-of="(s: Session) => s.name" :columns="columns" :menu="menu" :empty="t('history.empty')" :error="error" :busy="busy" :stale="stale" :paging="paging" :scope="`@history.${server}`" :form="KEY_FORMS.number" :write="write"
-    @search="onInput" @retry="load" @page="setPage" @size="setSize">
-    <template #filters><p v-if="blocked" class="m-0 text-muted" role="status">{{ t('privacy.searchBlocked') }}</p></template>
+  <ListTable
+    id="hist"
+    ref="list"
+    v-model:q="q"
+    :label="t('tabs.history')"
+    :search-label="t('history.search')"
+    :entries="entries"
+    :name-of="(s: Session) => s.name"
+    :columns="columns"
+    :menu="menu"
+    :empty="t('history.empty')"
+    :error="error"
+    :busy="busy"
+    :stale="stale"
+    :paging="paging"
+    :scope="`@history.${server}`"
+    :form="KEY_FORMS.number"
+    :write="write"
+    @search="onInput"
+    @retry="load"
+    @page="setPage"
+    @size="setSize"
+  >
+    <template #filters
+      ><p v-if="blocked" class="m-0 text-muted" role="status">{{ t('privacy.searchBlocked') }}</p></template
+    >
     <template #cell="{ row: s, col }">
-      <span v-if="col === 'name'" class="flex items-center gap-[8px]"><span class="max-w-[260px] truncate font-semibold" dir="auto">{{ bidiSafe(s.name) }}</span><span v-if="!s.leftAt" class="badge badge-ok flex-none">{{ t('history.online') }}</span></span>
+      <span v-if="col === 'name'" class="flex items-center gap-[8px]"
+        ><span class="max-w-[260px] truncate font-semibold" dir="auto">{{ bidiSafe(s.name) }}</span
+        ><span v-if="!s.leftAt" class="badge badge-ok flex-none">{{ t('history.online') }}</span></span
+      >
       <TeamBadge v-else-if="col === 'team'" :team="s.team" />
       <template v-else-if="col === 'joined'">{{ fmtDateTime(s.joinedAt) }}</template>
       <template v-else-if="col === 'played'">{{ fmtDuration(s.joinedAt, s.leftAt) }}</template>
-      <span v-else class="[&_.mono]:!break-normal [&_.mono]:whitespace-nowrap"><Sensitive :value="s[col]" :kind="col" :keyed="keyed(s, col)" /></span>
+      <span v-else class="[&_.mono]:!break-normal [&_.mono]:whitespace-nowrap"
+        ><Sensitive :value="s[col]" :kind="col" :keyed="keyed(s, col)"
+      /></span>
     </template>
-    <template v-if="canBan" #action="{ row: s, width }"><button v-if="width >= 720" type="button" tabindex="-1" class="ctl" data-testid="row-ban" @click="ban(s)">{{ t('players.ban') }}</button></template>
+    <template v-if="canBan" #action="{ row: s, width }"
+      ><button v-if="width >= 720" type="button" tabindex="-1" class="ctl" data-testid="row-ban" @click="ban(s)">
+        {{ t('players.ban') }}
+      </button></template
+    >
     <template #pane="{ row: s }">
-      <p class="m-0 flex flex-wrap items-center gap-[6px]"><TeamBadge :team="s.team" /><span v-if="!s.leftAt" class="badge badge-ok">{{ t('history.online') }}</span></p>
+      <p class="m-0 flex flex-wrap items-center gap-[6px]">
+        <TeamBadge :team="s.team" /><span v-if="!s.leftAt" class="badge badge-ok">{{ t('history.online') }}</span>
+      </p>
       <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-[16px] gap-y-[4px]">
-        <dt class="text-muted">{{ t('players.joined') }}</dt><dd class="m-0">{{ fmtDateTime(s.joinedAt) }}<span v-if="zoneHint()" class="text-muted"> {{ zoneHint() }}</span></dd>
-        <dt class="text-muted">{{ t('history.colPlayed') }}</dt><dd class="m-0">{{ fmtDuration(s.joinedAt, s.leftAt) }}</dd>
+        <dt class="text-muted">{{ t('players.joined') }}</dt>
+        <dd class="m-0">
+          {{ fmtDateTime(s.joinedAt) }}<span v-if="zoneHint()" class="text-muted"> {{ zoneHint() }}</span>
+        </dd>
+        <dt class="text-muted">{{ t('history.colPlayed') }}</dt>
+        <dd class="m-0">{{ fmtDuration(s.joinedAt, s.leftAt) }}</dd>
       </dl>
-      <section><h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.identity') }}</h3><IdList :o="s" class="[&>dd:first-of-type]:overflow-x-auto [&>dd:first-of-type_.mono]:!break-normal [&>dd:first-of-type_.mono]:whitespace-nowrap [&>dd:first-of-type_button]:!-outline-offset-2" /></section>
-      <div v-if="canBan"><button type="button" class="ctl ctl-risk" data-testid="pane-ban" @click="ban(s)"><BanIcon :size="16" aria-hidden="true" />{{ t('players.ban') }}</button></div>
+      <section>
+        <h3 class="mb-[6px] text-[14px] font-semibold text-muted">{{ t('players.identity') }}</h3>
+        <IdList
+          :o="s"
+          class="[&>dd:first-of-type]:overflow-x-auto [&>dd:first-of-type_.mono]:!break-normal [&>dd:first-of-type_.mono]:whitespace-nowrap [&>dd:first-of-type_button]:!-outline-offset-2"
+        />
+      </section>
+      <div v-if="canBan">
+        <button type="button" class="ctl ctl-risk" data-testid="pane-ban" @click="ban(s)">
+          <BanIcon :size="16" aria-hidden="true" />{{ t('players.ban') }}
+        </button>
+      </div>
     </template>
-    <template #note><p class="m-0 text-muted" role="note">{{ t('table.newest') }}</p><p v-if="!perms.sees.value" class="m-0 flex-[1_1_300px] text-muted" role="note" data-testid="no-identifiers">{{ t('privacy.noPermission') }}</p></template>
+    <template #note
+      ><p class="m-0 text-muted" role="note">{{ t('table.newest') }}</p>
+      <p v-if="!perms.sees.value" class="m-0 flex-[1_1_300px] text-muted" role="note" data-testid="no-identifiers">
+        {{ t('privacy.noPermission') }}
+      </p></template
+    >
   </ListTable>
   <HistoryBanDialog ref="dlg" @banned="load" @closed="list?.refocus()" />
 </template>

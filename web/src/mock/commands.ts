@@ -4,7 +4,7 @@
 // The game's commands with help texts in the game's own format, "<description> Syntax: <syntax>",
 // for mock mode. Descriptions are English, as the game sends them.
 const H: [string, string, string][] = [
-  ['AdminSpawn', 'Spawns an object or vehicle at the admin\'s position.', 'AdminSpawn <ClassName> [Count]'],
+  ['AdminSpawn', "Spawns an object or vehicle at the admin's position.", 'AdminSpawn <ClassName> [Count]'],
   ['help', 'Lists all commands, or describes one.', 'Help [Command]'],
   ['clientlist', 'Lists every connected client with ID, name and team.', 'ClientList'],
   ['loadmutator', 'Loads a mutator for the running round.', 'LoadMutator <MutatorClass> [Args]'],
@@ -12,11 +12,11 @@ const H: [string, string, string][] = [
   ['listmutators', 'Lists the mutators that are currently loaded.', 'ListMutators'],
   ['hostsay', 'Sends a chat message to everyone as the host.', 'HostSay <Message>'],
   ['hostprivatesay', 'Sends a private chat message to one player as the host.', 'HostPrivateSay <PlayerID> <Message>'],
-  ['amsg', 'Shows an admin message on every player\'s screen.', 'AMsg <Message>'],
-  ['pamsg', 'Shows a private admin message on one player\'s screen.', 'PAMsg <PlayerID> <Message>'],
+  ['amsg', "Shows an admin message on every player's screen.", 'AMsg <Message>'],
+  ['pamsg', "Shows a private admin message on one player's screen.", 'PAMsg <PlayerID> <Message>'],
   ['warn', 'Sends a warning to a player.', 'Warn <PlayerID> <Message>'],
   ['kick', 'Removes a player from the server. They can rejoin.', 'Kick <PlayerID> [Reason]'],
-  ['kickban', 'Removes a player and bans them in the game\'s own ban list.', 'KickBan <PlayerID> [Reason]'],
+  ['kickban', "Removes a player and bans them in the game's own ban list.", 'KickBan <PlayerID> [Reason]'],
   ['fkick', 'Force-removes a player when a normal kick fails.', 'FKick <PlayerID> [Reason]'],
   ['textmute', 'Stops a player from using text chat.', 'TextMute <PlayerID>'],
   ['textunmute', 'Lets a muted player use text chat again.', 'TextUnMute <PlayerID>'],

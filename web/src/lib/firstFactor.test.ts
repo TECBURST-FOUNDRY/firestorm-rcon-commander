@@ -7,14 +7,26 @@ import { useFirstFactor } from './firstFactor'
 function page(refresh?: () => Promise<void>) {
   const state = { enrol: true }
   const leave = vi.fn(async () => {})
-  const f = useFirstFactor({ enrolOnly: () => state.enrol, refresh: refresh ?? (async () => { state.enrol = false }), reload: async () => {}, leave })
+  const f = useFirstFactor({
+    enrolOnly: () => state.enrol,
+    refresh:
+      refresh ??
+      (async () => {
+        state.enrol = false
+      }),
+    reload: async () => {},
+    leave,
+  })
   return { f, state, leave }
 }
 
 describe('after the first factor', () => {
   it('shows the codes although the next request fails, and goes on once they are saved', async () => {
     let down = true
-    const p = page(async () => { if (down) throw new Error('503'); p.state.enrol = false })
+    const p = page(async () => {
+      if (down) throw new Error('503')
+      p.state.enrol = false
+    })
     await expect(p.f.added({ recoveryCodes: ['a', 'b'] })).rejects.toThrow('503')
     expect(p.f.codes.value).toEqual(['a', 'b'])
     expect(p.f.codesOpen.value).toBe(true)
@@ -23,7 +35,9 @@ describe('after the first factor', () => {
     expect(p.leave).toHaveBeenCalledOnce()
   })
   it('says to sign in again when the session cannot be read after the codes either', async () => {
-    const p = page(async () => { throw new Error('503') })
+    const p = page(async () => {
+      throw new Error('503')
+    })
     await expect(p.f.added({ recoveryCodes: ['a'] })).rejects.toThrow('503')
     await p.f.closed()
     expect(p.leave).not.toHaveBeenCalled()

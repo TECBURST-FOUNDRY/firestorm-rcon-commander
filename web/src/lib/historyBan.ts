@@ -9,17 +9,35 @@ import type { BanInput, Session } from '../api'
 import { chosenList, type ChosenIds, type KnownIds } from './banIds'
 
 export interface HistoryBanTarget {
-  hwid: string; steamId: string; uuid: string; ip: string
+  hwid: string
+  steamId: string
+  uuid: string
+  ip: string
   sessionId: number
   aliasSessions?: number[]
 }
 
 /** The body for POST /api/bans; `common` carries name, reason, reach and duration. */
-export function historyBanBody(target: HistoryBanTarget, common: Omit<BanInput, 'reason'> & { reason: string }, chosen: ChosenIds, known: KnownIds): BanInput {
+export function historyBanBody(
+  target: HistoryBanTarget,
+  common: Omit<BanInput, 'reason'> & { reason: string },
+  chosen: ChosenIds,
+  known: KnownIds,
+): BanInput {
   const body: BanInput = { ...common, sessionId: target.sessionId, identifiers: chosenList(chosen, known) }
   if (target.aliasSessions?.length) body.aliasSessions = target.aliasSessions
   return body
 }
 
 /** A visit as the ban dialog takes it. */
-export const banTargetOf = (s: Session) => ({ name: s.name, hwid: s.hwid, steamId: s.steamId, uuid: s.uuid, ip: s.ip, serverId: s.serverId, online: !s.leftAt, keys: s.keys, sessionId: s.id })
+export const banTargetOf = (s: Session) => ({
+  name: s.name,
+  hwid: s.hwid,
+  steamId: s.steamId,
+  uuid: s.uuid,
+  ip: s.ip,
+  serverId: s.serverId,
+  online: !s.leftAt,
+  keys: s.keys,
+  sessionId: s.id,
+})

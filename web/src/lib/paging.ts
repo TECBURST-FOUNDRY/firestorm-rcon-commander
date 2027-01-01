@@ -22,7 +22,8 @@ export function parsePageSize(v: unknown): number {
 export const pageCount = (total: number, size: number) => Math.max(1, Math.ceil(Math.max(0, total) / Math.max(1, size)))
 export const offsetOf = (page: number, size: number) => (Math.max(1, page) - 1) * size
 /** The last page that has rows (page 1 for an empty list). */
-export const clampPage = (page: number, total: number, size: number) => Math.min(Math.max(1, page), pageCount(total, size))
+export const clampPage = (page: number, total: number, size: number) =>
+  Math.min(Math.max(1, page), pageCount(total, size))
 
 /** 1-based first and last row shown on a page ("1-50 of 1,234"); 0/0 for an empty list. */
 export function rangeOf(page: number, size: number, total: number, shown = size): { from: number; to: number } {

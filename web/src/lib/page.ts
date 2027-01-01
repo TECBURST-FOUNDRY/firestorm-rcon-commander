@@ -16,11 +16,17 @@ const owners = new WeakMap<Ref, symbol>()
 function whileShown<T>(target: Ref<T>, empty: T, get: () => T) {
   const me = Symbol()
   owners.set(target, me)
-  watchEffect(() => { const v = get(); if (owners.get(target) === me) target.value = v })
-  onScopeDispose(() => { if (owners.get(target) === me) target.value = empty })
+  watchEffect(() => {
+    const v = get()
+    if (owners.get(target) === me) target.value = v
+  })
+  onScopeDispose(() => {
+    if (owners.get(target) === me) target.value = empty
+  })
 }
 
-export const usePageTitle = (title: MaybeRefOrGetter<string | undefined>) => whileShown(customTitle, '', () => toValue(title) ?? '')
+export const usePageTitle = (title: MaybeRefOrGetter<string | undefined>) =>
+  whileShown(customTitle, '', () => toValue(title) ?? '')
 
 /**
  * Chat, log and console: on a phone the page is as high as the screen and only its list scrolls, so that the input stays

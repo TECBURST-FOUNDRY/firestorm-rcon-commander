@@ -11,9 +11,14 @@ export function backdropGesture() {
   let released = false
   return {
     /** pointerdown; `onBackdrop`: the event's target is the dialog itself */
-    down(onBackdrop: boolean) { pressed = onBackdrop; released = false },
+    down(onBackdrop: boolean) {
+      pressed = onBackdrop
+      released = false
+    },
     /** pointerup */
-    up(onBackdrop: boolean) { released = onBackdrop },
+    up(onBackdrop: boolean) {
+      released = onBackdrop
+    },
     /** click: true when the dialog closes */
     click(onBackdrop: boolean): boolean {
       const close = onBackdrop && pressed && released
