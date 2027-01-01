@@ -201,3 +201,58 @@ func TestConfirmedNameWithoutAServerWaits(t *testing.T) {
 		t.Errorf("pending: %+v", res.Pending)
 	}
 }
+
+// An empty text, null or an entry without an id is damage, too: nothing of it was written by this program. Taken for
+// "no pins", bob would get the stronger role, and the UI could change what the file owns.
+func TestEmptyStateIsBroken(t *testing.T) {
+	src := "version: 1\nsettings:\n  identifierRetentionDays: 5\nserverTags:\n  - server: EU One\n    tags: [eu]\nbindings:\n  - role: Staff\n    user: bob\n    scope: {kind: all}\n"
+	for key, values := range map[string][]string{
+		SettingOwners:     {"", " ", "null", `[null]`, `[""]`},
+		SettingServerPins: {"", "null", `{"eu one":null}`, `{"eu one":""}`},
+		SettingRolePins:   {"", "null", `{"staff":null}`, `{"staff":""}`},
+		SettingLostPins:   {"", "null", `{}`, `{"roles":null}`, `{"roles":null,"servers":[]}`, `{"roles":[null]}`},
+	} {
+		for _, value := range values {
+			t.Run(key+"="+value, func(t *testing.T) {
+				e := newEnv(t)
+				e.user("bob")
+				e.server("EU One")
+				role, err := e.rb.CreateRole(nil, "Staff", []rbac.Perm{rbac.ServersView})
+				if err != nil {
+					t.Fatal(err)
+				}
+				e.mustRun(src)
+				if err := e.st.SetSetting(key, value); err != nil {
+					t.Fatal(err)
+				}
+				if _, ps := e.run(src); len(ps) != 1 || ps[0].Code != "broken_state" || !strings.Contains(ps[0].Message, key) {
+					t.Fatalf("problems: %+v", ps)
+				}
+				if key == SettingOwners && !e.manager("").Owns(SettingRetention) {
+					t.Error("the UI may change what the file owns")
+				}
+				if was, err := RepairState(e.st); err != nil || len(was) != 1 {
+					t.Fatalf("repaired: %v %v", was, err)
+				}
+				if was, err := RepairState(e.st); err != nil || len(was) != 0 {
+					t.Fatalf("still broken after the repair: %v %v", was, err)
+				}
+				_, ps := e.run(src)
+				switch key {
+				case SettingServerPins:
+					wantUnconfirmed(t, ps, "server:EU One")
+				case SettingRolePins:
+					wantUnconfirmed(t, ps, "role:Staff")
+					if _, err := ConfirmNames(e.st, []string{"role:Staff"}); err != nil || !strings.Contains(e.st.Setting(key), role.ID) {
+						t.Errorf("confirmed: %v, pins %s", err, e.st.Setting(key))
+					}
+					e.mustRun(src)
+				default: // the pins themselves are all there
+					if len(ps) != 0 {
+						t.Errorf("problems after the repair: %+v", ps)
+					}
+				}
+			})
+		}
+	}
+}

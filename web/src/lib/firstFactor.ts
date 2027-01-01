@@ -38,7 +38,14 @@ export function useFirstFactor(page: {
   async function go() { if (wasEnrol && !page.enrolOnly() && !notDone.value.length) await page.leave() }
   /** The codes were saved. A refresh that failed before is made up for. */
   async function closed() {
-    if (wasEnrol && page.enrolOnly() && !notDone.value.includes('full_session')) await page.refresh()
+    if (wasEnrol && page.enrolOnly() && !notDone.value.includes('full_session')) {
+      try {
+        await page.refresh()
+        await page.reload()
+      } catch { // no answer again: signing in anew always helps, and the notice says so
+        notDone.value = [...notDone.value, 'full_session']
+      }
+    }
     await go()
   }
   /** New codes, made on request: the person stays on the page. */

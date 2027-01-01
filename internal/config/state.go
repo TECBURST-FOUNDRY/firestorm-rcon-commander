@@ -38,15 +38,48 @@ func stateKeys() map[string]any {
 }
 
 // readState reads one of them into v. A broken value is a BrokenStateError, every other error the database not answering.
+// Only a setting that is not there means "none": an empty text, null or an entry without a value is never written by this
+// program, so something was there and is lost.
 func readState(db *store.Store, key string, v any) error {
-	raw, _, err := db.SettingErr(key)
-	if err != nil {
+	raw, found, err := db.SettingErr(key)
+	if err != nil || !found {
 		return err
 	}
 	if err := store.ReadJSON(raw, v); err != nil {
 		return &BrokenStateError{Key: key, Err: err}
 	}
+	if !complete(raw, v) {
+		return &BrokenStateError{Key: key, Err: fmt.Errorf("%w: it is empty, or an entry is", store.ErrBroken)}
+	}
 	return nil
+}
+
+// complete says whether a value that was read has everything this program writes into it.
+func complete(raw string, v any) bool {
+	if raw = strings.TrimSpace(raw); raw == "" || raw == "null" {
+		return false
+	}
+	switch v := v.(type) {
+	case *[]string:
+		return !slices.Contains(*v, "")
+	case *map[string]string:
+		for name, id := range *v {
+			if name == "" || id == "" {
+				return false
+			}
+		}
+	case *lostPins:
+		var kinds map[string]*[]*string
+		if json.Unmarshal([]byte(raw), &kinds) != nil || v.Roles == nil && v.Servers == nil {
+			return false
+		}
+		for _, names := range kinds {
+			if names == nil || slices.Contains(*names, nil) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // logBrokenState names the broken values in the log, also when there is no file whose apply would stop at them: the UI
@@ -83,11 +116,18 @@ func RepairState(db *store.Store) (map[string]string, error) {
 		switch key {
 		case SettingOwners:
 			part, _ := store.ReadStrings(was)
-			broken[key] = append([]string{}, part...)
+			broken[key] = slices.DeleteFunc(append([]string{}, part...), func(s string) bool { return s == "" })
 		case SettingLostPins: // which names were confirmed is not known: none
 			broken[key] = lostPins{Roles: &[]string{}, Servers: &[]string{}}
 		default:
-			broken[key], _ = store.ReadStringMap(was)
+			pairs := map[string]string{}
+			part, _ := store.ReadStringMap(was)
+			for name, id := range part {
+				if name != "" && id != "" {
+					pairs[name] = id
+				}
+			}
+			broken[key] = pairs
 		}
 	}
 	_, roles := broken[SettingRolePins]

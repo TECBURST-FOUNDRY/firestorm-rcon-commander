@@ -22,6 +22,13 @@ describe('after the first factor', () => {
     await p.f.closed()
     expect(p.leave).toHaveBeenCalledOnce()
   })
+  it('says to sign in again when the session cannot be read after the codes either', async () => {
+    const p = page(async () => { throw new Error('503') })
+    await expect(p.f.added({ recoveryCodes: ['a'] })).rejects.toThrow('503')
+    await p.f.closed()
+    expect(p.leave).not.toHaveBeenCalled()
+    expect(p.f.notices()).toEqual(['notDone_full_session'])
+  })
   it('stays on the page while something is not done', async () => {
     const { f, leave } = page()
     await f.added({ recoveryCodes: ['a'], notDone: ['other_sessions'] })
