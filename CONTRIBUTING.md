@@ -73,11 +73,14 @@ are unsure whether an idea fits, open an issue and ask first.
 1. Fork the repository and create a branch from `dev`:
    `feature/<topic>`, `fix/<topic>` or `docs/<topic>`.
 2. Make your change, with tests (see below).
-3. Run the same checks the CI runs:
+3. Run the light checks (about a minute; `npm --prefix web ci` once before):
 
    ```sh
-   make ci      # gofmt check, go vet, go test, UI checks, build
+   make check   # gofmt, go vet, UI types and translations, the tests your change can reach
    ```
+
+   It compares with `origin/dev`; with another name for this repository: `make check BASE=upstream/dev`.
+   CI runs the rest: the whole suite, the builds and everything with containers.
 
 4. Commit with a sign-off (see [Licensing of contributions](#licensing-of-contributions)):
 
@@ -94,7 +97,7 @@ are unsure whether an idea fits, open an issue and ask first.
 
 **Go (`cmd/`, `internal/`)**
 
-- `gofmt`, `go vet ./...` and `go test ./...` pass.
+- `gofmt`, `go vet ./...` and the tests pass.
 - Standard library first. The allowed dependencies are listed in
   [`AGENTS.md`](AGENTS.md); a new one needs a strong reason in the pull request.
 - Tests sit next to the code. A bug fix comes with a test that fails without

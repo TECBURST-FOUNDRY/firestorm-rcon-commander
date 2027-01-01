@@ -1,10 +1,9 @@
 name: CI
 
-# One pipeline that checks only what a change can break, and nothing twice. scripts/ci_plan.py decides (rules, reasons
-# and self-test there):
-#   pull request  the jobs whose inputs changed, and of the Go tests only the packages the change reaches
-#   dev           nothing that the pull request already tested with exactly this content; else the changed paths.
-#                 The image is published.
+# One pipeline that checks what a change can break. scripts/ci_plan.py decides (rules, reasons and self-test there):
+#   pull request  lint and the jobs whose inputs changed, and of the Go tests only the packages the change reaches
+#   dev           the quick jobs completely, on the merged result. stack-test, browser-test and k8s-test when their
+#                 inputs changed, not again when the pull request tested exactly this content. The image is published.
 #   main          everything, once per commit, before a release can be made from it
 # ci-ok is the single check to require.
 #
@@ -49,7 +48,6 @@ jobs:
       actions: read
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
-      workflows: ${{ steps.plan.outputs.workflows }}
       lint: ${{ steps.plan.outputs.lint }}
       go-test: ${{ steps.plan.outputs.go-test }}
       go-test-postgres: ${{ steps.plan.outputs.go-test-postgres }}
@@ -96,22 +94,21 @@ jobs:
         run: make fmt-check
       - name: go vet
         run: make vet
-      - if: needs.changes.outputs.workflows == 'true'
-        uses: $/.github/actions/tool
+      - uses: $/.github/actions/tool
         with:
           name: actionlint
-      - if: needs.changes.outputs.workflows == 'true'
-        uses: $/.github/actions/tool
+      - uses: $/.github/actions/tool
         with:
           name: zizmor
       - name: actionlint
-        if: needs.changes.outputs.workflows == 'true'
         run: make lint-workflows
       - name: pinned actions, own runners
-        if: needs.changes.outputs.workflows == 'true'
         run: make check-pins check-runners
+      - name: everything stored has a lifetime
+        run: make check-cleanup
+        env:
+          GH_TOKEN: ${{ github.token }}   # asks whether a scheduled workflow is on the default branch
       - name: zizmor
-        if: needs.changes.outputs.workflows == 'true'
         run: zizmor --offline --format=github --min-severity medium .github
 
   go-test:
@@ -139,7 +136,7 @@ jobs:
           make go-test PACKAGES="${p[*]}"
 
   # The packages with a database once more on PostgreSQL (the test helper makes one schema per test directory, see
-  # internal/store/storetest). On a pull request without the race detector: go-test has it for the same code.
+  # internal/store/storetest). Without the race detector unless the run is a complete one: go-test has it for the same code.
   go-test-postgres:
     name: go-test-postgres
     needs: changes
@@ -255,6 +252,7 @@ jobs:
           fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}   # git describe for the version
           persist-credentials: false
       # What dev published for this commit is what a release gets, so main tests that image, not a second build of it.
+      # ci-cleanup: ignore[publish] the package is public and its storage free; nothing removes old commit images yet
       - name: The image this commit already has
         id: published
         if: needs.changes.outputs.publish == 'true'
@@ -452,8 +450,7 @@ jobs:
           ref="$CI_HANDOVER/$user/firestorm-rcon-commander@$DIGEST"
           if crane manifest --insecure "$ref" >/dev/null 2>&1; then crane delete --insecure "$ref"; fi
 
-  # The tests of a pull request start from compiled packages that only dev may save. A push to dev that tests nothing
-  # again still compiles what changed. Older entries go: only the newest is ever read.
+  # The tests of a pull request start from compiled packages that only dev may save. Older entries go: only the newest is ever read.
   warm-cache:
     name: warm-cache
     needs: changes
