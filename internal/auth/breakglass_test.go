@@ -4,6 +4,7 @@
 package auth
 
 import (
+	"context"
 	"os"
 	"strings"
 	"testing"
@@ -200,5 +201,37 @@ func TestSetupWritesTheBreakGlassMarkWithTheAccount(t *testing.T) {
 	}
 	if !s.IsBreakGlass(res.User.ID) {
 		t.Fatal("the setup account is not break-glass")
+	}
+}
+
+// Switching password login off ends the sessions that were opened with a password, except that of the break-glass
+// account: else whoever should be out stays in until the session expires.
+func TestLocalLoginOffEndsTheSessionsOfLocalAccounts(t *testing.T) {
+	t.Parallel()
+	s, pw, _ := setup(t)
+	if _, err := s.CreateUser("other", "", goodPW); err != nil {
+		t.Fatal(err)
+	}
+	admin, _, err := s.Login("c", "admin", pw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, _, err := s.Login("c", "other", goodPW)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, release, ok := s.Watch(context.Background(), other)
+	if !ok {
+		t.Fatal("no live session")
+	}
+	defer release()
+	if err := s.SetLocalLoginOff(true); err != nil {
+		t.Fatal(err)
+	}
+	if s.Valid(other) || ctx.Err() == nil {
+		t.Fatal("a local account keeps its session or stream with local login off")
+	}
+	if !s.Valid(admin) {
+		t.Fatal("the break-glass account lost its session")
 	}
 }

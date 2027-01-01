@@ -1264,3 +1264,13 @@ func TestShellFiles(t *testing.T) {
 		t.Errorf("%s", out)
 	}
 }
+
+// KEEP_MINE can name the file that holds the build: then the old number comes back with the carry-over, and the copy
+// must not take the place of the installation.
+func TestCopyIsCheckedAgainAfterTheCarryOver(t *testing.T) {
+	e := setup(t)
+	e.config("KEEP_MINE=" + version)
+	e.want(8, "after the carry-over", "apply")
+	e.has(e.game, version, "GameVersionNumber=100")
+	e.has(e.own+"/previous", version, "")
+}

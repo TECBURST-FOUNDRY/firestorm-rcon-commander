@@ -223,3 +223,50 @@ func TestListByTheVisibleName(t *testing.T) {
 		t.Errorf("the search saw the name before it was redacted: %d", len(got))
 	}
 }
+
+// A restart reads the bans from the database: every ban has to hold (and not hold) exactly as the one just made did.
+func TestBansHoldTheSameAfterARestart(t *testing.T) {
+	s, now := newSvc(t)
+	s.Create(Input{Identity: Identity{IP: "1.1.1.1"}, Reason: "address only"})
+	s.Create(Input{Identity: Identity{HWID: "h2", IP: "2.2.2.2"}, MatchIP: true, Reason: "address too"})
+	s.Create(Input{Identity: Identity{HWID: "h3", IP: "3.3.3.3"}, Reason: "address not asked for"})
+	s.Create(Input{Identity: Identity{HWID: "h4"}, Reason: "one server", ServerID: "a"})
+	s.Create(Input{Identity: Identity{HWID: "h5"}, Reason: "tags", Reach: ReachTags, Tags: []string{"eu", "us"}})
+	s.Create(Input{Identity: Identity{HWID: "h6"}, Reason: "an hour", Duration: time.Hour})
+	lifted, _ := s.Create(Input{Identity: Identity{HWID: "h7"}, Reason: "lifted"})
+	if err := s.Lift(lifted.ID, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	again, err := New(s.db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := now.Add(2 * time.Hour)
+	for _, c := range []struct {
+		what   string
+		server string
+		tags   []string
+		id     Identity
+		at     time.Time
+		want   bool
+	}{
+		{"address only", "a", nil, Identity{IP: "1.1.1.1"}, *now, true},
+		{"address too", "a", nil, Identity{IP: "2.2.2.2"}, *now, true},
+		{"address not asked for", "a", nil, Identity{IP: "3.3.3.3"}, *now, false},
+		{"its server", "a", nil, Identity{HWID: "h4"}, *now, true},
+		{"another server", "b", nil, Identity{HWID: "h4"}, *now, false},
+		{"first tag", "b", []string{"eu"}, Identity{HWID: "h5"}, *now, true},
+		{"second tag", "b", []string{"us"}, Identity{HWID: "h5"}, *now, true},
+		{"another tag", "b", []string{"asia"}, Identity{HWID: "h5"}, *now, false},
+		{"before it expires", "a", nil, Identity{HWID: "h6"}, *now, true},
+		{"after it expired", "a", nil, Identity{HWID: "h6"}, later, false},
+		{"lifted", "a", nil, Identity{HWID: "h7"}, *now, false},
+	} {
+		for name, svc := range map[string]*Service{"just made": s, "after a restart": again} {
+			svc.Now = func() time.Time { return c.at }
+			if got := svc.Match(c.server, c.tags, c.id) != nil; got != c.want {
+				t.Errorf("%s, %s: the ban holds: %v, want %v", c.what, name, got, c.want)
+			}
+		}
+	}
+}

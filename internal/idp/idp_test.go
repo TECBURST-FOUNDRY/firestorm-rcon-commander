@@ -775,3 +775,21 @@ func differentFirstByte(v string) string {
 	}
 	return c + v[1:]
 }
+
+// A provider that is switched off while somebody is at its login page lets nobody in any more.
+func TestLoginUnderWayEndsWhenTheProviderIsDisabled(t *testing.T) {
+	e := newEnv(t)
+	f := idptest.NewOIDC(t)
+	e.addOIDC(f)
+	u, fl, err := e.svc.Start("keycloak", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := f.Authorize(t, u, "alice")
+	if _, err := e.svc.Update("keycloak", Input{Enabled: b(false)}); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := e.svc.Complete(t.Context(), fl, code, ""); !errors.Is(err, ErrDisabled) || id.Subject != "" {
+		t.Fatalf("a disabled provider identified %+v: %v", id, err)
+	}
+}
