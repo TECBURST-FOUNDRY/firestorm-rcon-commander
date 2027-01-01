@@ -923,6 +923,133 @@ func TestServerStack(t *testing.T) {
 	})
 }
 
+// postgres18 is the database image of the stacks made with version 0.4.0 or older.
+const postgres18 = "public.ecr.aws/docker/library/postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5"
+
+var postgresImage = regexp.MustCompile(`(?m)^    image: \S+/postgres:\S+$`)
+
+// A stack made with PostgreSQL 18 moves to the version of today's compose file with the commands of the docs, and the new
+// version on the old files stops without touching them.
+func TestPostgresMajor(t *testing.T) {
+	need(t, "docker")
+	root := repoRoot(t)
+	rep := newReport(t, "A new major version of PostgreSQL (docs/server-setup.md)")
+	img, tag := image(t, root)
+	s := newStack(t, root, "rcon-stack-major", img, tag, false)
+	file := filepath.Join(s.dir, "compose.server.yaml")
+	today, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(postgresImage.FindAll(today, -1)); n != 1 {
+		t.Fatalf("%d image lines of postgres in the compose file, want 1", n)
+	}
+	before := postgresImage.ReplaceAll(today, []byte("    image: "+postgres18))
+	use := func(content []byte) {
+		t.Helper()
+		if err := os.WriteFile(file, content, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	version := func() string {
+		out, err := s.compose("exec", "-T", "postgres", "psql", "-U", "rcon", "-d", "rcon", "-Atc", "show server_version")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(out)
+	}
+	adminPW := randHex(12)
+	signIn := func() error {
+		if err := s.loadCA(); err != nil {
+			return err
+		}
+		if _, err := s.waitHTTPS(120 * time.Second); err != nil {
+			return err
+		}
+		c := s.client()
+		if err := c.login(adminUser, adminPW, ""); err != nil {
+			return err
+		}
+		r, err := c.do("GET", url("/api/servers"), nil, nil)
+		if err != nil || r.status != 200 || !strings.Contains(string(r.body), `"Before the move"`) {
+			return fmt.Errorf("the server is not listed: %v %d %s", err, r.status, tail(string(r.body), 200))
+		}
+		return nil
+	}
+
+	rep.check("a stack on PostgreSQL 18 with an account and a server", func() (string, error) {
+		use(before)
+		if err := s.secrets(); err != nil {
+			return "", err
+		}
+		if err := s.up(); err != nil {
+			return "", err
+		}
+		if err := s.loadCA(); err != nil {
+			return "", err
+		}
+		if _, err := s.waitHTTPS(120 * time.Second); err != nil {
+			return "", err
+		}
+		c := s.client()
+		r, err := c.do("POST", url("/api/setup"), map[string]string{"code": s.readSecret("setup-code"), "username": adminUser, "password": adminPW}, nil)
+		if err != nil || r.status != 204 {
+			return "", fmt.Errorf("setup: %v %d %s", err, r.status, r.body)
+		}
+		r, err = c.do("POST", url("/api/servers"), map[string]any{"name": "Before the move", "host": "127.0.0.1", "rconPort": 9, "password": "mockpw", "runtime": "none"}, nil)
+		if err != nil || r.status != 201 {
+			return "", fmt.Errorf("add server: %v %d %s", err, r.status, r.body)
+		}
+		v := version()
+		if !strings.HasPrefix(v, "18.") {
+			return "", fmt.Errorf("the database is %s, want 18", v)
+		}
+		return "PostgreSQL " + v, nil
+	})
+
+	rep.check("the new version on the old files stops and changes nothing", func() (string, error) {
+		use(today)
+		pullImages(t, s.dir, s.env, nil)
+		if _, err := s.compose("up", "-d", "--wait", "--wait-timeout", "60", "postgres"); err == nil {
+			return "", fmt.Errorf("the database started: with an empty database, or the image reads old files now")
+		}
+		logs, _ := s.compose("logs", "--no-color", "postgres")
+		if !strings.Contains(logs, "there appears to be PostgreSQL data in") {
+			return "", fmt.Errorf("not the message the docs quote:\n%s", tail(logs, 1500))
+		}
+		use(before)
+		if err := s.up(); err != nil {
+			return "", err
+		}
+		if err := signIn(); err != nil {
+			return "", fmt.Errorf("back on 18: %w", err)
+		}
+		return "refused with the message of the docs; back on 18 the account and the server are there", nil
+	})
+
+	rep.check("moved as docs/server-setup.md says", func() (string, error) {
+		doc := filepath.Join(root, "docs/server-setup.md")
+		if out, err := s.bash(docBlock(t, doc, "postgres-major-dump")); err != nil {
+			return "", fmt.Errorf("%w\n%s", err, out)
+		}
+		use(today)
+		if out, err := s.bash(docBlock(t, doc, "postgres-major-restore")); err != nil {
+			return "", fmt.Errorf("%w\n%s", err, out)
+		}
+		if err := signIn(); err != nil {
+			return "", err
+		}
+		v := version()
+		if strings.HasPrefix(v, "18.") {
+			return "", fmt.Errorf("the database is still %s", v)
+		}
+		if out, err := s.compose("exec", "-T", "postgres", "rm", "-r", "/var/lib/postgresql/18"); err != nil {
+			return "", fmt.Errorf("the old files cannot be removed: %w\n%s", err, out)
+		}
+		return "PostgreSQL " + v + ": login works, the server is listed, the old files can be removed", nil
+	})
+}
+
 func TestPortainer(t *testing.T) {
 	need(t, "docker")
 	root := repoRoot(t)

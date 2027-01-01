@@ -216,7 +216,45 @@ a restore before you need it.
 
 Going back to an older version after a release that changed the database is **not supported**: restore the backup
 from step 1 into an empty stack running the old version. Without a schema change only the tag moves back.
-PostgreSQL itself stays on `18-alpine`; a new major version of PostgreSQL is a dump and restore into a new volume.
+
+### A new major version of PostgreSQL
+
+The server stack runs PostgreSQL 19. A stack made with version 0.4.0 or older runs PostgreSQL 18, and its database has to
+be moved once. This has nothing to do with the version of the commander, which works with PostgreSQL 15 or later: to
+move later, keep the `image:` line of `postgres` in your compose file as it is.
+
+PostgreSQL 19 does not read the files of 18. Started on them it stops with `there appears to be PostgreSQL data in` and
+changes nothing; go back to the old `image:` line and everything runs as before.
+
+1. Back up (above). Then, still with the **old** compose file, stop the commander, dump the database and put the old
+   files aside (they stay in the volume):
+
+<!-- stacktest: postgres-major-dump -->
+```sh
+docker compose stop commander &&
+(umask 077; mkdir -p backup) &&
+docker compose exec -T postgres pg_dump -U rcon -Fc rcon > backup/rcon-18.dump &&
+docker compose stop postgres &&
+docker run --rm --volumes-from "$(docker compose ps -aq postgres)" public.ecr.aws/docker/library/busybox:1.37.0-musl@sha256:ab3c17bffe320906cb217e1ef8d840a2c188a4a133b53216f6f10acb6360981d mv /var/lib/postgresql/18/docker /var/lib/postgresql/18/kept
+```
+
+2. Take the new compose file, or only its `image:` line of `postgres`. Then restore the dump and start everything:
+
+<!-- stacktest: postgres-major-restore -->
+```sh
+docker compose up -d --wait postgres &&
+docker compose exec -T postgres pg_restore -U rcon -d rcon --no-owner --exit-on-error < backup/rcon-18.dump &&
+docker compose up -d
+```
+
+3. Sign in and look at your servers and bans. When all is well, free the space of the old files:
+   `docker compose exec postgres rm -r /var/lib/postgresql/18`. Until then the way back is to stop the stack, rename
+   `18/kept` to `18/docker` again with a `docker run` like the one above, and start with the old `image:` line; what was
+   changed since the move is lost then.
+
+Portainer: the same steps on the host with `docker stop`, `docker exec -i` and the names of the containers; the new
+`image:` line goes into the stack's editor. Kubernetes: the overlay for CloudNativePG stays on PostgreSQL 18 until the
+operator's project publishes an image for 19; a database of your own is yours to update.
 
 ## Monitoring
 
