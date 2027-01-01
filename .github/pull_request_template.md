@@ -11,7 +11,7 @@
 ## Checklist
 
 - [ ] Based on `dev`, one topic only
-- [ ] `make ci` passes locally
+- [ ] `make check` passes locally
 - [ ] Tests cover the change (a bug fix has a test that fails without it)
 - [ ] UI strings in all 14 locale files; checked at 375 px, light and dark, and in Arabic when the layout changed
 - [ ] No real player IPs, HWIDs, UUIDs or SteamIDs in code, tests or screenshots

@@ -1,4 +1,4 @@
-.PHONY: dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners lint-workflows deploy-check stack-test k8s-test ci
+.PHONY: dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners check-cleanup lint-workflows deploy-check stack-test k8s-test check ci
 
 # One entrypoint per check: CI calls exactly these targets (.github/workflows/ci.yml).
 
@@ -107,6 +107,11 @@ lint-workflows:
 check-runners:
 	python3 scripts/ci_plan.py runners
 
+# Everything a workflow stores has a lifetime, and the check itself finds what it should.
+check-cleanup:
+	@r="$$(python3 scripts/ci-cleanup-guard.py --self-test)" || { echo "$$r"; exit 1; }
+	python3 scripts/ci-cleanup-guard.py
+
 # The container image and its deployment files: Dockerfile lint, the Kubernetes
 # base and its overlays rendered and validated against the API schema (the CloudNativePG
 # Cluster is a custom resource: skipped by name), the Compose and Portainer files, the
@@ -142,5 +147,17 @@ stack-test:
 k8s-test:
 	go test -tags stacktest -count=1 -timeout 14m -v -run 'TestKubernetes' ./scripts/stacktest
 
-# What CI runs for a change that touches everything.
-ci: fmt-check vet go-test web-check licenses-check build
+# Before a push, about a minute: format, vet, types, translations, the pipeline's own rules, and the tests the change
+# can reach compared with BASE. The whole suite, the builds and everything with containers run in CI.
+BASE ?= origin/dev
+check: fmt-check vet check-pins check-runners check-cleanup
+	python3 scripts/ci_plan.py --self-test
+	@if command -v actionlint > /dev/null; then $(MAKE) --no-print-directory lint-workflows; else echo "actionlint is not installed: CI checks the workflow files"; fi
+	@p="$$(python3 scripts/ci_plan.py packages --since $(BASE))" || exit 1; if [ -n "$$p" ]; then go test -p 2 $$p; fi
+	npm --prefix web run typecheck
+	npm --prefix web test -- --changed $(BASE) --passWithNoTests
+	npm --prefix web run i18n:check
+
+# The complete set that needs no containers, as CI runs it (actionlint has to be installed).
+ci: fmt-check vet check-pins check-runners check-cleanup lint-workflows go-test web-check licenses-check build
+	python3 scripts/ci_plan.py --self-test
