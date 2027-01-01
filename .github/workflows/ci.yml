@@ -148,7 +148,8 @@ jobs:
           make go-test PACKAGES="${p[*]}"
 
   # The packages with a database once more on PostgreSQL (the test helper makes one schema per test directory, see
-  # internal/store/storetest). Without the race detector unless the run is a complete one: go-test has it for the same code.
+  # internal/store/storetest). The race detector runs here in a complete run only, and only for internal/store,
+  # the code that differs between the databases: go-test has it for everything, and here it took 12 minutes.
   go-test-postgres:
     name: go-test-postgres
     needs: changes
@@ -173,9 +174,7 @@ jobs:
         run: python3 scripts/ci_plan.py packages --database > "$RUNNER_TEMP/packages" && cat "$RUNNER_TEMP/packages"
       - name: go test
         env:
-          RACE: ${{ needs.changes.outputs.mode == 'full' && '-race' || '' }}
-          # with the race detector one package at a time: two at once peaked at 2029 MiB of the 2 GiB
-          GOFLAGS: ${{ needs.changes.outputs.mode == 'full' && '-p=1' || '' }}
+          MODE: ${{ needs.changes.outputs.mode }}
         run: |
           mapfile -t p < "$RUNNER_TEMP/packages"
           [[ ${p[0]:-} ]] || { echo "::notice::no package with a database is reached"; exit 0; }
@@ -183,7 +182,8 @@ jobs:
             "$POSTGRES" -c fsync=off -c synchronous_commit=off -c full_page_writes=off
           trap 'docker logs --tail 50 pg; docker rm -f pg > /dev/null' EXIT
           for _ in $(seq 60); do docker exec pg pg_isready -q -h 127.0.0.1 -U rcon -d rcon_test && break; sleep 1; done
-          make go-test-postgres PACKAGES="${p[*]}" RACE="$RACE"
+          make go-test-postgres PACKAGES="${p[*]}" RACE=
+          if [[ $MODE == full ]]; then make go-test-postgres PACKAGES=./internal/store/... RACE=-race; fi
 
   web-test:
     name: web-test

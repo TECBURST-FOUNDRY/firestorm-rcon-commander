@@ -30,6 +30,8 @@ wait_healthy() {
 wait_health
 wait_healthy
 [[ $(docker inspect -f '{{.Config.User}}' rc) == 65532:65532 ]] || fail "image does not run as 65532"
+# the program warns when other accounts can look into its data folder; a new volume takes the mode from the image
+if docker logs rc 2>&1 | grep -F 'is open to other accounts'; then fail "the data folder of the image is open to others"; fi
 # a fresh install writes a one-time setup code; the data volume keeps it across a restart
 first=$(code)
 [[ ${#first} -ge 20 ]] || fail "no setup code written"
