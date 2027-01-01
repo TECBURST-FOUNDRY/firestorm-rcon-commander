@@ -88,7 +88,7 @@ async function create() {
 <template>
   <section :class="fillScreen ? 'flex min-h-0 flex-auto flex-col' : ''">
     <PageHeader dense :title="t('users.title')" :intro="t('users.intro')" :action="t('users.invite')" :icon="UserPlus" testid="invite-open" @action="openDialog" />
-    <UsersTable v-if="wide" ref="table" :users="users" :error="loadError" :access-of="accessOf" :can-bind="canBind" @grant="grantTo = $event; grantOpen = true" @retry="load" />
+    <UsersTable v-if="wide" ref="table" :users="users" :error="loadError" :access-of="accessOf" :can-bind="canBind" @grant="(u) => { grantTo = u; grantOpen = true }" @retry="load" />
     <template v-else>
     <div class="mb-2 flex"><SearchField id="user-search" v-model="q" :label="t('users.search')" /></div>
 
@@ -101,7 +101,7 @@ async function create() {
           <span class="min-w-0 flex-1"><span class="row-title block truncate" dir="auto">{{ bidiSafe(u.displayName) }}</span><span class="row-sub block truncate" :class="u.bindings.length || u.groups.length ? '' : '!text-warn'" dir="auto">{{ isoList(accessOf(u)) || t('users.noAccess') }}</span></span>
           <UserStatus v-if="u.status !== 'active'" :status="u.status" /><ChevronRight :size="18" class="flex-none text-muted" aria-hidden="true" />
         </RouterLink>
-        <button v-if="u.status === 'waiting' && canBind" type="button" class="btn btn-primary btn-sm me-2 flex-none" :data-testid="`grant-${u.username}`" @click="grantTo = u; grantOpen = true">{{ t('users.grantAccess') }}</button>
+        <button v-if="u.status === 'waiting' && canBind" type="button" class="btn btn-primary btn-sm me-2 flex-none" :data-testid="`grant-${u.username}`" @click="() => { grantTo = u; grantOpen = true }">{{ t('users.grantAccess') }}</button>
       </li>
     </ul>
     </template>

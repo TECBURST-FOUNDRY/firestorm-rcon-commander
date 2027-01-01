@@ -179,8 +179,8 @@ const where = (sc: TestLoginResult['bindings'][number]['scope']) => scopeText(sc
 
     <Dialog v-model="addOpen" :title="t('providers.add')">
       <div class="list">
-        <button type="button" class="row" data-testid="add-oidc" @click="addOpen = false; openForm('oidc', null)"><span class="row-title">OpenID Connect</span><ChevronRight :size="18" class="row-end" aria-hidden="true" /></button>
-        <button type="button" class="row" data-testid="add-discord" @click="addOpen = false; openForm('discord', null)"><span class="row-title">Discord</span><ChevronRight :size="18" class="row-end" aria-hidden="true" /></button>
+        <button type="button" class="row" data-testid="add-oidc" @click="() => { addOpen = false; openForm('oidc', null) }"><span class="row-title">OpenID Connect</span><ChevronRight :size="18" class="row-end" aria-hidden="true" /></button>
+        <button type="button" class="row" data-testid="add-discord" @click="() => { addOpen = false; openForm('discord', null) }"><span class="row-title">Discord</span><ChevronRight :size="18" class="row-end" aria-hidden="true" /></button>
       </div>
     </Dialog>
     <Dialog v-model="pickedOpen" :title="iso(picked?.name ?? '')" :description="picked ? isoList([t(`providers.kind_${picked.kind}`), picked.id], ' · ') : ''">

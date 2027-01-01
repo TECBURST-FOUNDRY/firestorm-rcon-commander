@@ -116,8 +116,8 @@ function startOver() { second.value = null; error.value = ''; code.value = '' }
       <button type="submit" class="btn btn-primary mt-5 w-full" :disabled="busy" data-testid="second-submit"><Loader2 v-if="busy" :size="18" class="animate-spin" aria-hidden="true" /><LogIn v-else :size="18" aria-hidden="true" />{{ t('login.secondSubmit') }}</button>
       <div class="mt-3 flex flex-col gap-2">
         <button v-if="second.includes('passkey') && webauthnSupported()" type="button" class="btn w-full" :disabled="busy" data-testid="second-passkey" @click="submitSecond('passkey')"><Fingerprint :size="18" aria-hidden="true" />{{ t('twofactor.usePasskey') }}</button>
-        <button v-if="kind === 'totp' && second.includes('totp')" type="button" class="btn btn-ghost w-full" data-testid="second-use-recovery" @click="kind = 'recovery'; code = ''; error = ''">{{ t('login.useRecovery') }}</button>
-        <button v-else-if="second.includes('totp')" type="button" class="btn btn-ghost w-full" @click="kind = 'totp'; code = ''; error = ''">{{ t('login.useApp') }}</button>
+        <button v-if="kind === 'totp' && second.includes('totp')" type="button" class="btn btn-ghost w-full" data-testid="second-use-recovery" @click="() => { kind = 'recovery'; code = ''; error = '' }">{{ t('login.useRecovery') }}</button>
+        <button v-else-if="second.includes('totp')" type="button" class="btn btn-ghost w-full" @click="() => { kind = 'totp'; code = ''; error = '' }">{{ t('login.useApp') }}</button>
         <button type="button" class="btn btn-ghost w-full" @click="startOver">{{ t('login.startOver') }}</button>
       </div>
       <p v-if="isMock" class="hint">{{ t('login.mockCode') }}</p>

@@ -105,7 +105,7 @@ describe('a name with characters that turn text', () => {
     const src = new URL('..', import.meta.url)
     const bad: string[] = []
     for (const f of readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((x) => x.endsWith('.vue') && !x.endsWith('MaskedText.vue'))) {
-      for (const m of readFileSync(new URL(f, src), 'utf8').matchAll(/<[\w-]+\b(?:"[^"]*"|[^>"])*(?:dir="auto"|<bdi)(?:"[^"]*"|[^>"])*>[^<{]*\{\{((?:(?!\}\}).)*)\}\}|<bdi>\{\{((?:(?!\}\}).)*)\}\}/g)) {
+      for (const m of readFileSync(new URL(f, src), 'utf8').matchAll(/<[\w-]+\b(?:"[^"]*"|[^>"])*(?:dir="auto"|<bdi)(?:"[^"]*"|[^>"])*>[^<{]*\{\{((?:(?!\}\})[\s\S])*)\}\}|<bdi>\{\{((?:(?!\}\})[\s\S])*)\}\}/g)) {
         const x = (m[1] ?? m[2])!
         if (!/\b(?:bidiSafe|nameShown|playerShown|iso|isoList|t|fmtKd)\(/.test(x) && !x.includes(' ms`')) bad.push(`${f}: ${x}`)
       }

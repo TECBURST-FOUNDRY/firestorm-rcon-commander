@@ -61,9 +61,10 @@ test:
 	go test -race ./...
 	@if [ -f web/package.json ]; then npm --prefix web run typecheck && npm --prefix web test && npm --prefix web run i18n:check; fi
 
-# Writes the Go format.
+# Writes the format: gofmt for Go, Prettier for the UI and the browser test. Twice: after the first run Prettier still changes a few templates.
 fmt:
 	gofmt -w cmd internal web
+	npm --prefix web run format
 
 # go vet on every package.
 vet:
@@ -85,7 +86,7 @@ go-test-postgres:
 	@test -n "$$PANEL_TEST_DATABASE_URL" || { echo "go-test-postgres: set PANEL_TEST_DATABASE_URL, e.g. postgres://user:password@127.0.0.1:5432/rcon_test?sslmode=disable"; exit 1; }
 	go test $(RACE) $(PACKAGES)
 
-# ESLint, typecheck, unit tests and the i18n key check of the UI (no build; `make build` builds it).
+# ESLint, Prettier, typecheck, unit tests and the i18n key check of the UI (no build; `make build` builds it).
 web-check: lint-web
 	npm --prefix web run typecheck
 	npm --prefix web test
@@ -147,9 +148,10 @@ lint-go-version:
 	have="$$(golangci-lint version --short 2>/dev/null || echo none)"; \
 	test "$$want" = "$$have" || { echo "golangci-lint: $$have is installed, CI uses $$want (github.com/golangci/golangci-lint/releases)"; exit 1; }
 
-# Mistakes in the code of the UI: ESLint with web/eslint.config.js.
+# Mistakes in the code of the UI (ESLint with web/eslint.config.js) and its format (Prettier with web/.prettierrc.json).
 lint-web:
 	npm --prefix web run lint
+	npm --prefix web run format:check
 
 # All linters and the secret scan.
 lint: lint-go lint-web lint-workflows secrets
@@ -231,7 +233,7 @@ check: fmt-check vet check-pins check-runners check-cleanup
 	@if command -v actionlint > /dev/null; then $(MAKE) --no-print-directory lint-workflows; else echo "actionlint is not installed: CI checks the workflow files"; fi
 	@if $(MAKE) --no-print-directory lint-go-version 2> /dev/null; then $(MAKE) --no-print-directory lint-go; else echo "golangci-lint did not run: CI does it"; fi
 	@if command -v gitleaks > /dev/null; then $(MAKE) --no-print-directory secrets; else echo "gitleaks is not installed: CI looks for secrets"; fi
-	npm --prefix web run lint
+	$(MAKE) --no-print-directory lint-web
 	@p="$$(python3 scripts/ci_plan.py packages --since $(BASE))" || exit 1; if [ -n "$$p" ]; then go test -p 2 $$p; fi
 	npm --prefix web run typecheck
 	npm --prefix web test -- --changed $(BASE) --passWithNoTests
