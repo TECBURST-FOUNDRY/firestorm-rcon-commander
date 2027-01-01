@@ -105,6 +105,8 @@ jobs:
       - name: pinned actions, own runners
         run: make check-pins check-runners
       - name: the number of the next release
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}   # becomes the title of the commit on dev
         run: python3 scripts/release_version.py --self-test && python3 scripts/release_version.py check
       - name: everything stored has a lifetime
         run: make check-cleanup

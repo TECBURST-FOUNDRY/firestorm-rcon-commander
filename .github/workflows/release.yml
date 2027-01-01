@@ -101,8 +101,8 @@ jobs:
             true) ;;
             false)
               have=$(gh release view "$TAG" -R "$REPO" --json assets --jq '.assets[].name' | sort)
-              want=$(cd dist && ls -- *.tar.gz *.zip SHA256SUMS | sort)
-              [[ $have == "$want" ]] || { echo "::error::$TAG is published, but without all its files: has $have"; exit 1; }
+              missing=$(cd dist && printf '%s\n' *.tar.gz *.zip SHA256SUMS | sort | comm -23 - <(echo "$have"))
+              [[ -z $missing ]] || { echo "::error::$TAG is published without $missing"; exit 1; }
               echo "::notice::$TAG is published already, its files stay as they are"; exit 0 ;;
             *) echo "::error::more than one release is called $TAG"; exit 1 ;;
           esac

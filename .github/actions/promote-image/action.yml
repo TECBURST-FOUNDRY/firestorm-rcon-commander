@@ -40,7 +40,8 @@ runs:
         # the moving tags never go back: an old run that is started again finds a higher number here
         if [[ $TAG =~ ^v([0-9]+\.[0-9]+)\.[0-9]+$ ]]; then
           minor=${BASH_REMATCH[1]}
-          all=$( (crane ls "$IMAGE"; echo "$version") | { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V)
+          have=$(crane ls "$IMAGE")   # on a line of its own: without an answer nothing is tagged
+          all=$(printf '%s\n' "$have" "$version" | { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V)
           if [[ $(grep -F "$minor." <<<"$all" | grep -E "^${minor//./\\.}\." | tail -n 1) == "$version" ]]; then tags+=("$minor"); fi
           if [[ $(tail -n 1 <<<"$all") == "$version" ]]; then tags+=(latest); fi
         fi
