@@ -82,7 +82,7 @@ WORKFLOWS = [".github/workflows/*", ".github/actionlint.yaml", "scripts/ci-clean
 # shared inputs: the pipeline itself, the build entry points, the number of the next release
 EVERYTHING = [".github/workflows/ci.yml", ".github/actions/*", "scripts/ci_plan.py", "Makefile", "VERSION"]
 # inputs of no job but lint (unless a rule above names the file)
-NOTHING = ["docs/*", "*.md", "LICENSE", ".gitignore", ".github/CODEOWNERS", ".github/dependabot.yml",
+NOTHING = ["docs/*", "*.md", "LICENSE", ".gitignore", ".git-blame-ignore-revs", ".github/CODEOWNERS", ".github/dependabot.yml",
            ".github/ISSUE_TEMPLATE/*", ".github/release.yml", "deploy/*"]
 
 
