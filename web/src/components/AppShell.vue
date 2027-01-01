@@ -47,7 +47,7 @@ const palette = ref<InstanceType<typeof CommandPalette>>()
 const barTitle = computed(() => customTitle.value || (route.path === '/menu/admin' ? t('nav.admin') : route.path === '/menu/display' ? t('menu.displayAndLanguage') : route.meta.title ? t(route.meta.title as string) : ''))
 const back = computed(() => (route.path.startsWith('/menu/') ? '/menu' : enrol.value && route.path !== '/menu' ? '/menu' : (route.meta.back as string | undefined)))
 // a real step back keeps the list's scroll position and the phone's own back gesture in order
-function goBack() { if (String(router.options.history.state.back ?? '').split('?')[0] === back.value) router.back(); else if (back.value) void router.push(back.value) }
+function goBack() { if (((router.options.history.state.back as string | null) ?? '').split('?')[0] === back.value) router.back(); else if (back.value) void router.push(back.value) }
 const inMenu = computed(() => !nav.value.some((n) => n.match(route.path)))
 
 useShortcutKeys()

@@ -61,7 +61,7 @@ async function load() {
   } catch (e) { if (mine === run) { error.value = errorMessage(e); rows.value = rows.value ?? [] } } finally { if (mine === run) busy.value = false }
 }
 // a new search starts on page 1; a page or size change reloads at once
-watch([q, () => prefs.privacy], () => { if (quiet()) return; clearTimeout(timer); if (page.value > 1) void setPage(1, true); timer = setTimeout(load, 250) })
+watch([q, () => prefs.privacy], () => { if (quiet()) return; clearTimeout(timer); if (page.value > 1) void setPage(1, true); timer = setTimeout(() => void load(), 250) })
 watch([page, size], () => { clearTimeout(timer); void load() })
 const { start, quiet } = useCrossing(wide, { give: () => q.value, take: () => { q.value = table.value?.text() ?? one(route.query.q); void load() } })
 onMounted(load)

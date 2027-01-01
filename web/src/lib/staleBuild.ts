@@ -14,7 +14,7 @@ const CHUNK_ERROR = /Failed to fetch dynamically imported module|error loading d
 
 /** Is this the failure of loading a file of the build (rather than an error in the page's own code)? */
 export function isChunkError(e: unknown): boolean {
-  const msg = e instanceof Error ? `${e.name}: ${e.message}` : String(e ?? '')
+  const msg = e instanceof Error ? `${e.name}: ${e.message}` : String(e)
   return CHUNK_ERROR.test(msg)
 }
 

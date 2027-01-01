@@ -37,7 +37,7 @@ function legacyCopy(text: string, env: CopyEnv): boolean {
   Object.assign(ta.style, { position: 'fixed', top: '0', left: '0', width: '1px', height: '1px', opacity: '0', fontSize: '16px', pointerEvents: 'none' })
   const sel = doc.getSelection()
   const saved = sel && sel.rangeCount ? sel.getRangeAt(0) : null
-  let ok = false
+  let ok: boolean
   try {
     host.appendChild(ta)
     ta.focus({ preventScroll: true } as FocusOptions)

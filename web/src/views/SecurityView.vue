@@ -52,7 +52,7 @@ onMounted(() => {
   const back = reauthResult() // the way back from a provider login again
   if (back === 'ok') toasts.ok(t('reauth.providerDone'))
   else if (back === 'error') toasts.error(t('reauth.providerFailed'))
-  load()
+  void load()
 })
 
 /** Run a change that may ask for a fresh check; a refusal is a message. */

@@ -102,7 +102,7 @@ async function load() {
 watch([q, () => prefs.privacy], () => {
   clearTimeout(timer)
   if (start.value && sessions.value && !error.value && !busy.value && term.value.length < MIN) return // the list without a search stays
-  if (page.value > 1) void setPage(1, true); timer = setTimeout(load, 250)
+  if (page.value > 1) void setPage(1, true); timer = setTimeout(() => void load(), 250)
 })
 watch([page, size], () => { if (start.value && term.value.length < MIN) void load() })
 onMounted(load)
