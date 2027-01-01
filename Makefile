@@ -1,4 +1,4 @@
-.PHONY: dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners check-cleanup lint-workflows deploy-check stack-test k8s-test check ci
+.PHONY: dev ui build build-targets dist licenses licenses-check test fmt vet fmt-check go-test go-test-postgres web-check vuln check-pins check-runners check-cleanup next-version lint-workflows deploy-check stack-test k8s-test check ci
 
 # One entrypoint per check: CI calls exactly these targets (.github/workflows/ci.yml).
 
@@ -112,6 +112,10 @@ check-cleanup:
 	python3 scripts/ci-cleanup-guard.py --self-test > /dev/null
 	python3 scripts/ci-cleanup-guard.py
 
+# The number the next release gets, from the commits since the last one. It goes into VERSION.
+next-version:
+	@python3 scripts/release_version.py next
+
 # The container image and its deployment files: Dockerfile lint, the Kubernetes
 # base and its overlays rendered and validated against the API schema (the CloudNativePG
 # Cluster is a custom resource: skipped by name), the Compose and Portainer files, the
@@ -152,6 +156,7 @@ k8s-test:
 BASE ?= origin/dev
 check: fmt-check vet check-pins check-runners check-cleanup
 	python3 scripts/ci_plan.py --self-test
+	python3 scripts/release_version.py --self-test
 	@if command -v actionlint > /dev/null; then $(MAKE) --no-print-directory lint-workflows; else echo "actionlint is not installed: CI checks the workflow files"; fi
 	@p="$$(python3 scripts/ci_plan.py packages --since $(BASE))" || exit 1; if [ -n "$$p" ]; then go test -p 2 $$p; fi
 	npm --prefix web run typecheck
@@ -161,3 +166,4 @@ check: fmt-check vet check-pins check-runners check-cleanup
 # The complete set that needs no containers, as CI runs it (actionlint has to be installed).
 ci: fmt-check vet check-pins check-runners check-cleanup lint-workflows go-test web-check licenses-check build
 	python3 scripts/ci_plan.py --self-test
+	python3 scripts/release_version.py --self-test

@@ -6,7 +6,6 @@
   ci_plan.py plan                    the jobs of this run, as job outputs (.github/workflows/ci.yml, job `changes`)
   ci_plan.py packages [--database]   the Go packages whose tests the change can break (--database: only those with a database)
   ci_plan.py packages --since REF    the same for this working copy against REF (make check)
-  ci_plan.py full-run SHA            exit 0 when a run has tested everything at SHA (release.yml)
   ci_plan.py runners                 every job runs on our own runners, or says why not
   ci_plan.py --self-test             the rules below against examples and against the files the tests really read
 
@@ -16,7 +15,7 @@ The three promises:
      (EXPENSIVE) run when their inputs changed, and not again when the pull request tested exactly this content.
      After a commit without a green run everything runs, so a failure is never hidden by the next push.
   3. Nothing is released that was not tested completely: the push to main runs everything unless a push run of
-     that commit already did. release.yml asks for the same proof.
+     that commit already did. Only then ci.yml calls release.yml.
 """
 import fnmatch
 import json
@@ -74,7 +73,7 @@ NOT_ON_DRAFTS = ["build", "image", "stack-test", "k8s-test"]
 # the jobs a pull request from a fork leaves out: they need our image builder. dev runs them after the merge.
 NOT_ON_FORKS = ["image", "stack-test"]
 # checked by lint, which runs always
-WORKFLOWS = [".github/workflows/*", ".github/actionlint.yaml", "scripts/ci-cleanup-guard.py"]
+WORKFLOWS = [".github/workflows/*", ".github/actionlint.yaml", "scripts/ci-cleanup-guard.py", "scripts/release_version.py"]
 # shared inputs: the pipeline itself, the build entry points, the number of the next release
 EVERYTHING = [".github/workflows/ci.yml", ".github/actions/*", "scripts/ci_plan.py", "Makefile", "VERSION"]
 # inputs of no job but lint (unless a rule above names the file)
@@ -405,9 +404,6 @@ if __name__ == "__main__":
         packages("--database" in args)
     elif args[:2] == ["packages", "--since"] and len(args) == 3:
         packages(False, args[2])
-    elif args[:1] == ["full-run"] and len(args) == 2:
-        if not tested_completely(green_jobs(os.environ["REPO"], args[1], "push")):
-            sys.exit(f"::error::no run has tested everything at {args[1]}")
     elif args == ["runners"]:
         sys.exit(runners())
     elif args == ["--self-test"]:

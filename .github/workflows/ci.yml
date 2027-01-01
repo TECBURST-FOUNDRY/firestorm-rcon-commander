@@ -4,7 +4,7 @@ name: CI
 #   pull request  lint and the jobs whose inputs changed, and of the Go tests only the packages the change reaches
 #   dev           the quick jobs completely, on the merged result. stack-test and k8s-test when their inputs changed,
 #                 not again when the pull request tested exactly this content. The image is published.
-#   main          everything, once per commit, before a release can be made from it
+#   main          everything, once per commit. When VERSION names a new number, release.yml then makes the release.
 # ci-ok is the single check to require.
 #
 # Runners: our own (TECBURST/ci-runners), each job on the smallest class that fits. They have no Docker daemon and no
@@ -103,6 +103,8 @@ jobs:
         run: make lint-workflows
       - name: pinned actions, own runners
         run: make check-pins check-runners
+      - name: the number of the next release
+        run: python3 scripts/release_version.py --self-test
       - name: everything stored has a lifetime
         run: make check-cleanup
         env:
@@ -464,3 +466,15 @@ jobs:
             | "\(if .value.result == $expected then "ok   " else "WRONG" end) \(.key): \(.value.result)"' | tee result
           echo "mode: $(jq -r .mode <<<"$PLAN")"
           if grep -q '^WRONG' result || ! grep -q '^ok    changes' result; then echo "::error::see the jobs marked WRONG"; exit 1; fi
+
+  # Only main, only after ci-ok: on main the plan is everything, or nothing because a push run of this commit did it.
+  release:
+    name: release
+    needs: [changes, ci-ok]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ci-ok.result == 'success'
+      && (needs.changes.outputs.mode == 'full' || needs.changes.outputs.mode == 'promoted')
+    permissions:
+      contents: write   # the tag and the release
+      packages: write   # the release tags of the image
+    uses: ./.github/workflows/release.yml
