@@ -20,10 +20,25 @@ describe('ban identifiers', () => {
     expect(canBanBy({ hwid: true, steamId: false, uuid: false, ip: false }, ipOnly)).toBe(false) // checked but unknown
   })
   it('lists only checked and known identifiers', () => {
-    expect(chosenList({ hwid: true, steamId: true, uuid: false, ip: true }, { ...all, steamId: '' })).toEqual(['hwid', 'ip'])
+    expect(chosenList({ hwid: true, steamId: true, uuid: false, ip: true }, { ...all, steamId: '' })).toEqual([
+      'hwid',
+      'ip',
+    ])
   })
   it('sends only what is checked; the ip implies matchIp', () => {
-    expect(banIdsBody(all, defaultChosen(all))).toEqual({ hwid: 'H', steamId: 'S', uuid: 'U', ip: undefined, matchIp: false })
-    expect(banIdsBody(all, { hwid: false, steamId: false, uuid: true, ip: true })).toEqual({ hwid: undefined, steamId: undefined, uuid: 'U', ip: '1.2.3.4', matchIp: true })
+    expect(banIdsBody(all, defaultChosen(all))).toEqual({
+      hwid: 'H',
+      steamId: 'S',
+      uuid: 'U',
+      ip: undefined,
+      matchIp: false,
+    })
+    expect(banIdsBody(all, { hwid: false, steamId: false, uuid: true, ip: true })).toEqual({
+      hwid: undefined,
+      steamId: undefined,
+      uuid: 'U',
+      ip: '1.2.3.4',
+      matchIp: true,
+    })
   })
 })

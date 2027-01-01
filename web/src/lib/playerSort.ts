@@ -24,13 +24,20 @@ export const naturalDir = (k: SortKey): SortDir => (k === 'name' || k === 'team'
 
 const value = (p: Player, k: SortKey): number | string => {
   switch (k) {
-    case 'score': return p.score
-    case 'kd': return kd(p)
-    case 'kills': return p.kills
-    case 'deaths': return p.deaths
-    case 'ping': return p.ping
-    case 'name': return p.name.toLowerCase()
-    case 'team': return teamRank(p.team)
+    case 'score':
+      return p.score
+    case 'kd':
+      return kd(p)
+    case 'kills':
+      return p.kills
+    case 'deaths':
+      return p.deaths
+    case 'ping':
+      return p.ping
+    case 'name':
+      return p.name.toLowerCase()
+    case 'team':
+      return teamRank(p.team)
   }
 }
 
@@ -49,12 +56,18 @@ export function loadSort(storage: Pick<Storage, 'getItem'> | undefined = globalT
   try {
     const v = JSON.parse(storage?.getItem(SORT_STORAGE_KEY) ?? 'null')
     if (v && SORT_KEYS.includes(v.key) && (v.dir === 'asc' || v.dir === 'desc')) return { key: v.key, dir: v.dir }
-  } catch { /* unreadable: default */ }
+  } catch {
+    /* unreadable: default */
+  }
   return { ...DEFAULT_SORT }
 }
 
 export function saveSort(s: SortState, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage) {
-  try { storage?.setItem(SORT_STORAGE_KEY, JSON.stringify(s)) } catch { /* ignore */ }
+  try {
+    storage?.setItem(SORT_STORAGE_KEY, JSON.stringify(s))
+  } catch {
+    /* ignore */
+  }
 }
 
 /** Clicking a header: the same column flips the direction, another one starts at its natural direction. */

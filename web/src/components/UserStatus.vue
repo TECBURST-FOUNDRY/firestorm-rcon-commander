@@ -8,7 +8,12 @@ import type { UserStatus } from '../api'
 
 defineProps<{ status: UserStatus }>()
 const { t } = useI18n()
-const cls: Record<UserStatus, string> = { active: 'badge-ok', disabled: 'badge-danger', invited: 'badge-info', waiting: 'badge-warn' }
+const cls: Record<UserStatus, string> = {
+  active: 'badge-ok',
+  disabled: 'badge-danger',
+  invited: 'badge-info',
+  waiting: 'badge-warn',
+}
 </script>
 
 <template>

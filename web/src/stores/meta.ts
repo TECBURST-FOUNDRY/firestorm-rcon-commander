@@ -13,7 +13,11 @@ export const useMeta = defineStore('meta', () => {
   async function load() {
     if (asked) return
     asked = true
-    try { sourceUrl.value = safeLinkUrl((await api.health()).sourceUrl) } catch { asked = false }
+    try {
+      sourceUrl.value = safeLinkUrl((await api.health()).sourceUrl)
+    } catch {
+      asked = false
+    }
   }
   return { sourceUrl, load }
 })

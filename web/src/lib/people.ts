@@ -8,13 +8,16 @@ import type { IdKeys, Session } from '../api'
 
 export interface Person {
   key: string
-  name: string            // newest name
-  aliases: string[]       // other names, newest first
-  sessions: Session[]     // newest first
-  serverIds: string[]     // newest first
+  name: string // newest name
+  aliases: string[] // other names, newest first
+  sessions: Session[] // newest first
+  serverIds: string[] // newest first
   lastSeen: string | null // null = online now
   online: boolean
-  hwid: string; steamId: string; uuid: string; ip: string // newest non-empty value of each ('' without players.view_identifiers)
+  hwid: string
+  steamId: string
+  uuid: string
+  ip: string // newest non-empty value of each ('' without players.view_identifiers)
   /** Opaque keys of the newest identifier of each kind (only sent without the permission). */
   keys: IdKeys
   /** The newest session: what a ban without identifier values names (sessionId). */
@@ -35,7 +38,15 @@ export const MAX_ALIAS_SESSIONS = 20
 type Kind = 'hwid' | 'steamId' | 'uuid'
 /** An identifier's value, or its key when the viewer may not see values: both group the same way. */
 const ident = (s: Session, k: Kind | 'ip') => s[k] || s.keys?.[k] || ''
-const ids = (s: Session) => [ident(s, 'hwid') && `h:${ident(s, 'hwid')}`, ident(s, 'steamId') && `s:${ident(s, 'steamId')}`, ident(s, 'uuid') && `u:${ident(s, 'uuid')}`, s.id && `i:${s.id}`].filter(Boolean).map((x) => (x as string).toLowerCase())
+const ids = (s: Session) =>
+  [
+    ident(s, 'hwid') && `h:${ident(s, 'hwid')}`,
+    ident(s, 'steamId') && `s:${ident(s, 'steamId')}`,
+    ident(s, 'uuid') && `u:${ident(s, 'uuid')}`,
+    s.id && `i:${s.id}`,
+  ]
+    .filter(Boolean)
+    .map((x) => (x as string).toLowerCase())
 
 /**
  * by 'computer' only a HWID joins sessions: the list of computers with several names is counted and paged by the server
@@ -57,19 +68,39 @@ export function groupPeople(sessions: readonly Session[], by: 'person' | 'comput
   const groups = new Map<number, Session[]>()
   // the same session twice (a search and the list of shared computers): it links the two, the first copy counts
   const had = new Set<number>()
-  sorted.forEach((s, i) => { if (s.id && had.has(s.id)) return; had.add(s.id); const r = find(i); (groups.get(r) ?? groups.set(r, []).get(r)!).push(s) })
+  sorted.forEach((s, i) => {
+    if (s.id && had.has(s.id)) return
+    had.add(s.id)
+    const r = find(i)
+    ;(groups.get(r) ?? groups.set(r, []).get(r)!).push(s)
+  })
   const out: Person[] = []
   for (const [root, list] of groups) {
     const first = <K extends 'hwid' | 'steamId' | 'uuid' | 'ip'>(k: K) => list.find((s) => s[k])?.[k] ?? ''
     const firstKey = (k: Kind | 'ip') => list.find((s) => s.keys?.[k])?.keys?.[k]
     const online = list.some((s) => !s.leftAt)
     const seen = [...new Set(list.map((s) => s.name))]
-    const last = list.map((s) => s.leftAt ?? s.joinedAt).sort().at(-1) ?? null
+    const last =
+      list
+        .map((s) => s.leftAt ?? s.joinedAt)
+        .sort()
+        .at(-1) ?? null
     out.push({
-      key: `${root}:${list[0]!.joinedAt}`, name: list[0]!.name, aliases: seen.filter((n) => n !== list[0]!.name), sessions: list,
-      serverIds: [...new Set(list.map((s) => s.serverId))], lastSeen: online ? null : last, online,
-      hwid: first('hwid'), steamId: first('steamId'), uuid: first('uuid'), ip: first('ip'), aliasSessions: aliasSessions(list), aliasLeftOut: aliasLeftOut(list),
-      keys: { hwid: firstKey('hwid'), steamId: firstKey('steamId'), uuid: firstKey('uuid'), ip: firstKey('ip') }, sessionId: list[0]!.id,
+      key: `${root}:${list[0]!.joinedAt}`,
+      name: list[0]!.name,
+      aliases: seen.filter((n) => n !== list[0]!.name),
+      sessions: list,
+      serverIds: [...new Set(list.map((s) => s.serverId))],
+      lastSeen: online ? null : last,
+      online,
+      hwid: first('hwid'),
+      steamId: first('steamId'),
+      uuid: first('uuid'),
+      ip: first('ip'),
+      aliasSessions: aliasSessions(list),
+      aliasLeftOut: aliasLeftOut(list),
+      keys: { hwid: firstKey('hwid'), steamId: firstKey('steamId'), uuid: firstKey('uuid'), ip: firstKey('ip') },
+      sessionId: list[0]!.id,
     })
   }
   // newest activity first; keep the order of the API (newest session first) for equal ones

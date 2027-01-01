@@ -52,7 +52,9 @@ export function viewKind(l: { kind: string; text: string }): string {
 
 /** The game repeats the idle warning every few seconds until the kick; this keeps the first of each run. */
 export const IDLE_RUN_MS = 60_000
-export function firstIdleWarnings<T extends { l: { ts: string }; p: ParsedLine | null; warn: { idle: boolean } | null }>(items: T[]): T[] {
+export function firstIdleWarnings<
+  T extends { l: { ts: string }; p: ParsedLine | null; warn: { idle: boolean } | null },
+>(items: T[]): T[] {
   const last = new Map<string, number>()
   return items.filter((x) => {
     if (!x.warn?.idle) return true

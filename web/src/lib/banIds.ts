@@ -14,7 +14,8 @@ export function defaultChosen(known: KnownIds): ChosenIds {
 }
 
 /** The checked identifiers that are known; unknown ones can not be checked. */
-export const chosenList = (chosen: ChosenIds, known: KnownIds): BanIdentifier[] => ID_KEYS.filter((k) => chosen[k] && !!known[k])
+export const chosenList = (chosen: ChosenIds, known: KnownIds): BanIdentifier[] =>
+  ID_KEYS.filter((k) => chosen[k] && !!known[k])
 
 /** At least one known identifier must be checked. */
 export const canBanBy = (chosen: ChosenIds, known: KnownIds) => chosenList(chosen, known).length > 0
@@ -23,7 +24,10 @@ export const canBanBy = (chosen: ChosenIds, known: KnownIds) => chosenList(chose
 export function banIdsBody(known: KnownIds, chosen: ChosenIds) {
   const on = (k: BanIdentifier) => chosen[k] && !!known[k]
   return {
-    hwid: on('hwid') ? known.hwid : undefined, steamId: on('steamId') ? known.steamId : undefined,
-    uuid: on('uuid') ? known.uuid : undefined, ip: on('ip') ? known.ip : undefined, matchIp: on('ip'),
+    hwid: on('hwid') ? known.hwid : undefined,
+    steamId: on('steamId') ? known.steamId : undefined,
+    uuid: on('uuid') ? known.uuid : undefined,
+    ip: on('ip') ? known.ip : undefined,
+    matchIp: on('ip'),
   }
 }

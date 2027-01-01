@@ -54,7 +54,7 @@ INPUTS = {
     "lint": GO,
     "go-test": GO + list(READ_BY_GO),
     "go-test-postgres": GO + ["docs/player-data.md", "docs/config.schema.json", "docs/options.md"],
-    "web-test": ["web/*"] + READ_BY_WEB,
+    "web-test": ["web/*", "scripts/browsertest/*.js"] + READ_BY_WEB,   # Prettier checks the browser test, too
     "build": GO_BUILD + ["web/*", "scripts/licenses/*", "THIRD_PARTY_LICENSES.md"],
     # reads the example configuration with the program itself
     "deploy-check": ["Dockerfile", ".dockerignore", "deploy/*", "cmd/*", "internal/config/*", "scripts/stacktest/checkconfig/*", "scripts/stacktest/k8s/*"],
@@ -451,7 +451,7 @@ def self_test():
         (["internal/rcon/client.go"], go | {"build", "image", "browser-test"}),
         (["internal/store/store.go"], go | {"build", "image", "stack-test", "browser-test"}),
         (["scripts/dist/main.go"], go),
-        (["scripts/browsertest/panel.spec.js"], {"lint", "browser-test", "image"}),
+        (["scripts/browsertest/panel.spec.js"], {"lint", "web-test", "browser-test", "image"}),
         (["scripts/browsertest/gameserver/main.go"], go | {"browser-test", "image"}),
         (["internal/privacy/testdata/redact.json"], go | {"web-test"}),
         (["internal/store/store_test.go"], go),

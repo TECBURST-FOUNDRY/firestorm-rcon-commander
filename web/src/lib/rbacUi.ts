@@ -10,11 +10,17 @@ export const GROUP_ORDER = ['players', 'chat_log', 'map_server', 'bans', 'histor
 /** `players.view_identifiers` -> `players_view_identifiers`: a locale key (dots would nest). */
 export const permKey = (perm: string) => perm.replace(/\./g, '_')
 
-export interface PermGroup { group: string; entries: CatalogueEntry[] }
+export interface PermGroup {
+  group: string
+  entries: CatalogueEntry[]
+}
 
 /** The catalogue grouped for the role editor: groups in GROUP_ORDER, entries in catalogue order; unknown groups last. */
 export function groupCatalogue(cat: CatalogueEntry[]): PermGroup[] {
-  const order = (g: string) => { const i = (GROUP_ORDER as readonly string[]).indexOf(g); return i < 0 ? GROUP_ORDER.length : i }
+  const order = (g: string) => {
+    const i = (GROUP_ORDER as readonly string[]).indexOf(g)
+    return i < 0 ? GROUP_ORDER.length : i
+  }
   const groups = new Map<string, CatalogueEntry[]>()
   for (const e of cat) groups.set(e.group, [...(groups.get(e.group) ?? []), e])
   return [...groups].map(([group, entries]) => ({ group, entries })).sort((a, b) => order(a.group) - order(b.group))
@@ -37,7 +43,10 @@ export function togglePerm(selected: string[], perm: string, on: boolean, cat: C
   }
   // a permission the catalogue does not offer (settings.manage, which guards nothing) stays in a role that holds it
   const offered = new Set(cat.map((e) => e.permission))
-  return [...cat.map((e) => e.permission).filter((p) => set.has(p)), ...selected.filter((p) => !offered.has(p) && set.has(p))]
+  return [
+    ...cat.map((e) => e.permission).filter((p) => set.has(p)),
+    ...selected.filter((p) => !offered.has(p) && set.has(p)),
+  ]
 }
 
 /** Permissions that cannot be unticked because another ticked one needs them. */
@@ -65,7 +74,8 @@ export function cleanScope(scope: Scope): Scope {
 }
 
 /** A scope can be saved when it names something (all servers always can). */
-export const scopeValid = (scope: Scope) => scope.kind === 'all' || (scope.kind === 'servers' ? !!scope.servers?.length : !!scope.tags?.length)
+export const scopeValid = (scope: Scope) =>
+  scope.kind === 'all' || (scope.kind === 'servers' ? !!scope.servers?.length : !!scope.tags?.length)
 
 /** The invite link for a token. The token is in the fragment: it never goes to the server in a URL. */
 export const inviteLink = (origin: string, token: string) => `${origin}/invite#${token}`
@@ -79,14 +89,68 @@ export function tokenFromHash(hash: string): string {
 /** Every audit action the commander writes: the codes of internal/audit/testdata/actions.json (a test keeps them equal), for the filter
  *  and for the plain names (locale keys audit.act_<code with . as _>). */
 export const AUDIT_ACTIONS = [
-  'access.denied', 'ban.create', 'ban.lift', 'binding.add', 'binding.remove', 'config.apply', 'config.export', 'config.host_mode', 'config.rejected',
-  'config.reload', 'config.retention', 'config.store', 'console.run', 'identifiers.open', 'identifiers.purge', 'invite.accept', 'invite.create',
-  'invite.revoke', 'login', 'login.2fa_failed', 'login.failed', 'login.local_switch', 'login.locked', 'logout', 'passkey.add',
-  'passkey.login_switch', 'passkey.remove', 'passkey.rename', 'password.change', 'player.action', 'provider.create', 'provider.delete',
-  'provider.login', 'provider.revoked', 'provider.test', 'provider.update', 'rbac.change', 'role.create', 'role.delete', 'role.require_two_factor',
-  'role.update', 'server.create', 'server.delete', 'server.runtime', 'server.update', 'session.revoke', 'sessions.revoked', 'setup.complete',
-  'token.create', 'token.revoke', 'twofactor.disable', 'twofactor.enable', 'twofactor.recovery_regenerate', 'twofactor.recovery_used',
-  'twofactor.reset', 'updates.check', 'user.2fa_locked', 'user.create', 'user.delete', 'user.disable', 'user.enable', 'user.update'
+  'access.denied',
+  'ban.create',
+  'ban.lift',
+  'binding.add',
+  'binding.remove',
+  'config.apply',
+  'config.export',
+  'config.host_mode',
+  'config.rejected',
+  'config.reload',
+  'config.retention',
+  'config.store',
+  'console.run',
+  'identifiers.open',
+  'identifiers.purge',
+  'invite.accept',
+  'invite.create',
+  'invite.revoke',
+  'login',
+  'login.2fa_failed',
+  'login.failed',
+  'login.local_switch',
+  'login.locked',
+  'logout',
+  'passkey.add',
+  'passkey.login_switch',
+  'passkey.remove',
+  'passkey.rename',
+  'password.change',
+  'player.action',
+  'provider.create',
+  'provider.delete',
+  'provider.login',
+  'provider.revoked',
+  'provider.test',
+  'provider.update',
+  'rbac.change',
+  'role.create',
+  'role.delete',
+  'role.require_two_factor',
+  'role.update',
+  'server.create',
+  'server.delete',
+  'server.runtime',
+  'server.update',
+  'session.revoke',
+  'sessions.revoked',
+  'setup.complete',
+  'token.create',
+  'token.revoke',
+  'twofactor.disable',
+  'twofactor.enable',
+  'twofactor.recovery_regenerate',
+  'twofactor.recovery_used',
+  'twofactor.reset',
+  'updates.check',
+  'user.2fa_locked',
+  'user.create',
+  'user.delete',
+  'user.disable',
+  'user.enable',
+  'user.update',
 ] as const
 
 /** The locale key of an action's plain name. */

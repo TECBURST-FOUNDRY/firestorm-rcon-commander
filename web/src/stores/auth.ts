@@ -11,12 +11,32 @@ import { useToasts } from './toast'
 
 /** Permission names (docs/api.md, spec "Model"); the server enforces them, the UI only hides. */
 export const PERM = {
-  serversView: 'servers.view', logView: 'log.view', historyView: 'history.view', identifiers: 'players.view_identifiers',
-  kick: 'players.kick', ban: 'players.ban', mute: 'players.mute', message: 'players.message', manage: 'players.manage',
-  chat: 'chat.send', map: 'map.manage', console: 'console.run', runtime: 'server.runtime', update: 'server.update',
-  settings: 'server.settings', bansView: 'bans.view', bansLift: 'bans.lift',
-  audit: 'audit.view', usersManage: 'users.manage', rbacManage: 'rbac.manage', authManage: 'auth.manage',
-  create: 'servers.create', delete: 'servers.delete', connection: 'servers.connection', updateCommand: 'servers.update_command', tags: 'servers.tags',
+  serversView: 'servers.view',
+  logView: 'log.view',
+  historyView: 'history.view',
+  identifiers: 'players.view_identifiers',
+  kick: 'players.kick',
+  ban: 'players.ban',
+  mute: 'players.mute',
+  message: 'players.message',
+  manage: 'players.manage',
+  chat: 'chat.send',
+  map: 'map.manage',
+  console: 'console.run',
+  runtime: 'server.runtime',
+  update: 'server.update',
+  settings: 'server.settings',
+  bansView: 'bans.view',
+  bansLift: 'bans.lift',
+  audit: 'audit.view',
+  usersManage: 'users.manage',
+  rbacManage: 'rbac.manage',
+  authManage: 'auth.manage',
+  create: 'servers.create',
+  delete: 'servers.delete',
+  connection: 'servers.connection',
+  updateCommand: 'servers.update_command',
+  tags: 'servers.tags',
 } as const
 
 export const useAuth = defineStore('auth', () => {
@@ -32,12 +52,17 @@ export const useAuth = defineStore('auth', () => {
       me.value = await api.me()
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 401) {
-        if (!checked.value) { loadFailed.value = true; loadError.value = e }
+        if (!checked.value) {
+          loadFailed.value = true
+          loadError.value = e
+        }
         throw e
       }
       me.value = null
     }
-    checked.value = true; loadFailed.value = false; loadError.value = null
+    checked.value = true
+    loadFailed.value = false
+    loadError.value = null
   }
   // servers whose rights were asked for once: one that stays unknown is not asked for again and again
   const asked = new Set<string>()
@@ -50,7 +75,11 @@ export const useAuth = defineStore('auth', () => {
     const fresh = [...ids].filter((id) => !me.value!.servers[id] && !asked.has(id))
     if (!fresh.length) return
     fresh.forEach((id) => asked.add(id))
-    try { await load() } catch { fresh.forEach((id) => asked.delete(id)) /* the next event asks again */ }
+    try {
+      await load()
+    } catch {
+      fresh.forEach((id) => asked.delete(id)) /* the next event asks again */
+    }
   }
   /** Returns the outcome: a second step is needed (no session yet) or the session is open. */
   async function login(username: string, password: string): Promise<LoginOutcome> {
@@ -92,7 +121,11 @@ export const useAuth = defineStore('auth', () => {
     expire()
     return true
   }
-  function expire() { me.value = null; asked.clear(); clearSessionData() }
+  function expire() {
+    me.value = null
+    asked.clear()
+    clearSessionData()
+  }
   onUnauthorized(expire)
 
   /** Does the user hold a scopable permission on this server? */
@@ -104,5 +137,22 @@ export const useAuth = defineStore('auth', () => {
   /** Does the user hold a global-only permission? */
   const canGlobal = (perm: string) => !!me.value?.globalPermissions.includes(perm)
   const username = computed(() => me.value?.user ?? '')
-  return { me, checked, loadFailed, loadError, load, ensureServers, login, secondStep, passkeyLogin, logout, expire, can, canAny, canEverywhere, canGlobal, username }
+  return {
+    me,
+    checked,
+    loadFailed,
+    loadError,
+    load,
+    ensureServers,
+    login,
+    secondStep,
+    passkeyLogin,
+    logout,
+    expire,
+    can,
+    canAny,
+    canEverywhere,
+    canGlobal,
+    username,
+  }
 })

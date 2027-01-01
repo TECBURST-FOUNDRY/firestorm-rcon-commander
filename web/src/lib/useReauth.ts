@@ -13,8 +13,19 @@ export type ReauthMethod = 'password' | 'second' | 'provider'
  * browser back with ?reauth=ok or ?reauth=error, see `reauthResult`.)
  */
 export function useReauth() {
-  const state = reactive<{ open: boolean; method: ReauthMethod; provider: string; resolve: ((ok: boolean) => void) | null }>({ open: false, method: 'password', provider: '', resolve: null })
-  const ask = (method: ReauthMethod, provider = '') => new Promise<boolean>((resolve) => { state.method = method; state.provider = provider; state.resolve = resolve; state.open = true })
+  const state = reactive<{
+    open: boolean
+    method: ReauthMethod
+    provider: string
+    resolve: ((ok: boolean) => void) | null
+  }>({ open: false, method: 'password', provider: '', resolve: null })
+  const ask = (method: ReauthMethod, provider = '') =>
+    new Promise<boolean>((resolve) => {
+      state.method = method
+      state.provider = provider
+      state.resolve = resolve
+      state.open = true
+    })
   async function guarded<T>(fn: () => Promise<T>): Promise<T | undefined> {
     try {
       return await fn()
@@ -25,7 +36,11 @@ export function useReauth() {
       return await fn()
     }
   }
-  const done = (ok: boolean) => { state.open = false; state.resolve?.(ok); state.resolve = null }
+  const done = (ok: boolean) => {
+    state.open = false
+    state.resolve?.(ok)
+    state.resolve = null
+  }
   return { state, guarded, done }
 }
 

@@ -2,13 +2,28 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 import { describe, expect, it } from 'vitest'
-import { allState, ariaSort, menuKey, menuTakes, NOTHING, rangeTo, rowAfterChange, selectionOf, sortAfterClick, tableKey, toggleAll, toggleRow, visibleColumns, type Selection } from './dataTable'
+import {
+  allState,
+  ariaSort,
+  menuKey,
+  menuTakes,
+  NOTHING,
+  rangeTo,
+  rowAfterChange,
+  selectionOf,
+  sortAfterClick,
+  tableKey,
+  toggleAll,
+  toggleRow,
+  visibleColumns,
+  type Selection,
+} from './dataTable'
 
 const order = ['a', 'b', 'c', 'd', 'e']
 const ids = (s: Selection) => [...s.ids].sort().join('')
 
 describe('sort', () => {
-  const natural = (k: 'name' | 'score') => (k === 'name' ? 'asc' as const : 'desc' as const)
+  const natural = (k: 'name' | 'score') => (k === 'name' ? ('asc' as const) : ('desc' as const))
   it('flips the same column and starts another at its natural direction', () => {
     expect(sortAfterClick({ key: 'score', dir: 'desc' }, 'score', natural)).toEqual({ key: 'score', dir: 'asc' })
     expect(sortAfterClick({ key: 'score', dir: 'asc' }, 'name', natural)).toEqual({ key: 'name', dir: 'asc' })
@@ -72,7 +87,8 @@ describe('keyboard', () => {
     expect(key('Home')).toEqual({ type: 'move', to: 0, extend: false })
     expect(key('End')).toEqual({ type: 'move', to: 4, extend: false })
   })
-  it('extends the selection with Shift', () => expect(key('ArrowDown', 1, { shiftKey: true })).toEqual({ type: 'move', to: 2, extend: true }))
+  it('extends the selection with Shift', () =>
+    expect(key('ArrowDown', 1, { shiftKey: true })).toEqual({ type: 'move', to: 2, extend: true }))
   it('opens, selects, selects all, opens the menu', () => {
     expect(key('Enter').type).toBe('open')
     expect(key(' ').type).toBe('toggle')
@@ -82,7 +98,14 @@ describe('keyboard', () => {
     expect(key('ContextMenu').type).toBe('menu')
   })
   it('leaves everything else to the browser', () => {
-    for (const [k, m] of [['F10', {}], ['a', {}], ['ArrowDown', { ctrlKey: true }], ['ArrowDown', { altKey: true }], ['Tab', {}]] as const) expect(key(k, 1, m).type).toBe('none')
+    for (const [k, m] of [
+      ['F10', {}],
+      ['a', {}],
+      ['ArrowDown', { ctrlKey: true }],
+      ['ArrowDown', { altKey: true }],
+      ['Tab', {}],
+    ] as const)
+      expect(key(k, 1, m).type).toBe('none')
     expect(tableKey({ key: 'ArrowDown' }, 0, 0).type).toBe('none')
   })
   it('stays on the row when the list is sorted anew and goes to the next one when the row left', () => {
@@ -105,7 +128,10 @@ describe('keyboard', () => {
 })
 
 it('hides the less important columns when the table gets narrow', () => {
-  const cols = [{ key: 'name', label: '' }, { key: 'ip', label: '', from: 800 }]
+  const cols = [
+    { key: 'name', label: '' },
+    { key: 'ip', label: '', from: 800 },
+  ]
   expect(visibleColumns(cols, 799).map((c) => c.key)).toEqual(['name'])
   expect(visibleColumns(cols, 800)).toHaveLength(2)
 })

@@ -6,7 +6,20 @@ import type { Session } from '../api'
 import { aliasLeftOut, aliasSessions, groupPeople, MAX_ALIAS_SESSIONS } from './people'
 
 let nextId = 1_000_000 // like in the database, every session has its own id
-const s = (o: Partial<Session>): Session => ({ id: nextId++, serverId: 's1', playerId: '1', name: 'A', team: 'GDI', ip: '', hwid: '', uuid: '', steamId: '', joinedAt: '2026-12-01T10:00:00Z', leftAt: '2026-12-01T11:00:00Z', ...o })
+const s = (o: Partial<Session>): Session => ({
+  id: nextId++,
+  serverId: 's1',
+  playerId: '1',
+  name: 'A',
+  team: 'GDI',
+  ip: '',
+  hwid: '',
+  uuid: '',
+  steamId: '',
+  joinedAt: '2026-12-01T10:00:00Z',
+  leftAt: '2026-12-01T11:00:00Z',
+  ...o,
+})
 
 describe('groupPeople', () => {
   it('joins sessions that share an identifier, across servers, and lists aliases', () => {
@@ -18,12 +31,22 @@ describe('groupPeople', () => {
     ]
     const p = groupPeople(l)
     expect(p).toHaveLength(2)
-    expect(p[0]).toMatchObject({ name: 'New', aliases: ['Mid', 'Old'], serverIds: ['s3', 's2', 's1'], hwid: 'H1', steamId: 's1' })
+    expect(p[0]).toMatchObject({
+      name: 'New',
+      aliases: ['Mid', 'Old'],
+      serverIds: ['s3', 's2', 's1'],
+      hwid: 'H1',
+      steamId: 's1',
+    })
     expect(p[1]!.name).toBe('Other')
   })
   it('links a computer whose shared keys match nothing else by the session both lists hold', () => {
     const hit = s({ id: 5, name: 'Joe', hwid: 'H1' })
-    const p = groupPeople([hit, s({ id: 5, name: 'Joe', keys: { hwid: 'k_x' } }), s({ id: 6, name: 'Smurf', serverId: 's2', joinedAt: '2026-11-01T00:00:00Z', keys: { hwid: 'k_x' } })])
+    const p = groupPeople([
+      hit,
+      s({ id: 5, name: 'Joe', keys: { hwid: 'k_x' } }),
+      s({ id: 6, name: 'Smurf', serverId: 's2', joinedAt: '2026-11-01T00:00:00Z', keys: { hwid: 'k_x' } }),
+    ])
     expect(p).toHaveLength(1)
     expect(p[0]).toMatchObject({ name: 'Joe', aliases: ['Smurf'], hwid: 'H1' })
     expect(p[0]!.sessions).toHaveLength(2)
@@ -31,18 +54,32 @@ describe('groupPeople', () => {
   })
   it('keeps two computers of one person apart in the list of computers, by value or by key', () => {
     const l = [
-      s({ name: 'Joe', hwid: 'H1', steamId: 'S1', uuid: 'U1' }), s({ name: 'Smurf', hwid: 'h1', steamId: 'S1' }),
-      s({ name: 'Laptop', hwid: 'H2', steamId: 'S1', uuid: 'U1' }), s({ name: 'Lap2', hwid: 'H2' }),
+      s({ name: 'Joe', hwid: 'H1', steamId: 'S1', uuid: 'U1' }),
+      s({ name: 'Smurf', hwid: 'h1', steamId: 'S1' }),
+      s({ name: 'Laptop', hwid: 'H2', steamId: 'S1', uuid: 'U1' }),
+      s({ name: 'Lap2', hwid: 'H2' }),
     ]
-    const hidden = l.map((x) => ({ ...x, hwid: '', steamId: '', uuid: '', keys: { hwid: x.hwid.toLowerCase(), steamId: x.steamId, uuid: x.uuid } }))
+    const hidden = l.map((x) => ({
+      ...x,
+      hwid: '',
+      steamId: '',
+      uuid: '',
+      keys: { hwid: x.hwid.toLowerCase(), steamId: x.steamId, uuid: x.uuid },
+    }))
     for (const rows of [l, hidden]) {
       expect(groupPeople(rows)).toHaveLength(1)
       const pcs = groupPeople(rows, 'computer')
-      expect(pcs.map((p) => [p.name, ...p.aliases].sort())).toEqual([['Joe', 'Smurf'], ['Lap2', 'Laptop']])
+      expect(pcs.map((p) => [p.name, ...p.aliases].sort())).toEqual([
+        ['Joe', 'Smurf'],
+        ['Lap2', 'Laptop'],
+      ])
     }
   })
   it('does not join on IP or on empty identifiers', () => {
-    const p = groupPeople([s({ name: 'A', ip: '1.1.1.1' }), s({ name: 'B', ip: '1.1.1.1', joinedAt: '2026-12-02T10:00:00Z' })])
+    const p = groupPeople([
+      s({ name: 'A', ip: '1.1.1.1' }),
+      s({ name: 'B', ip: '1.1.1.1', joinedAt: '2026-12-02T10:00:00Z' }),
+    ])
     expect(p).toHaveLength(2)
   })
   it('is online while a session is open', () => {
@@ -50,7 +87,6 @@ describe('groupPeople', () => {
     expect(p[0]).toMatchObject({ online: true, lastSeen: null })
   })
 })
-
 
 describe('aliasSessions', () => {
   it('names the session of every older, different identifier so every alias gets banned', () => {
@@ -84,7 +120,15 @@ describe('people without identifier values (keys only)', () => {
 
 describe('people with more alias sessions than the server takes (m-b)', () => {
   // an HWID spoofer: 25 sessions with a new HWID each, linked by one UUID
-  const spoofer = Array.from({ length: 25 }, (_, i) => s({ id: i + 1, name: `P${i}`, hwid: `h${i}`, uuid: 'u', joinedAt: `2026-12-01T10:${String(i).padStart(2, '0')}:00Z` }))
+  const spoofer = Array.from({ length: 25 }, (_, i) =>
+    s({
+      id: i + 1,
+      name: `P${i}`,
+      hwid: `h${i}`,
+      uuid: 'u',
+      joinedAt: `2026-12-01T10:${String(i).padStart(2, '0')}:00Z`,
+    }),
+  )
   it('names at most the server limit, newest first, and counts what was left out', () => {
     const [p] = groupPeople(spoofer)
     expect(p!.sessionId).toBe(25)
