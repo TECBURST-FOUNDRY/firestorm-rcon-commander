@@ -47,6 +47,6 @@ watch(() => [props.intro, locale.value, wide.value], measure)
       <button v-if="action" type="button" class="btn btn-ghost btn-icon text-accent-text" :disabled="busy" :aria-label="action" :title="action" :data-testid="testid" @click="emit('action')"><component :is="icon" v-if="icon" :size="22" :class="busy ? 'animate-spin' : ''" aria-hidden="true" /></button>
       <slot name="actions" />
     </Teleport>
-    <button v-if="intro" type="button" class="row-sub block w-full bg-transparent p-0 text-start" :class="flush ? '' : 'mb-3'" :aria-expanded="open" @click="open = !open; if (!open) void measure()"><span ref="text" :class="open ? 'block' : 'line-clamp-2'">{{ intro }}</span><span v-if="cut || open" class="mt-0.5 block font-semibold text-accent-text" data-testid="intro-toggle">{{ open ? t('common.showLess') : t('common.showMore') }}</span></button>
+    <button v-if="intro" type="button" class="row-sub block w-full bg-transparent p-0 text-start" :class="flush ? '' : 'mb-3'" :aria-expanded="open" @click="() => { open = !open; if (!open) void measure() }"><span ref="text" :class="open ? 'block' : 'line-clamp-2'">{{ intro }}</span><span v-if="cut || open" class="mt-0.5 block font-semibold text-accent-text" data-testid="intro-toggle">{{ open ? t('common.showLess') : t('common.showMore') }}</span></button>
   </template>
 </template>

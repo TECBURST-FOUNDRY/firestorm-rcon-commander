@@ -173,7 +173,7 @@ const FILTERS = ['active', 'inactive', 'all'] as const
     <div class="sticky top-[calc(2.75rem+env(safe-area-inset-top))] z-20 -mx-3 bg-bg/95 px-3 pb-2 pt-1 backdrop-blur">
       <div class="flex items-center gap-2">
         <SearchField id="ban-q" v-model="q" :label="t('bans.search')" />
-        <FilterSheet :count="(filter === 'active' ? 0 : 1) + (scopeSel ? 1 : 0)" @clear="filter = 'active'; scopeSel = ''">
+        <FilterSheet :count="(filter === 'active' ? 0 : 1) + (scopeSel ? 1 : 0)" @clear="() => { filter = 'active'; scopeSel = '' }">
           <div class="list" role="group" :aria-label="t('fleet.colStatus')">
             <button v-for="x in FILTERS" :key="x" type="button" class="row" :class="filter === x ? 'row-on' : ''" :aria-pressed="filter === x" @click="filter = x"><span :class="filter === x ? 'row-title' : ''">{{ t(`bans.f_${x}`) }}</span><span class="num row-end">{{ fmtNumber(counts[x]) }}</span></button>
           </div>

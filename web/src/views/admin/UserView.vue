@@ -93,7 +93,7 @@ async function removeBinding(b: Binding) {
   <section v-if="user">
     <RouterLink to="/users" class="mb-2 hidden lg:inline-block">{{ t('user.back') }}</RouterLink>
     <div class="mb-4 flex flex-wrap items-center gap-3">
-      <h1 class="m-0 min-w-0 flex-1 text-xl font-extrabold sm:text-2xl"><span class="max-lg:sr-only" dir="auto">{{ bidiSafe(user.displayName) }}</span> <span class="mono text-base font-normal text-muted">{{ bidiSafe(user.username) }}</span></h1>
+      <h1 class="m-0 min-w-0 flex-1 text-xl font-extrabold sm:text-2xl"><span class="max-lg:sr-only" dir="auto">{{ bidiSafe(user.displayName) }}</span>{{ ' ' }}<span class="mono text-base font-normal text-muted">{{ bidiSafe(user.username) }}</span></h1>
       <UserStatus :status="user.status" />
     </div>
 
