@@ -10,7 +10,8 @@ import { i18n } from '../i18n'
 // things do it: a click that navigates, and a page that notices the update itself while there is nothing on it to lose
 // (stores/build.ts); otherwise that page says so and offers a button.
 
-const CHUNK_ERROR = /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS|Loading chunk .* failed|ChunkLoadError/i
+const CHUNK_ERROR =
+  /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS|Loading chunk .* failed|ChunkLoadError/i
 
 /** Is this the failure of loading a file of the build (rather than an error in the page's own code)? */
 export function isChunkError(e: unknown): boolean {
@@ -53,13 +54,24 @@ export const RELOAD_GAP_MS = 60_000
  */
 export async function recoverFromStaleBuild(target: string, d: RecoverDeps): Promise<Outcome> {
   let res: { status: number; text: string }
-  try { res = await d.fetchIndex() } catch { d.say('connectionLost'); return 'connection' }
-  if (res.status === 0 || res.status === 502 || res.status === 503 || res.status === 504) { d.say('connectionLost'); return 'connection' }
+  try {
+    res = await d.fetchIndex()
+  } catch {
+    d.say('connectionLost')
+    return 'connection'
+  }
+  if (res.status === 0 || res.status === 502 || res.status === 503 || res.status === 504) {
+    d.say('connectionLost')
+    return 'connection'
+  }
   const fresh = res.status === 200 ? entryOf(res.text) : null
   const mine = d.currentEntry()
   if (fresh && mine && fresh !== mine) {
     const last = Number(d.storage.getItem(RELOAD_KEY) ?? 0)
-    if (last && d.now() - last < RELOAD_GAP_MS) { d.say('loadFailed'); return 'loop' }
+    if (last && d.now() - last < RELOAD_GAP_MS) {
+      d.say('loadFailed')
+      return 'loop'
+    }
     d.storage.setItem(RELOAD_KEY, String(d.now()))
     d.reload(target)
     return 'reloaded'
@@ -75,29 +87,44 @@ export async function isNewerBuild(d: Pick<RecoverDeps, 'fetchIndex' | 'currentE
     const fresh = res.status === 200 ? entryOf(res.text) : null
     const mine = d.currentEntry()
     return !!fresh && !!mine && fresh !== mine
-  } catch { return false }
+  } catch {
+    return false
+  }
 }
 
 /** May a page be loaded anew without asking? Not when it is busy (an open dialog, a change on its way), with typed text or something marked data-keep (output that is only on this page). */
 export function nothingToLose(root: ParentNode, busy: boolean): boolean {
   if (busy || root.querySelector('[data-keep]')) return false
-  return ![...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type=search]):not([type=checkbox]):not([type=radio]), textarea')].some((x) => x.value !== '')
+  return ![
+    ...root.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      'input:not([type=search]):not([type=checkbox]):not([type=radio]), textarea',
+    ),
+  ].some((x) => x.value !== '')
 }
 
 /** The browser's way: used by the router, the lazy views and the check for a new build. */
 export function browserDeps(): RecoverDeps {
   let storage: Pick<Storage, 'getItem' | 'setItem'>
-  try { storage = sessionStorage } catch { const m = new Map<string, string>(); storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) } }
+  try {
+    storage = sessionStorage
+  } catch {
+    const m = new Map<string, string>()
+    storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) }
+  }
   return {
     fetchIndex: async () => {
       const r = await fetch('/', { cache: 'no-store', credentials: 'same-origin', headers: { Accept: 'text/html' } })
       return { status: r.status, text: r.status === 200 ? await r.text() : '' }
     },
-    currentEntry: () => document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute('src') ?? null,
+    currentEntry: () =>
+      document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute('src') ?? null,
     storage,
     now: () => Date.now(),
     reload: (t) => location.assign(t),
-    say: (kind) => useToasts().error(kind === 'connectionLost' ? i18n.global.t('boot.connectionLost') : i18n.global.t('boot.loadFailed')),
+    say: (kind) =>
+      useToasts().error(
+        kind === 'connectionLost' ? i18n.global.t('boot.connectionLost') : i18n.global.t('boot.loadFailed'),
+      ),
   }
 }
 export const recoverInBrowser = (target: string): Promise<Outcome> => recoverFromStaleBuild(target, browserDeps())

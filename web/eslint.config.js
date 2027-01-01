@@ -38,7 +38,12 @@ export default defineConfig(
     files: ['**/*.{ts,vue}'],
     languageOptions: {
       globals: globals.browser,
-      parserOptions: { parser: tseslint.parser, projectService: true, tsconfigRootDir: import.meta.dirname, extraFileExtensions: ['.vue'] },
+      parserOptions: {
+        parser: tseslint.parser,
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+        extraFileExtensions: ['.vue'],
+      },
     },
     rules: {
       // the compiler does these, and better
@@ -87,7 +92,11 @@ export default defineConfig(
   // `${NAME}` is text of the configuration file there; the mock takes any request body as it comes
   {
     files: ['**/*.test.ts', 'src/mock/**'],
-    rules: { 'no-template-curly-in-string': 'off', '@typescript-eslint/no-base-to-string': 'off', '@typescript-eslint/require-array-sort-compare': 'off' },
+    rules: {
+      'no-template-curly-in-string': 'off',
+      '@typescript-eslint/no-base-to-string': 'off',
+      '@typescript-eslint/require-array-sort-compare': 'off',
+    },
   },
   { files: ['public/**/*.js'], languageOptions: { globals: globals.browser } },
   { files: ['*.{js,ts}', 'scripts/**/*.mjs'], languageOptions: { globals: globals.node } },

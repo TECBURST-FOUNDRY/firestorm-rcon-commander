@@ -14,11 +14,16 @@ export const userDir = (k: UserSort): SortDir => (k === 'login' || k === 'create
 /** Who waits for access stands before everybody else; who never signed in before the first who did. */
 export function userValue(u: AdminUser, k: UserSort): string | number {
   switch (k) {
-    case 'name': return u.displayName
-    case 'username': return u.username
-    case 'status': return { waiting: 0, invited: 1, active: 2, disabled: 3 }[u.status]
-    case 'login': return u.lastLoginAt ? Date.parse(u.lastLoginAt) : 0
-    case 'created': return Date.parse(u.createdAt)
+    case 'name':
+      return u.displayName
+    case 'username':
+      return u.username
+    case 'status':
+      return { waiting: 0, invited: 1, active: 2, disabled: 3 }[u.status]
+    case 'login':
+      return u.lastLoginAt ? Date.parse(u.lastLoginAt) : 0
+    case 'created':
+      return Date.parse(u.createdAt)
   }
 }
 export function filterUsers(list: readonly AdminUser[], q: string): AdminUser[] {
@@ -30,5 +35,7 @@ export function filterUsers(list: readonly AdminUser[], q: string): AdminUser[] 
  * The actor of the audit filter as it may stand in the address: a text that is no identifier (`shareable`), or one that the
  * log just answered with, which is then the name of an account ("mod1", "ann@example.org") and nothing a person typed by mistake.
  */
-export const actorInAddress = (text: string, known: ReadonlySet<string>) => shareable(text) || (known.has(text.trim().toLowerCase()) ? text.trim() : '')
-export const actorsOf = (rows: readonly Pick<AuditEntry, 'actor'>[]) => new Set(rows.map((e) => e.actor.toLowerCase()).filter(Boolean))
+export const actorInAddress = (text: string, known: ReadonlySet<string>) =>
+  shareable(text) || (known.has(text.trim().toLowerCase()) ? text.trim() : '')
+export const actorsOf = (rows: readonly Pick<AuditEntry, 'actor'>[]) =>
+  new Set(rows.map((e) => e.actor.toLowerCase()).filter(Boolean))

@@ -39,7 +39,11 @@ export function oidcSubject(providerId: string, group: string): SubjectResult {
   return { ok: true, subject: `group:${providerId}:${group}` }
 }
 
-export interface FormInput { role: string; everyone: boolean; group: string }
+export interface FormInput {
+  role: string
+  everyone: boolean
+  group: string
+}
 
 /** The subject the form would send for the chosen provider. */
 export function composeSubject(p: BindingProvider | undefined, f: FormInput): SubjectResult {
@@ -60,7 +64,11 @@ export function describeSubject(subject: string, providers: BindingProvider[]): 
   const d = /^discord:(\d+):(\d+)$/.exec(subject)
   if (d) {
     const p = providers.find((x) => x.kind === 'discord' && x.guildId === d[1])
-    return { providerName: p?.name ?? 'Discord', label: d[1] === d[2] ? '' : d[2], kind: d[1] === d[2] ? 'discord-all' : 'discord-role' }
+    return {
+      providerName: p?.name ?? 'Discord',
+      label: d[1] === d[2] ? '' : d[2],
+      kind: d[1] === d[2] ? 'discord-all' : 'discord-role',
+    }
   }
   const g = /^group:([^:]+):(.*)$/s.exec(subject)
   if (g) return { providerName: providers.find((x) => x.id === g[1])?.name ?? g[1], label: g[2], kind: 'group' }

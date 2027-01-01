@@ -17,7 +17,7 @@ const meta = (l: Locale): Meta => languages[l]
 /** The writing direction is a property of the language; languages.json names only the ones that run from right to left. */
 export const localeDir = (l: Locale): 'ltr' | 'rtl' => (meta(l).dir === 'rtl' ? 'rtl' : 'ltr')
 /** The tag for Intl: for some languages it also says which digits are used (the game writes 0-9 everywhere). */
-export const intlTag = (l: string): string => (isLocale(l) ? meta(l).intl ?? l : l)
+export const intlTag = (l: string): string => (isLocale(l) ? (meta(l).intl ?? l) : l)
 const KEY = 'panel.locale'
 
 export function isLocale(s: unknown): s is Locale {
@@ -49,8 +49,12 @@ export function detectLocale(stored: string | null, languages: readonly string[]
 
 export function initialLocale(): Locale {
   let stored: string | null = null
-  try { stored = localStorage.getItem(KEY) } catch { /* private mode */ }
-  return detectLocale(stored, typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : [])
+  try {
+    stored = localStorage.getItem(KEY)
+  } catch {
+    /* private mode */
+  }
+  return detectLocale(stored, typeof navigator !== 'undefined' ? (navigator.languages ?? [navigator.language]) : [])
 }
 
 export const i18n = createI18n({
@@ -67,15 +71,25 @@ const translate = i18n.global.t as (...args: unknown[]) => string
 i18n.global.t = ((...args: unknown[]) => translate(...args.map(safeParams))) as typeof i18n.global.t
 
 // Every locale except English (bundled as the fallback) is its own chunk, fetched on first use.
-const loaders = import.meta.glob(['../locales/*.json', '!../locales/en.json'], { import: 'default' }) as Record<string, () => Promise<Record<string, unknown>>>
+const loaders = import.meta.glob(['../locales/*.json', '!../locales/en.json'], { import: 'default' }) as Record<
+  string,
+  () => Promise<Record<string, unknown>>
+>
 const loading = new Map<Locale, Promise<void>>()
 
 /** Fetch the messages of a locale once; later calls return the same promise. A failed fetch can be retried. */
-export function loadLocale(l: Locale, load: (l: Locale) => Promise<Record<string, unknown>> = (x) => loaders[`../locales/${x}.json`]!()): Promise<void> {
+export function loadLocale(
+  l: Locale,
+  load: (l: Locale) => Promise<Record<string, unknown>> = (x) => loaders[`../locales/${x}.json`]!(),
+): Promise<void> {
   if (l === 'en' || i18n.global.availableLocales.includes(l)) return Promise.resolve()
   let p = loading.get(l)
   if (!p) {
-    p = load(l).then((m) => { i18n.global.setLocaleMessage(l, (localeDir(l) === 'rtl' ? isolateParams(m) : m) as never) }).finally(() => loading.delete(l))
+    p = load(l)
+      .then((m) => {
+        i18n.global.setLocaleMessage(l, (localeDir(l) === 'rtl' ? isolateParams(m) : m) as never)
+      })
+      .finally(() => loading.delete(l))
     loading.set(l, p)
   }
   return p
@@ -83,21 +97,35 @@ export function loadLocale(l: Locale, load: (l: Locale) => Promise<Record<string
 
 let latest = 0
 /** Load, then switch: the UI never shows keys. Returns false when a newer switch superseded this one. */
-export async function setLocale(l: Locale, opts: { load?: Parameters<typeof loadLocale>[1]; remember?: boolean } = {}): Promise<boolean> {
+export async function setLocale(
+  l: Locale,
+  opts: { load?: Parameters<typeof loadLocale>[1]; remember?: boolean } = {},
+): Promise<boolean> {
   const mine = ++latest
   await loadLocale(l, opts.load)
   if (mine !== latest) return false
   i18n.global.locale.value = l
-  if (typeof document !== 'undefined') { document.documentElement.lang = l; document.documentElement.dir = localeDir(l) }
-  if (opts.remember ?? true) { try { localStorage.setItem(KEY, l) } catch { /* ignore */ } }
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = l
+    document.documentElement.dir = localeDir(l)
+  }
+  if (opts.remember ?? true) {
+    try {
+      localStorage.setItem(KEY, l)
+    } catch {
+      /* ignore */
+    }
+  }
   return true
 }
 
 export const currentLocale = () => i18n.global.locale.value as Locale
 /** A name or value for a text that is put together in a script (a title, "a · b"): safe to show, and kept apart in a right-to-left language. */
-export const iso = (s: string) => (s && localeDir(currentLocale()) === 'rtl' ? `${FSI}${bidiSafe(s)}${PDI}` : bidiSafe(s))
+export const iso = (s: string) =>
+  s && localeDir(currentLocale()) === 'rtl' ? `${FSI}${bidiSafe(s)}${PDI}` : bidiSafe(s)
 /** Several names or values as one text for reading. */
-export const isoList = (parts: readonly string[], separator = meta(currentLocale()).comma ?? ', ') => parts.map(iso).join(separator)
+export const isoList = (parts: readonly string[], separator = meta(currentLocale()).comma ?? ', ') =>
+  parts.map(iso).join(separator)
 export const t = (key: string, named?: Record<string, unknown>) =>
   named ? i18n.global.t(key, named) : i18n.global.t(key)
 
@@ -106,7 +134,8 @@ export const t = (key: string, named?: Record<string, unknown>) =>
 export function grantErrorMessage(e: unknown, viaProvider: boolean): string {
   const base = errorMessage(e)
   const params = (e as { params?: Record<string, string> })?.params ?? {}
-  if (viaProvider && (e as { code?: string })?.code === 'forbidden' && params.reason === 'grant') return `${base} ${i18n.global.t('errors.forbidden_grant_group')}`
+  if (viaProvider && (e as { code?: string })?.code === 'forbidden' && params.reason === 'grant')
+    return `${base} ${i18n.global.t('errors.forbidden_grant_group')}`
   return base
 }
 
@@ -117,18 +146,31 @@ export function errorMessage(e: unknown): string {
   if (code === 'forbidden' && params.reason === 'reach') return i18n.global.t('errors.forbidden_reach')
   if (code === 'forbidden' && params.reason === 'grant') return i18n.global.t('errors.forbidden_grant')
   if (code === 'forbidden' && params.reason === 'self') return i18n.global.t('errors.forbidden_self')
-  if (code === 'forbidden' && params.reason === 'waiting_binding') return i18n.global.t('errors.forbidden_waiting_binding', { binding: params.binding ?? '' })
-  if (code === 'forbidden' && params.reason === 'waiting_tags') return i18n.global.t('errors.forbidden_waiting_tags', { binding: params.binding ?? '' })
-  if (code === 'conflict' && params.reason === 'credentials_changed') return i18n.global.t('errors.conflict_credentials_changed')
+  if (code === 'forbidden' && params.reason === 'waiting_binding')
+    return i18n.global.t('errors.forbidden_waiting_binding', { binding: params.binding ?? '' })
+  if (code === 'forbidden' && params.reason === 'waiting_tags')
+    return i18n.global.t('errors.forbidden_waiting_tags', { binding: params.binding ?? '' })
+  if (code === 'conflict' && params.reason === 'credentials_changed')
+    return i18n.global.t('errors.conflict_credentials_changed')
   if (code === 'forbidden' && params.reason === 'host') return i18n.global.t('errors.forbidden_host')
   if (code === 'bad_request' && params.field === 'permissions') return i18n.global.t('errors.field_permissions')
-  if (code === 'bad_request' && params.field && i18n.global.te(`errors.field_${params.field}`)) return i18n.global.t(`errors.field_${params.field}`)
+  if (code === 'bad_request' && params.field && i18n.global.te(`errors.field_${params.field}`))
+    return i18n.global.t(`errors.field_${params.field}`)
   if (code === 'second_factor_locked') {
     const hours = Math.max(1, Math.ceil(Number(params.retryAfter || 86400) / 3600))
-    const wait = new Intl.NumberFormat(intlTag(currentLocale()), { style: 'unit', unit: 'hour', unitDisplay: 'long' }).format(hours)
+    const wait = new Intl.NumberFormat(intlTag(currentLocale()), {
+      style: 'unit',
+      unit: 'hour',
+      unitDisplay: 'long',
+    }).format(hours)
     return i18n.global.t('errors.second_factor_locked', { wait })
   }
-  if (code === 'managed_by_config') return i18n.global.t(i18n.global.te(`errors.managed_by_config_${params.object}`) ? `errors.managed_by_config_${params.object}` : 'errors.managed_by_config')
+  if (code === 'managed_by_config')
+    return i18n.global.t(
+      i18n.global.te(`errors.managed_by_config_${params.object}`)
+        ? `errors.managed_by_config_${params.object}`
+        : 'errors.managed_by_config',
+    )
   if (code && i18n.global.te(`errors.${code}`)) return i18n.global.t(`errors.${code}`, params)
   return i18n.global.t('errors.unknown')
 }

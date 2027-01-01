@@ -16,14 +16,26 @@ export function useAccessData() {
   async function load() {
     if (!canBind) return
     const [r, t] = await Promise.all([api.roles(), api.accessTargets()])
-    roles.value = r.roles; catalogue.value = r.catalogue; targets.value = t
+    roles.value = r.roles
+    catalogue.value = r.catalogue
+    targets.value = t
   }
   return { roles, catalogue, targets, canBind, load }
 }
 
 /** "Moderator: #eu, #us" for a binding: the role and where it applies. */
-export const scopeText = (s: { kind: string; servers?: string[]; tags?: string[] }, names: (id: string) => string, all: string, kindLabel?: (kind: string) => string) => {
+export const scopeText = (
+  s: { kind: string; servers?: string[]; tags?: string[] },
+  names: (id: string) => string,
+  all: string,
+  kindLabel?: (kind: string) => string,
+) => {
   // a reader without rbac.manage gets the scope kind only (no server ids or tags): say the kind
-  if (kindLabel && s.kind !== 'all' && (s.kind === 'servers' ? s.servers : s.tags) === undefined) return kindLabel(s.kind)
-  return s.kind === 'all' ? all : s.kind === 'servers' ? isoList((s.servers ?? []).map(names)) : isoList((s.tags ?? []).map((x) => `#${x}`))
+  if (kindLabel && s.kind !== 'all' && (s.kind === 'servers' ? s.servers : s.tags) === undefined)
+    return kindLabel(s.kind)
+  return s.kind === 'all'
+    ? all
+    : s.kind === 'servers'
+      ? isoList((s.servers ?? []).map(names))
+      : isoList((s.tags ?? []).map((x) => `#${x}`))
 }

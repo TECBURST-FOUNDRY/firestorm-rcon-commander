@@ -3,17 +3,45 @@
 
 import { describe, expect, it } from 'vitest'
 import type { ServerSummary } from '../api'
-import { controllable, crowdLines, endsGames, mayRun, mayRunBulk, permOf, playersOn, refusalOf, runTargets, SERVER_ACTIONS } from './serverActions'
+import {
+  controllable,
+  crowdLines,
+  endsGames,
+  mayRun,
+  mayRunBulk,
+  permOf,
+  playersOn,
+  refusalOf,
+  runTargets,
+  SERVER_ACTIONS,
+} from './serverActions'
 
-const server = (o: Partial<ServerSummary> = {}) => ({ id: 'eu-1', runtime: 'systemd', service: 'active', pending: null, state: 'online', players: 5, playersKnown: true, updateCommandSet: true, ...o }) as ServerSummary
+const server = (o: Partial<ServerSummary> = {}) =>
+  ({
+    id: 'eu-1',
+    runtime: 'systemd',
+    service: 'active',
+    pending: null,
+    state: 'online',
+    players: 5,
+    playersKnown: true,
+    updateCommandSet: true,
+    ...o,
+  }) as ServerSummary
 const queued = (kind: 'restart' | 'update') => ({ kind, when: 'empty' as const, since: '' })
 const all = () => true
-const offered = (s: ServerSummary, can: (p: string, id: string) => boolean = all) => SERVER_ACTIONS.filter((a) => mayRun(a, s, can))
+const offered = (s: ServerSummary, can: (p: string, id: string) => boolean = all) =>
+  SERVER_ACTIONS.filter((a) => mayRun(a, s, can))
 
 describe('what can be done with a server', () => {
   it('follows its state, as on its own page', () => {
     expect(offered(server())).toEqual(['stop', 'restart', 'restart_when_empty', 'update_when_empty'])
-    expect(offered(server({ service: 'inactive' }))).toEqual(['start', 'restart', 'restart_when_empty', 'update_when_empty'])
+    expect(offered(server({ service: 'inactive' }))).toEqual([
+      'start',
+      'restart',
+      'restart_when_empty',
+      'update_when_empty',
+    ])
     expect(offered(server({ service: 'failed' }))).toContain('start')
   })
   it('never puts one queued action in the place of another', () => {
@@ -32,17 +60,37 @@ describe('what can be done with a server', () => {
     expect(controllable(server(), only('server.runtime', 'us-1'))).toBe(false)
   })
   it('is sent, for a selection, only for picked servers it applies to and with the right on them', () => {
-    const shown = [server(), server({ id: 'eu-2', service: 'inactive' }), server({ id: 'eu-3', runtime: 'none' }), server({ id: 'us-1' }), server({ id: 'eu-4' })].map((of) => ({ id: of.id, joinedAt: '', of }))
-    const r = runTargets('stop', shown, (e) => e.id !== 'eu-4', (_p, id) => id.startsWith('eu'))
+    const shown = [
+      server(),
+      server({ id: 'eu-2', service: 'inactive' }),
+      server({ id: 'eu-3', runtime: 'none' }),
+      server({ id: 'us-1' }),
+      server({ id: 'eu-4' }),
+    ].map((of) => ({ id: of.id, joinedAt: '', of }))
+    const r = runTargets(
+      'stop',
+      shown,
+      (e) => e.id !== 'eu-4',
+      (_p, id) => id.startsWith('eu'),
+    )
     expect(r.targets.map((s) => s.id)).toEqual(['eu-1'])
     expect(r.leftOut).toBe(3)
   })
   it('asks before players are thrown out', () => expect(SERVER_ACTIONS.filter(endsGames)).toEqual(['stop', 'restart']))
   it('restarts, for a selection, no server that somebody stopped; alone it may', () => {
-    for (const service of ['inactive', 'failed', 'updating'] as const) expect(mayRunBulk('restart', server({ service }), all), service).toBe(false)
-    for (const service of ['active', 'activating', 'unknown'] as const) expect(mayRunBulk('restart', server({ service }), all), service).toBe(true)
+    for (const service of ['inactive', 'failed', 'updating'] as const)
+      expect(mayRunBulk('restart', server({ service }), all), service).toBe(false)
+    for (const service of ['active', 'activating', 'unknown'] as const)
+      expect(mayRunBulk('restart', server({ service }), all), service).toBe(true)
     expect(mayRun('restart', server({ service: 'inactive' }), all)).toBe(true)
-    expect(runTargets('restart', [server(), server({ id: 'eu-2', service: 'inactive' })].map((of) => ({ id: of.id, joinedAt: '', of })), () => true, all)).toMatchObject({ targets: [{ id: 'eu-1' }], leftOut: 1 })
+    expect(
+      runTargets(
+        'restart',
+        [server(), server({ id: 'eu-2', service: 'inactive' })].map((of) => ({ id: of.id, joinedAt: '', of })),
+        () => true,
+        all,
+      ),
+    ).toMatchObject({ targets: [{ id: 'eu-1' }], leftOut: 1 })
   })
 })
 
@@ -50,15 +98,24 @@ describe('what can be done with a server', () => {
 const cut = (o: Partial<ServerSummary> = {}) => server({ state: 'connecting', players: 0, playersKnown: false, ...o })
 describe('the question before a stop or restart', () => {
   it('does not call an unknown number 0', () => {
-    expect([server(), cut(), cut({ state: 'auth_failed' }), cut({ state: 'offline', service: 'unknown' })].map(playersOn)).toEqual([5, null, null, null])
-    expect([cut({ service: 'inactive' }), cut({ service: 'failed' }), cut({ service: 'updating' })].map(playersOn)).toEqual([0, 0, 0])
+    expect(
+      [server(), cut(), cut({ state: 'auth_failed' }), cut({ state: 'offline', service: 'unknown' })].map(playersOn),
+    ).toEqual([5, null, null, null])
+    expect(
+      [cut({ service: 'inactive' }), cut({ service: 'failed' }), cut({ service: 'updating' })].map(playersOn),
+    ).toEqual([0, 0, 0])
   })
   it('knows no number between the connection and the first player list', () => {
     expect(playersOn(server({ players: 0, playersKnown: false }))).toBeNull()
-    expect(crowdLines([server({ players: 0, playersKnown: false })], true)).toEqual([{ key: 'service.stopUnknown', n: 1 }])
+    expect(crowdLines([server({ players: 0, playersKnown: false })], true)).toEqual([
+      { key: 'service.stopUnknown', n: 1 },
+    ])
   })
   it('sums what is known and says of how many servers it is not', () => {
-    expect(crowdLines([server(), server({ players: 7 }), cut(), undefined], false)).toEqual([{ key: 'service.stopBody', n: 12 }, { key: 'service.stopUnknownN', n: 1 }])
+    expect(crowdLines([server(), server({ players: 7 }), cut(), undefined], false)).toEqual([
+      { key: 'service.stopBody', n: 12 },
+      { key: 'service.stopUnknownN', n: 1 },
+    ])
     expect(crowdLines([cut()], true)).toEqual([{ key: 'service.stopUnknown', n: 1 }])
     expect(crowdLines([server({ players: 0 })], true)).toEqual([{ key: 'service.stopBody', n: 0 }])
   })

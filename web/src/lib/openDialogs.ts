@@ -14,7 +14,13 @@ export function dialogOpened(close: () => void, el?: HTMLElement): () => void {
   const me = { close, el }
   open.push(me)
   changed()
-  return () => { const i = open.indexOf(me); if (i >= 0) { open.splice(i, 1); changed() } }
+  return () => {
+    const i = open.indexOf(me)
+    if (i >= 0) {
+      open.splice(i, 1)
+      changed()
+    }
+  }
 }
 
 /** The dialog opened last: the one on top. A modal dialog makes the rest of the page inert, so what must be seen and heard meanwhile goes inside it. */
@@ -26,14 +32,18 @@ export function topDialog(): HTMLElement | undefined {
 /** Be told when a dialog opens or goes; returns the function that stops it. */
 export function onDialogsChange(fn: () => void): () => void {
   watchers.add(fn)
-  return () => { watchers.delete(fn) }
+  return () => {
+    watchers.delete(fn)
+  }
 }
 
 /** Register before every other guard: a cancelled step must not trigger their work. */
 export function backClosesDialog(router: Router) {
   let popped = false
   // added before the router's own listener (it starts with the first navigation), so the guard below knows what it sees
-  router.options.history.listen(() => { popped = true })
+  router.options.history.listen(() => {
+    popped = true
+  })
   router.beforeEach(() => {
     const back = popped
     popped = false

@@ -10,7 +10,16 @@ describe('safeNext', () => {
     expect(safeNext('/')).toBe('/')
   })
   it('rejects everything that can leave the origin', () => {
-    for (const v of ['//evil.example', '/\\evil.example', 'https://evil.example', 'javascript:1', '', undefined, ['/a'], null]) {
+    for (const v of [
+      '//evil.example',
+      '/\\evil.example',
+      'https://evil.example',
+      'javascript:1',
+      '',
+      undefined,
+      ['/a'],
+      null,
+    ]) {
       expect(safeNext(v)).toBe('/')
     }
   })

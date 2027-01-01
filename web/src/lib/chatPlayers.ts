@@ -4,7 +4,10 @@
 // Which online player a name in the chat feed stands for.
 import type { Player } from '../api'
 
-export interface ChatRef { playerId: string; name: string }
+export interface ChatRef {
+  playerId: string
+  name: string
+}
 
 /**
  * By player id first, but only while the name still fits: the game reuses ids, so an id that now belongs
@@ -20,4 +23,7 @@ export function resolveChatPlayer(online: readonly Player[], ref: ChatRef): Play
 }
 
 /** The route that shows a player on the Players tab, linkable. */
-export const playerLink = (serverId: string, playerId: string) => ({ path: `/servers/${encodeURIComponent(serverId)}/players`, query: { player: playerId } })
+export const playerLink = (serverId: string, playerId: string) => ({
+  path: `/servers/${encodeURIComponent(serverId)}/players`,
+  query: { player: playerId },
+})
