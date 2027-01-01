@@ -20,7 +20,7 @@ import {
   Square,
   Timer,
   X,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { type ServerSummary } from '../api'
 import BulkRun from './BulkRun.vue'
 import ListTable from './ListTable.vue'

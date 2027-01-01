@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 // The only way to show an IP, HWID, UUID or SteamID. With privacy mode on it
 // renders a mask: no value in the DOM, no title, no copy button.
 import { computed, ref } from 'vue'
-import { Check, Copy } from 'lucide-vue-next'
+import { Check, Copy } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { usePrefs } from '../stores/prefs'
 import { MASK } from '../lib/masker'

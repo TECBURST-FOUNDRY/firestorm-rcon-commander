@@ -26,7 +26,7 @@ import {
   Users,
   Volume2,
   VolumeX,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import type { Player } from '../api'
 import BulkPlayers, { type BulkKind } from './BulkPlayers.vue'
 import IdList from './IdList.vue'

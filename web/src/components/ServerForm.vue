@@ -14,7 +14,7 @@ import { maskText } from '../lib/masker'
 import { useAuth } from '../stores/auth'
 import { useFleet } from '../stores/fleet'
 import { usePrefs } from '../stores/prefs'
-import { ChevronDown } from 'lucide-vue-next'
+import { ChevronDown } from '@lucide/vue'
 import ManagedBadge from './ManagedBadge.vue'
 
 const props = defineProps<{

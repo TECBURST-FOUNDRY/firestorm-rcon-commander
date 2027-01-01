@@ -18,7 +18,7 @@ import {
   UserCheck,
   Users,
   UsersRound,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { useAuth } from '../stores/auth'
 
 const under = (base: string) => (p: string) => p.startsWith(base)

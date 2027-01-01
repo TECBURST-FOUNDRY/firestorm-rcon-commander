@@ -4,7 +4,7 @@ Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { Lock } from 'lucide-vue-next'
+import { Lock } from '@lucide/vue'
 
 /**
  * "Managed by config file": an object the configuration file owns. The explanation is real text for screen

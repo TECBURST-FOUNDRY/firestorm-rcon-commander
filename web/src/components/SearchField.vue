@@ -4,7 +4,7 @@ Copyright (C) 2026 TECBURST and contributors
 -->
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { Search, X } from 'lucide-vue-next'
+import { Search, X } from '@lucide/vue'
 
 defineProps<{ id: string; label: string }>()
 const q = defineModel<string>({ required: true })

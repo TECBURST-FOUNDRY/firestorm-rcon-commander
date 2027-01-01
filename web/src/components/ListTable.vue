@@ -7,7 +7,7 @@ Copyright (C) 2026 TECBURST and contributors
 // the pages. What the rows are, what they are called and what can be done with them is the page's business.
 import { computed, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PanelRight, Search, X } from 'lucide-vue-next'
+import { PanelRight, Search, X } from '@lucide/vue'
 import { nameShown } from '../i18n/bidi'
 import DataTable from './DataTable.vue'
 import DetailPane from './DetailPane.vue'

@@ -7,7 +7,7 @@ Copyright (C) 2026 TECBURST and contributors
 // (decorative) and the language's own name, which is also its accessible name.
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, ChevronDown } from 'lucide-vue-next'
+import { Check, ChevronDown } from '@lucide/vue'
 import { usePrefs } from '../stores/prefs'
 import { LOCALE_FLAGS, LOCALE_NAMES, localeDir, LOCALES } from '../i18n'
 import { FLAG_URLS } from '../i18n/flags'

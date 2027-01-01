@@ -7,7 +7,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Loader2, UserCog } from 'lucide-vue-next'
+import { Loader2, UserCog } from '@lucide/vue'
 import { api, isMock } from '../api'
 import AuthCard from '../components/AuthCard.vue'
 import { errorMessage } from '../i18n'

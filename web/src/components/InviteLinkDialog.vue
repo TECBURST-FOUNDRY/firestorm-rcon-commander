@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 // The invite link, shown once: the server keeps only a hash of the token.
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Copy, TriangleAlert } from 'lucide-vue-next'
+import { Check, Copy, TriangleAlert } from '@lucide/vue'
 import Dialog from './Dialog.vue'
 import { fmtDateTime } from '../lib/format'
 import { inviteLink } from '../lib/rbacUi'

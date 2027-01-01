@@ -7,7 +7,7 @@ import { bidiSafe } from '../../i18n/bidi'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../../components/PageHeader.vue'
-import { CircleCheck, Download, RefreshCw, Save, TriangleAlert, Upload } from 'lucide-vue-next'
+import { CircleCheck, Download, RefreshCw, Save, TriangleAlert, Upload } from '@lucide/vue'
 import {
   api,
   configExportUrl,

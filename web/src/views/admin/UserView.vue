@@ -21,7 +21,7 @@ import {
   TriangleAlert,
   Trash2,
   UserCheck,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import { api, type AdminUser, type Binding } from '../../api'
 import { errorMessage, grantErrorMessage, isoList } from '../../i18n'
 import { fmtDateTime, fmtRelative } from '../../lib/format'

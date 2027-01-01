@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 // Something the server shows once and keeps only as a hash: recovery codes, an API token.
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Check, Copy, TriangleAlert } from 'lucide-vue-next'
+import { Check, Copy, TriangleAlert } from '@lucide/vue'
 import Dialog from './Dialog.vue'
 import { useToasts } from '../stores/toast'
 import { copyText, selectContents } from '../lib/copyText'

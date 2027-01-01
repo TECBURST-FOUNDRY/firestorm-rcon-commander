@@ -7,7 +7,7 @@ Copyright (C) 2026 TECBURST and contributors
 // the end is BulkRun.vue; the calls are those of the single action (lib/playerActions.ts).
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { TriangleAlert } from 'lucide-vue-next'
+import { TriangleAlert } from '@lucide/vue'
 import BulkRun from './BulkRun.vue'
 import BanFields, { BAN_REASONS } from './BanFields.vue'
 import type { TargetPlayer } from './PlayerDialogs.vue'

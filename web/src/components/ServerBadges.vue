@@ -5,7 +5,7 @@ Copyright (C) 2026 TECBURST and contributors
 <script setup lang="ts">
 import { bidiSafe } from '../i18n/bidi'
 import { useI18n } from 'vue-i18n'
-import { ArrowUpCircle, Clock } from 'lucide-vue-next'
+import { ArrowUpCircle, Clock } from '@lucide/vue'
 import type { ServerSummary } from '../api'
 defineProps<{ s: ServerSummary; hideVersion?: boolean; withAuth?: boolean }>()
 const { t } = useI18n()

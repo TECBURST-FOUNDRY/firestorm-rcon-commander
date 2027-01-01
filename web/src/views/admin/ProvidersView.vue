@@ -12,7 +12,7 @@ import { copyText } from '../../lib/copyText'
 import { useWide } from '../../lib/useMedia'
 import { reauthed } from '../../lib/adminReauth'
 import { usePicked } from '../../lib/usePicked'
-import { ChevronRight, Copy, Pencil, Plus, Power, Trash2, FlaskConical } from 'lucide-vue-next'
+import { ChevronRight, Copy, Pencil, Plus, Power, Trash2, FlaskConical } from '@lucide/vue'
 import {
   api,
   ApiError,

@@ -8,7 +8,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { RefreshCw, WifiOff } from 'lucide-vue-next'
+import { RefreshCw, WifiOff } from '@lucide/vue'
 import { ApiError } from '../api'
 import { useAuth } from '../stores/auth'
 import { retryDelay } from '../lib/backoff'

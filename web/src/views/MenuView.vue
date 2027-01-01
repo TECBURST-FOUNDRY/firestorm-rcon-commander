@@ -8,7 +8,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ChevronRight, EyeOff, KeyRound, LogOut, ShieldCheck, SlidersHorizontal } from 'lucide-vue-next'
+import { ChevronRight, EyeOff, KeyRound, LogOut, ShieldCheck, SlidersHorizontal } from '@lucide/vue'
 import DisplayPrefs from '../components/DisplayPrefs.vue'
 import LanguageMenu from '../components/LanguageMenu.vue'
 import SourceLink from '../components/SourceLink.vue'

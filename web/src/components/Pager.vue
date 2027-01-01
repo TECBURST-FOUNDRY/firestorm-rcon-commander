@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 // Previous / next with "1-50 of 1,234" and, from the sm breakpoint, a page size choice.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { fmtNumber } from '../lib/format'
 import { PAGE_SIZES, pageCount, rangeOf } from '../lib/paging'
 

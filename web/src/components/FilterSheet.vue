@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 // Phone: everything that narrows or sorts a list sits behind one icon; its number says how many filters are on.
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { SlidersHorizontal } from 'lucide-vue-next'
+import { SlidersHorizontal } from '@lucide/vue'
 import Dialog from './Dialog.vue'
 
 defineProps<{ count?: number }>()

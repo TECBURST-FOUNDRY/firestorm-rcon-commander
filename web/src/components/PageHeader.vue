@@ -9,7 +9,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { bidiSafe } from '../i18n/bidi'
 import { nextTick, onMounted, ref, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Info } from 'lucide-vue-next'
+import { Info } from '@lucide/vue'
 import Popover from './Popover.vue'
 import { useWide } from '../lib/useMedia'
 

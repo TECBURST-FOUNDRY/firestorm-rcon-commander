@@ -6,7 +6,7 @@ Copyright (C) 2026 TECBURST and contributors
 // A "?" button that opens a short text on tap (never only on hover); a second tap or Escape closes it. It renders two
 // siblings: the button and the text, which takes the full line: put it in a flex-wrap row (a legend or label row).
 import { ref } from 'vue'
-import { CircleQuestionMark } from 'lucide-vue-next'
+import { CircleQuestionMark } from '@lucide/vue'
 
 defineProps<{ label: string; /** the text; or use the default slot */ text?: string }>()
 const open = ref(false)

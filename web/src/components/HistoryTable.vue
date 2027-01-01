@@ -8,7 +8,7 @@ Copyright (C) 2026 TECBURST and contributors
 import { bidiSafe } from '../i18n/bidi'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Ban as BanIcon } from 'lucide-vue-next'
+import { Ban as BanIcon } from '@lucide/vue'
 import { api, type Session } from '../api'
 import HistoryBanDialog from './HistoryBanDialog.vue'
 import IdList from './IdList.vue'

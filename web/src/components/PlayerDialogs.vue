@@ -20,7 +20,7 @@ import {
   TriangleAlert,
   Volume2,
   VolumeX,
-} from 'lucide-vue-next'
+} from '@lucide/vue'
 import Dialog from './Dialog.vue'
 import { confirm, confirmTwice } from './confirm'
 import AnnounceField from './AnnounceField.vue'
