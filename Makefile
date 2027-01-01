@@ -209,7 +209,7 @@ deploy-check:
 # run for real: needs Docker. Builds the image from this checkout (or uses STACKTEST_IMAGE). Every check is a line
 # in the log; see scripts/stacktest.
 stack-test:
-	go test -tags stacktest -count=1 -timeout 14m -v -run 'TestServerStack|TestPortainer' ./scripts/stacktest
+	go test -tags stacktest -count=1 -timeout 14m -v -run 'TestServerStack|TestPostgresMajor|TestPortainer' ./scripts/stacktest
 
 # The UI operated in a browser against the real program; only the game server is simulated (scripts/browsertest/run.sh).
 # Tests bin/rcon-commander, which it builds first, in the browser that Playwright installs (once:
