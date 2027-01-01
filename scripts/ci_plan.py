@@ -38,6 +38,7 @@ READ_BY_GO = {
     "deploy/systemd/rcon-commander.service": "scripts/dist",
     "deploy/wine-update/*": "deploy/wine-update",
     "packaging/*": "scripts/dist",
+    "Makefile": "scripts/dist",
     "web/public/*": "internal/api",
     # the route scan reads every source file
     "cmd/*.go": "internal/api",

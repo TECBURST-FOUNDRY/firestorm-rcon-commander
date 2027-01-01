@@ -16,12 +16,12 @@ func TestCleanKeepsTheDataOfAStartedBinary(t *testing.T) {
 		t.Skip("no make")
 	}
 	dir := t.TempDir()
-	for name, path := range map[string]string{"Makefile": "../../Makefile", ".gitignore": "../../.gitignore"} {
-		b, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, name), b, 0o600); err != nil {
+	makefile, err := os.ReadFile("../../Makefile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range map[string]string{"Makefile": string(makefile), ".gitignore": "/bin/\n/dist/\nweb/dist/*\n!web/dist/.gitkeep\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
