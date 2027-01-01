@@ -113,8 +113,8 @@ test('a server added through the form shows its players', async () => {
 test('a kick removes exactly the chosen player', async () => {
   await row('Bert').getByTestId('row-kick').click()
   await dialog(page, 'Kick Bert').getByTestId('no-reason').click()
+  await expect.poll(aimed).toEqual([`Kick ${pid('Bert')}`])
   await expect(row('Bert')).toHaveCount(0)
-  expect(await aimed()).toEqual([`Kick ${pid('Bert')}`])
 })
 
 test('a ban removes exactly the chosen player and is in the list of bans', async () => {
@@ -122,8 +122,8 @@ test('a ban removes exactly the chosen player and is in the list of bans', async
   await page.getByTestId('menu-ban').click()
   await dialog(page, 'Ban Cora').getByRole('button', { name: 'Cheating' }).click()
   await dialog(page, 'Ban Cora').getByRole('button', { name: /^Ban (player|on)/ }).click()
+  await expect.poll(aimed).toEqual([`Kick ${pid('Bert')}`, `ForceKick ${pid('Cora')} Banned: Cheating`])
   await expect(row('Cora')).toHaveCount(0)
-  expect(await aimed()).toEqual([`Kick ${pid('Bert')}`, `ForceKick ${pid('Cora')} Banned: Cheating`])
   await page.goto('/bans')
   await expect(page.getByTestId('data-row')).toHaveCount(1)
   await expect(page.getByTestId('data-row')).toContainText('Cora')
