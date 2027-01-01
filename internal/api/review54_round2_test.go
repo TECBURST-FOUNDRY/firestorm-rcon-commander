@@ -37,7 +37,7 @@ func (w *world) stageOf(name string) string {
 func TestR2I1EditorCannotSwitchALesserRoleASuperAdminAlsoHolds(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	sa2 := w.newUser("owner2", rbac.RoleSuperAdmin, rbac.AllScope)
+	w.newUser("owner2", rbac.RoleSuperAdmin, rbac.AllScope)
 	sa2id := w.userIDByName("owner2")
 	staff := w.mustRole("Staff", rbac.ServersView)
 	w.rbac.AddBinding(staff, rbac.UserSubject(sa2id), rbac.AllScope)
@@ -48,7 +48,7 @@ func TestR2I1EditorCannotSwitchALesserRoleASuperAdminAlsoHolds(t *testing.T) {
 			t.Fatalf("editor switches Staff to %v while a Super admin holds it: %d %s", on, r.Code, r.Body)
 		}
 	}
-	sa2 = w.loginAs("owner2", "a-long-enough-pass") // the bindings above ended the first session
+	sa2 := w.loginAs("owner2", "a-long-enough-pass") // the bindings above ended the first session
 	for _, on := range []bool{true, false} {
 		w.do("PATCH", "/api/roles/"+staff, map[string]any{"requireTwoFactor": on}, nil, ed)
 	}

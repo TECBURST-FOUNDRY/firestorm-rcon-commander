@@ -361,7 +361,7 @@ func TestOIDCStateAndReplay(t *testing.T) {
 		t.Fatalf("replayed code: %v", err)
 	}
 	// an expired flow
-	u, fl, _ = e.svc.Start("keycloak", "", "")
+	_, fl, _ = e.svc.Start("keycloak", "", "")
 	e.advance(FlowTTL + time.Second)
 	if _, err := e.svc.Take(fl.ID, fl.State); !errors.Is(err, ErrFlow) {
 		t.Fatal("expired flow accepted")
@@ -751,8 +751,13 @@ func TestSecretsAndTokensNeverReachTheLog(t *testing.T) {
 	rows, _ := e.db.DB.Query(`SELECT secret_enc FROM providers UNION ALL SELECT refresh_enc FROM identities`)
 	for rows.Next() {
 		var s string
-		rows.Scan(&s)
+		if err := rows.Scan(&s); err != nil {
+			t.Fatal(err)
+		}
 		all += s
+	}
+	if err := rows.Err(); err != nil || all == "" {
+		t.Fatalf("nothing read from the database: %v", err)
 	}
 	rows.Close()
 	for _, secret := range []string{f.Secret, d.Secret, id.Refresh, did.Refresh} {

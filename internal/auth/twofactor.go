@@ -161,7 +161,7 @@ func (s *Service) totpSecret(userID string, confirmed int) (secret []byte, last 
 	}
 	p, err := s.mfaBox.Open(enc, totpAAD(userID))
 	if err != nil {
-		return nil, 0, false, nil
+		return nil, 0, false, nil //nolint:nilerr // says "cannot be opened", err is kept for the database (see above)
 	}
 	return []byte(p), last, true, nil
 }
@@ -288,7 +288,7 @@ func scanPasskey(r interface{ Scan(...any) error }) (PasskeyRow, error) {
 	return p, err
 }
 
-const passkeyCols = `id,name,credential_id,credential,created_at,last_used_at`
+const passkeyCols = `id,name,credential_id,credential,created_at,last_used_at` //nolint:gosec // G101: names of columns
 
 // Passkeys lists the passkeys of an account; a database that does not answer is an error, not an empty list (the
 // login with a passkey builds its challenge from this list).

@@ -457,10 +457,10 @@ func TestGroupBindingRulesAndGrantCeiling(t *testing.T) {
 	p.expect(p.groupBinding("group:keycloak:root", rbac.RoleSuperAdmin, m{"kind": "all"}), 400, "")
 	// the grant ceiling holds for group subjects: a manager of eu cannot hand out more than it holds
 	rl, _ := p.rbac.CreateRole(nil, "Eu binder", []rbac.Perm{rbac.RBACManage, rbac.ServersView, rbac.PlayersKick})
-	binder := p.newUser("binder", "", rbac.Scope{})
+	p.newUser("binder", "", rbac.Scope{})
 	bid := p.userID("binder")
 	p.expect(p.do("POST", "/api/users/"+bid+"/bindings", m{"roleId": rl.ID, "scope": m{"kind": "all"}}, nil, p.admin), 201, "")
-	binder = p.loginAs("binder", "a-long-enough-pass")
+	binder := p.loginAs("binder", "a-long-enough-pass")
 	do := func(role string, sc m) resp {
 		return p.do("POST", "/api/group-bindings", m{"subject": "group:keycloak:team", "roleId": role, "scope": sc}, nil, binder)
 	}
@@ -588,11 +588,11 @@ func TestProviderOutageKeepsGroupsOnlyForTheGraceAndNeverGrantsMore(t *testing.T
 	p := newProvWorld(t)
 	p.oidc.Groups["g"] = []string{"mods"}
 	p.expect(p.groupBinding("group:keycloak:mods", rbac.RoleModerator, m{"kind": "all"}), 201, "")
-	s, _ := p.oidcLogin("g")
+	p.oidcLogin("g")
 	p.oidc.RefreshFail = 503
 	p.oidc.Groups["g"] = []string{"mods", "admins"} // a group it gained meanwhile is not taken from a failed refresh
 	p.expect(p.groupBinding("group:keycloak:admins", rbac.RoleAdmin, m{"kind": "all"}), 201, "")
-	s, _ = p.oidcLogin("g") // (the binding ended the session; the login read both groups)
+	s, _ := p.oidcLogin("g") // (the binding ended the session; the login read both groups)
 	p.oidc.Groups["g"] = []string{"mods"}
 	p.advance(2 * time.Hour)
 	p.idp.Sweep(context.Background())
@@ -709,13 +709,13 @@ func TestLocalLoginSwitchIsRefusedWhenNoSuperAdminCouldLogIn(t *testing.T) {
 	// the break-glass admin is disabled: only a local password account could administer, and none would be able to
 	adm := p.userID("admin")
 	rl, _ := p.rbac.CreateRole(nil, "Auth only", []rbac.Perm{rbac.AuthManage, rbac.UsersManage})
-	c := p.newUser("boss", rl.ID, rbac.AllScope)
+	p.newUser("boss", rl.ID, rbac.AllScope)
 	boss := p.userID("boss")
 	if _, err := p.rbac.AddBinding(rbac.RoleSuperAdmin, rbac.UserSubject(boss), rbac.AllScope); err != nil {
 		t.Fatal(err)
 	}
 	p.rbac.Reload()
-	c = p.loginAs("boss", "a-long-enough-pass")
+	c := p.loginAs("boss", "a-long-enough-pass")
 	p.expect(p.do("PATCH", "/api/users/"+adm, m{"disabled": true}, nil, c), 200, "")
 	// now boss is the only Super admin and a local account, not break-glass: switching local login off would lock everybody out
 	viewer := p.loginAs("viewer", "a-long-enough-pass")
@@ -812,7 +812,7 @@ func TestCheckAccessCountsGroupGrants(t *testing.T) {
 func TestDefinitiveRefusalEndsTheSessionOfAPersonWithOnlyADirectBinding(t *testing.T) {
 	p := newProvWorld(t)
 	p.oidc.Groups["solo"] = []string{}
-	s, _ := p.oidcLogin("solo")
+	p.oidcLogin("solo")
 	id := ""
 	for _, u := range jmList(t, p.expect(p.do("GET", "/api/users", nil, nil, p.admin), 200, "")) {
 		if u["provider"] == "keycloak" {
@@ -820,7 +820,7 @@ func TestDefinitiveRefusalEndsTheSessionOfAPersonWithOnlyADirectBinding(t *testi
 		}
 	}
 	p.expect(p.do("POST", "/api/users/"+id+"/bindings", m{"roleId": rbac.RoleViewer, "scope": m{"kind": "all"}}, nil, p.admin), 201, "")
-	s, _ = p.oidcLogin("solo")
+	s, _ := p.oidcLogin("solo")
 	p.expect(p.do("GET", "/api/auth/me", nil, nil, s), 200, "")
 	p.oidc.RefreshFail, p.oidc.RefreshError = 400, "invalid_grant"
 	p.advance(61 * time.Minute)

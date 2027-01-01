@@ -1,0 +1,101 @@
+# The linters of the Go code (`make lint-go`, CI job lint): those that find mistakes, no matters of taste. The version
+# of golangci-lint stands in .github/actions/tool. A class of findings that is no mistake here is excluded below with
+# its reason; a single line says it itself: //nolint:name // reason.
+version: "2"
+
+run:
+  build-tags: [stacktest]
+
+linters:
+  default: standard   # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - asasalint
+    - bidichk
+    - bodyclose
+    - durationcheck
+    - errorlint
+    - fatcontext
+    - gocheckcompilerdirectives
+    - godox
+    - gosec
+    - makezero
+    - misspell
+    - nilerr
+    - nilnesserr
+    - noctx
+    - nolintlint
+    - nosprintfhostport
+    - reassign
+    - rowserrcheck
+    - sqlclosecheck
+    - unconvert
+    - wastedassign
+  settings:
+    errcheck:
+      # Nothing can be done about these, and what matters was reported before: rows.Err, tx.Commit, the read or write on
+      # the connection. Not here on purpose: (*os.File).Close (after a write it can be the only report of a full
+      # disk) and os.Remove. There the code says `_ =` where the error really does not matter.
+      exclude-functions:
+        - (*database/sql.Rows).Close
+        - (*database/sql.Stmt).Close
+        - (*database/sql.Conn).Close
+        - (*database/sql.DB).Close
+        - (*github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store.Store).Close
+        - (*database/sql.Tx).Rollback
+        - (database/sql/driver.Tx).Rollback
+        - (database/sql/driver.Conn).Close
+        - (*github.com/jackc/pgx/v5.Conn).Close
+        - (net.Conn).Close
+        - (net.Listener).Close
+        - (io.ReadCloser).Close          # the body of an HTTP request or answer
+        - (net/http.ResponseWriter).Write   # the client is gone
+        - fmt.Fprintf                    # text for a terminal
+        - fmt.Fprintln
+    misspell:
+      ignore-rules: [permisions]   # the tests of the configuration file misspell a field on purpose
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    staticcheck:
+      checks: [all, -QF*, -ST1000, -ST1003, -ST1016, -ST1020, -ST1021, -ST1022]   # without rewriting for taste; the ST ones are its own default
+    gosec:
+      excludes: [G104]   # unchecked errors: errcheck does it, with the list above
+  exclusions:
+    warn-unused: true
+    rules:
+      # Tests and their helpers (fake game server, fake login provider, test database). An error they do not look at
+      # shows in the next check of the test; they compare errors exactly on purpose, talk to local servers that end with
+      # the test, and use made-up keys, cookies and files in temporary folders.
+      - path: '(_test\.go$|/(rcontest|idptest|storetest)/)'
+        linters: [errcheck, errorlint, noctx, bodyclose, gosec]
+      # A statement without a context has a deadline all the same: internal/store/pgdriver.go gives every one 10 s and
+      # every transaction 30 s, SQLite is a local file with busy_timeout 5 s. Where a request can be given up, the
+      # code uses the ...Context variant.
+      - linters: [noctx]
+        text: 'database/sql\.'
+      # File names come from the command line, the configuration of the host, or the data folder: whoever sets them
+      # owns the computer. The one name that can come from the web UI goes through readSecretFile
+      # (internal/config/engine.go), which keeps it inside the secrets folder, symbolic links resolved.
+      - linters: [gosec]
+        text: 'G304|G703'
+      # Every query is put together from constants of this code (column lists, conditions, placeholders); values are
+      # always arguments. The tests run them on both databases.
+      - linters: [gosec]
+        text: 'G202'
+      # Tools of the build write files for everybody to read: the release archives, the licence list.
+      - path: '^scripts/'
+        linters: [gosec]
+        text: 'G301|G306'
+      # ... and run in a terminal or a job with a time limit.
+      - path: '^scripts/'
+        linters: [noctx]
+        text: 'os/exec'
+      # Rows are closed early on purpose: PostgreSQL runs one statement at a time on a connection. Rows that are never
+      # closed are still found ("was not closed").
+      - linters: [sqlclosecheck]
+        text: 'Close should use defer'
+
+issues:   # every finding at once, not the first few of a kind or one per line
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false

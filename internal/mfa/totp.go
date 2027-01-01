@@ -8,7 +8,7 @@ package mfa
 import (
 	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha1"
+	"crypto/sha1" //nolint:gosec // G505: RFC 6238; authenticator apps know nothing else for sure
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base32"
@@ -50,7 +50,7 @@ func Step(t time.Time) int64 { return t.Unix() / Period }
 
 func codeAt(secret []byte, step int64) string {
 	var msg [8]byte
-	binary.BigEndian.PutUint64(msg[:], uint64(step))
+	binary.BigEndian.PutUint64(msg[:], uint64(step)) //nolint:gosec // G115: 30 second steps since 1970, never negative
 	m := hmac.New(sha1.New, secret)
 	m.Write(msg[:])
 	sum := m.Sum(nil)

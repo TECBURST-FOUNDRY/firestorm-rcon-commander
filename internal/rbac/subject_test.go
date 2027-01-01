@@ -16,7 +16,7 @@ func TestValidGroupSubject(t *testing.T) {
 			t.Errorf("%q refused", ok)
 		}
 	}
-	for _, bad := range []string{"", "user:u_1", "token:3", "group:keycloak:", "group:local:x", "group:Key:x", "group:k:", "group:kc: x", "group:kc:a\x00", "group:kc:a​b",
+	for _, bad := range []string{"", "user:u_1", "token:3", "group:keycloak:", "group:local:x", "group:Key:x", "group:k:", "group:kc: x", "group:kc:a\x00", "group:kc:a\u200bb",
 		"discord:1:2", "discord:80000000000a:900000000000002", "discord:800000000000001:", "group:kc:" + strings.Repeat("é", 70)} {
 		if ValidGroupSubject(bad) {
 			t.Errorf("%q accepted", bad)

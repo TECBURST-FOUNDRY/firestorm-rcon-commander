@@ -65,8 +65,7 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, res auth.L
 	if res.Stage == auth.StageEnrol {
 		ttl = auth.EnrolTTL
 	}
-	http.SetCookie(w, &http.Cookie{Name: CookieName, Value: res.Token, Path: "/", HttpOnly: true,
-		SameSite: http.SameSiteStrictMode, MaxAge: int(ttl / time.Second), Secure: s.secure(r)})
+	s.setCookie(w, r, CookieName, res.Token, "/", int(ttl/time.Second))
 	if res.Device != "" {
 		s.setDevice(w, r, res.User.Username, res.Device)
 	}

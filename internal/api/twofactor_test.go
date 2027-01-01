@@ -365,3 +365,12 @@ func TestInviteResetDoesNotSkipTheSecondFactor(t *testing.T) {
 		t.Errorf("a password reset by invite opened a session around the second factor: %d %s", r.Code, r.Body)
 	}
 }
+
+func decodeSecret(t *testing.T, s string) []byte {
+	t.Helper()
+	b, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}

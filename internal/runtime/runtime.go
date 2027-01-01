@@ -97,7 +97,7 @@ type Runner func(ctx context.Context, name string, args ...string) (string, erro
 
 // ExecRunner runs the command with os/exec and returns combined output.
 func ExecRunner(ctx context.Context, name string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // G204: systemctl and the like, without a shell; ValidUnit checks the unit
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()

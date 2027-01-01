@@ -66,7 +66,7 @@ func Load(dir, name string) ([]byte, error) {
 	}
 	if Guard != nil {
 		if err := Guard(name, b, true); err != nil {
-			os.Remove(path) // a key the database does not know is not kept
+			_ = os.Remove(path) // a key the database does not know is not kept
 			return nil, err
 		}
 	}
@@ -83,7 +83,7 @@ func removeLeftover(dir, path, name string) {
 	tmps, _ := filepath.Glob(filepath.Join(dir, name+".tmp*"))
 	for _, tmp := range tmps {
 		if fi, err := os.Lstat(tmp); err == nil && os.SameFile(fi, key) {
-			os.Remove(tmp)
+			_ = os.Remove(tmp)
 		}
 	}
 }
@@ -120,8 +120,8 @@ func writeNew(dir, path, name string, key []byte) error {
 	}
 	tmp := f.Name()
 	fail := func(err error) error {
-		f.Close()
-		os.Remove(tmp)
+		_ = f.Close()
+		_ = os.Remove(tmp)
 		return fmt.Errorf("key file %s: %w", path, err)
 	}
 	if _, err := f.Write(key); err != nil {
@@ -131,11 +131,11 @@ func writeNew(dir, path, name string, key []byte) error {
 		return fail(err)
 	}
 	if err := f.Close(); err != nil {
-		os.Remove(tmp)
+		_ = os.Remove(tmp)
 		return fmt.Errorf("key file %s: %w", path, err)
 	}
 	err = link(tmp, path)
-	os.Remove(tmp)
+	_ = os.Remove(tmp)
 	if err != nil && !errors.Is(err, fs.ErrExist) { // no hard links here (FAT, some network shares)
 		err = writeExclusive(path, key)
 	}
@@ -164,7 +164,7 @@ func writeExclusive(path string, key []byte) error {
 		err = cerr
 	}
 	if err != nil {
-		os.Remove(path) // ours: nobody else could make it meanwhile
+		_ = os.Remove(path) // ours: nobody else could make it meanwhile
 	}
 	return err
 }

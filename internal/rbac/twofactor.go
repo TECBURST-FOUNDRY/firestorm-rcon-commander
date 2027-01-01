@@ -6,6 +6,8 @@ package rbac
 import (
 	"encoding/json"
 	"strings"
+
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 )
 
 // keyBuiltin2FA is the setting that holds the ids of the built-in roles that require two-factor login (built-in
@@ -117,7 +119,9 @@ func (s *Service) SetRequireTwoFactor(actor *Principal, id string, on bool) erro
 		if err != nil {
 			return err
 		}
-		json.Unmarshal([]byte(stored), &list)
+		if err := store.ReadJSON(stored, &list); err != nil {
+			return err
+		}
 		out := []string{}
 		for _, b := range list {
 			if b != id {

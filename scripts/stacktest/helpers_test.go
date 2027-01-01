@@ -148,15 +148,13 @@ func randHex(n int) string {
 // poll calls fn every second until it returns true or the time is up.
 func poll(timeout time.Duration, fn func() (bool, string)) (string, bool) {
 	deadline := time.Now().Add(timeout)
-	last := ""
 	for {
 		ok, msg := fn()
 		if ok {
 			return msg, true
 		}
-		last = msg
 		if time.Now().After(deadline) {
-			return last, false
+			return msg, false
 		}
 		time.Sleep(time.Second)
 	}
@@ -253,10 +251,7 @@ func setEnv(t *testing.T, file, key, value string) {
 // ---- the commander's API, through the proxy ----
 
 type client struct {
-	http    *http.Client
-	base    string
-	host    string // Host header override, "" for none
-	sslPort string
+	http *http.Client
 }
 
 // newClient talks to 127.0.0.1 whatever the name in the URL, and trusts the proxy's local CA (root PEM, may be nil

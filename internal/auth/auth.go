@@ -339,7 +339,7 @@ func NewWithOptions(db *store.Store, dataDir string, opt Options) (s *Service, c
 	}
 	if n > 0 {
 		if !opt.Recovery {
-			os.Remove(s.SetupPath()) // a code left from before the first user is no use
+			_ = os.Remove(s.SetupPath()) // a code left from before the first user is no use
 		}
 		s.backfillBreakGlass()
 		return s, false, nil
@@ -662,7 +662,7 @@ func (s *Service) check(ctx context.Context, hash, password string, trusted bool
 	defer func() { <-slots }()
 	if hash == "" {
 		s.dummyOnce.Do(func() { s.dummyHash, _ = bcrypt.GenerateFromPassword([]byte("dummy"), s.Cost) })
-		bcrypt.CompareHashAndPassword(s.dummyHash, []byte(password))
+		_ = bcrypt.CompareHashAndPassword(s.dummyHash, []byte(password)) // takes as long as for an account that exists
 		return false, nil
 	}
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil, nil
@@ -903,7 +903,7 @@ func (s *Service) clearInitialPassword(u User) {
 		if err := s.db.SetSetting(keyInitial, "0"); err != nil { // only the banner stays: the password itself was replaced
 			log.Printf("auth: cannot clear the initial-password flag: %v", err)
 		}
-		os.Remove(s.InitialPath())
+		_ = os.Remove(s.InitialPath())
 	}
 }
 
@@ -1162,8 +1162,8 @@ func (s *Service) startSessionChecked(u User, hash string, ttl time.Duration, me
 		ttl = EnrolTTL
 	}
 	now := s.Now()
-	fresh := store.Time(now)                                                        // every login proves the person just now: a password, a second factor, a passkey or the provider
-	s.db.DB.Exec(`DELETE FROM auth_sessions WHERE expires_at < ?`, store.Time(now)) // housekeeping: expired rows are never read as live
+	fresh := store.Time(now)                                                               // every login proves the person just now: a password, a second factor, a passkey or the provider
+	_, _ = s.db.DB.Exec(`DELETE FROM auth_sessions WHERE expires_at < ?`, store.Time(now)) // housekeeping: expired rows are never read as live
 	q := `INSERT INTO auth_sessions(token_hash, created_at, expires_at, user_id, stage, fresh_at, sid, method)
 		SELECT CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS TEXT)
 		WHERE EXISTS (SELECT 1 FROM users WHERE id=? AND password_hash=? AND disabled=0)`
@@ -1200,7 +1200,7 @@ func (s *Service) startSessionChecked(u User, hash string, ttl time.Duration, me
 		u.ID, stage, hashToken(tok), u.ID, stage, hashToken(tok), MaxSessionsPerAccount-1); err != nil {
 		log.Printf("auth: cannot end the oldest sessions of an account: %v", err)
 	}
-	s.db.DB.Exec(`UPDATE users SET last_login_at=? WHERE id=?`, store.Time(now), u.ID) // shown in the user list only
+	_, _ = s.db.DB.Exec(`UPDATE users SET last_login_at=? WHERE id=?`, store.Time(now), u.ID) // shown in the user list only
 	res.Token, res.User, res.Stage = tok, u, stage
 	if stage == StageFull {
 		res.Device = s.deviceToken(u.ID, hash, nonce)
@@ -1302,21 +1302,6 @@ func (s *Service) WatchErr(parent context.Context, token string) (ctx context.Co
 		return ctx, release, false, nil
 	}
 	return ctx, release, true, nil
-}
-
-// revoke cancels the watchers of every session except keep ("" = none; one
-// token hash).
-func (s *Service) revoke(except string) {
-	s.wmu.Lock()
-	defer s.wmu.Unlock()
-	for h, ws := range s.watchers {
-		if h == except {
-			continue
-		}
-		for w := range ws {
-			w.cancel()
-		}
-	}
 }
 
 // RevokeUsers ends every session of the given users and cancels their open

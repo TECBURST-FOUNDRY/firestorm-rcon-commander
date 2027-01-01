@@ -307,7 +307,7 @@ func (i *Instance) CommandsHelp(ctx context.Context) ([]CommandHelp, error) {
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			i.HelpFor(ctx, n) // caches on success
+			_, _ = i.HelpFor(ctx, n) // caches on success
 		}()
 	}
 	wg.Wait()

@@ -399,7 +399,7 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 	// to finish.
 	stopping := make(chan struct{})
 	deps.Stopping = stopping
-	srv := &http.Server{Handler: api.New(deps)}
+	srv := &http.Server{Handler: api.New(deps)} //nolint:gosec // G112: ApplyLimits sets the header time, below
 	srv.RegisterOnShutdown(func() { close(stopping) })
 	api.ApplyLimits(srv) // header size, header time, idle time; the connection caps are on the listeners
 	for i, l := range listeners {
@@ -519,7 +519,7 @@ func plainHTTPWarnings(addrs []string) []string {
 func listenAll(addrs []string) ([]net.Listener, error) {
 	var ls []net.Listener
 	for _, a := range addrs {
-		l, err := net.Listen("tcp", a)
+		l, err := net.Listen("tcp", a) //nolint:noctx // answers at once
 		if err != nil {
 			closeAll(ls)
 			return nil, fmt.Errorf("listen on %s: %w", a, err)

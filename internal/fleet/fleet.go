@@ -222,7 +222,10 @@ func (f *Fleet) scanCfg(r interface{ Scan(...any) error }) (instance.Config, err
 		c.GamePort = &v
 	}
 	c.UserUnit, c.AutoUpdateWhenEmpty, c.TagsManaged = uu != 0, au != 0, tm != 0
-	json.Unmarshal([]byte(tags), &c.Tags)
+	if err := store.ReadJSON(tags, &c.Tags); err != nil {
+		log.Printf("fleet: server %s has no tags: %v", c.ID, err)
+		c.Tags = nil
+	}
 	if sealed != "" {
 		pw, err := f.box.Open(sealed, passwordAAD(c.ID))
 		c.Password, c.PasswordUnreadable = pw, err != nil // the server is shown and says why, the others work

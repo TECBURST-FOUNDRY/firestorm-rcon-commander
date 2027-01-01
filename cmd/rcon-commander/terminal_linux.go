@@ -12,7 +12,7 @@ import (
 // isTerminal reports whether f is a terminal (the ioctl a terminal answers; /dev/null and pipes do not).
 func isTerminal(f *os.File) bool {
 	var t syscall.Termios
-	_, _, e := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), syscall.TCGETS, uintptr(unsafe.Pointer(&t)))
+	_, _, e := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), syscall.TCGETS, uintptr(unsafe.Pointer(&t))) //nolint:gosec // G103: the ioctl writes into t, which lives until it returns
 	return e == 0
 }
 

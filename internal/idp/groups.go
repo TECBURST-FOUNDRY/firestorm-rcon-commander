@@ -5,6 +5,7 @@ package idp
 
 import (
 	"encoding/json"
+	"log"
 	"sort"
 	"sync"
 	"time"
@@ -53,7 +54,10 @@ func (s *Service) reloadGroups() error {
 		if err := rows.Scan(&i.UserID, &i.ProviderID, &raw, &ok, &valid, &try, &ref, &refused); err != nil {
 			return err
 		}
-		json.Unmarshal([]byte(raw), &i.Groups)
+		if err := store.ReadJSON(raw, &i.Groups); err != nil {
+			log.Printf("idp: account %s is in no group: %v", i.UserID, err)
+			i.Groups = nil
+		}
 		i.LastOK, i.ValidUntil, i.LastTry, i.Refreshable = store.ParseTime(ok), store.ParseTime(valid), store.ParseTime(try), ref != 0
 		i.Refused = refused != 0
 		m[i.UserID] = i

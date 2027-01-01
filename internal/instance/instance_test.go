@@ -64,10 +64,7 @@ func setup(t *testing.T, mod func(*Config, *Deps)) *env {
 			e.mu.Lock()
 			defer e.mu.Unlock()
 			rows := [][]string{strings.Split(header, "\x02")}
-			for _, p := range e.players {
-				rows = append(rows, p)
-			}
-			return rows, ""
+			return append(rows, e.players...), ""
 		case cmd == "GameInfo":
 			return [][]string{{"PlayerLimit", "40"}}, ""
 		case cmd == "ServerInfo":

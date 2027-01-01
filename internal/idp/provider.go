@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -275,7 +276,10 @@ func (s *Service) load() error {
 		if err := rows.Scan(&p.ID, &p.Kind, &p.Name, &en, &raw, &set, &c, &u, &owner); err != nil {
 			return err
 		}
-		json.Unmarshal([]byte(raw), &p.Config)
+		if err := store.ReadJSON(raw, &p.Config); err != nil {
+			log.Printf("idp: provider %s does not work: its configuration: %v", p.ID, err)
+			p.Config = Config{}
+		}
 		p.Enabled, p.SecretSet = en != 0, set != 0
 		p.Managed = owner == "config"
 		p.CreatedAt, p.UpdatedAt = store.ParseTime(c), store.ParseTime(u)

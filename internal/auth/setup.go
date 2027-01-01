@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -107,7 +108,7 @@ func (s *Service) openSetup(chosen string) error {
 	}
 	if b, err := os.ReadFile(s.SetupPath()); err == nil {
 		if c := normalizeCode(string(b)); len(c) == 20 {
-			os.Chmod(s.SetupPath(), 0o600)
+			s.privateSetupFile()
 			s.setupCode = c
 			return nil
 		}
@@ -123,9 +124,16 @@ func (s *Service) openSetup(chosen string) error {
 	if err := os.WriteFile(s.SetupPath(), []byte(formatCode(sb.String())+"\n"), 0o600); err != nil {
 		return err
 	}
-	os.Chmod(s.SetupPath(), 0o600)
+	s.privateSetupFile()
 	s.setupCode = sb.String()
 	return nil
+}
+
+// privateSetupFile takes the rights of others from a code file that was there before.
+func (s *Service) privateSetupFile() {
+	if err := os.Chmod(s.SetupPath(), 0o600); err != nil {
+		log.Printf("auth: other accounts on this computer may be able to read the setup code: %v", err)
+	}
 }
 
 // SetupOpen reports whether the first-run setup can still be done: a setup
@@ -214,7 +222,7 @@ func (s *Service) CompleteSetup(code, username, displayName, password string) (L
 	if err := tx.Commit(); err != nil {
 		return res, err
 	}
-	os.Remove(s.SetupPath())
+	_ = os.Remove(s.SetupPath())
 	s.setupCode, s.setupChosen = "", false
 	return s.startSession(u, hash, SessionTTL)
 }

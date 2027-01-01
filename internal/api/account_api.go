@@ -204,12 +204,15 @@ func (s *Server) accountSecurity(w http.ResponseWriter, r *http.Request) {
 func (s *Server) firstFactor(w http.ResponseWriter, r *http.Request, p *prin, hadBefore bool, what string) (codes []string, ok bool) {
 	s.audit(r, audit.TwoFactorEnable, "", p.User.Username, what)
 	if !hadBefore {
-		var err error
-		if codes, err = s.d.Auth.NewRecoveryCodes(p.User.ID); err != nil {
+		// the sessions first: codes that were made and then not shown would be lost
+		err := s.d.Auth.RevokeOthers(p.User.ID, token(r))
+		if err == nil {
+			codes, err = s.d.Auth.NewRecoveryCodes(p.User.ID)
+		}
+		if err != nil { // the factor is on; the person is told that the rest is not done
 			fail(w, err)
 			return nil, false
 		}
-		s.d.Auth.RevokeOthers(p.User.ID, token(r))
 	}
 	if p.Stage == auth.StageEnrol {
 		res, err := s.d.Auth.Promote(token(r))
@@ -665,9 +668,12 @@ func (s *Server) reauthPasskeyFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if b, err := json.Marshal(cred); err == nil {
-		s.d.Auth.SavePasskeyUse(p.User.ID, credID(cred), string(b))
+		logFailed("store the sign counter of a passkey", s.d.Auth.SavePasskeyUse(p.User.ID, credID(cred), string(b)))
 	}
-	s.d.Auth.MarkFreshAfterPasskey(token(r))
+	if err := s.d.Auth.MarkFreshAfterPasskey(token(r)); err != nil { // never "confirmed" when it is not
+		fail(w, err)
+		return
+	}
 	w.WriteHeader(204)
 }
 

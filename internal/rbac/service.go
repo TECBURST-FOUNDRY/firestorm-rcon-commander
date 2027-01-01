@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"sync"
@@ -208,7 +209,9 @@ func (s *Service) load() error {
 	if err != nil {
 		return err
 	}
-	json.Unmarshal([]byte(raw2fa), &req2fa)
+	if err := store.ReadJSON(raw2fa, &req2fa); err != nil {
+		return fmt.Errorf("the built-in roles that require two factors: %w", err)
+	}
 	for id, r := range roles {
 		for _, b := range req2fa {
 			if b == id {
@@ -231,7 +234,10 @@ func (s *Service) load() error {
 			return err
 		}
 		var ps []Perm
-		json.Unmarshal([]byte(raw), &ps)
+		if err := store.ReadJSON(raw, &ps); err != nil {
+			log.Printf("rbac: role %s grants nothing: its permissions: %v", r.ID, err)
+			ps = nil
+		}
 		r.Perms = ps
 		r.RequireTwoFactor = req == 1
 		r.Managed = owner == ManagedConfig
@@ -260,9 +266,13 @@ func (s *Service) load() error {
 		b.Scope.Kind = kind
 		switch kind {
 		case ScopeServers:
-			json.Unmarshal([]byte(raw), &b.Scope.Servers)
+			err = store.ReadJSON(raw, &b.Scope.Servers)
 		case ScopeTags:
-			json.Unmarshal([]byte(raw), &b.Scope.Tags)
+			err = store.ReadJSON(raw, &b.Scope.Tags)
+		}
+		if err != nil {
+			log.Printf("rbac: binding %d applies nowhere: its scope: %v", b.ID, err)
+			b.Scope.Servers, b.Scope.Tags = nil, nil
 		}
 		bs = append(bs, b)
 	}

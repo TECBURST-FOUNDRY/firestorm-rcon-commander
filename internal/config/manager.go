@@ -373,9 +373,7 @@ func (m *Manager) rebuildStale() bool {
 	if !stale {
 		return true
 	}
-	var err error
-	m.Engine.RBAC.WithLock(func() error { err = m.Engine.reloadOnce(); return nil })
-	if err != nil {
+	if err := m.Engine.RBAC.WithLock(m.Engine.reloadOnce); err != nil {
 		log.Printf("config: the services still cannot re-read the committed change: %v", err)
 		return false
 	}
@@ -624,13 +622,13 @@ func (m *Manager) SetWith(data []byte, actor *rbac.Principal, lockHeld bool, pre
 	if err != nil {
 		return res, nil, err
 	}
-	defer os.Remove(tmp.Name())
+	defer func() { _ = os.Remove(tmp.Name()) }() // gone already when it was renamed
 	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return res, nil, err
 	}
 	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return res, nil, err
 	}
 	if err := tmp.Close(); err != nil {
@@ -668,7 +666,7 @@ func (m *Manager) restoreStored(stored string, old []byte, had bool) {
 	}
 	tmp, err := os.CreateTemp(m.DataDir, ".config-*.yaml")
 	if err == nil {
-		defer os.Remove(tmp.Name())
+		defer func() { _ = os.Remove(tmp.Name()) }() // gone already when it was renamed
 		if err = tmp.Chmod(0o600); err == nil {
 			if _, err = tmp.Write(old); err == nil {
 				if err = tmp.Close(); err == nil {
@@ -676,7 +674,7 @@ func (m *Manager) restoreStored(stored string, old []byte, had bool) {
 				}
 			}
 		}
-		tmp.Close()
+		_ = tmp.Close() // closed already when all went well
 	}
 	if err != nil {
 		log.Printf("config: cannot restore the previously stored file: %v", err)

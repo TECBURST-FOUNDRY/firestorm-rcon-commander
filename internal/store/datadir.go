@@ -58,15 +58,15 @@ func errNewer(stored, known int) error {
 // A database file that does not exist yet is created empty with 0600: SQLite takes an empty file as a new database.
 func privateFiles(path string) {
 	if fi, err := os.Stat(filepath.Dir(path)); err == nil && openToOthers(fi) {
-		log.Printf("store: the data folder %s is open to other accounts on this computer (mode %o); the database inside is private, but run: chmod 700 %s", filepath.Dir(path), fi.Mode().Perm(), filepath.Dir(path))
+		log.Printf("store: the data folder %s is open to other accounts on this computer (mode %o); the database inside is private, but run: chmod 700 %s", filepath.Dir(path), fi.Mode().Perm(), filepath.Dir(path)) //nolint:gosec // G706: the folder the operator named
 	}
 	if f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600); err == nil {
-		f.Close()
+		_ = f.Close() // nothing was written
 	}
 	for _, p := range []string{path, path + "-wal", path + "-shm", path + "-journal"} {
 		if fi, err := os.Stat(p); err == nil && fi.Mode().IsRegular() && fi.Mode().Perm() != 0o600 {
 			if err := os.Chmod(p, 0o600); err != nil {
-				log.Printf("store: cannot make %s private: %v", p, err)
+				log.Printf("store: cannot make %s private: %v", p, err) //nolint:gosec // G706: the folder the operator named
 			}
 		}
 	}

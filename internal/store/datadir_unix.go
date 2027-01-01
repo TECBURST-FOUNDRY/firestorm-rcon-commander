@@ -21,8 +21,8 @@ func lockFile(path string) (func(), error) {
 		return nil, err
 	}
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		f.Close()
-		if err == syscall.EWOULDBLOCK {
+		_ = f.Close()
+		if errors.Is(err, syscall.EWOULDBLOCK) {
 			return nil, errLockHeld
 		}
 		if noLocks(err) { // some network and FUSE file systems: better without this check than not at all
@@ -31,7 +31,7 @@ func lockFile(path string) (func(), error) {
 		}
 		return nil, err
 	}
-	return func() { f.Close() }, nil
+	return func() { _ = f.Close() }, nil
 }
 
 func noLocks(err error) bool {

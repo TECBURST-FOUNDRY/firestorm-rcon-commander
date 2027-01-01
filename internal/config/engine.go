@@ -142,7 +142,9 @@ func OwnedSettings(db *store.Store) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	json.Unmarshal([]byte(raw), &l)
+	if err := store.ReadJSON(raw, &l); err != nil {
+		return nil, err
+	}
 	m := map[string]bool{}
 	for _, k := range l {
 		m[k] = true
@@ -273,7 +275,7 @@ func (e *Engine) getenv(k string) string {
 // msgSecretOutside is the one answer for every secret file of an upload that may not be used: a path outside the
 // secrets directory, a file that is not there, a link that leads out. It does not say which, so the check of a file
 // tells nothing about the host's disk.
-const msgSecretOutside = "a file set in the UI may only name an existing file in the secrets directory of the data directory"
+const msgSecretOutside = "a file set in the UI may only name an existing file in the secrets directory of the data directory" //nolint:gosec // G101: a message
 
 // readSecretFile reads a secret from a regular file, at most MaxSecretLen+1 bytes (so a device or a huge file
 // cannot hang or fill the commander). With restrict set, the file must lie inside that directory, judged by its name
@@ -306,7 +308,7 @@ func readSecretFile(file, restrict string) ([]byte, string) {
 	if err != nil {
 		return nil, fail
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() {
 		return nil, "the secret file is not a regular file"
 	}
@@ -398,7 +400,7 @@ func (e *Engine) RunWith(f *File, baseDir string, actor *rbac.Principal, apply b
 	p := &plan{e: e, f: f, base: baseDir, actor: actor, pre: pre, res: Result{Changes: []Change{}, Pending: []Pending{}, Warnings: []Problem{}}}
 	var execErr error
 	var post func()
-	e.RBAC.WithLock(func() error {
+	_ = e.RBAC.WithLock(func() error { // the error is execErr
 		p.collect()
 		if len(p.probs) == 0 {
 			post, execErr = p.execute(apply)
@@ -546,8 +548,7 @@ func loadPinsOf(db *store.Store, key string) (map[string]string, error) {
 	if err != nil {
 		return m, err
 	}
-	json.Unmarshal([]byte(raw), &m)
-	return m, nil
+	return m, store.ReadJSON(raw, &m)
 }
 
 // resolveServer finds the server a name in the file stands for. The first time a name resolves, the server id is

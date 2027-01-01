@@ -222,7 +222,7 @@ func goModules(root string) ([]pkg, error) {
 		cmd.Stderr = &stderr
 		out, err := cmd.Output()
 		if err != nil {
-			return nil, fmt.Errorf("go list for %s/%s: %v: %s", p[0], p[1], err, stderr.String())
+			return nil, fmt.Errorf("go list for %s/%s: %w: %s", p[0], p[1], err, stderr.String())
 		}
 		for _, line := range strings.Split(string(out), "\n") {
 			f := strings.Split(strings.TrimSpace(line), "\t")

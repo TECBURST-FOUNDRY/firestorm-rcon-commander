@@ -50,7 +50,7 @@ func (t Token) Subject() string { return "token:" + t.ID }
 // Live says whether the token can still be used.
 func (t Token) Live(now time.Time) bool { return t.RevokedAt.IsZero() && now.Before(t.ExpiresAt) }
 
-const tokenCols = `id,name,owner_id,created_by,created_at,expires_at,COALESCE(revoked_at,''),last_used_at`
+const tokenCols = `id,name,owner_id,created_by,created_at,expires_at,COALESCE(revoked_at,''),last_used_at` //nolint:gosec // G101: names of columns
 
 func scanToken(r interface{ Scan(...any) error }) (Token, error) {
 	var t Token
@@ -150,7 +150,7 @@ func (s *Service) TokenOf(secret string) (Token, bool, error) {
 		return Token{}, false, err
 	}
 	if s.Now().Sub(t.LastUsedAt) >= touchEvery {
-		s.db.DB.Exec(`UPDATE api_tokens SET last_used_at=? WHERE id=?`, store.Time(s.Now()), t.ID) // shown in the token list only
+		_, _ = s.db.DB.Exec(`UPDATE api_tokens SET last_used_at=? WHERE id=?`, store.Time(s.Now()), t.ID) // shown in the token list only
 	}
 	return t, true, nil
 }

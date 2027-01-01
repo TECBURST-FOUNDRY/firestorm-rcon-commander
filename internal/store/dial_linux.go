@@ -6,7 +6,11 @@ package store
 import (
 	"strings"
 	"syscall"
+	"time"
 )
+
+// tcpUserTimeout is how long sent data may stay unacknowledged before the kernel closes the connection.
+const tcpUserTimeout = 20 * time.Second
 
 // tcpUserTimeoutOpt is TCP_USER_TIMEOUT of linux/tcp.h (the syscall package does not name it).
 const tcpUserTimeoutOpt = 0x12
