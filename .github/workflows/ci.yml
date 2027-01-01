@@ -2,8 +2,8 @@ name: CI
 
 # One pipeline that checks what a change can break. scripts/ci_plan.py decides (rules, reasons and self-test there):
 #   pull request  lint and the jobs whose inputs changed, and of the Go tests only the packages the change reaches
-#   dev           the quick jobs completely, on the merged result. stack-test and k8s-test when their inputs changed,
-#                 not again when the pull request tested exactly this content. The image is published.
+#   dev           the quick jobs completely, on the merged result. stack-test, browser-test and k8s-test when their
+#                 inputs changed, not again when the pull request tested exactly this content. The image is published.
 #   main          everything, once per commit. When VERSION names a new number, release.yml then makes the release.
 # ci-ok is the single check to require.
 #
@@ -56,6 +56,7 @@ jobs:
       deploy-check: ${{ steps.plan.outputs.deploy-check }}
       image: ${{ steps.plan.outputs.image }}
       stack-test: ${{ steps.plan.outputs.stack-test }}
+      browser-test: ${{ steps.plan.outputs.browser-test }}
       k8s-test: ${{ steps.plan.outputs.k8s-test }}
       publish: ${{ steps.plan.outputs.publish }}
       warm: ${{ steps.plan.outputs.warm }}
@@ -245,8 +246,8 @@ jobs:
           name: kubeconform
       - run: make deploy-check
 
-  # Built once per run: smoke, stack-test and image-publish take this image by digest. A pull request builds amd64
-  # only (`build` compiles the other platforms); what is published has both, an SBOM and provenance.
+  # Built once per run: smoke, stack-test, browser-test and image-publish take this image by digest. A pull request
+  # builds amd64 only (`build` compiles the other platforms); what is published has both, an SBOM and provenance.
   image:
     name: image
     needs: changes
@@ -342,6 +343,44 @@ jobs:
           STACKTEST_IMAGE: rcon-commander:ci
           TMPDIR: ${{ runner.temp }}   # the containers see the job's folder, not its /tmp
 
+  # The UI of the image operated in a browser, with the real program and database; only the game server is simulated.
+  # One path per flow that matters. scripts/browsertest, `make browser-test`.
+  browser-test:
+    name: browser-test
+    needs: [changes, image]
+    if: needs.changes.outputs.browser-test == 'true'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-s-run', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # no cache: the simulated game server needs the standard library only, and npm three packages
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          package-manager-cache: false
+      - uses: $/.github/actions/run-image
+        with:
+          digest: ${{ needs.image.outputs.digest }}
+      - run: make browser-test
+        env:
+          BROWSERTEST_IMAGE: rcon-commander:ci
+      # named files only: what Playwright writes beside them can hold what was typed
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test
+          path: |
+            scripts/browsertest/out/*.log
+            scripts/browsertest/out/failed-*.png
+          retention-days: 3
+          if-no-files-found: ignore
+
   # The postgres overlay on a kind cluster with Pod Security restricted. On GitHub's machine: see the top of the file.
   k8s-test:
     name: k8s-test
@@ -370,7 +409,7 @@ jobs:
   # run is green. The only job that may write packages; it runs no code of the repository.
   image-publish:
     name: image-publish
-    needs: [changes, lint, go-test, go-test-postgres, web-test, build, deploy-check, image, smoke, stack-test, k8s-test]
+    needs: [changes, lint, go-test, go-test-postgres, web-test, build, deploy-check, image, smoke, stack-test, browser-test, k8s-test]
     if: >-
       !cancelled() && needs.changes.outputs.publish == 'true' && needs.smoke.result == 'success'
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -416,7 +455,7 @@ jobs:
   # can be run again; the registry removes it after six hours.
   handover-cleanup:
     name: handover-cleanup
-    needs: [image, smoke, stack-test, image-publish]
+    needs: [image, smoke, stack-test, browser-test, image-publish]
     if: >-
       !cancelled() && needs.image.outputs.digest != ''
       && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
@@ -466,7 +505,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, lint, go-test, go-test-postgres, web-test, build, deploy-check, image, smoke, stack-test, k8s-test, image-publish]
+    needs: [changes, lint, go-test, go-test-postgres, web-test, build, deploy-check, image, smoke, stack-test, browser-test, k8s-test, image-publish]
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-xs', vars.CI_RUNNER || 'tecburst-ci') }}
     timeout-minutes: 2
     steps:

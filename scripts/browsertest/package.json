@@ -1,0 +1,10 @@
+{
+  "name": "firestorm-rcon-commander-browsertest",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}
