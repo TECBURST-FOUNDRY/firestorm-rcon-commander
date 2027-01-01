@@ -443,7 +443,7 @@ jobs:
           save: 'true'
       - name: Compile
         # the vet for Windows: lint reads those files too (make lint-go) and needs the packages compiled
-        run: go vet ./... && GOOS=windows CGO_ENABLED=0 go vet ./cmd/... ./internal/store && go build -trimpath ./... && go test -race -run '^$' ./... > /dev/null && go test -run '^$' ./... > /dev/null
+        run: go vet ./... && GOOS=windows CGO_ENABLED=0 go vet ./cmd/... ./internal/instance ./internal/keyfile ./internal/store && go build -trimpath ./... && go test -race -run '^$' ./... > /dev/null && go test -run '^$' ./... > /dev/null
       - name: Remove older caches
         env:
           GH_TOKEN: ${{ github.token }}
