@@ -100,6 +100,16 @@ jobs:
         run: make vet
       - uses: $/.github/actions/tool
         with:
+          name: golangci-lint
+      - name: golangci-lint
+        run: make lint-go
+      - uses: $/.github/actions/tool
+        with:
+          name: gitleaks
+      - name: no secrets in the files   # the whole history: security.yml
+        run: make secrets
+      - uses: $/.github/actions/tool
+        with:
           name: actionlint
       - uses: $/.github/actions/tool
         with:
@@ -491,7 +501,8 @@ jobs:
         with:
           save: 'true'
       - name: Compile
-        run: go vet ./... && go build -trimpath ./... && go test -race -run '^$' ./... > /dev/null && go test -run '^$' ./... > /dev/null
+        # the vet for Windows: lint reads those files too (make lint-go) and needs the packages compiled
+        run: go vet ./... && make vet-windows && go build -trimpath ./... && go test -race -run '^$' ./... > /dev/null && go test -run '^$' ./... > /dev/null
       - name: Remove older caches
         env:
           GH_TOKEN: ${{ github.token }}

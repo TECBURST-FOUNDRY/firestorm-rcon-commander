@@ -378,10 +378,18 @@ func token(r *http.Request) string {
 
 // ---- helpers ----
 
+// setCookie sets one of our own cookies: never readable by scripts, never sent from another site, and only over https
+// when the request came over https. maxAge below 0 removes it.
+func (s *Server) setCookie(w http.ResponseWriter, r *http.Request, name, value, path string, maxAge int) {
+	//nolint:gosec // G124: Secure depends on the request, plain http in a home network is supported (docs/lan.md)
+	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: path, MaxAge: maxAge,
+		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: s.secure(r)})
+}
+
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(v)
+	_ = json.NewEncoder(w).Encode(v) // the client is gone
 }
 
 func writeErr(w http.ResponseWriter, status int, code string, params map[string]string) {

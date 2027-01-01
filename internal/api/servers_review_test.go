@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/instance"
 	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/rbac"
 )
 
@@ -119,10 +118,8 @@ func TestM4DeletedServerIdIsNotReused(t *testing.T) {
 	if r := w.do("GET", "/api/servers/"+again, nil, nil, c); r.Code != 404 {
 		t.Errorf("a binding of the deleted server reaches the new one: %d", r.Code)
 	}
-	var l []instance.Summary
-	json.Unmarshal(w.do("GET", "/api/servers", nil, nil, c).Body, &l)
-	if len(l) != 0 {
-		t.Errorf("list of the old binding: %+v", l)
+	if r := w.do("GET", "/api/servers", nil, nil, c); r.Code != 403 { // the binding gives nothing any more
+		t.Errorf("list of the old binding: %d %s", r.Code, r.Body)
 	}
 	w.do("DELETE", "/api/servers/"+again, nil, nil, w.admin)
 	third := w.addNamed(w.admin, "US One", []string{"us"})

@@ -15,8 +15,6 @@ const (
 	keepAliveIdle     = 15 * time.Second
 	keepAliveInterval = 5 * time.Second
 	keepAliveCount    = 3
-	// tcpUserTimeout is how long sent data may stay unacknowledged before the kernel closes the connection (Linux).
-	tcpUserTimeout = 20 * time.Second
 )
 
 // newDialer is the dialer of every PostgreSQL connection: a connect timeout, TCP keepalive and, where the system

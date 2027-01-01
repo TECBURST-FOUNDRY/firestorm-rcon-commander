@@ -187,7 +187,7 @@ async function exportMock() {
             <span class="badge">{{ t('config.managedTags') }} {{ cfg.managed.serverTags }}</span>
           </dd>
           <dt class="text-muted">{{ t('config.ownedSettings') }}</dt>
-          <dd class="m-0" data-testid="config-owned">{{ owned.length ? isoList(owned.map((o) => word(OWNED, o))) : t('config.ownedNone') }}</dd>
+          <dd class="m-0" data-testid="config-owned">{{ cfg.brokenState ? t('errors.config_state_broken', { key: cfg.brokenState }) : owned.length ? isoList(owned.map((o) => word(OWNED, o))) : t('config.ownedNone') }}</dd>
         </dl>
       </div>
 

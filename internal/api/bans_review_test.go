@@ -246,6 +246,9 @@ func TestM12ReachErrorsAreNeutral(t *testing.T) {
 			t.Errorf("%v: %d %s", b, r.Code, r.Body)
 		}
 	}
+	if seen[0] != seen[1] || seen[2] != seen[3] {
+		t.Errorf("the answer tells whether the server or tag exists: %q", seen)
+	}
 }
 
 // C1 (UI): /api/auth/me says where an account may type identifier values, so the Bans form can hide the fields elsewhere.

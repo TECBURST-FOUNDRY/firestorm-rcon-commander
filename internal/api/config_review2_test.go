@@ -101,7 +101,7 @@ func TestServersScopeNameOfTheFileIsHeldAgainstACreate(t *testing.T) {
 func TestServersScopeTombstoneAfterDelete(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	carol, cid := carolSettings(t, w)
+	_, cid := carolSettings(t, w)
 	m, _ := w.hostFile(t, "version: 1\nbindings:\n  - role: Admin\n    user: carol\n    scope: {kind: servers, servers: [EU Two]}\n")
 	if r := w.do("DELETE", "/api/servers/"+w.eu2, nil, nil, w.admin); r.Code != 204 {
 		t.Fatalf("delete: %d %s", r.Code, r.Body)
@@ -110,7 +110,7 @@ func TestServersScopeTombstoneAfterDelete(t *testing.T) {
 	if st.Error != nil || !hasWarning(st, "server_deleted") {
 		t.Fatalf("the file is refused or the delete is not reported: %+v %+v", st.Error, st.Warnings)
 	}
-	carol = w.loginAs("carol", "a-long-enough-pass")
+	carol := w.loginAs("carol", "a-long-enough-pass")
 	if r := w.do("PATCH", "/api/servers/"+w.us1, map[string]any{"name": "EU Two"}, nil, carol); r.Code != 403 {
 		t.Fatalf("rename onto the retired name: %d %s", r.Code, r.Body)
 	}
@@ -176,12 +176,12 @@ func TestPinnedNameIsHeldAgainstARenameAndTheDelete(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	m, _ := w.hostFile(t, "version: 1\nserverTags:\n  - server: EU One\n    tags: [eu]\n    adopt: true\n")
-	carol, cid := carolSettings(t, w)
+	_, cid := carolSettings(t, w)
 	w.rbac.AddBinding(rbac.RoleAdmin, rbac.UserSubject(cid), tagScope("eu"))
 	if r := w.do("PATCH", "/api/servers/"+w.eu1, map[string]any{"name": "EU Old"}, nil, w.admin); r.Code != 200 {
 		t.Fatal(r.Code)
 	}
-	carol = w.loginAs("carol", "a-long-enough-pass")
+	carol := w.loginAs("carol", "a-long-enough-pass")
 	if r := w.do("PATCH", "/api/servers/"+w.us1, map[string]any{"name": "EU One"}, nil, carol); r.Code != 403 {
 		t.Fatalf("rename onto the pinned name: %d %s", r.Code, r.Body)
 	}

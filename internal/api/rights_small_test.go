@@ -27,11 +27,11 @@ func TestRemoveBindingChecksTheAccountItBelongsTo(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
 	e.login()
-	actor := e.authAdmin("binder", rbac.RBACManage)
+	e.authAdmin("binder", rbac.RBACManage)
 	if _, err := e.rbac.AddBinding(rbac.RoleModerator, rbac.UserSubject(e.userIDByName("binder")), rbac.AllScope); err != nil {
 		t.Fatal(err)
 	}
-	actor = e.loginAs("binder", "a-long-enough-pass") // a new binding ended its session
+	actor := e.loginAs("binder", "a-long-enough-pass") // a new binding ended its session
 	e.newUser("victim", rbac.RoleModerator, rbac.AllScope)
 	vid := e.userIDByName("victim")
 	if _, err := e.rbac.AddBinding(rbac.RoleSuperAdmin, rbac.UserSubject(vid), rbac.AllScope); err != nil {

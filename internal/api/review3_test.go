@@ -22,7 +22,6 @@ import (
 type browser struct {
 	e       *testEnv
 	cookies map[string]string
-	n       int // distinct client addresses behind the proxy
 }
 
 func (e *testEnv) newBrowser() *browser { return &browser{e: e, cookies: map[string]string{}} }

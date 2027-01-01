@@ -157,7 +157,7 @@ func TestKilledLockConnectionIsTakenAgain(t *testing.T) {
 	}
 	old := a.pg.session.pid
 	c := sideConn(t, "public")
-	if _, err := c.Exec(context.Background(), `SELECT pg_terminate_backend($1)`, int32(old)); err != nil {
+	if _, err := c.Exec(context.Background(), `SELECT pg_terminate_backend($1)`, old); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(15 * time.Second)

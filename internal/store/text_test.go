@@ -8,7 +8,7 @@ import "testing"
 func TestCleanText(t *testing.T) {
 	cases := map[string]string{
 		"plain":               "plain",
-		"ünï ⁣ ａｄ":            "ünï ⁣ ａｄ",
+		"ünï \u2063 ａｄ":       "ünï \u2063 ａｄ",
 		"a\x00b":              "ab",
 		"\x00":                "",
 		"/api/roles/\xff\x00": "/api/roles/�",

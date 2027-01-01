@@ -226,6 +226,8 @@
     "config_invalid": "Le fichier de configuration présente des problèmes. Rien n'a été modifié.",
     "config_readonly": "Le fichier de configuration provient de l'option -config de l'hôte et ne peut pas être modifié ici.",
     "config_none": "Il n'y a aucun fichier de configuration à lire.",
+    "config_state_broken": "La valeur enregistrée {key} est illisible : impossible de savoir ce qui appartient au fichier de configuration. Rien n'a été modifié. Sur l'ordinateur du commander, lancez rcon-commander avec l'option -repair-config-state.",
+    "second_factor_exists": "Ce compte a déjà un second facteur. Déconnectez-vous et reconnectez-vous avec lui pour en ajouter un autre.",
     "provider_user": "Ce compte dépend d'un fournisseur de connexion et n'a pas de mot de passe.",
     "provider_id_taken": "Cet identifiant de fournisseur a déjà été utilisé et ne peut pas être réutilisé.",
     "provider_name_taken": "Un fournisseur portant ce nom existe déjà.",
@@ -815,6 +817,11 @@
     "setUp": "Configurer",
     "totpOff": "Application d'authentification retirée.",
     "totpOn": "L'application d'authentification est activée.",
+    "notDone_other_sessions": "Le second facteur est activé, mais vos autres sessions n'ont pas pu être fermées. Utilisez « Fermer toutes les autres sessions » ci-dessous.",
+    "notDone_recovery_codes": "Le second facteur est activé, mais aucun code de récupération n'a pu être créé. Utilisez « Créer de nouveaux codes de récupération » ci-dessous.",
+    "notDone_full_session": "Le second facteur est activé, mais cette connexion n'a pas pu être terminée. Déconnectez-vous, puis reconnectez-vous.",
+    "later_other_sessions": "Vos autres sessions n'ont pas pu être fermées non plus. Une fois reconnecté, fermez-les sur cette page.",
+    "later_recovery_codes": "Aucun code de récupération n'a pu être créé non plus. Une fois reconnecté, créez-les sur cette page.",
     "usePasskey": "Utiliser une clé d'accès"
   },
   "managed": {

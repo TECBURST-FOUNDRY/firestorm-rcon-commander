@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -172,15 +173,17 @@ var registrationNames = map[string]bool{"Handle": true, "HandleFunc": true, "New
 
 func parseNonTest(t *testing.T, dir string) map[string]*ast.File {
 	t.Helper()
-	fset := gotoken.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, func(fi os.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
+	names, err := filepath.Glob(filepath.Join(dir, "*.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	files := map[string]*ast.File{}
-	for _, pkg := range pkgs {
-		for name, f := range pkg.Files {
-			files[name] = f
+	for _, name := range names {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		if files[name], err = parser.ParseFile(gotoken.NewFileSet(), name, nil, 0); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if len(files) == 0 {

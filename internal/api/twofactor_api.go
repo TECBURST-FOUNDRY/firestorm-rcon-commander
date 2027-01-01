@@ -171,10 +171,6 @@ func limitBody(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<16)
 }
 
-func clearCookie(w http.ResponseWriter, r *http.Request, name, path string, s *Server) {
-	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: path, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: -1, Secure: s.secure(r)})
-}
-
 // ---- the second step of a login ----
 
 // step2 takes the ticket of the browser and counts the attempt; it answers the request itself on a refusal.
@@ -187,7 +183,7 @@ func (s *Server) step2(w http.ResponseWriter, r *http.Request) (*auth.Step2, str
 	st, retry, err := s.d.Auth.BeginStep2(c.Value, s.clientIP(r))
 	switch {
 	case errors.Is(err, auth.ErrNoTicket):
-		clearCookie(w, r, TicketCookieName, "/api/auth/", s)
+		s.setCookie(w, r, TicketCookieName, "", "/api/auth/", -1)
 		writeErr(w, 401, "two_factor_expired", nil)
 	case errors.Is(err, auth.ErrThrottled):
 		if retry > 0 {
@@ -238,7 +234,7 @@ func (s *Server) step2Failed(w http.ResponseWriter, r *http.Request, st *auth.St
 func (s *Server) step2Done(w http.ResponseWriter, r *http.Request, st *auth.Step2, method string) (auth.LoginResult, bool) {
 	res, err := st.Done(method)
 	if err != nil {
-		clearCookie(w, r, TicketCookieName, "/api/auth/", s)
+		s.setCookie(w, r, TicketCookieName, "", "/api/auth/", -1)
 		if errors.Is(err, auth.ErrNoTicket) || errors.Is(err, auth.ErrInvalid) {
 			writeErr(w, 401, "two_factor_expired", nil)
 		} else if errors.Is(err, auth.ErrThrottled) { // the answer was right: too many logins of this account in a minute
@@ -248,7 +244,7 @@ func (s *Server) step2Done(w http.ResponseWriter, r *http.Request, st *auth.Step
 		}
 		return res, false
 	}
-	clearCookie(w, r, TicketCookieName, "/api/auth/", s)
+	s.setCookie(w, r, TicketCookieName, "", "/api/auth/", -1)
 	s.startSession(w, r, res)
 	s.d.Audit.Add(audit.Entry{ActorID: res.User.ID, Actor: res.User.Username, Action: audit.Login, Target: s.clientIP(r), Detail: method})
 	return res, true
@@ -401,8 +397,7 @@ func (s *Server) passkeyLoginBegin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 429, "too_many_attempts", nil)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: PasskeyCookieName, Value: id, Path: "/api/auth/", HttpOnly: true, SameSite: http.SameSiteStrictMode,
-		MaxAge: int(ceremonyTTL / time.Second), Secure: s.secure(r)})
+	s.setCookie(w, r, PasskeyCookieName, id, "/api/auth/", int(ceremonyTTL/time.Second))
 	writeJSON(w, 200, opts)
 }
 
@@ -414,7 +409,7 @@ func (s *Server) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 401, "invalid_credentials", nil)
 		return
 	}
-	clearCookie(w, r, PasskeyCookieName, "/api/auth/", s)
+	s.setCookie(w, r, PasskeyCookieName, "", "/api/auth/", -1)
 	cer, ok := s.loginCeremonies.take("login:"+c.Value, s.now())
 	pk, perr := s.passkeySvc()
 	done, allowed := s.d.Auth.PasswordlessGuard(s.clientIP(r))

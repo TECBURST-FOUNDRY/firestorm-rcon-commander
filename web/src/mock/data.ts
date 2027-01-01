@@ -70,8 +70,8 @@ export function makeServers(count: number, now: number): Row[] {
   const rows: Row[] = []
   const used = new Set<string>()
   for (let i = 0; i < count; i++) {
-    let name = ''
-    let id = ''
+    let name: string
+    let id: string
     do {
       name = `${r.pick(PREFIX)} ${r.pick(REGION)} #${r.int(1, 40)}`
       id = slug(name)

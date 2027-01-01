@@ -70,7 +70,7 @@ func Unescape(s string) string {
 			return `\`
 		}
 		n, _ := strconv.ParseUint(m[2:], 16, 32)
-		return visible(rune(n), m)
+		return visible(rune(n), m) //nolint:gosec // G115: four hex digits
 	})
 	return textsafe.Clean(s)
 }

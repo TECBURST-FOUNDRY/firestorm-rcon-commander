@@ -19,6 +19,7 @@ const toasts = useToasts()
 const loaded = ref(false)
 const loadError = ref('')
 const owned = ref(false)
+const broken = ref('') // the stored value that keeps everything locked
 const retention = ref<string | number>('0') // Vue makes a number of what is typed into a number field
 const retentionError = ref('')
 const busy = ref(false)
@@ -30,6 +31,7 @@ async function load() {
     const a = await api.config()
     retention.value = String(a.retentionDays)
     owned.value = (a.owned ?? []).includes('identifierRetentionDays')
+    broken.value = a.brokenState ?? ''
     loaded.value = true
   } catch (e) { loadError.value = errorMessage(e) }
 }
@@ -54,7 +56,8 @@ async function save() {
     <div v-if="loadError" class="card flex flex-wrap items-center gap-3 p-4" role="alert"><span class="flex-1">{{ loadError }}</span><button type="button" class="btn" @click="load">{{ t('common.retry') }}</button></div>
     <div v-else-if="!loaded" class="skeleton h-40" aria-busy="true" />
     <form v-else class="card flex flex-col gap-2 p-4" novalidate data-testid="config-retention" @submit.prevent="save">
-      <h2 class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-bold">{{ t('config.retention') }}<ManagedBadge v-if="owned" id="managed-retention" /></h2>
+      <h2 class="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-bold">{{ t('config.retention') }}<ManagedBadge v-if="owned && !broken" id="managed-retention" /></h2>
+      <p v-if="broken" id="managed-retention" class="m-0 max-w-prose text-warn" role="alert" data-testid="state-broken">{{ t('errors.config_state_broken', { key: broken }) }}</p>
       <div class="max-w-xs">
         <label class="label" for="retention-days">{{ t('config.retentionLabel') }}</label>
         <input

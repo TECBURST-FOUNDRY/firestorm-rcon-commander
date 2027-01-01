@@ -86,7 +86,7 @@ func (s *Store) vacuum(ctx context.Context) error {
 		if _, err := conn.ExecContext(ctx, `PRAGMA temp_store=MEMORY`); err != nil {
 			return err
 		}
-		defer conn.ExecContext(context.WithoutCancel(ctx), `PRAGMA temp_store=DEFAULT`)
+		defer func() { _, _ = conn.ExecContext(context.WithoutCancel(ctx), `PRAGMA temp_store=DEFAULT`) }()
 	}
 	if _, err := conn.ExecContext(ctx, `VACUUM`); err != nil {
 		return fmt.Errorf("VACUUM: %w", err)

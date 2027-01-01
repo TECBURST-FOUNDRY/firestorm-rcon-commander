@@ -27,7 +27,7 @@ func Schema() []byte {
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	enc.Encode(root)
+	_ = enc.Encode(root) // maps, strings and numbers into memory
 	return buf.Bytes()
 }
 
@@ -37,7 +37,7 @@ func schemaOf(t reflect.Type, sf reflect.StructField) map[string]any {
 		out["description"] = doc
 	}
 	switch t.Kind() {
-	case reflect.Ptr:
+	case reflect.Pointer:
 		inner := schemaOf(t.Elem(), sf)
 		return inner
 	case reflect.Struct:

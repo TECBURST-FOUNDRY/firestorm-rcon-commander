@@ -211,7 +211,7 @@ func (s *Server) createToken(w http.ResponseWriter, r *http.Request) {
 	}
 	for i, b := range in.Bindings {
 		if _, err := s.d.RBAC.AddBindingBy(p.Principal, b.RoleID, t.Subject(), scopes[i]); err != nil {
-			s.dropToken(t.ID) // nothing half-made stays
+			logFailed("remove the half-made token "+t.ID, s.dropToken(t.ID)) // nothing half-made stays
 			failAdmin(w, err)
 			return
 		}

@@ -61,8 +61,8 @@ func writableDir(dir string) bool {
 		return false
 	}
 	name := f.Name()
-	f.Close()
-	os.Remove(name)
+	_ = f.Close()
+	_ = os.Remove(name)
 	return true
 }
 
@@ -311,7 +311,7 @@ func forwardTarget(target string, dirs []string) (open string, remove func()) {
 		matches, _ := filepath.Glob(filepath.Join(d, forwardFilePrefix+"*.html"))
 		for _, m := range matches { // a start that was killed leaves its file behind
 			if fi, err := os.Stat(m); err == nil && time.Since(fi.ModTime()) > forwardFileLife {
-				os.Remove(m)
+				_ = os.Remove(m)
 			}
 		}
 		f, err := os.CreateTemp(d, forwardFilePrefix+"*.html") // mode 600
@@ -325,15 +325,15 @@ func forwardTarget(target string, dirs []string) (open string, remove func()) {
 		}
 		name := f.Name()
 		if err != nil {
-			os.Remove(name)
+			_ = os.Remove(name)
 			continue
 		}
 		u := url.URL{Scheme: "file", Path: filepath.ToSlash(name)}
 		if !strings.HasPrefix(u.Path, "/") { // C:/... on Windows
 			u.Path = "/" + u.Path
 		}
-		t := time.AfterFunc(forwardFileLife, func() { os.Remove(name) })
-		return u.String(), func() { t.Stop(); os.Remove(name) }
+		t := time.AfterFunc(forwardFileLife, func() { _ = os.Remove(name) })
+		return u.String(), func() { t.Stop(); _ = os.Remove(name) }
 	}
 	return base, func() {}
 }
@@ -354,20 +354,20 @@ func startBrowser(url string) bool {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url) //nolint:gosec,noctx // G204: our own address or file; the browser outlives the start
 	case "darwin":
-		cmd = exec.Command("open", url)
+		cmd = exec.Command("open", url) //nolint:gosec,noctx // G204: our own address or file; the browser outlives the start
 	default:
 		if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
 			return false // no desktop (a server, ssh): xdg-open would start a text browser in this window
 		}
-		cmd = exec.Command("xdg-open", url)
+		cmd = exec.Command("xdg-open", url) //nolint:gosec,noctx // G204: our own address or file; the browser outlives the start
 	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
 	if err := cmd.Start(); err != nil {
 		return false
 	}
-	go cmd.Wait()
+	go func() { _ = cmd.Wait() }()
 	return true
 }
 
@@ -379,7 +379,7 @@ func readChosenSetupCode(file string) (string, error) {
 	if fromEnv != "" && file != "" {
 		return "", errors.New("PANEL_SETUP_CODE and -setup-code-file are both set: use one of them")
 	}
-	os.Unsetenv("PANEL_SETUP_CODE")
+	_ = os.Unsetenv("PANEL_SETUP_CODE")
 	if file == "" {
 		return fromEnv, nil
 	}
@@ -430,7 +430,7 @@ func die(err error) {
 	fmt.Fprintln(os.Stderr, plainStartError(err))
 	if ownConsole() {
 		fmt.Fprintln(os.Stderr, "\nPress Enter to close this window.")
-		bufio.NewReader(os.Stdin).ReadString('\n')
+		_, _ = bufio.NewReader(os.Stdin).ReadString('\n')
 	}
 	os.Exit(1)
 }

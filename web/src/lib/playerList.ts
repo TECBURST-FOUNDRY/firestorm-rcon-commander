@@ -38,7 +38,7 @@ export function usePlayerList() {
     clearTimeout(askTimer)
     if (server !== old?.[0] || !players) { asked++; others.value = {} }
     // a map change moves many players at once: one question for all of them
-    if (players) askTimer = setTimeout(askNames, server === old?.[0] && old[1] ? 1500 : 0, server)
+    if (players) askTimer = setTimeout(() => void askNames(server), server === old?.[0] && old[1] ? 1500 : 0)
   }, { immediate: true })
   onBeforeUnmount(() => { clearTimeout(askTimer); asked++ })
 

@@ -53,7 +53,7 @@ func (s *Service) discover(ctx context.Context, p Provider) (*oidcState, error) 
 		Scopes   []string `json:"scopes_supported"`
 		IssParam bool     `json:"authorization_response_iss_parameter_supported"`
 	}
-	prov.Claims(&meta)
+	_ = prov.Claims(&meta) // optional fields; NewProvider has read the document
 	st = &oidcState{provider: prov, endpoint: prov.Endpoint(), issuer: p.Config.Issuer, clientID: p.Config.ClientID, fetchedAt: s.Now(),
 		verifier: prov.Verifier(&oidc.Config{ClientID: p.Config.ClientID})} // issuer, audience, expiry, signature
 	st.issParam = meta.IssParam
@@ -124,7 +124,7 @@ func (s *Service) oidcComplete(ctx context.Context, p Provider, f Flow, code, is
 	ctx = oidc.ClientContext(ctx, s.httpClient(s.anchorOf(p)))
 	tok, err := cfg.Exchange(ctx, code, oauth2.VerifierOption(f.Verifier))
 	if err != nil {
-		if e := exchangeErr(err); e != ErrRevoked {
+		if e := exchangeErr(err); !errors.Is(e, ErrRevoked) {
 			return Identity{}, e
 		}
 		return Identity{}, ErrExchange

@@ -169,7 +169,8 @@ const where = (sc: TestLoginResult['bindings'][number]['scope']) => scopeText(sc
       </ul>
 
       <div class="card mt-6 flex flex-col gap-2 p-4">
-        <h2 class="m-0 flex flex-wrap items-center gap-x-3 text-base font-bold">{{ t('providers.localLogin') }}<ManagedBadge v-if="data.localLoginManaged" id="managed-local-login" /></h2>
+        <h2 class="m-0 flex flex-wrap items-center gap-x-3 text-base font-bold">{{ t('providers.localLogin') }}<ManagedBadge v-if="data.localLoginManaged && !data.brokenState" id="managed-local-login" /></h2>
+        <p v-if="data.brokenState" id="managed-local-login" class="m-0 max-w-prose text-warn" role="alert" data-testid="state-broken">{{ t('errors.config_state_broken', { key: data.brokenState }) }}</p>
         <p class="m-0 max-w-prose text-muted">{{ t('providers.localLoginHint') }}</p>
         <p class="m-0 font-semibold" data-testid="local-state">{{ data.localLogin ? t('providers.localOn') : t('providers.localOff') }}</p>
         <button type="button" class="btn self-start" :disabled="busy || data.localLoginManaged" :aria-describedby="data.localLoginManaged ? 'managed-local-login' : undefined" data-testid="local-switch" @click="localSwitch">{{ data.localLogin ? t('providers.turnOff') : t('providers.turnOn') }}</button>

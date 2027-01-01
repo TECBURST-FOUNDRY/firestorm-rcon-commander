@@ -226,6 +226,8 @@
     "config_invalid": "Plik konfiguracyjny ma problemy. Nic nie zostało zmienione.",
     "config_readonly": "Plik konfiguracyjny pochodzi z opcji -config hosta i nie można go tutaj zmienić.",
     "config_none": "Nie ma pliku konfiguracyjnego do odczytania.",
+    "config_state_broken": "Nie można odczytać zapisanej wartości {key}, więc nie wiadomo, co należy do pliku konfiguracyjnego. Nic nie zostało zmienione. Na komputerze commandera uruchom rcon-commander z opcją -repair-config-state.",
+    "second_factor_exists": "To konto ma już drugi składnik. Wyloguj się i zaloguj ponownie z jego użyciem, aby dodać kolejny.",
     "provider_user": "To konto należy do dostawcy logowania i nie ma hasła.",
     "provider_id_taken": "Ten identyfikator dostawcy był już używany i nie można go użyć ponownie.",
     "provider_name_taken": "Dostawca o tej nazwie już istnieje.",
@@ -815,6 +817,11 @@
     "setUp": "Skonfiguruj",
     "totpOff": "Aplikacja uwierzytelniająca usunięta.",
     "totpOn": "Aplikacja uwierzytelniająca jest włączona.",
+    "notDone_other_sessions": "Drugi składnik jest włączony, ale nie udało się zakończyć innych sesji. Użyj poniżej „Zakończ wszystkie pozostałe sesje”.",
+    "notDone_recovery_codes": "Drugi składnik jest włączony, ale nie udało się utworzyć kodów odzyskiwania. Użyj poniżej „Utwórz nowe kody odzyskiwania”.",
+    "notDone_full_session": "Drugi składnik jest włączony, ale nie udało się dokończyć tego logowania. Wyloguj się i zaloguj ponownie.",
+    "later_other_sessions": "Nie udało się też zakończyć innych sesji. Po ponownym zalogowaniu wyloguj je na tej stronie.",
+    "later_recovery_codes": "Nie udało się też utworzyć kodów odzyskiwania. Po ponownym zalogowaniu utwórz je na tej stronie.",
     "usePasskey": "Użyj klucza dostępu"
   },
   "managed": {

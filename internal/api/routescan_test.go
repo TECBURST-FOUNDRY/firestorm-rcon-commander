@@ -197,17 +197,20 @@ func scanRoutes(t *testing.T, root string) []string {
 	}
 	// imports that add handlers of their own, anywhere in the module's Go code
 	for _, dir := range []string{"cmd", "internal"} {
-		filepath.WalkDir(filepath.Join(root, dir), func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+		err := filepath.WalkDir(filepath.Join(root, dir), func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
 				return nil
 			}
 			src, err := os.ReadFile(p)
 			if err != nil {
-				return nil
+				return err
 			}
 			f, err := parser.ParseFile(gotoken.NewFileSet(), p, src, parser.ImportsOnly)
 			if err != nil {
-				return nil
+				return err
 			}
 			for _, im := range f.Imports {
 				if v, _ := strconv.Unquote(im.Path.Value); strings.HasSuffix(v, "/internal/idp/idptest") && !strings.Contains(filepath.ToSlash(p), "/idp/idptest/") {
@@ -219,6 +222,9 @@ func scanRoutes(t *testing.T, root string) []string {
 			}
 			return nil
 		})
+		if err != nil {
+			bad = append(bad, err.Error())
+		}
 	}
 	return append(bad, scanModule(t, root)...)
 }

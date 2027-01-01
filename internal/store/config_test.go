@@ -82,6 +82,9 @@ func TestRetentionPurgeUsesAnIndex(t *testing.T) {
 		}
 		plan += detail + "\n"
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 	if !strings.Contains(plan, "player_sessions_left") {
 		t.Fatalf("plan: %s", plan)
 	}

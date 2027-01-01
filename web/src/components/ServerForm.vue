@@ -18,7 +18,7 @@ import { ChevronDown } from 'lucide-vue-next'
 import ManagedBadge from './ManagedBadge.vue'
 
 const props = defineProps<{ mode: 'add' | 'edit'; serverId?: string; initial?: ServerConfig; serverName?: string; tagsManaged?: boolean }>()
-const emit = defineEmits<{ saved: [ServerSummary, number]; cancel: [] }>()
+const emit = defineEmits<{ saved: [ServerSummary, number] }>()
 const { t } = useI18n()
 const auth = useAuth()
 const fleet = useFleet()

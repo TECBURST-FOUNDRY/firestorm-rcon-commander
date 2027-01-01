@@ -38,6 +38,7 @@ READ_BY_GO = {
     "deploy/systemd/rcon-commander.service": "scripts/dist",
     "deploy/wine-update/*": "deploy/wine-update",
     "packaging/*": "scripts/dist",
+    "Makefile": "scripts/dist",
     "web/public/*": "internal/api",
     # the route scan reads every source file
     "cmd/*.go": "internal/api",
@@ -75,7 +76,7 @@ NOT_ON_DRAFTS = ["build", "image", "stack-test", "browser-test", "k8s-test"]
 # the jobs a pull request from a fork leaves out: they need our image builder. dev runs them after the merge.
 NOT_ON_FORKS = ["image", "stack-test", "browser-test"]
 # checked by lint, which runs always
-WORKFLOWS = [".github/workflows/*", ".github/actionlint.yaml", "scripts/ci-cleanup-guard.py", "scripts/release_version.py"]
+WORKFLOWS = [".github/workflows/*", ".github/actionlint.yaml", "scripts/ci-cleanup-guard.py", "scripts/release_version.py", ".golangci.yml", ".gitleaks.toml"]
 # shared inputs: the pipeline itself, the build entry points, the number of the next release
 EVERYTHING = [".github/workflows/ci.yml", ".github/actions/*", "scripts/ci_plan.py", "Makefile", "VERSION"]
 # inputs of no job but lint (unless a rule above names the file)
@@ -407,6 +408,7 @@ def self_test():
         (["Makefile"], everything),
         (["VERSION"], everything),
         (["README.md", "docs/design.md"], {"lint"}),
+        ([".golangci.yml", ".gitleaks.toml"], {"lint"}),
         (["docs/options.md"], {"lint", "go-test", "go-test-postgres"}),
         (["docs/server-setup.md"], {"lint", "stack-test", "image"}),
         (["web/src/App.vue"], {"lint", "web-test", "build", "image", "browser-test"}),

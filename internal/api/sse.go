@@ -27,7 +27,7 @@ func newSSE(w http.ResponseWriter) *sseWriter {
 	s := &sseWriter{w: w, rc: http.NewResponseController(w)}
 	s.deadline()
 	w.WriteHeader(200)
-	s.rc.Flush()
+	_ = s.rc.Flush() // a client that is gone ends the request
 	return s
 }
 

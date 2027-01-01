@@ -66,7 +66,7 @@ func packCmd(args []string) error {
 	bin := fs.String("bin", "", "the built program")
 	out := fs.String("out", "dist", "output folder")
 	root := fs.String("root", ".", "repository root (LICENSE, THIRD_PARTY_LICENSES.md, packaging/)")
-	fs.Parse(args)
+	_ = fs.Parse(args) // ends the program itself (ExitOnError)
 	if *version == "" || *goos == "" || *arch == "" || *bin == "" {
 		return fmt.Errorf("pack needs -version, -os, -arch and -bin")
 	}
@@ -193,7 +193,7 @@ func writeTar(path, dir string, files []file) error {
 func sumsCmd(args []string) error {
 	fs := flag.NewFlagSet("sums", flag.ExitOnError)
 	out := fs.String("out", "dist", "folder with the archives")
-	fs.Parse(args)
+	_ = fs.Parse(args) // ends the program itself (ExitOnError)
 	text, err := sums(*out)
 	if err != nil {
 		return err
@@ -224,7 +224,7 @@ func sums(dir string) (string, error) {
 		}
 		h := sha256.New()
 		_, err = io.Copy(h, f)
-		f.Close()
+		_ = f.Close() // only read
 		if err != nil {
 			return "", err
 		}

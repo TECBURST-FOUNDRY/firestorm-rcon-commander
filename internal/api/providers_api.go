@@ -134,6 +134,7 @@ func (s *Server) flowCookie(r *http.Request, value string, maxAge int) *http.Coo
 	if secure {
 		path = "/"
 	}
+	//nolint:gosec // G124: Secure as soon as the public address is https; Lax on purpose, see below
 	return &http.Cookie{Name: idp.FlowCookieName(secure), Value: value, Path: path, HttpOnly: true,
 		SameSite: http.SameSiteLaxMode, // Strict would not be sent on the way back from the provider
 		MaxAge:   maxAge, Secure: secure}
@@ -195,7 +196,7 @@ func (s *Server) providerStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, s.flowCookie(r, fl.ID, int(idp.FlowTTL/time.Second)))
-	http.Redirect(w, r, u, http.StatusFound)
+	http.Redirect(w, r, u, http.StatusFound) //nolint:gosec // G710: the login page of the provider, from its configuration
 }
 
 // reauthReturns are the local pages a provider reauth may return to (never a URL from the request).
@@ -234,7 +235,7 @@ func (s *Server) providerReauthStart(w http.ResponseWriter, r *http.Request, cli
 		return
 	}
 	http.SetCookie(w, s.flowCookie(r, fl.ID, int(idp.FlowTTL/time.Second)))
-	http.Redirect(w, r, au, http.StatusFound)
+	http.Redirect(w, r, au, http.StatusFound) //nolint:gosec // G710: the login page of the provider, from its configuration
 }
 
 // finishReauth ends a provider reauth: the identity that logged in must be the account of the session, which then
@@ -361,10 +362,10 @@ func (s *Server) providerCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.d.RBAC.Principal(user.ID, user.Username).NoAccess() {
-		s.d.Auth.MarkGranted(user.ID)
+		logFailed("mark "+user.ID+" as granted", s.d.Auth.MarkGranted(user.ID))
 	}
 	if changed { // the groups differ from what the other sessions were built on
-		s.d.Auth.RevokeUsers(user.ID)
+		logFailed("end the other sessions of "+user.ID, s.d.Auth.RevokeUsers(user.ID))
 	}
 	tok, ttl, err := s.d.Auth.SessionFor(user, !s.d.IDP.Refreshable(user.ID))
 	if errors.Is(err, auth.ErrThrottled) {
@@ -379,8 +380,7 @@ func (s *Server) providerCallback(w http.ResponseWriter, r *http.Request) {
 		s.d.Audit.Add(audit.Entry{ActorID: user.ID, Actor: user.Username, Action: audit.UserCreate, Target: user.Username, Detail: "first login at " + fl.Provider})
 	}
 	s.d.Audit.Add(audit.Entry{ActorID: user.ID, Actor: user.Username, Action: audit.ProviderLogin, Target: fl.Provider, Detail: client})
-	http.SetCookie(w, &http.Cookie{Name: CookieName, Value: tok, Path: "/", HttpOnly: true,
-		SameSite: http.SameSiteStrictMode, MaxAge: int(ttl / time.Second), Secure: s.secure(r)})
+	s.setCookie(w, r, CookieName, tok, "/", int(ttl/time.Second))
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
@@ -522,7 +522,7 @@ func (s *Server) listProviders(w http.ResponseWriter, r *http.Request) {
 	for _, p := range s.d.IDP.List() {
 		out = append(out, s.provBody(p))
 	}
-	writeJSON(w, 200, map[string]any{"publicUrl": s.d.IDP.PublicURL, "callbackBase": s.d.IDP.CallbackBase(), "localLogin": !s.d.Auth.LocalLoginOff(), "localLoginManaged": s.settingManaged(config.SettingLocalLogin), "providers": out})
+	writeJSON(w, 200, map[string]any{"publicUrl": s.d.IDP.PublicURL, "callbackBase": s.d.IDP.CallbackBase(), "localLogin": !s.d.Auth.LocalLoginOff(), "localLoginManaged": s.settingManaged(config.SettingLocalLogin), "brokenState": s.brokenOwners(), "providers": out})
 }
 
 type providerInput struct {
@@ -789,8 +789,7 @@ func (s *Server) putLocalLogin(w http.ResponseWriter, r *http.Request) {
 	if !s.needFresh(w, r) { // creates or widens access: a stolen cookie is not enough, the person checks again
 		return
 	}
-	if s.settingManaged(config.SettingLocalLogin) {
-		writeManaged(w, "setting")
+	if s.refuseManaged(w, config.SettingLocalLogin) {
 		return
 	}
 	off := !*in.Enabled

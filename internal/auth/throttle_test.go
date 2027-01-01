@@ -199,7 +199,7 @@ func TestIBUserBackoffRefusesAtOnce(t *testing.T) {
 	var want time.Duration
 	for i := 0; i < 12; i++ {
 		c.add(40 * time.Second)
-		res, err = login(s, ip4(60+i), "admin", "wrong", "")
+		_, err = login(s, ip4(60+i), "admin", "wrong", "")
 		if err != ErrInvalid {
 			t.Fatalf("after waiting %d: %v", i, err)
 		}

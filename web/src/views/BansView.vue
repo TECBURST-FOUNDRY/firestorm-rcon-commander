@@ -101,7 +101,7 @@ const { start, quiet } = useCrossing<BanStart>(wide, {
   },
 })
 // a new search or filter starts on page 1; a page or size change reloads at once
-watch([q, () => prefs.privacy], () => { if (quiet()) return; clearTimeout(timer); if (page.value > 1) void setPage(1, true); timer = setTimeout(load, 250) })
+watch([q, () => prefs.privacy], () => { if (quiet()) return; clearTimeout(timer); if (page.value > 1) void setPage(1, true); timer = setTimeout(() => void load(), 250) })
 watch([filter, scopeSel], () => { if (quiet()) return; clearTimeout(timer); if (page.value > 1) void setPage(1, true); void load() })
 watch([page, size], () => { clearTimeout(timer); void load() })
 watch(view, () => void load())

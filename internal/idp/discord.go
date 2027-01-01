@@ -6,6 +6,7 @@ package idp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -21,7 +22,7 @@ import (
 // bot is needed.
 const (
 	defaultDiscordAuth  = "https://discord.com/oauth2/authorize"
-	defaultDiscordToken = "https://discord.com/api/oauth2/token"
+	defaultDiscordToken = "https://discord.com/api/oauth2/token" //nolint:gosec // G101: an address, not a token
 	defaultDiscordAPI   = "https://discord.com/api/v10"
 	maxBody             = 1 << 20
 )
@@ -144,7 +145,7 @@ func (s *Service) discordComplete(ctx context.Context, p Provider, f Flow, code 
 	}
 	tok, err := cfg.Exchange(ctx, code, oauth2.VerifierOption(f.Verifier))
 	if err != nil {
-		if e := exchangeErr(err); e != ErrRevoked {
+		if e := exchangeErr(err); !errors.Is(e, ErrRevoked) {
 			return Identity{}, e
 		}
 		return Identity{}, ErrExchange
@@ -153,7 +154,7 @@ func (s *Service) discordComplete(ctx context.Context, p Provider, f Flow, code 
 	defer cancel()
 	id, err := s.discordMember(ctx, p, tok)
 	if err != nil {
-		if err == ErrRevoked {
+		if errors.Is(err, ErrRevoked) {
 			err = ErrExchange
 		}
 		return id, err

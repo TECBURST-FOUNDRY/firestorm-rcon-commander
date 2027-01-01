@@ -203,7 +203,7 @@ func (i *Instance) spawnLocked(f func(ctx context.Context)) bool {
 
 // newEpoch is a random name for one run of an instance.
 func newEpoch() string {
-	return strconv.FormatUint(rand.Uint64(), 36)
+	return strconv.FormatUint(rand.Uint64(), 36) //nolint:gosec // G404: a name to tell runs apart, no secret
 }
 
 // Epoch names this run of the instance. The log numbers (LogLine.Seq) are only comparable within one epoch: a
@@ -313,7 +313,7 @@ func ReadPasswordFile(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	b, err := io.ReadAll(io.LimitReader(f, MaxPasswordFile+1))
 	if err != nil {
 		return "", err
@@ -440,7 +440,7 @@ func (i *Instance) loop(ctx context.Context) {
 		if i.deps.NoJitter {
 			return d
 		}
-		return time.Duration(rand.Int64N(int64(d))) + time.Millisecond
+		return time.Duration(rand.Int64N(int64(d))) + time.Millisecond //nolint:gosec // G404: spreads the load
 	}
 	players := time.NewTimer(jit(i.deps.PlayerEvery))
 	game := time.NewTimer(jit(i.deps.GameEvery))
@@ -1495,10 +1495,8 @@ func (i *Instance) Recheck() {
 	i.notify()
 }
 
-var errNoCmd = errors.New("no update command")
-
 func runArgv(ctx context.Context, argv []string) (string, error) {
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) //nolint:gosec // G204: the update command of the server, set through the API by who may do that; only with -update-command-dir must the program be in that folder. No shell
 	ownProcessGroup(cmd)
 	cmd.WaitDelay = 5 * time.Second // a child that keeps the output open must not hold the update up after the kill
 	out, err := cmd.CombinedOutput()

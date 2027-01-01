@@ -7,7 +7,7 @@ description: >
   (the `digest` GitHub shows for a release file) are changed together.
 inputs:
   name:
-    description: actionlint, zizmor, hadolint, kubeconform, kubectl or trivy.
+    description: actionlint, zizmor, golangci-lint, gitleaks, hadolint, kubeconform, kubectl or trivy.
     required: true
 runs:
   using: composite
@@ -22,6 +22,10 @@ runs:
             sha=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 ;;
           zizmor) url=$gh/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz
             sha=3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43 ;;
+          golangci-lint) url=$gh/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-linux-amd64.tar.gz
+            sha=9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758 ;;
+          gitleaks) url=$gh/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+            sha=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb ;;
           hadolint) url=$gh/hadolint/hadolint/releases/download/v2.17.0/hadolint-linux-x86_64
             sha=f6b18723466c74b16396a3d9a7018a7822592978a7246ddb6f4e2de1357706b3 ;;
           kubeconform) url=$gh/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz

@@ -181,7 +181,7 @@ the data directory with it; a restored database with other key files is refused 
 ## Recovery commands
 
 They act on the configured database (SQLite in `-data`, or PostgreSQL by URL) and never start a new install.
-`-reset-password`, `-reset-two-factor` and `-enable-local-login` work with the commander stopped or running. **`-restore-admin` needs a
+`-reset-password`, `-reset-two-factor`, `-enable-local-login`, `-repair-config-state` and `-confirm-config-names` work with the commander stopped or running. **`-restore-admin` needs a
 restart of the commander afterwards**: a running commander holds the bindings in memory and does not see the change
 (the command says so):
 
@@ -191,6 +191,17 @@ restart of the commander afterwards**: a running commander holds the bindings in
 | `-reset-two-factor NAME` | removes every second factor of the user and ends its sessions and API tokens |
 | `-restore-admin` | gives the local account `admin` its Super admin binding (scope all) back and enables the account |
 | `-enable-local-login` | switches password login back on |
+| `-repair-config-state` | writes what the commander remembers about the configuration file (the settings `config_owned_settings`, `config_server_pins`, `config_role_pins`, `config_lost_pins`) anew where it cannot be read, keeps what can be read of it, and prints what it was. Reload the file afterwards ([config.md](config.md#problem-codes)) |
+| `-confirm-config-names NAME...` | after that: ties names of the file (`role:NAME`, `server:NAME`) to what has them now |
+
+A damaged value never stops the start. The log names it and what to do; until then the careful side holds:
+
+| Damaged | Until it is written anew |
+|---|---|
+| the built-in roles that require two factors (setting `builtin_require_2fa`) | all of them do, and the UI shows it; switch it off for one of them, and on again if it should stay. Meanwhile the API tokens of owners without a second factor do not work, and those owners have to set one up at their next login |
+| permissions of a role, scope of a binding | the role grants nothing, the binding applies nowhere |
+| tags of a ban or a server | those that can be read count, the rest is lost |
+| what belongs to the configuration file (above) | the file is refused, what was applied last keeps running, and the UI does not change the settings the file can own |
 
 Both reset commands write audit rows as "command line", and the tokens they end lose their bindings.
 (`-restore-admin` and `-enable-local-login` replace the `sqlite3` lines of earlier versions.)
