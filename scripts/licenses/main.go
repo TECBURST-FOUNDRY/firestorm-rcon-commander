@@ -97,7 +97,7 @@ as their licences require. The program itself is under the AGPL-3.0 (` + "`LICEN
 
 The Go modules are those linked into the program on the release platforms (` + "`go list -deps`" + `). The npm packages are
 the production dependencies of the UI and what they need; the UI bundle contains the part of them that the UI uses.
-The 14 flags of the language menu are SVG files of flag-icons.
+The 14 flags of the language menu are SVG files of flag-icons. The versions are in ` + "`go.mod`" + ` and ` + "`web/package-lock.json`" + `.
 
 `)
 	b.WriteString("## Go standard library\n\n")
@@ -113,21 +113,24 @@ The 14 flags of the language menu are SVG files of flag-icons.
 	return b.Bytes(), nil
 }
 
-// section writes one block per package: name, version, and the text of each licence file.
-func section(b *bytes.Buffer, pkgs []pkg) error {
+// section writes one block per package: name and the text of each licence file. No version: an update that leaves the
+// licence alone leaves the file alone too, so Dependabot's pull requests pass without a hand. Two versions of one package
+// with the same text are one block.
+func section(out *bytes.Buffer, pkgs []pkg) error {
+	written := map[string]bool{}
 	for _, p := range pkgs {
+		b := &bytes.Buffer{}
 		files, err := licenceFiles(p.dir)
 		if err != nil {
 			return fmt.Errorf("%s %s: %w", p.name, p.version, err)
 		}
-		fmt.Fprintf(b, "### %s %s\n\n", p.name, p.version)
+		fmt.Fprintf(b, "### %s\n\n", p.name)
 		if len(files) == 0 { // an npm package that names its licence only in package.json
 			id, err := declaredLicence(p.dir)
 			if err != nil {
 				return fmt.Errorf("%s %s: no licence file, and package.json says nothing: %w", p.name, p.version, err)
 			}
 			fmt.Fprintf(b, "The package ships no licence file. Its package.json declares the licence: %s.\n\n", id)
-			continue
 		}
 		for _, f := range files {
 			data, err := os.ReadFile(filepath.Join(p.dir, f))
@@ -139,6 +142,10 @@ func section(b *bytes.Buffer, pkgs []pkg) error {
 				fmt.Fprintf(b, "`%s`\n\n", f)
 			}
 			fmt.Fprintf(b, "%s\n\n", fence(text))
+		}
+		if block := b.String(); !written[block] {
+			written[block] = true
+			out.WriteString(block)
 		}
 	}
 	return nil
