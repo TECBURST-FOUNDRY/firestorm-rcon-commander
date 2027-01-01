@@ -135,7 +135,7 @@ jobs:
           make go-test PACKAGES="${p[*]}"
 
   # The packages with a database once more on PostgreSQL (the test helper makes one schema per test directory, see
-  # internal/store/storetest). On a pull request without the race detector: go-test has it for the same code.
+  # internal/store/storetest). Without the race detector unless the run is a complete one: go-test has it for the same code.
   go-test-postgres:
     name: go-test-postgres
     needs: changes
@@ -251,7 +251,7 @@ jobs:
           fetch-depth: ${{ github.event_name == 'push' && '0' || '1' }}   # git describe for the version
           persist-credentials: false
       # What dev published for this commit is what a release gets, so main tests that image, not a second build of it.
-      # ci-cleanup: ignore[publish] the package is public and its storage free; old commit images are removed by hand
+      # ci-cleanup: ignore[publish] the package is public and its storage free; nothing removes old commit images yet
       - name: The image this commit already has
         id: published
         if: needs.changes.outputs.publish == 'true'
