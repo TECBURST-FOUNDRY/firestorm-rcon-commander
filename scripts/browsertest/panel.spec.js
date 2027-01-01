@@ -25,10 +25,13 @@ function watch(p) {
   p.on('console', (m) => {
     if (m.type() !== 'error') return
     const status = /^Failed to load resource: the server responded with a status of (\d+)/.exec(m.text())?.[1]
-    errors.push(status ? `${status} ${new URL(m.location().url).pathname}` : `console: ${m.text()}`)
+    const error = status ? `${status} ${new URL(m.location().url).pathname}` : `console: ${m.text()}`
+    if (error !== optional) errors.push(error)
   })
   return p
 }
+/** An answer that may come or not, at any time, while this is set. */
+let optional
 /** The answers that this step has to get, exactly these. Everything else in `errors` fails the test. */
 async function refused(...want) {
   await expect.poll(() => errors).toEqual(want)
@@ -84,12 +87,15 @@ test('first start: the setup code makes the administrator', async () => {
 })
 
 test('log out, a wrong password is refused, the right one logs in', async () => {
+  // the server ends the event stream at the logout; whether the page still asks why depends on who is faster
+  optional = '401 /api/auth/me'
   await page.getByRole('button', { name: 'Log out' }).click()
   await expect(page).toHaveURL(`${PANEL}/login`)
-  await refused(...LOGIN_PAGE)
+  await refused('404 /api/setup')
   await logIn(`${env('ADMIN_PASSWORD')}x`)
   await expect(page.getByRole('alert')).toHaveText('Wrong username or password.')
   await refused('401 /api/auth/login')
+  optional = undefined
   await page.goto('/bans') // and nothing behind the login opens
   await expect(page).toHaveURL(/\/login\?next=/)
   await refused(...LOGIN_PAGE)

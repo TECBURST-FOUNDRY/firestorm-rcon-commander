@@ -39,7 +39,7 @@ wait_for() {
 
 if [[ -n $image ]]; then
   browser=$(sed -n 's/^FROM //p' Dockerfile)
-  (for i in 1 2 3; do docker pull -q "$browser" && exit 0; sleep $((i * 5)); done; exit 1) > out/pull.log 2>&1 & pull=$!
+  (for i in 1 2 3; do docker pull -q "$browser" && exit 0; sleep $((i * 15)); done; exit 1) > out/pull.log 2>&1 & pull=$!
 fi
 
 # free ports of this computer, and credentials that live as long as this run

@@ -91,10 +91,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if g.record, err = os.Create(*record); err != nil {
+	if g.srv, err = rcontest.Listen(*rcon, os.Getenv("RCON_PASSWORD")); err != nil {
 		log.Fatal(err)
 	}
-	if g.srv, err = rcontest.Listen(*rcon, os.Getenv("RCON_PASSWORD")); err != nil {
+	// run.sh takes this file for the sign that the server is there
+	if g.record, err = os.Create(*record); err != nil {
 		log.Fatal(err)
 	}
 	g.srv.SetHandler(g.handle)

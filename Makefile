@@ -149,7 +149,7 @@ stack-test:
 
 # The UI operated in a browser against the real program; only the game server is simulated (scripts/browsertest/run.sh).
 # Tests bin/rcon-commander, which it builds first, in the browser that Playwright installs (once:
-# `cd scripts/browsertest && npx playwright install --only-shell chromium`) or in BROWSERTEST_BROWSER (the path of a
+# `cd scripts/browsertest && npm ci && npx playwright install --only-shell chromium`) or in BROWSERTEST_BROWSER (the path of a
 # Chromium). With BROWSERTEST_IMAGE it tests that image, in a browser image (needs Docker).
 browser-test: $(if $(BROWSERTEST_IMAGE),,build)
 	npm --prefix scripts/browsertest ci --ignore-scripts --no-audit --no-fund
