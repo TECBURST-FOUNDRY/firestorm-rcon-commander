@@ -95,7 +95,7 @@ async function saved(s: ServerSummary) {
 
 <template>
   <section :class="fillScreen ? 'flex min-h-0 flex-auto flex-col' : ''">
-    <PageHeader dense :title="t('nav.fleet')" :action="auth.canGlobal('servers.create') && !(fleet.loaded && !fleet.totals.servers) ? t('fleet.add') : undefined" :icon="Plus" testid="add-server" @action="adding = true">
+    <PageHeader dense :title="t('nav.fleet')" :action="auth.canGlobal('servers.create') && fleet.loaded && fleet.totals.servers ? t('fleet.add') : undefined" :icon="Plus" testid="add-server" @action="adding = true">
       <p v-if="fleet.loaded && fleet.totals.servers" class="num m-0 truncate text-muted" data-testid="fleet-totals"><strong class="text-text">{{ fleet.totals.online }}/{{ fleet.totals.servers }}</strong> {{ t('fleet.fOnline') }} · <strong class="text-text">{{ fmtNumber(fleet.totals.players) }}</strong> {{ t('fleet.colPlayers') }}<template v-if="fleet.totals.outdated"> · <strong class="text-warn">{{ fleet.totals.outdated }}</strong> {{ t('fleet.statOutdated') }}</template></p>
     </PageHeader>
 
