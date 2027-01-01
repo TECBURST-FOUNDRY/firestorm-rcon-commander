@@ -23,7 +23,10 @@ export class LogCursor {
     return changed
   }
   /** another server: nothing of the old one counts */
-  reset() { this.last = 0; this.epoch = '' }
+  reset() {
+    this.last = 0
+    this.epoch = ''
+  }
   /** the resume part of the stream's address */
   query(): string {
     return this.last ? `&since=${this.last}${this.epoch ? `&epoch=${encodeURIComponent(this.epoch)}` : ''}` : ''

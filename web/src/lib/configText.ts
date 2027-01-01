@@ -31,7 +31,8 @@ function nextLine(text: string, from: number): number {
 }
 
 /** `line:column` of a problem, or "" for a problem that names no place (line 0). */
-export const placeOf = (p: Pick<ConfigProblem, 'line' | 'column'>): string => (p.line > 0 ? `${p.line}:${Math.max(1, p.column)}` : '')
+export const placeOf = (p: Pick<ConfigProblem, 'line' | 'column'>): string =>
+  p.line > 0 ? `${p.line}:${Math.max(1, p.column)}` : ''
 
 /** The size of a text as the server counts it (UTF-8 bytes). */
 export const byteLength = (s: string): number => new TextEncoder().encode(s).length

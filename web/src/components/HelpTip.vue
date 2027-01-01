@@ -14,8 +14,26 @@ const id = `help-${Math.random().toString(36).slice(2, 8)}`
 </script>
 
 <template>
-  <button type="button" class="btn btn-ghost btn-icon text-muted" :aria-label="label" :aria-expanded="open" :aria-controls="id" data-testid="help-tip" @click="open = !open" @keydown.esc="open = false">
+  <button
+    type="button"
+    class="btn btn-ghost btn-icon text-muted"
+    :aria-label="label"
+    :aria-expanded="open"
+    :aria-controls="id"
+    data-testid="help-tip"
+    @click="open = !open"
+    @keydown.esc="open = false"
+  >
     <CircleQuestionMark :size="20" aria-hidden="true" />
   </button>
-  <p v-if="open" :id="id" class="hint m-0 basis-full" role="note" data-testid="help-tip-text" @keydown.esc="open = false"><slot>{{ text }}</slot></p>
+  <p
+    v-if="open"
+    :id="id"
+    class="hint m-0 basis-full"
+    role="note"
+    data-testid="help-tip-text"
+    @keydown.esc="open = false"
+  >
+    <slot>{{ text }}</slot>
+  </p>
 </template>

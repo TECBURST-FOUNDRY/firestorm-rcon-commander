@@ -49,7 +49,7 @@ func healthcheck(listen string, allowed []string, timeout time.Duration) error {
 	}
 	addr := net.JoinHostPort(host, port)
 	// the URL's host is made up: the client dials addr and sends the Host set below
-	req, err := http.NewRequest(http.MethodGet, "http://healthcheck/api/health", nil)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://healthcheck/api/health", nil)
 	if err != nil {
 		return err
 	}

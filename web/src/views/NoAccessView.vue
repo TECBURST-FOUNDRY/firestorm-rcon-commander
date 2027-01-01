@@ -12,7 +12,9 @@ import { useAuth } from '../stores/auth'
 const { t } = useI18n()
 const auth = useAuth()
 const router = useRouter()
-async function out() { if (await auth.logout()) await router.replace('/login') }
+async function out() {
+  if (await auth.logout()) await router.replace('/login')
+}
 </script>
 
 <template>
@@ -21,7 +23,9 @@ async function out() { if (await auth.logout()) await router.replace('/login') }
       <h1 class="m-0"><BrandLogo class="mx-auto h-auto w-full max-w-[16rem]" /></h1>
       <h2 class="m-0 text-xl font-extrabold" data-testid="no-access-title">{{ t('noAccess.title') }}</h2>
       <p class="m-0 text-muted">{{ t('noAccess.body', { name: auth.me?.displayName || auth.username }) }}</p>
-      <button type="button" class="btn mx-auto" @click="out"><LogOut :size="18" aria-hidden="true" />{{ t('noAccess.logout') }}</button>
+      <button type="button" class="btn mx-auto" @click="out">
+        <LogOut :size="18" aria-hidden="true" />{{ t('noAccess.logout') }}
+      </button>
     </div>
   </main>
 </template>

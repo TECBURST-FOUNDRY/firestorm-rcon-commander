@@ -86,6 +86,8 @@ func main() {
 	copyToPG := flag.Bool("copy-sqlite-to-postgres", false, "stop the commander first: copy <data>/panel.db into the EMPTY PostgreSQL database named by -database-url-file or PANEL_DATABASE_URL in one transaction, compare the row counts, print them and exit; the SQLite file is brought to the current version (RCON passwords sealed), else only read")
 	restoreAdmin := flag.Bool("restore-admin", false, "give the local account admin its Super admin binding back and enable it, in the configured database, and exit: the way back in after the binding was removed")
 	enableLocal := flag.Bool("enable-local-login", false, "switch password login back on in the configured database and exit: the way back in when every provider is down")
+	repairConfig := flag.Bool("repair-config-state", false, "write what the commander remembers of earlier runs of the configuration file (which settings it owns, which server and role its names mean) anew where it cannot be read, in the configured database, and exit: the way on when the file is refused with broken_state; then check the names in the file and reload it")
+	confirmNames := flag.Bool("confirm-config-names", false, "after -repair-config-state: tie names of the configuration file to the roles and servers that have them now, and exit; the names follow as arguments, each role:NAME or server:NAME, as the problem name_unconfirmed gives them")
 	acceptNewKeys := flag.Bool("accept-new-keys", false, "start with new key files although the database holds values sealed with the old ones (they are lost: second-factor secrets, provider client secrets, RCON passwords, identifier keys); on SQLite only the key file of the RCON passwords is checked")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	checkHealth := flag.Bool("healthcheck", false, "ask /api/health of the commander on the -listen address and exit: status 0 when it answers 200, else 1; reads the listen address and allowed hosts only, opens no database or data directory (the health check of the container image)")
@@ -135,6 +137,16 @@ func main() {
 		return
 	case *enableLocal:
 		if err := enableLocalLogin(*data, dbURL, os.Stdout); err != nil {
+			die(err)
+		}
+		return
+	case *repairConfig:
+		if err := repairConfigState(*data, dbURL, os.Stdout); err != nil {
+			die(err)
+		}
+		return
+	case *confirmNames:
+		if err := confirmConfigNames(*data, dbURL, flag.Args(), os.Stdout); err != nil {
 			die(err)
 		}
 		return
@@ -399,7 +411,7 @@ func run(listen []string, dataDir, manifestURL, seed string, opts options) error
 	// to finish.
 	stopping := make(chan struct{})
 	deps.Stopping = stopping
-	srv := &http.Server{Handler: api.New(deps)}
+	srv := &http.Server{Handler: api.New(deps)} //nolint:gosec // G112: ApplyLimits sets the header time, below
 	srv.RegisterOnShutdown(func() { close(stopping) })
 	api.ApplyLimits(srv) // header size, header time, idle time; the connection caps are on the listeners
 	for i, l := range listeners {
@@ -519,7 +531,7 @@ func plainHTTPWarnings(addrs []string) []string {
 func listenAll(addrs []string) ([]net.Listener, error) {
 	var ls []net.Listener
 	for _, a := range addrs {
-		l, err := net.Listen("tcp", a)
+		l, err := net.Listen("tcp", a) //nolint:noctx // answers at once
 		if err != nil {
 			closeAll(ls)
 			return nil, fmt.Errorf("listen on %s: %w", a, err)
@@ -671,6 +683,59 @@ func enableLocalLogin(dataDir, dbURL string, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintln(out, "password login is on")
+	return nil
+}
+
+// repairConfigState is -repair-config-state.
+func repairConfigState(dataDir, dbURL string, out io.Writer) error {
+	st, err := openForRecovery(dataDir, dbURL)
+	if err != nil {
+		return err
+	}
+	defer closeRecovery(st)
+	was, err := config.RepairState(st)
+	lg := audit.New(st)
+	for key, value := range was {
+		lg.Add(audit.Entry{Actor: auth.HostInviteBy, Action: audit.ConfigApply, Target: key, Detail: "could not be read: repaired on the command line"})
+		fmt.Fprintf(out, "%s could not be read. What can be read of it is kept. It was: %q\n", key, value)
+	}
+	if n := lg.Flush(); n > 0 {
+		fmt.Fprintf(os.Stderr, "warning: %d audit row(s) could not be written\n", n)
+	}
+	if err != nil {
+		return err
+	}
+	if len(was) == 0 {
+		fmt.Fprintln(out, "everything can be read: nothing was changed")
+		return nil
+	}
+	fmt.Fprintln(out, "reload the file or restart the commander. A server or role name whose meaning was lost is then refused (name_unconfirmed) until you confirm it with -confirm-config-names")
+	return nil
+}
+
+// confirmConfigNames is -confirm-config-names.
+func confirmConfigNames(dataDir, dbURL string, names []string, out io.Writer) error {
+	if len(names) == 0 {
+		return errors.New(`-confirm-config-names needs the names, for example "role:Staff" "server:EU One"`)
+	}
+	st, err := openForRecovery(dataDir, dbURL)
+	if err != nil {
+		return err
+	}
+	defer closeRecovery(st)
+	lines, err := config.ConfirmNames(st, names)
+	if err != nil {
+		return err
+	}
+	lg := audit.New(st)
+	for _, l := range lines {
+		lg.Add(audit.Entry{Actor: auth.HostInviteBy, Action: audit.ConfigApply, Target: "names", Detail: "confirmed on the command line: " + l})
+		fmt.Fprintln(out, l)
+	}
+	if n := lg.Flush(); n > 0 {
+		fmt.Fprintf(os.Stderr, "warning: %d audit row(s) could not be written\n", n)
+	}
+	fmt.Fprintln(out, "reload the file or restart the commander")
 	return nil
 }
 

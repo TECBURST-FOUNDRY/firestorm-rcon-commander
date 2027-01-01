@@ -10,11 +10,21 @@ export function useStickyScroll(el: Ref<HTMLElement | undefined>, source: WatchS
     const e = el.value
     if (e) atBottom.value = e.scrollHeight - e.scrollTop - e.clientHeight < 40
   }
-  const toBottom = () => { const e = el.value; if (e) { e.scrollTop = e.scrollHeight; atBottom.value = true } }
-  watch(source, async () => {
-    if (paused?.value || !atBottom.value) return
-    await nextTick()
-    toBottom()
-  }, { flush: 'post' })
+  const toBottom = () => {
+    const e = el.value
+    if (e) {
+      e.scrollTop = e.scrollHeight
+      atBottom.value = true
+    }
+  }
+  watch(
+    source,
+    async () => {
+      if (paused?.value || !atBottom.value) return
+      await nextTick()
+      toBottom()
+    },
+    { flush: 'post' },
+  )
   return { atBottom, onScroll, toBottom }
 }

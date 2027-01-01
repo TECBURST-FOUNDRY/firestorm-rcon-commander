@@ -361,7 +361,7 @@ func TestOIDCStateAndReplay(t *testing.T) {
 		t.Fatalf("replayed code: %v", err)
 	}
 	// an expired flow
-	u, fl, _ = e.svc.Start("keycloak", "", "")
+	_, fl, _ = e.svc.Start("keycloak", "", "")
 	e.advance(FlowTTL + time.Second)
 	if _, err := e.svc.Take(fl.ID, fl.State); !errors.Is(err, ErrFlow) {
 		t.Fatal("expired flow accepted")
@@ -751,8 +751,13 @@ func TestSecretsAndTokensNeverReachTheLog(t *testing.T) {
 	rows, _ := e.db.DB.Query(`SELECT secret_enc FROM providers UNION ALL SELECT refresh_enc FROM identities`)
 	for rows.Next() {
 		var s string
-		rows.Scan(&s)
+		if err := rows.Scan(&s); err != nil {
+			t.Fatal(err)
+		}
 		all += s
+	}
+	if err := rows.Err(); err != nil || all == "" {
+		t.Fatalf("nothing read from the database: %v", err)
 	}
 	rows.Close()
 	for _, secret := range []string{f.Secret, d.Secret, id.Refresh, did.Refresh} {
@@ -769,4 +774,22 @@ func differentFirstByte(v string) string {
 		c = "B"
 	}
 	return c + v[1:]
+}
+
+// A provider that is switched off while somebody is at its login page lets nobody in any more.
+func TestLoginUnderWayEndsWhenTheProviderIsDisabled(t *testing.T) {
+	e := newEnv(t)
+	f := idptest.NewOIDC(t)
+	e.addOIDC(f)
+	u, fl, err := e.svc.Start("keycloak", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := f.Authorize(t, u, "alice")
+	if _, err := e.svc.Update("keycloak", Input{Enabled: b(false)}); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := e.svc.Complete(t.Context(), fl, code, ""); !errors.Is(err, ErrDisabled) || id.Subject != "" {
+		t.Fatalf("a disabled provider identified %+v: %v", id, err)
+	}
 }

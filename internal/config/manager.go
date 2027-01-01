@@ -158,6 +158,7 @@ func (m *Manager) Current() ([]byte, error) {
 // (and that of the secret files it names), and a retry of bindings that wait for users. A bad file at start is
 // logged and shown; the commander starts with what the database holds.
 func (m *Manager) Start(ctx context.Context) {
+	logBrokenState(m.Engine.DB)
 	m.Reload("start", nil, false)
 	hup := make(chan os.Signal, 1)
 	signal.Notify(hup, syscall.SIGHUP)
@@ -373,9 +374,7 @@ func (m *Manager) rebuildStale() bool {
 	if !stale {
 		return true
 	}
-	var err error
-	m.Engine.RBAC.WithLock(func() error { err = m.Engine.reloadOnce(); return nil })
-	if err != nil {
+	if err := m.Engine.RBAC.WithLock(m.Engine.reloadOnce); err != nil {
 		log.Printf("config: the services still cannot re-read the committed change: %v", err)
 		return false
 	}
@@ -624,13 +623,13 @@ func (m *Manager) SetWith(data []byte, actor *rbac.Principal, lockHeld bool, pre
 	if err != nil {
 		return res, nil, err
 	}
-	defer os.Remove(tmp.Name())
+	defer func() { _ = os.Remove(tmp.Name()) }() // gone already when it was renamed
 	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return res, nil, err
 	}
 	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return res, nil, err
 	}
 	if err := tmp.Close(); err != nil {
@@ -668,7 +667,7 @@ func (m *Manager) restoreStored(stored string, old []byte, had bool) {
 	}
 	tmp, err := os.CreateTemp(m.DataDir, ".config-*.yaml")
 	if err == nil {
-		defer os.Remove(tmp.Name())
+		defer func() { _ = os.Remove(tmp.Name()) }() // gone already when it was renamed
 		if err = tmp.Chmod(0o600); err == nil {
 			if _, err = tmp.Write(old); err == nil {
 				if err = tmp.Close(); err == nil {
@@ -676,7 +675,7 @@ func (m *Manager) restoreStored(stored string, old []byte, had bool) {
 				}
 			}
 		}
-		tmp.Close()
+		_ = tmp.Close() // closed already when all went well
 	}
 	if err != nil {
 		log.Printf("config: cannot restore the previously stored file: %v", err)
@@ -702,21 +701,42 @@ func (m *Manager) UseHostAuthority() error {
 
 // Owns says whether the file owns a setting now (the UI refuses to change it).
 //
-// A database that does not answer reads as "owned": the careful answer, the UI then refuses the change.
+// A list that cannot be read (the database does not answer, or the value is broken: BrokenStateError) reads as "owned":
+// the careful answer, the UI then refuses the change.
 func (m *Manager) Owns(setting string) bool {
+	owned, _ := m.OwnsErr(setting)
+	return owned
+}
+
+// OwnsErr is Owns that also says why the list could not be read.
+func (m *Manager) OwnsErr(setting string) (bool, error) {
 	owned, err := OwnedSettings(m.Engine.DB)
-	return err != nil || owned[setting]
+	return err != nil || owned[setting], err
 }
 
 // Owned lists the settings the file owns.
 func (m *Manager) Owned() []string {
 	out := []string{}
-	owned, _ := OwnedSettings(m.Engine.DB) // display only: the UI also asks Owns before it changes anything
+	owned, err := OwnedSettings(m.Engine.DB)
+	if err != nil { // as Owns
+		return []string{SettingRetention, SettingLocalLogin}
+	}
 	for k := range owned {
 		out = append(out, k)
 	}
 	sort.Strings(out)
 	return out
+}
+
+// BrokenOwners is the settings key of the list of what the file owns when it cannot be read, else "": every setting then
+// counts as owned, and no change of the file helps.
+func (m *Manager) BrokenOwners() string {
+	_, err := OwnedSettings(m.Engine.DB)
+	var broken *BrokenStateError
+	if errors.As(err, &broken) {
+		return broken.Key
+	}
+	return ""
 }
 
 // RetentionDays is the identifier retention in days (0 = keep forever).

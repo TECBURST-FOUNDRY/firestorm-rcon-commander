@@ -320,7 +320,7 @@ func (c *Client) session(ctx context.Context) (res sessionResult) {
 	sc.Buffer(make([]byte, 4096), MaxLine)
 	readTimeout := 3 * c.opt.Keepalive
 	for {
-		conn.SetReadDeadline(time.Now().Add(readTimeout))
+		_ = conn.SetReadDeadline(time.Now().Add(readTimeout)) // fails on a closed connection, and so does the read
 		if !sc.Scan() {
 			if errors.Is(sc.Err(), bufio.ErrTooLong) {
 				return sessionResult{wasOnline: wasOnline, violation: true, cause: CauseViolation, err: sc.Err()}
@@ -361,7 +361,7 @@ func (c *Client) session(ctx context.Context) (res sessionResult) {
 			c.mu.Unlock()
 			wasOnline = true
 			onlineAt = time.Now()
-			fmt.Fprint(conn, "s\n")
+			_, _ = fmt.Fprint(conn, "s\n") // a lost connection shows at the next read
 			go c.keepalive(sctx, conn)
 			c.setState(StateOnline)
 		case 'e':
@@ -414,7 +414,7 @@ func (c *Client) keepalive(ctx context.Context, conn net.Conn) {
 		if !same {
 			return
 		}
-		c.Exec(ctx, "Ping keepalive")
+		_, _ = c.Exec(ctx, "Ping keepalive") // a lost connection shows at the read
 	}
 }
 

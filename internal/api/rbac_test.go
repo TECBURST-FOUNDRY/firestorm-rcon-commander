@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -172,15 +173,17 @@ var registrationNames = map[string]bool{"Handle": true, "HandleFunc": true, "New
 
 func parseNonTest(t *testing.T, dir string) map[string]*ast.File {
 	t.Helper()
-	fset := gotoken.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, func(fi os.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
+	names, err := filepath.Glob(filepath.Join(dir, "*.go"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	files := map[string]*ast.File{}
-	for _, pkg := range pkgs {
-		for name, f := range pkg.Files {
-			files[name] = f
+	for _, name := range names {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		if files[name], err = parser.ParseFile(gotoken.NewFileSet(), name, nil, 0); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if len(files) == 0 {
@@ -1234,5 +1237,46 @@ func TestNoKeyOracles(t *testing.T) {
 	r = w.do("POST", "/api/servers/"+w.eu1+"/actions", map[string]any{"action": "warn", "playerId": "5", "text": "hi"}, nil, w.ia)
 	if !strings.Contains(string(r.Body), "203.0.113.24") {
 		t.Fatalf("the identifier admin sees the raw error: %s", r.Body)
+	}
+}
+
+// A permission counts on the server it was given for. Somebody who may do everything on one server and only look at
+// another gets 403 there on every route that needs more than looking.
+func TestRouteTablePermissionOfAnotherServerDoesNotCount(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.newUser("halfadmin", rbac.RoleAdmin, rbac.Scope{Kind: rbac.ScopeServers, Servers: []string{w.us1}})
+	w.rbac.PutRole(rbac.Role{ID: "looker", Name: "Looker", Perms: []rbac.Perm{rbac.ServersView}})
+	w.rbac.PutRole(rbac.Role{ID: "console", Name: "Console", Perms: []rbac.Perm{rbac.ConsoleRun}})
+	for role, server := range map[string]string{"looker": w.eu1, "console": w.us1} {
+		if _, err := w.rbac.AddBinding(role, rbac.UserSubject(w.userID("halfadmin")), rbac.Scope{Kind: rbac.ScopeServers, Servers: []string{server}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := w.loginAs("halfadmin", "a-long-enough-pass")
+	n := 0
+	for _, d := range w.srv.Routes() {
+		if d.Scope != scopePath || d.Perm == rbac.ServersView { // those that only need looking check what else they need themselves
+			continue
+		}
+		n++
+		method, p, _ := strings.Cut(d.Pattern, " ")
+		p = strings.NewReplacer("{id}", w.eu1, "{cmd}", "help", "{playerId}", "5").Replace(p)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		req, _ := http.NewRequestWithContext(ctx, method, w.ts.URL+p, nil)
+		req.Header.Set("X-Panel", "1")
+		req.AddCookie(&http.Cookie{Name: CookieName, Value: c})
+		r, err := w.cl.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		cancel()
+		if r.StatusCode != 403 {
+			t.Errorf("%s with %s on another server only: %d", d.Pattern, d.Perm, r.StatusCode)
+		}
+	}
+	if n < 6 {
+		t.Fatalf("only %d routes", n)
 	}
 }

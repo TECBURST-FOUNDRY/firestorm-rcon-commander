@@ -9,6 +9,8 @@ import (
 	"errors"
 	"log"
 	"strings"
+
+	"github.com/TECBURST-FOUNDRY/firestorm-rcon-commander/internal/store"
 )
 
 // The tags of a server have one owner: the UI (servers.tags) or the config file. The config apply writes them in
@@ -68,13 +70,16 @@ func (f *Fleet) ReloadTags(ids []string) {
 		}
 		var raw string
 		var managed int
-		if err := f.db.DB.QueryRow(`SELECT tags,tags_managed FROM servers WHERE id=?`, id).Scan(&raw, &managed); err != nil {
+		var tags []string
+		err := f.db.DB.QueryRow(`SELECT tags,tags_managed FROM servers WHERE id=?`, id).Scan(&raw, &managed)
+		if err == nil {
+			err = store.ReadJSON(raw, &tags)
+		}
+		if err != nil {
 			// the running instance keeps the tags it has (the last known): permissions of tag-scoped users follow them
 			log.Printf("fleet: cannot re-read the tags of server %s: %v", id, err)
 			continue
 		}
-		var tags []string
-		json.Unmarshal([]byte(raw), &tags)
 		c := in.Config()
 		if sameTags(c.Tags, tags) && c.TagsManaged == (managed != 0) {
 			continue

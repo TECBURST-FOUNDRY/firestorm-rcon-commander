@@ -486,9 +486,9 @@ func (s *Store) backupTo(dst string) error {
 	if err != nil {
 		return err
 	}
-	f.Close()
+	_ = f.Close() // nothing was written
 	if _, err := s.DB.Exec(`VACUUM INTO ?`, dst); err != nil {
-		os.Remove(dst)
+		_ = os.Remove(dst)
 		return err
 	}
 	return os.Chmod(dst, 0o600)

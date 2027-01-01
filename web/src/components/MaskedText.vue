@@ -16,4 +16,6 @@ const prefs = usePrefs()
 const shown = computed(() => (prefs.privacy ? maskShown(props.text) : bidiSafe(props.text)))
 </script>
 
-<template><template v-if="plain">{{ shown }}</template><bdi v-else>{{ shown }}</bdi></template>
+<template>
+  <template v-if="plain">{{ shown }}</template><bdi v-else>{{ shown }}</bdi>
+</template>

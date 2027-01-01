@@ -252,3 +252,20 @@ func TestInviteIsUsedOnceUnderConcurrency(t *testing.T) {
 		t.Fatalf("%d accepts succeeded, want exactly 1", ok)
 	}
 }
+
+// A role may require a second factor the account does not have. When that cannot be read the login stops: a full
+// session would skip the rule.
+func TestPasswordLoginFailsClosedWhenTheTwoFactorRuleCannotBeRead(t *testing.T) {
+	t.Parallel()
+	s, pw, _ := setup(t)
+	broken := errors.New("the database did not answer")
+	s.TwoFactorRequired = func(string) (bool, error) { return false, broken }
+	r, err := s.LoginWith(context.Background(), "1.2.3.4", "admin", pw, "")
+	if !errors.Is(err, broken) || r.Token != "" {
+		t.Fatalf("a login came out of an unknown rule: %+v %v", r, err)
+	}
+	s.TwoFactorRequired = func(string) (bool, error) { return true, nil }
+	if r, err := s.LoginWith(context.Background(), "1.2.3.4", "admin", pw, ""); err != nil || r.Stage != StageEnrol {
+		t.Fatalf("with the rule readable: %+v %v", r, err)
+	}
+}

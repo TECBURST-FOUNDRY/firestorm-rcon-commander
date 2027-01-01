@@ -62,7 +62,7 @@ func databaseURL(file string) (string, error) {
 func takeDatabaseURL(file string) (string, error) {
 	u, err := databaseURL(file)
 	if err == nil {
-		os.Unsetenv("PANEL_DATABASE_URL")
+		_ = os.Unsetenv("PANEL_DATABASE_URL")
 	}
 	return u, err
 }

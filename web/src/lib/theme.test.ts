@@ -10,9 +10,18 @@ const boot = readFileSync(new URL('../../public/theme.js', import.meta.url), 'ut
 function firstPaint(store: Record<string, string>, systemLight: boolean) {
   const html = { dataset: {} as Record<string, string> }
   let bar = ''
+  // eslint-disable-next-line @typescript-eslint/no-implied-eval -- runs our own public/theme.js as the page does
   new Function('localStorage', 'matchMedia', 'document', boot)(
-    { getItem: (k: string) => store[k] ?? null }, () => ({ matches: systemLight }),
-    { documentElement: html, querySelector: () => ({ setAttribute: (_: string, v: string) => { bar = v } }) },
+    { getItem: (k: string) => store[k] ?? null },
+    () => ({ matches: systemLight }),
+    {
+      documentElement: html,
+      querySelector: () => ({
+        setAttribute: (_: string, v: string) => {
+          bar = v
+        },
+      }),
+    },
   )
   return [html.dataset.theme, bar]
 }
@@ -29,7 +38,12 @@ describe('theme', () => {
     ['rubbish counts as nothing', { 'panel.themeMode': 'x' }, true, 'light'],
   ]
   it.each(cases)('%s', (_name, store, systemLight, want) => {
-    expect(themeOf(savedThemeMode((k) => store[k] ?? null), systemLight)).toBe(want)
+    expect(
+      themeOf(
+        savedThemeMode((k) => store[k] ?? null),
+        systemLight,
+      ),
+    ).toBe(want)
     expect(firstPaint(store, systemLight)).toEqual([want, want === 'light' ? '#f4f5f7' : '#0c0f13'])
   })
 })

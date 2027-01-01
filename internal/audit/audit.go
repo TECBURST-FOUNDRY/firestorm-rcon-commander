@@ -67,7 +67,7 @@ const (
 	PasskeyAdd         = "passkey.add"
 	PasskeyRename      = "passkey.rename"
 	PasskeyRemove      = "passkey.remove"
-	PasskeyLoginSet    = "passkey.login_switch"
+	PasskeyLoginSet    = "passkey.login_switch" //nolint:gosec // G101: the name of an action
 	SessionRevoke      = "session.revoke"
 	TokenCreate        = "token.create"
 	TokenRevoke        = "token.revoke"

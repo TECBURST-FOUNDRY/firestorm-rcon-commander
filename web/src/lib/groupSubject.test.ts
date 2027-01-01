@@ -11,7 +11,10 @@ const keycloak: BindingProvider = { id: 'keycloak', kind: 'oidc', name: 'Keycloa
 
 describe('discordSubject', () => {
   it('takes a role id', () => {
-    expect(discordSubject(GUILD, '900000000000001', false)).toEqual({ ok: true, subject: `discord:${GUILD}:900000000000001` })
+    expect(discordSubject(GUILD, '900000000000001', false)).toEqual({
+      ok: true,
+      subject: `discord:${GUILD}:900000000000001`,
+    })
     expect(discordSubject(GUILD, ' 12345 ', false)).toEqual({ ok: true, subject: `discord:${GUILD}:12345` })
   })
   it('refuses a role name, however it looks', () => {
@@ -52,7 +55,10 @@ describe('oidcSubject', () => {
 describe('composeSubject', () => {
   const f = { role: '', everyone: false, group: '' }
   it('follows the kind of the provider', () => {
-    expect(composeSubject(discord, { ...f, role: '900000000000001' })).toEqual({ ok: true, subject: `discord:${GUILD}:900000000000001` })
+    expect(composeSubject(discord, { ...f, role: '900000000000001' })).toEqual({
+      ok: true,
+      subject: `discord:${GUILD}:900000000000001`,
+    })
     expect(composeSubject(keycloak, { ...f, group: 'mods' })).toEqual({ ok: true, subject: 'group:keycloak:mods' })
     expect(composeSubject(undefined, f).ok).toBe(false)
   })
@@ -61,9 +67,21 @@ describe('composeSubject', () => {
 describe('describeSubject', () => {
   const ps = [discord, keycloak]
   it('names the provider and the group or role id', () => {
-    expect(describeSubject('group:keycloak:mods', ps)).toEqual({ providerName: 'Keycloak', label: 'mods', kind: 'group' })
-    expect(describeSubject(`discord:${GUILD}:900000000000001`, ps)).toEqual({ providerName: 'Our Discord', label: '900000000000001', kind: 'discord-role' })
-    expect(describeSubject(`discord:${GUILD}:${GUILD}`, ps)).toEqual({ providerName: 'Our Discord', label: '', kind: 'discord-all' })
+    expect(describeSubject('group:keycloak:mods', ps)).toEqual({
+      providerName: 'Keycloak',
+      label: 'mods',
+      kind: 'group',
+    })
+    expect(describeSubject(`discord:${GUILD}:900000000000001`, ps)).toEqual({
+      providerName: 'Our Discord',
+      label: '900000000000001',
+      kind: 'discord-role',
+    })
+    expect(describeSubject(`discord:${GUILD}:${GUILD}`, ps)).toEqual({
+      providerName: 'Our Discord',
+      label: '',
+      kind: 'discord-all',
+    })
   })
   it('survives a provider that is gone', () => {
     expect(describeSubject('group:old:mods', ps).providerName).toBe('old')

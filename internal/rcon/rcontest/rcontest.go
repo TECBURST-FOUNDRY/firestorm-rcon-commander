@@ -2,7 +2,8 @@
 // Copyright (C) 2026 TECBURST and contributors
 
 // Package rcontest is an in-process fake RCON server for tests of the
-// packages that talk to a game server. (internal/rcon's own tests carry a
+// packages that talk to a game server, and of the game server of the browser
+// test (scripts/browsertest). (internal/rcon's own tests carry a
 // smaller copy to avoid an import cycle in test code.)
 package rcontest
 
@@ -31,15 +32,24 @@ type Server struct {
 
 // New starts the server on a random local port.
 func New(t testing.TB, password string) *Server {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	s, err := Listen("127.0.0.1:0", password)
 	if err != nil {
 		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.ln.Close(); s.DropAll() })
+	return s
+}
+
+// Listen starts the server on an address, for a program of its own.
+func Listen(addr, password string) (*Server, error) {
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return nil, err
 	}
 	s := &Server{Password: password, Build: "18775", ln: ln,
 		Handler: func(string) ([][]string, string) { return nil, "" }}
 	go s.accept()
-	t.Cleanup(func() { ln.Close(); s.DropAll() })
-	return s
+	return s, nil
 }
 
 // SetHandler replaces the handler while clients are connected.

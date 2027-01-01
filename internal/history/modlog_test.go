@@ -25,6 +25,9 @@ func modlogText(t *testing.T, r *Recorder) []string {
 		rows.Scan(&s)
 		out = append(out, s)
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 	return out
 }
 

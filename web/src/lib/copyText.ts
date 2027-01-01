@@ -11,7 +11,11 @@ export interface CopyEnv {
   host: () => Element | undefined
 }
 
-const browser = (): CopyEnv => ({ clipboard: typeof navigator === 'undefined' ? undefined : navigator.clipboard, document, host: () => topDialog() })
+const browser = (): CopyEnv => ({
+  clipboard: typeof navigator === 'undefined' ? undefined : navigator.clipboard,
+  document,
+  host: () => topDialog(),
+})
 
 /**
  * Put text on the clipboard. The clipboard API exists only over HTTPS or on localhost, and a panel on the home network
@@ -20,7 +24,12 @@ const browser = (): CopyEnv => ({ clipboard: typeof navigator === 'undefined' ? 
  */
 export async function copyText(text: string, env: CopyEnv = browser()): Promise<boolean> {
   if (env.clipboard) {
-    try { await env.clipboard.writeText(text); return true } catch { /* no permission: the fallback may still work */ }
+    try {
+      await env.clipboard.writeText(text)
+      return true
+    } catch {
+      /* no permission: the fallback may still work */
+    }
   }
   return legacyCopy(text, env)
 }
@@ -34,29 +43,51 @@ function legacyCopy(text: string, env: CopyEnv): boolean {
   ta.setAttribute('readonly', '')
   ta.setAttribute('aria-hidden', 'true')
   // out of sight, not display:none (that cannot be selected); 16 px so that iOS does not zoom in
-  Object.assign(ta.style, { position: 'fixed', top: '0', left: '0', width: '1px', height: '1px', opacity: '0', fontSize: '16px', pointerEvents: 'none' })
+  Object.assign(ta.style, {
+    position: 'fixed',
+    top: '0',
+    left: '0',
+    width: '1px',
+    height: '1px',
+    opacity: '0',
+    fontSize: '16px',
+    pointerEvents: 'none',
+  })
   const sel = doc.getSelection()
   const saved = sel && sel.rangeCount ? sel.getRangeAt(0) : null
-  let ok = false
+  let ok: boolean
   try {
     host.appendChild(ta)
     ta.focus({ preventScroll: true } as FocusOptions)
     ta.select()
     ta.setSelectionRange(0, text.length)
     ok = doc.execCommand('copy')
-  } catch { ok = false } finally {
+  } catch {
+    ok = false
+  } finally {
     ta.remove()
-    if (saved && sel) { sel.removeAllRanges(); sel.addRange(saved) }
-    try { keep?.focus?.({ preventScroll: true } as FocusOptions) } catch { /* gone */ }
+    if (saved && sel) {
+      sel.removeAllRanges()
+      sel.addRange(saved)
+    }
+    try {
+      keep?.focus?.({ preventScroll: true } as FocusOptions)
+    } catch {
+      /* gone */
+    }
   }
   return ok
 }
 
 /** Select the contents of an element, so that the person can copy by hand. */
-export function selectContents(el: Element | null | undefined, doc: Pick<Document, 'createRange' | 'getSelection'> = document) {
+export function selectContents(
+  el: Element | null | undefined,
+  doc: Pick<Document, 'createRange' | 'getSelection'> = document,
+) {
   if (!el) return
   const r = doc.createRange()
   r.selectNodeContents(el)
   const s = doc.getSelection()
-  s?.removeAllRanges(); s?.addRange(r)
+  s?.removeAllRanges()
+  s?.addRange(r)
 }

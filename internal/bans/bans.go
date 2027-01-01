@@ -195,12 +195,20 @@ func (s *Service) Reload() error {
 		b.Name, b.HWID, b.SteamID, b.UUID, b.IP, b.Reason = c(b.Name), c(b.HWID), c(b.SteamID), c(b.UUID), c(b.IP), c(b.Reason)
 		b.Sources = []string{}
 		if srcs.Valid {
-			json.Unmarshal([]byte(srcs.String), &b.Sources)
+			if err := store.ReadJSON(srcs.String, &b.Sources); err != nil {
+				log.Printf("bans: the origin of ban %d is unknown (bans.sources): %v", b.ID, err)
+				b.Sources, b.SourcesUnknown = []string{}, true
+			}
 		} else {
 			b.SourcesUnknown = true
 		}
-		b.Tags = []string{}
-		json.Unmarshal([]byte(tags), &b.Tags)
+		var terr error
+		if b.Tags, terr = store.ReadStrings(tags); terr != nil {
+			log.Printf("bans: ban %d applies to the tags %q only, the rest of its tags (bans.tags) is lost: %v. Ban the player again with the right tags, then lift this ban", b.ID, b.Tags, terr)
+		}
+		if b.Tags == nil {
+			b.Tags = []string{}
+		}
 		b.MatchIP = m != 0
 		b.CreatedAt = store.ParseTime(created)
 		if sid.Valid {
@@ -249,8 +257,6 @@ func (s *Service) view(b *Ban) Ban {
 	c.Active = active(b, s.Now())
 	return c
 }
-
-func norm(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 
 // Create stores a ban. An IP-only ban always matches on the IP.
 func (s *Service) Create(in Input) (Ban, error) {

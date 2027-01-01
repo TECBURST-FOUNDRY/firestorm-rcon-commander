@@ -29,6 +29,30 @@ func (s *Server) settingManaged(setting string) bool {
 	return s.d.Config != nil && s.d.Config.Owns(setting)
 }
 
+// brokenOwners is config.Manager.BrokenOwners.
+func (s *Server) brokenOwners() string {
+	if s.d.Config == nil {
+		return ""
+	}
+	return s.d.Config.BrokenOwners()
+}
+
+// refuseManaged answers the change of a setting the config file owns, and says whether it did.
+func (s *Server) refuseManaged(w http.ResponseWriter, setting string) bool {
+	if s.d.Config == nil {
+		return false
+	}
+	owned, err := s.d.Config.OwnsErr(setting)
+	var broken *config.BrokenStateError
+	switch {
+	case errors.As(err, &broken): // nobody can tell who owns it, and no change of the file helps
+		writeErr(w, 409, "config_state_broken", map[string]string{"key": broken.Key})
+	case owned:
+		writeManaged(w, "setting")
+	}
+	return owned
+}
+
 func (s *Server) configReady(w http.ResponseWriter) bool {
 	if s.d.Config == nil {
 		writeErr(w, 404, "not_found", nil)
@@ -94,7 +118,7 @@ func (s *Server) configGet(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, map[string]any{"status": st, "content": content, "contentError": contentError, "retentionDays": config.RetentionDays(s.d.Config.Engine.DB),
-		"owned": m.Owned(), "managed": counts, "version": config.Version})
+		"owned": m.Owned(), "brokenState": m.BrokenOwners(), "managed": counts, "version": config.Version})
 }
 
 func resultBody(res *config.Result) map[string]any {
@@ -256,8 +280,7 @@ func (s *Server) configRetention(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer unlock()
-	if s.d.Config.Owns(config.SettingRetention) {
-		writeManaged(w, "setting")
+	if s.refuseManaged(w, config.SettingRetention) {
 		return
 	}
 	if err := s.d.Config.SetRetention(*in.Days); err != nil {

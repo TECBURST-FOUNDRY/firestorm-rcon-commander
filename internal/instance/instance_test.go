@@ -64,10 +64,7 @@ func setup(t *testing.T, mod func(*Config, *Deps)) *env {
 			e.mu.Lock()
 			defer e.mu.Unlock()
 			rows := [][]string{strings.Split(header, "\x02")}
-			for _, p := range e.players {
-				rows = append(rows, p)
-			}
-			return rows, ""
+			return append(rows, e.players...), ""
 		case cmd == "GameInfo":
 			return [][]string{{"PlayerLimit", "40"}}, ""
 		case cmd == "ServerInfo":
@@ -483,4 +480,16 @@ func TestDetailSubscription(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("channel not closed on stop")
 	}
+}
+
+// A kick can fail without the game saying so: a banned player who is still there when kickHold is over is kicked again.
+func TestBannedPlayerWhoStaysIsKickedAgainAfterTheHold(t *testing.T) {
+	e := setup(t, nil)
+	e.bans.Create(bans.Input{Identity: bans.Identity{IP: "6.6.6.6"}, MatchIP: true, Reason: "r"})
+	e.setPlayers([]string{"3", "Lan", "0", "1", "0", "0", "0", "0", "0", "6.6.6.6", "None"})
+	eventually(t, "the first kick", func() bool { return len(e.kicks()) == 1 })
+	e.in.mu.Lock()
+	e.in.kicked["3"] = time.Now().Add(-kickHold)
+	e.in.mu.Unlock()
+	eventually(t, "the second kick", func() bool { return len(e.kicks()) == 2 })
 }

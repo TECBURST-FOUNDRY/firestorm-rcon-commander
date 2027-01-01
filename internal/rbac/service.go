@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
 	"sync"
@@ -201,14 +202,15 @@ func (s *Service) load() error {
 	for _, r := range Templates() {
 		roles[r.ID] = r
 	}
-	var req2fa []string
 	// a setting that cannot be read is not "no built-in role requires two factors": the snapshot would drop the
 	// requirement. The old snapshot stays instead.
-	raw2fa, _, err := s.db.SettingErr(keyBuiltin2FA)
+	req2fa, broken, err := s.builtin2FA()
 	if err != nil {
 		return err
 	}
-	json.Unmarshal([]byte(raw2fa), &req2fa)
+	if broken != nil {
+		log.Printf("rbac: every built-in role requires two factors, because the setting %s cannot be read: %v. Switch it off for one built-in role in the UI (Roles) to write it anew, then set the others", keyBuiltin2FA, broken)
+	}
 	for id, r := range roles {
 		for _, b := range req2fa {
 			if b == id {
@@ -231,7 +233,10 @@ func (s *Service) load() error {
 			return err
 		}
 		var ps []Perm
-		json.Unmarshal([]byte(raw), &ps)
+		if err := store.ReadJSON(raw, &ps); err != nil {
+			log.Printf("rbac: role %s grants nothing: its permissions (roles.permissions): %v. Save its permissions again in the UI, or in the configuration file that owns it", r.ID, err)
+			ps = nil
+		}
 		r.Perms = ps
 		r.RequireTwoFactor = req == 1
 		r.Managed = owner == ManagedConfig
@@ -258,11 +263,16 @@ func (s *Service) load() error {
 		}
 		b.Managed = owner == ManagedConfig
 		b.Scope.Kind = kind
+		var err error // of this row alone
 		switch kind {
 		case ScopeServers:
-			json.Unmarshal([]byte(raw), &b.Scope.Servers)
+			err = store.ReadJSON(raw, &b.Scope.Servers)
 		case ScopeTags:
-			json.Unmarshal([]byte(raw), &b.Scope.Tags)
+			err = store.ReadJSON(raw, &b.Scope.Tags)
+		}
+		if err != nil {
+			log.Printf("rbac: binding %d applies nowhere: its scope (bindings.scope_values): %v. Remove it and add it again", b.ID, err)
+			b.Scope.Servers, b.Scope.Tags = nil, nil
 		}
 		bs = append(bs, b)
 	}

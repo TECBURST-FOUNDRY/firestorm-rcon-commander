@@ -36,7 +36,7 @@ func run(file string) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	for _, m := range secretRef.FindAllSubmatch(src, -1) {
 		p := filepath.Join(dir, string(m[1]))
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
@@ -50,7 +50,7 @@ func run(file string) error {
 	if err := os.WriteFile(copyPath, src, 0o600); err != nil {
 		return err
 	}
-	cmd := exec.Command("go", "run", "./cmd/rcon-commander", "-check-config", copyPath)
+	cmd := exec.Command("go", "run", "./cmd/rcon-commander", "-check-config", copyPath) //nolint:gosec // G204: a copy this program made
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	return cmd.Run()
 }

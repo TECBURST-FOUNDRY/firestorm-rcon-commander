@@ -13,7 +13,13 @@ const target = { hwid: 'H', steamId: '', uuid: 'U', ip: '10.9.9.9', sessionId: 4
 describe('history ban request (HistoryBanDialog)', () => {
   it('names the session even when the values are visible, and sends no values', () => {
     const body = historyBanBody(target, common, defaultChosen(seen), seen)
-    expect(body).toMatchObject({ sessionId: 41, identifiers: ['hwid', 'uuid'], aliasSessions: [40, 39], reach: 'tags', tags: ['eu'] })
+    expect(body).toMatchObject({
+      sessionId: 41,
+      identifiers: ['hwid', 'uuid'],
+      aliasSessions: [40, 39],
+      reach: 'tags',
+      tags: ['eu'],
+    })
     for (const k of ['hwid', 'steamId', 'uuid', 'ip', 'matchIp', 'aliasKeys']) expect(body).not.toHaveProperty(k)
   })
   it('sends the same request for a row whose values are hidden', () => {
@@ -22,7 +28,12 @@ describe('history ban request (HistoryBanDialog)', () => {
     expect(body).toMatchObject({ sessionId: 41, identifiers: ['hwid', 'uuid'] })
   })
   it('asks for the ip only when it is checked, and names no alias sessions when there are none', () => {
-    const body = historyBanBody({ ...target, aliasSessions: [] }, common, { hwid: false, steamId: false, uuid: true, ip: true }, seen)
+    const body = historyBanBody(
+      { ...target, aliasSessions: [] },
+      common,
+      { hwid: false, steamId: false, uuid: true, ip: true },
+      seen,
+    )
     expect(body.identifiers).toEqual(['uuid', 'ip'])
     expect(body).not.toHaveProperty('aliasSessions')
   })

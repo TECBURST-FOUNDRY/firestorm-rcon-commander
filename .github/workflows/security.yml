@@ -59,10 +59,29 @@ jobs:
           name: zizmor
       - run: zizmor --offline --format=github --min-severity low .github
 
+  # The files of every change are read in ci.yml; this reads all commits of all branches and of all pull
+  # requests (a secret added and removed again inside one is in no branch after the squash), with the rules of today.
+  secrets-history:
+    if: github.event_name != 'pull_request'
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-s', vars.CI_RUNNER || 'tecburst-ci') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: $/.github/actions/tool
+        with:
+          name: gitleaks
+      # Works without credentials because the repository is public. Pull requests of strangers are read, too: a made-up key
+      # in one turns this red until .gitleaks.toml lists it.
+      - run: git fetch --quiet origin '+refs/pull/*/head:refs/remotes/pull/*'
+      - run: make secrets-history
+
   # A scheduled finding becomes one issue, updated while it stays open.
   report:
     if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
-    needs: [govulncheck, npm-audit, zizmor]
+    needs: [govulncheck, npm-audit, zizmor, secrets-history]
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || format('{0}-xs', vars.CI_RUNNER || 'tecburst-ci') }}
     timeout-minutes: 5
     permissions:
@@ -73,7 +92,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RESULTS: govulncheck=${{ needs.govulncheck.result }} npm-audit=${{ needs.npm-audit.result }} zizmor=${{ needs.zizmor.result }}
+          RESULTS: govulncheck=${{ needs.govulncheck.result }} npm-audit=${{ needs.npm-audit.result }} zizmor=${{ needs.zizmor.result }} secrets-history=${{ needs.secrets-history.result }}
         run: |
           title="Weekly security scan found problems"
           body=$(printf 'The scheduled security scan failed.\n\n%s\n\nRun: %s\n' "$RESULTS" "$RUN_URL")

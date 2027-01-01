@@ -19,7 +19,11 @@ export function checkNewPassword(s: string): 'ok' | 'short' | 'long' {
  * Editing a server: the stored RCON password is never sent to a new address,
  * so a changed host or RCON port needs the password in the same request.
  */
-export function passwordRequired(initial: { host: string; rconPort: number } | undefined, host: string, rconPort: string): boolean {
+export function passwordRequired(
+  initial: { host: string; rconPort: number } | undefined,
+  host: string,
+  rconPort: string,
+): boolean {
   if (!initial) return true
   return host.trim() !== initial.host || Number(rconPort) !== initial.rconPort
 }

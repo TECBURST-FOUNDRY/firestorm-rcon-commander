@@ -11,7 +11,10 @@ const list: CommandHelp[] = Object.entries(COMMAND_HELP).map(([name, text]) => (
 
 describe('help parsing (game format "<description> Syntax: <syntax>")', () => {
   it('splits description and syntax', () => {
-    expect(splitHelp('Removes a player. Syntax: Kick <PlayerID> [Reason]')).toEqual({ help: 'Removes a player.', syntax: 'Kick <PlayerID> [Reason]' })
+    expect(splitHelp('Removes a player. Syntax: Kick <PlayerID> [Reason]')).toEqual({
+      help: 'Removes a player.',
+      syntax: 'Kick <PlayerID> [Reason]',
+    })
   })
   it('keeps a text without syntax as description', () => {
     expect(splitHelp('  Just words. ')).toEqual({ help: 'Just words.', syntax: '' })
@@ -27,7 +30,9 @@ describe('help parsing (game format "<description> Syntax: <syntax>")', () => {
 
 describe('command list', () => {
   it('is sorted by name and filters on name, description and syntax', () => {
-    expect(filterCommands(list, '').map((c) => c.name.toLowerCase())).toEqual([...COMMAND_NAMES].map((n) => n.toLowerCase()).sort())
+    expect(filterCommands(list, '').map((c) => c.name.toLowerCase())).toEqual(
+      [...COMMAND_NAMES].map((n) => n.toLowerCase()).sort(),
+    )
     expect(filterCommands(list, 'mute').map((c) => c.name)).toEqual(['textmute', 'textunmute'])
     expect(filterCommands(list, 'ban')[0]!.name).toBe('kickban')
     expect(filterCommands(list, 'rotation').map((c) => c.name)).toContain('addmap') // found in a description
@@ -47,7 +52,18 @@ describe('command list', () => {
 
 describe('risky commands', () => {
   it('flags the ones that change rounds, players or the server', () => {
-    for (const n of ['kickban', 'endmap', 'changemap', 'travel', 'restore', 'cheatbots', 'makeadmin', 'removemap', 'lockbuildings']) expect(isRiskyName(n), n).toBe(true)
+    for (const n of [
+      'kickban',
+      'endmap',
+      'changemap',
+      'travel',
+      'restore',
+      'cheatbots',
+      'makeadmin',
+      'removemap',
+      'lockbuildings',
+    ])
+      expect(isRiskyName(n), n).toBe(true)
     for (const n of ['ping', 'gameinfo', 'warn', 'kick', 'help']) expect(isRiskyName(n), n).toBe(false)
   })
   it('kickban is the one that bans in the game own list', () => {

@@ -19,7 +19,7 @@ func TestSameNameFoldsAsciiOnly(t *testing.T) {
 		want bool
 	}{
 		{"admin", "Admin", true}, {"ADMIN", "admin", true},
-		{"ad⁣min", "admin", false}, {"ａｄｍｉｎ", "admin", false}, {"ÄRZT", "ärzt", false}, {"ärzt", "ärzt", true},
+		{"ad\u2063min", "admin", false}, {"ａｄｍｉｎ", "admin", false}, {"ÄRZT", "ärzt", false}, {"ärzt", "ärzt", true},
 	} {
 		if got := sameName(c.a, c.b); got != c.want {
 			t.Errorf("sameName(%q, %q) = %v", c.a, c.b, got)
@@ -32,7 +32,7 @@ func TestSameNameFoldsAsciiOnly(t *testing.T) {
 func TestLookalikeNamesAreNotTheAccount(t *testing.T) {
 	t.Parallel()
 	s, pw, _ := setup(t)
-	for _, name := range []string{"ad⁣min", "ａｄｍｉｎ", "admin​"} {
+	for _, name := range []string{"ad\u2063min", "ａｄｍｉｎ", "admin\u200b"} {
 		if _, err := login(s, "10.0.0.1", name, pw, ""); !errors.Is(err, ErrInvalid) {
 			t.Errorf("login as %q with the right password: %v", name, err)
 		}

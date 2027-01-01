@@ -66,6 +66,9 @@ func tablesOf(t *testing.T, db *sql.DB, pg bool) (cols map[string]column, unique
 			rows.Scan(&tb, &c, &ty, &nl)
 			cols[tb+"."+c] = column{norm(ty), nl}
 		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
 		rows.Close()
 		rows, err = db.Query(`SELECT t.relname, string_agg(a.attname, ',' ORDER BY k.ord) FROM pg_index i
 			JOIN pg_class t ON t.oid = i.indrelid JOIN pg_namespace n ON n.oid = t.relnamespace
@@ -80,6 +83,9 @@ func tablesOf(t *testing.T, db *sql.DB, pg bool) (cols map[string]column, unique
 			rows.Scan(&tb, &cs)
 			uniques[tb+"("+cs+")"] = true
 		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
 		rows.Close()
 		return
 	}
@@ -92,6 +98,9 @@ func tablesOf(t *testing.T, db *sql.DB, pg bool) (cols map[string]column, unique
 		var n string
 		rows.Scan(&n)
 		tables = append(tables, n)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
 	}
 	rows.Close()
 	for _, tb := range tables {
@@ -113,6 +122,9 @@ func tablesOf(t *testing.T, db *sql.DB, pg bool) (cols map[string]column, unique
 				pk = append(pk, n)
 			}
 		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
 		rows.Close()
 		if len(pk) > 0 {
 			uniques[tb+"("+strings.Join(pk, ",")+")"] = true
@@ -127,6 +139,9 @@ func tablesOf(t *testing.T, db *sql.DB, pg bool) (cols map[string]column, unique
 			irows.Scan(&n)
 			idx = append(idx, n)
 		}
+		if err := irows.Err(); err != nil {
+			t.Fatal(err)
+		}
 		irows.Close()
 		for _, ix := range idx {
 			crows, err := db.Query(`SELECT name FROM pragma_index_info(?) ORDER BY seqno`, ix)
@@ -138,6 +153,9 @@ func tablesOf(t *testing.T, db *sql.DB, pg bool) (cols map[string]column, unique
 				var n string
 				crows.Scan(&n)
 				cs = append(cs, n)
+			}
+			if err := crows.Err(); err != nil {
+				t.Fatal(err)
 			}
 			crows.Close()
 			uniques[tb+"("+strings.Join(cs, ",")+")"] = true
@@ -192,6 +210,9 @@ func TestSchemasMatch(t *testing.T) {
 			want = append(want, n+"."+m[1])
 		}
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 	rows.Close()
 	var got []string
 	rows, err = pgs.DB.Query(`SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema() AND collation_name = 'nocase'`)
@@ -202,6 +223,9 @@ func TestSchemasMatch(t *testing.T) {
 		var a, b string
 		rows.Scan(&a, &b)
 		got = append(got, a+"."+b)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
 	}
 	rows.Close()
 	sort.Strings(want)
@@ -436,6 +460,9 @@ func TestConcurrentTransactions(t *testing.T) {
 		var v string
 		rows.Scan(&v)
 		seen[v] = true
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
 	}
 	rows.Close()
 	if len(seen) != 20 {

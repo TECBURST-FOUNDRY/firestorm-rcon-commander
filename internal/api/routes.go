@@ -228,8 +228,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 			writeInternal(w, ferr)
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: TicketCookieName, Value: res.Pending, Path: "/api/auth/", HttpOnly: true,
-			SameSite: http.SameSiteStrictMode, MaxAge: int(auth.PendingTTL / time.Second), Secure: s.secure(r)})
+		s.setCookie(w, r, TicketCookieName, res.Pending, "/api/auth/", int(auth.PendingTTL/time.Second))
 		methods := []string{}
 		if f.TOTP {
 			methods = append(methods, "totp")
@@ -245,14 +244,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		if res.Stage == auth.StageEnrol {
 			ttl = auth.EnrolTTL
 		}
-		http.SetCookie(w, &http.Cookie{Name: CookieName, Value: res.Token, Path: "/", HttpOnly: true,
-			SameSite: http.SameSiteStrictMode, MaxAge: int(ttl / time.Second),
-			Secure: s.secure(r)})
+		s.setCookie(w, r, CookieName, res.Token, "/", int(ttl/time.Second))
 		if res.Device != "" {
 			s.setDevice(w, r, name, res.Device)
 		}
 		if legacy && res.Device == device { // the old shared cookie was this account's: move it to its own name
-			http.SetCookie(w, &http.Cookie{Name: DeviceCookieName, Path: "/api/auth/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: -1, Secure: s.secure(r)})
+			s.setCookie(w, r, DeviceCookieName, "", "/api/auth/", -1)
 		}
 		w.WriteHeader(204)
 	}
@@ -272,7 +269,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w, err)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: CookieName, Value: "", Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: -1})
+	s.setCookie(w, r, CookieName, "", "/", -1)
 	w.WriteHeader(204)
 }
 
@@ -358,7 +355,7 @@ func (s *Server) createServer(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, audit.ServerCreate, sum.ID, sum.Name, "")
 	if len(in.Tags) > 0 { // a new server with a tag widens every scope on that tag (sessions are judged live)
-		s.revokeInvitesOf(s.d.RBAC.TagScopedUsers())
+		logFailed("revoke the invites after a new server with tags", s.revokeInvitesOf(s.d.RBAC.TagScopedUsers()))
 	}
 	writeJSON(w, 201, sum)
 }
@@ -900,6 +897,5 @@ func deviceCookieName(username string) string {
 }
 
 func (s *Server) setDevice(w http.ResponseWriter, r *http.Request, username, token string) {
-	http.SetCookie(w, &http.Cookie{Name: deviceCookieName(username), Value: token, Path: "/api/auth/", HttpOnly: true,
-		SameSite: http.SameSiteStrictMode, MaxAge: 365 * 24 * 3600, Secure: s.secure(r)})
+	s.setCookie(w, r, deviceCookieName(username), token, "/api/auth/", 365*24*3600)
 }

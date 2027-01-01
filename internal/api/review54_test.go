@@ -365,10 +365,7 @@ func TestM3LoginFreshnessDoesNotChangeFactors(t *testing.T) {
 		t.Fatalf("passkey enrolment right after the login: %d %s", r.Code, r.Body)
 	}
 	e.reauthPassword(ann, "a-long-enough-pass")
-	secret, _, nc := e.enrolTOTP(ann)
-	if nc != "" {
-		ann = nc
-	}
+	secret, _, _ := e.enrolTOTP(ann)
 	// the new session of the first factor counts as proven; a fresh login does not
 	again := e.loginRaw("ann", "a-long-enough-pass", nil)
 	tk := setCookie(again, TicketCookieName)

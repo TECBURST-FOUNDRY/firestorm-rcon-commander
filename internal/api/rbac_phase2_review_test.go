@@ -71,12 +71,12 @@ func TestReview45ResetInviteOutlivesPromotion(t *testing.T) {
 func TestReview45InviteOutlivesInviterDemotion(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	mgr := w.custom("mgr", "Account manager", []rbac.Perm{rbac.UsersManage})
+	w.custom("mgr", "Account manager", []rbac.Perm{rbac.UsersManage})
 	bobC := w.newUser("bob", rbac.RoleViewer, rbac.AllScope)
 	_ = bobC
 	// give mgr the viewer perms too so it may reset bob
 	w.expect(w.do("POST", "/api/users/"+w.userID("mgr")+"/bindings", m{"roleId": rbac.RoleViewer, "scope": m{"kind": "all"}}, nil, w.admin), 201, "")
-	mgr = w.loginAs("mgr", "a-long-enough-pass")
+	mgr := w.loginAs("mgr", "a-long-enough-pass")
 	r := w.expect(w.do("POST", "/api/users/"+w.userID("bob")+"/invite", nil, nil, mgr), 201, "")
 	tok := jm(t, r)["token"].(string)
 	for _, b := range w.rbac.BindingsOf(rbac.UserSubject(w.userID("mgr"))) {
@@ -208,10 +208,10 @@ func TestReview45AuditEverywhereIgnoresServersView(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	w.audit.Add(audit.Entry{Actor: "ann", ServerID: w.us1, Action: audit.PlayerAction, Target: "kick secret-us-row"})
-	c := w.newUser("aud", w.mustRole("Audit only", rbac.AuditView), rbac.AllScope)
+	w.newUser("aud", w.mustRole("Audit only", rbac.AuditView), rbac.AllScope)
 	uid := w.userID("aud")
 	w.rbac.AddBinding(rbac.RoleViewer, rbac.UserSubject(uid), tagScope("eu"))
-	c = w.loginAs("aud", "a-long-enough-pass")
+	c := w.loginAs("aud", "a-long-enough-pass")
 	r := w.do("GET", "/api/audit", nil, nil, c)
 	vis := w.do("GET", "/api/servers/"+w.us1, nil, nil, c).Code
 	t.Logf("GET /api/servers/us1: %d; audit contains us1 row: %v", vis, strings.Contains(string(r.Body), "secret-us-row"))
@@ -245,10 +245,10 @@ func TestReview45TagBindingWidensPastCeiling(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	rl, _ := w.rbac.CreateRole(nil, "Binder", []rbac.Perm{rbac.RBACManage})
-	lead := w.newUser("lead", rl.ID, rbac.AllScope)
+	w.newUser("lead", rl.ID, rbac.AllScope)
 	leadID := w.userID("lead")
 	w.rbac.AddBinding(rbac.RoleModerator, rbac.UserSubject(leadID), rbac.Scope{Kind: rbac.ScopeServers, Servers: []string{w.us1}})
-	lead = w.loginAs("lead", "a-long-enough-pass")
+	lead := w.loginAs("lead", "a-long-enough-pass")
 	w.newUser("puppet", "", rbac.Scope{})
 	puppetID := w.userID("puppet")
 	r := w.do("POST", "/api/users/"+puppetID+"/bindings", m{"roleId": rbac.RoleModerator, "scope": m{"kind": "tags", "tags": []string{"us"}}}, nil, lead)
@@ -415,10 +415,10 @@ func TestReview45TagBindingCeilingCases(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	rl, _ := w.rbac.CreateRole(nil, "Binder", []rbac.Perm{rbac.RBACManage})
-	lead := w.newUser("lead", rl.ID, rbac.AllScope)
+	w.newUser("lead", rl.ID, rbac.AllScope)
 	leadID := w.userID("lead")
 	w.rbac.AddBinding(rbac.RoleModerator, rbac.UserSubject(leadID), tagScope("eu"))
-	lead = w.loginAs("lead", "a-long-enough-pass")
+	lead := w.loginAs("lead", "a-long-enough-pass")
 	w.newUser("puppet", "", rbac.Scope{})
 	pid := w.userID("puppet")
 	bind := func(sc m) int {
@@ -475,10 +475,9 @@ func TestReview45LockoutCountsAccountsThatCanLogIn(t *testing.T) {
 	t.Parallel()
 	e := setup(t)
 	admin := e.login()
-	adminID := ""
 	var list []m
 	jsonInto(e, admin, &list)
-	adminID = list[0]["id"].(string)
+	adminID := list[0]["id"].(string)
 	_, tok := e.invite(admin, "second", superAll())
 	e.expect(e.do("PATCH", "/api/users/"+adminID, m{"disabled": true}, nil, admin), 409, "lockout") // second has no password yet
 	if _, ar := e.accept(tok, "a-long-enough-pass"); ar.Code != 204 {
@@ -551,14 +550,14 @@ func TestReview45DisableRevokesInvites(t *testing.T) {
 func TestReview45NamesAreRestricted(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	for _, bad := range []string{"ab", strings.Repeat("a", 33), "аdmin", "ad​min", "ad‮min", "a\x1bbc", "has space", "a/b", "ünï", "a@b"} {
+	for _, bad := range []string{"ab", strings.Repeat("a", 33), "аdmin", "ad\u200bmin", "ad\u202emin", "a\x1bbc", "has space", "a/b", "ünï", "a@b"} {
 		w.expect(w.do("POST", "/api/users", m{"username": bad}, nil, w.admin), 400, "bad_request")
 	}
 	for _, ok := range []string{"abc", "A.b-c_9", strings.Repeat("a", 32)} {
 		w.expect(w.do("POST", "/api/users", m{"username": ok}, nil, w.admin), 201, "")
 	}
 	w.expect(w.do("POST", "/api/users", m{"username": "ABC"}, nil, w.admin), 409, "user_taken") // case-insensitive
-	for _, bad := range []string{"Zero​Width", "Bidi‮Name", "Tab\tName", "Esc\x1bName"} {
+	for _, bad := range []string{"Zero\u200bWidth", "Bidi\u202eName", "Tab\tName", "Esc\x1bName"} {
 		w.expect(w.do("POST", "/api/users", m{"username": "dispname", "displayName": bad}, nil, w.admin), 400, "bad_request")
 		w.expect(w.do("POST", "/api/roles", m{"name": bad, "permissions": []string{"servers.view"}}, nil, w.admin), 400, "bad_request")
 	}
@@ -576,7 +575,7 @@ func TestReview45PatchIsAllOrNothing(t *testing.T) {
 	jsonInto(e, admin, &list)
 	adminID := list[0]["id"].(string)
 	e.expect(e.do("PATCH", "/api/users/"+adminID, m{"displayName": "Renamed", "disabled": true}, nil, admin), 409, "lockout")
-	e.expect(e.do("PATCH", "/api/users/"+adminID, m{"displayName": "Bad​Name"}, nil, admin), 400, "bad_request")
+	e.expect(e.do("PATCH", "/api/users/"+adminID, m{"displayName": "Bad\u200bName"}, nil, admin), 400, "bad_request")
 	e.expect(e.do("PATCH", "/api/users/"+adminID, m{"displayName": "Renamed", "disabled": true}, nil, admin), 409, "lockout")
 	jsonInto(e, admin, &list)
 	if list[0]["displayName"] == "Renamed" {
@@ -687,4 +686,23 @@ func listUsersOf(e *testEnv) []auth.UserInfo {
 		e.t.Fatal(err)
 	}
 	return l
+}
+
+// C1: the creator of a link still manages users, but lost what it would take to manage this one.
+func TestInviteEndsWhenItsCreatorMayNoLongerManageTheAccount(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.custom("mgr", "Account manager", []rbac.Perm{rbac.UsersManage})
+	mod, err := w.rbac.AddBinding(rbac.RoleModerator, rbac.UserSubject(w.userID("mgr")), rbac.AllScope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr := w.loginAs("mgr", "a-long-enough-pass")
+	r := w.expect(w.do("POST", "/api/users/"+w.userID("mod")+"/invite", nil, nil, mgr), 201, "")
+	tok := jm(t, r)["token"].(string)
+	w.expect(w.do("POST", "/api/invite/lookup", m{"token": tok}, nil, ""), 200, "")
+	w.expect(w.do("DELETE", fmt.Sprintf("/api/bindings/%d", mod.ID), nil, nil, w.admin), 204, "")
+	if _, ar := w.accept(tok, "attacker-chosen-password"); ar.Code != 404 {
+		t.Fatalf("the link opens an account its creator may not manage any more: %d", ar.Code)
+	}
 }
