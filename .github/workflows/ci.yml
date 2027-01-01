@@ -40,10 +40,10 @@ defaults:
 # What must never happen, worst first | the job and a test that stops it | the fault it was seen red with. All faults are in
 # the pull request that brought this table. A new risk, or a new expensive check, gets a row here.
 # somebody gets in without the second factor, or with another's login | go-test: TestRequiredTwoFactor..., TestOIDC... | DELETE of the factor open; state, nonce not compared
-# somebody acts without the right for it, or for that server | go-test: TestRouteTable..., TestBanReach | the right counts on any server; tag reach not checked
+# somebody acts without the right for it, or for that server | go-test: TestRouteTable..., TestBanReach | the right counts on any server; a ban lifted beyond the own servers
 # access outlives its end (session, stream, token, link) | go-test: TestEveryStreamEnds..., TestLocalLoginOff..., TestTokensStop... | stream asks nothing; sessions stay
 # somebody guesses codes without end, or gives himself rights | go-test: TestWrongRecoveryCodes..., TestBindingCeiling... | wrong code not counted; ceiling by today's servers
-# identifiers, passwords or keys reach somebody without the right | go-test: TestIdentifiersNeverReach..., TestLiveLinesAreRedacted... | live line, reason, audit detail raw
+# identifiers, passwords or keys reach somebody without the right | go-test: TestIdentifiersNeverReach..., TestLiveLinesAreRedacted... | live line, backlog line, player uuid raw
 # the wrong player is banned or kicked | go-test: TestBanPlayerChecksTheName..., web-test: bulk.test.ts | name not checked; dialog does not send it
 # a ban does not hold (restart, second tag, kick that failed) | go-test: TestBansHoldTheSame..., TestBannedPlayerWhoStays... | matchIp lost on load; no second kick
 # an update loses or damages data, or an old program opens it | go-test: TestMigration..., TestOlderProgramRefuses... | backfill left out; version not compared
